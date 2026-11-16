@@ -54,7 +54,7 @@ Non-commercial fan project. Not affiliated with SEGA or Sonic Team.
 
 Mouse and touch work too.
 
-## Tech
+## Tech & Testing
 
 - **Phaser 3** and **TypeScript**, bundled with **Vite**.
 - **Vitest** unit tests for the battle rules: damage, stat stages, types, Boost, shop prices, zones, passives, saves and unlocks.
