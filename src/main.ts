@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { settings } from './data/settings';
 import { BootScene } from './scenes/BootScene';
+import { MapScene } from './scenes/MapScene';
 import { BattleScene } from './scenes/BattleScene';
 import { TitleScene } from './scenes/TitleScene';
 import { CharSelectScene } from './scenes/CharSelectScene';
@@ -29,7 +30,7 @@ async function start() {
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [BootScene, TitleScene, CharSelectScene, BattleScene, SettingsScene, PauseScene, TeamScene, CreditsScene, HelpScene, EndingScene, SummaryScene],
+    scene: [BootScene, TitleScene, CharSelectScene, BattleScene, SettingsScene, PauseScene, TeamScene, CreditsScene, HelpScene, EndingScene, SummaryScene, MapScene],
   });
   audio.init(game);
   // handig voor debuggen in de console: game.scene.getScene('Battle')

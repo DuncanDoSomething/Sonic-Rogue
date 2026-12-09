@@ -5,6 +5,7 @@ import { buildSummary } from '../data/summary';
 import { isUnlocked, unlock } from '../data/unlocks';
 import { clearRun, fighterFromSave, fighterToSave, saveRun, type RunSave } from '../data/save';
 import type { ZoneEffect } from '../data/zones';
+import { mapTripFor } from '../data/worldMap';
 
 /** true = bosses krijgen jouw type. Met een party van 3 kun je wisselen, dus nu uit. */
 const BOSS_TYPE_NEUTRAL = false;
@@ -672,7 +673,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.hoverTip(ringHit, W - 24 - RingCounter.W - 3, 17, 'RINGS', () => this.rings.toLocaleString('en-US'), undefined, true);
     // Chaos Emerald-slots: donker tot je ze verdient (1 per zone-boss)
     EMERALDS.forEach((c, i) => {
-      const e = this.add.sprite(18 + i * 22, 13, 'emeralds', `emerald_${c}_0`).setDepth(20);
+      // op slot: het dichte silhouet van de rode (de paarse sprite heeft gaatjes waar je door de donkere tint heen kijkt)
+      const e = this.add.sprite(18 + i * 22, 13, 'emeralds', 'emerald_red_0').setDepth(20);
       e.setTint(0x30344a).setAlpha(0.75);
       this.emeraldSlots.push(e);
     });
@@ -1473,6 +1475,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async startWave() {
     this.autoSave();
     this.menu = 'busy';
+    // nieuwe zone (of de eindbaas): eerst over de wereldkaart naar de volgende plek
+    const trip = this.tutorialMode ? undefined : mapTripFor(this.wave, this.zoneOrder);
+    if (trip) await this.showMap(trip.from, trip.to, trip.step);
     this.foeFled = false;
     // gif, ijs en stat-verlagingen van badniks duren maar één gevecht
     this.party.forEach(f => {
@@ -3830,6 +3835,18 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     await this.say(`${name} is now unlocked!`, 900);
     await this.tween({ targets: c, scale: 0, duration: 250, ease: 'Back.easeIn' });
     c.destroy();
+  }
+
+  /** Wereldkaart (MapScene): het gevecht pauzeert, het hoofdje van je character loopt naar de volgende zone. */
+  private showMap(fromZone: string, toZone: string, step: number) {
+    return new Promise<void>(resolve => {
+      this.events.once('mapdone', () => resolve());
+      this.scene.pause();
+      this.scene.launch('Map', {
+        from: this.scene.key, order: this.zoneOrder, fromZone, toZone, step,
+        hero: this.player.def.id, emeralds: this.emeralds,
+      });
+    });
   }
 
   private async zoneBanner(name: string, act: number) {
