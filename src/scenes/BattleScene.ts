@@ -673,8 +673,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.hoverTip(ringHit, W - 24 - RingCounter.W - 3, 17, 'RINGS', () => this.rings.toLocaleString('en-US'), undefined, true);
     // Chaos Emerald-slots: donker tot je ze verdient (1 per zone-boss)
     EMERALDS.forEach((c, i) => {
-      // op slot: het dichte silhouet van de rode (de paarse sprite heeft gaatjes waar je door de donkere tint heen kijkt)
-      const e = this.add.sprite(18 + i * 22, 13, 'emeralds', 'emerald_red_0').setDepth(20);
+      const e = this.add.sprite(18 + i * 22, 13, 'emeralds', `emerald_${c}_0`).setDepth(20);
       e.setTint(0x30344a).setAlpha(0.75);
       this.emeraldSlots.push(e);
     });

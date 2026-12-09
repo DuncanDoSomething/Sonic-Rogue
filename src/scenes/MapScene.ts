@@ -217,8 +217,7 @@ export class MapScene extends Phaser.Scene {
     const gap = 26;
     const x0 = W / 2 - ((EMERALDS.length - 1) * gap) / 2;
     EMERALDS.forEach((c, i) => {
-      // op slot: het dichte silhouet van de rode (de paarse sprite heeft gaatjes waar je door de donkere tint heen kijkt)
-      const e = this.add.sprite(x0 + i * gap, H - 17, 'emeralds', 'emerald_red_0').setScrollFactor(0).setDepth(21);
+      const e = this.add.sprite(x0 + i * gap, H - 17, 'emeralds', `emerald_${c}_0`).setScrollFactor(0).setDepth(21);
       if (i < this.d.emeralds) e.play(`emerald_${c}`);
       else e.setTint(0x30344a).setAlpha(0.8);
     });
