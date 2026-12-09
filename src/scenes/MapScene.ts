@@ -3,6 +3,8 @@ import { audio } from '../audio';
 import { EMERALDS, ZONES } from '../data/zones';
 import { MAP_SCALE, MAP_SPOTS } from '../data/worldMap';
 import { addMapDetails } from './mapDetails';
+import { heroesCover } from './waveCards';
+import { battleTimeScale } from '../data/settings';
 
 const W = 480;
 const H = 270;
@@ -227,8 +229,9 @@ export class MapScene extends Phaser.Scene {
   private finish() {
     if (this.done) return;
     this.done = true;
-    this.cameras.main.fadeOut(250, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => {
+    // de Sonic Heroes-panelen vegen dicht over de kaart; achter het dichte scherm wisselt het naar het gevecht,
+    // dat de zone-titel laat zien en de panelen weer openveegt (zoneIntro met covered)
+    void heroesCover(this, battleTimeScale()).then(() => {
       const from = this.scene.get(this.d.from);
       this.scene.stop();
       this.scene.resume(this.d.from);

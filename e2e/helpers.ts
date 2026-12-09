@@ -95,6 +95,13 @@ export async function startRun(page: Page) {
   await press(page, 'ArrowUp', 'ArrowUp', 'ArrowUp', 'z'); // Amy (the list wraps around, past Shadow)
   await expect.poll(() => activeScenes(page)).toContain('Battle');
   await waitForMenu(page, 'command');
+  await noRandomDuo(page);
+}
+
+/** Geen toevallige duo battles (vanaf wave 2 is daar kans op); de duo-test zet er zelf een aan met de testtoets. */
+export async function noRandomDuo(page: Page) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await page.evaluate(() => { (window as any).game.scene.getScene('Battle').duoRoll = () => 1; });
 }
 
 /** Zet de reward onder de cursor vast op een Ring Monitor, zodat Z geen keuzemenu (Chaos Drive) opent. */
@@ -120,4 +127,5 @@ export async function startBattleWith(page: Page, party: string[]) {
     g.scene.start('Battle', { party: p });
   }, party);
   await waitForMenu(page, 'command');
+  await noRandomDuo(page);
 }

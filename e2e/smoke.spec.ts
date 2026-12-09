@@ -593,7 +593,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     // geen toeval in de begeleide fight (een extra Homing-klap kan de vijand te vroeg verslaan)
     await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); s.extraRoll = () => 1; s.dodgeRoll = () => 1; });
     const tut = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { step: s.tut?.index, shown: s.tut?.shown, talking: s.tut?.talking, menu: s.menu, active: s.player?.def.id }; });
-    const atStep = async (step: number) => expect.poll(async () => { const t = await tut(); return t.shown ? t.step : -1; }, { timeout: 30_000 }).toBe(step);
+    // pas als het spel echt op invoer wacht (niet 'busy'), anders valt een toetsdruk weg als de pc het druk heeft
+    const atStep = async (step: number) => expect.poll(async () => { const t = await tut(); return t.shown && t.menu !== 'busy' ? t.step : -1; }, { timeout: 30_000 }).toBe(step);
     await atStep(0);
     await press(page, 'z', 'z', 'z');          // intro, HP/Boost, the foe
     await atStep(3);

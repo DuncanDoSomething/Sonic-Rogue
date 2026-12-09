@@ -37,7 +37,9 @@ export const BACKDROPS: Record<string, { build: Builder; platform: PlatformStyle
       // Laat de zonsondergang zien met de grond eronder. De losse palmbomen-laag
       // (sunset_front) staat in assets, maar op 2x bedekte hij de hele battle.
       const back = scene.add.image(0, -20 * S, 'sunset_back').setOrigin(0).setScale(S);
-      return { container: scene.add.container(0, 0, [back]), stop: () => {} };
+      // de waterval stroomt (in de rip staat hij stil en is hij cyaan); precies over dat vlak heen
+      const falls = scene.add.sprite(130 * S, -20 * S + 106 * S, 'sunset_falls').setOrigin(0).setScale(S).play('sunset_falls');
+      return { container: scene.add.container(0, 0, [back, falls]), stop: () => falls.stop() };
     },
   },
   toy: {

@@ -24,6 +24,9 @@ import { bigText, chaoBlessing, cutIn, fxOnce, hearts, playUltimate, shockwave, 
 import { chaosBoost, chaosControl, chaosSpear, superShadow } from './shadowMoves';
 import { TEST_KEYS, TEST_MODE } from '../data/testMode';
 import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../data/duo';
+import { BattleCamera, markField, markHud } from './battleCamera';
+import { startAmbience } from './ambience';
+import { heroesReveal, waveCard, zoneIntro } from './waveCards';
 import { TutorialCoach, tailsTip, type TutorialHost } from './tutorial';
 import { SERIOUS_TIPS, TIPS, markTip, tipDue, type TipId } from '../data/tips';
 
@@ -31,6 +34,11 @@ const W = 480;
 const H = 270;
 const FONT = '"Press Start 2P", monospace';
 const PANEL_Y = 222;
+/** kleur van het HP-spoor achter de balk: bij schade (blijft even staan) en bij healen (loopt voor) */
+const HP_TRAIL_HURT = 0xff8a6a;
+const HP_TRAIL_HEAL = 0xb8ffc4;
+/** glans over het woord BOOST bij een volle meter: kern, rand van de glans, gewone kleur */
+const BOOST_SHINE = ['#ffffff', '#c8f4ff', '#6ad8ff'];
 /** y van de HP-balk in de info-boxen */
 const BOX_BAR_Y = 21;
 /** shop-band in het reward-scherm (rechts ervan staan de ring-teller en de tas) */
@@ -108,6 +116,17 @@ interface InfoBox {
   segments?: Phaser.GameObjects.Graphics;
   /** compacte box (duo): hoofdje van het character */
   head?: Phaser.GameObjects.Image;
+  /** stuk achter de HP-balk: blijft bij schade even hangen en loopt dan leeg (bij healen loopt het juist voor) */
+  trail?: Phaser.GameObjects.Rectangle;
+  /** volle Boost-meter: er twinkelen ring-glinsters (uit Sonic Advance) over de blokjes */
+  boostFx?: { full: boolean; letters?: Phaser.GameObjects.Text[] };
+  /** het woord BOOST voor de blokjes */
+  boostLabel?: Phaser.GameObjects.Text;
+  /** hoeveel Boost-blokjes er nu getekend zijn (om nieuwe te laten poppen) */
+  shownBoost?: number;
+  /** x waar de box hoort te staan (schudden gaat daaromheen) */
+  baseX?: number;
+  hpTweens?: Phaser.Tweens.Tween[];
 }
 
 export class BattleScene extends Phaser.Scene implements TutorialHost {
@@ -174,7 +193,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private backdrop!: Backdrop;
   private platformGfx!: Phaser.GameObjects.Graphics;
   private emeraldSlots: Phaser.GameObjects.Sprite[] = [];
-  private decorTimer?: Phaser.Time.TimerEvent;
+  /** stopt de sfeer-deeltjes van de huidige zone */
+  private ambStop?: () => void;
+  private ambKey = '';
   private shieldFx?: Phaser.GameObjects.Sprite;
   /** duo: de bubbel om je tweede held */
   private shieldFx2?: Phaser.GameObjects.Sprite;
@@ -187,6 +208,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private foeHover?: Phaser.Tweens.Tween;
   /** thuisplek van wie er nu aan zet is (in een duo verschilt die per held) */
   private heroHome = { x: PLAYER_POS.x, y: PLAYER_POS.y };
+  /** veld-camera (zoomt mee) + stilstaande HUD-camera */
+  private cam!: BattleCamera;
   // ---- duo battles
   /** Deze wave is een duo battle (2 tegen 2). */
   private duo = false;
@@ -351,7 +374,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.emeralds = 0;
     this.emeraldSlots = [];
     this.shieldFx = undefined;
-    this.decorTimer = undefined;
+    this.ambStop = undefined;
+    this.ambKey = '';
     this.lastMove = 0;
     this.rival = false;
     this.rivalsMet = [];
@@ -402,9 +426,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const ok = sv.zoneOrder?.length && sv.zoneOrder.every(id => ZONES.some(z => z.id === id));
       this.zoneOrder = ok ? sv.zoneOrder! : DEFAULT_ZONE_ORDER;
     }
+    this.cam = new BattleCamera(this, W, H, PANEL_Y);
     this.cameras.main.fadeIn(250, 0, 0, 0);
     this.backdrop = new Backdrop(this, PANEL_Y, 0);
     this.platformGfx = this.add.graphics().setDepth(1);
+    this.plat = [];
+    this.platTweens = [];
 
     // sprites op de sheets kijken naar links; jouw kant kijkt naar rechts
     this.hero = this.add.sprite(PLAYER_POS.x, PLAYER_POS.y, this.player.def.atlas)
@@ -437,6 +464,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
    */
   private setActionSpeed(attacker: Phaser.GameObjects.Sprite | null) {
     const t = attacker ? battleTimeScale() : 1;
+    this.cam.speed = battleTimeScale();
     this.tweens.timeScale = t;
     this.time.timeScale = t;
     this.hero.anims.timeScale = attacker === this.hero ? t : 1;
@@ -451,37 +479,72 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** Platforms in de kleuren van de huidige zone. */
-  private drawPlatforms() {
+  /** Waar de platforms nu staan (jouw kant, vijand-kant); bij een overgang 1v1 <-> duo schuiven ze hier vloeiend naartoe. */
+  private plat: Array<{ x: number; y: number; w: number; h: number }> = [];
+  private platTweens: Phaser.Tweens.Tween[] = [];
+  private platTargets() {
+    return this.duo ? DUO_PLATFORMS.map(p => ({ ...p }))
+      : [{ x: PLAYER_POS.x, y: PLAYER_POS.y, w: 140, h: 22 }, { x: ENEMY_POS.x, y: ENEMY_POS.y, w: 112, h: 16 }];
+  }
+  /** Platforms naar de vorm van nu (1v1 of duo); met `ms` groeien/krimpen ze erheen. */
+  private drawPlatforms(ms = 0) {
+    const to = this.platTargets();
+    this.platTweens.forEach(t => t.stop());
+    this.platTweens = [];
+    if (this.plat.length !== to.length) this.plat = to.map(p => ({ ...p }));
+    if (ms > 0) {
+      this.platTweens = this.plat.map((p, i) => this.tweens.add({ targets: p, ...to[i], duration: ms, ease: 'Back.easeOut', easeParams: [1.1], onUpdate: () => this.paintPlatforms() }));
+    } else this.plat.forEach((p, i) => Object.assign(p, to[i]));
+    this.paintPlatforms();
+  }
+  private paintPlatforms() {
     const st = this.backdrop.platform;
     const g = this.platformGfx.clear();
-    const list = this.duo ? DUO_PLATFORMS.map(p => [p, p.w, p.h] as const) : [[PLAYER_POS, 140, 22] as const, [ENEMY_POS, 112, 16] as const];
-    for (const [p, w, h] of list) {
-      g.fillStyle(st.shadow, 0.45).fillEllipse(p.x, p.y + 3, w + 10, h + 6);
-      g.fillStyle(st.side).fillEllipse(p.x, p.y, w, h);
-      g.fillStyle(st.top).fillEllipse(p.x, p.y - 3, w - 8, h - 7);
+    for (const { x, y, w, h } of this.plat) {
+      g.fillStyle(st.shadow, 0.45).fillEllipse(x, y + 3, w + 10, h + 6);
+      g.fillStyle(st.side).fillEllipse(x, y, w, h);
+      g.fillStyle(st.top).fillEllipse(x, y - 3, w - 8, h - 7);
     }
+  }
+
+  /** Partner springt het veld in: spin-sprong vanaf links, stofwolkje en een kleine veer bij het landen. */
+  private async hopIn(spr: Phaser.GameObjects.Sprite, f: Fighter, to: { x: number; y: number }) {
+    const spin = f.anim('spin');
+    if (this.anims.exists(spin)) spr.play(spin);
+    spr.setPosition(-40, to.y).setAlpha(1);
+    this.tween({ targets: spr, y: to.y - 34, duration: 230, ease: 'Sine.easeOut', yoyo: true });
+    await this.tween({ targets: spr, x: to.x, duration: 460, ease: 'Sine.easeOut' });
+    spr.setY(to.y).play(f.anim('idle'));
+    this.dust(to.x, to.y - 2, 6);
+    const base = f.def.scale;
+    await this.tween({ targets: spr, scaleX: base * 1.14, scaleY: base * 0.86, duration: 70, yoyo: true, ease: 'Quad.easeOut' });
+    spr.setScale(base);
+  }
+
+  /** Partner springt het veld uit naar links (en vervaagt). */
+  private async hopOut(spr: Phaser.GameObjects.Sprite, f?: Fighter) {
+    const spin = f?.anim('spin');
+    spr.setFlipX(false);
+    if (spin && this.anims.exists(spin)) spr.play(spin);
+    this.dust(spr.x, spr.y - 2, 4);
+    this.tween({ targets: spr, y: spr.y - 30, duration: 200, ease: 'Sine.easeOut', yoyo: true });
+    await this.tween({ targets: spr, x: -50, duration: 420, ease: 'Sine.easeIn' });
   }
 
   /** Wissel naar de achtergrond van deze wave (zone of boss). */
   private setBackdrop(key: string, fadeMs: number) {
     this.backdrop.show(key, fadeMs);
-    this.drawPlatforms();
+    // nieuwe kleuren; een lopende overgang 1v1 <-> duo niet afbreken
+    if (this.platTweens.some(t => t.isPlaying())) this.paintPlatforms(); else this.drawPlatforms();
     this.setDecor(key);
   }
 
-  /** Zone-decoratie: in Toy Kingdom zweven er ballonnen omhoog op de achtergrond. */
+  /** Sfeer van de zone: blaadjes, vonkjes, sneeuw, ballonnen... (zie ambience.ts). De vorige vervaagt. */
   private setDecor(key: string) {
-    this.decorTimer?.remove();
-    this.decorTimer = undefined;
-    if (key !== 'toy') return;
-    const spawn = () => {
-      const c = Phaser.Utils.Array.GetRandom(['blue', 'yellow', 'red', 'green']);
-      const b = this.add.sprite(Phaser.Math.Between(20, W - 20), PANEL_Y + 40, `fx_balloon_${c}_0`).setDepth(0.5).setAlpha(0.9).play(`balloon_${c}`);
-      this.tweens.add({ targets: b, y: -60, duration: Phaser.Math.Between(7000, 10000), onComplete: () => b.destroy() });
-      this.tweens.add({ targets: b, x: b.x + Phaser.Math.Between(-30, 30), duration: 2000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    };
-    spawn();
-    this.decorTimer = this.time.addEvent({ delay: 2600, loop: true, callback: spawn });
+    if (key === this.ambKey && this.ambStop) return;   // zelfde zone: gewoon doorlopen
+    this.ambKey = key;
+    this.ambStop?.();
+    this.ambStop = startAmbience(this, key);
   }
 
   /** Groene shield-bubbel om je character zolang er een Shield (reward) actief is. */
@@ -597,7 +660,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.buffIcons.forEach(c => c.destroy());
     this.buffIcons = buffs.map((b, i) => {
       // in een duo onder de tweede vijand-box
-      const c = this.add.container(16, (this.duo ? 112 : 76) + i * 25).setDepth(20);
+      const c = markHud(this.add.container(16, (this.duo ? 112 : 76) + i * 25).setDepth(20));
       const g = sonicPanel(this.add.graphics(), -11, -11, 22, 22, 'blue', 0.92);
       const icon = this.hudIcon(b.icon);
       icon.setScale(Math.min(16 / icon.width, 17 / icon.height));
@@ -615,7 +678,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
     // tas: elk item een eigen vakje (BAG_SIZE), grijs als je dit gevecht al een item gebruikte
     this.bagTray?.destroy();
-    const tx = W - 24 - RingCounter.W, ty = 17 + RingCounter.H + 4;
+    // in een duo links naast de ringteller: daaronder zweeft de tweede vijand (zeker als de camera inzoomt)
+    const tx = W - 24 - RingCounter.W - (this.duo ? RingCounter.W + 4 : 0), ty = this.duo ? 17 : 17 + RingCounter.H + 4;
     const tray = this.add.container(tx, ty).setDepth(42);
     tray.add(sonicPanel(this.add.graphics(), 0, 0, RingCounter.W, 24, 'blue', 0.92));
     const items = Object.keys(ITEMS).flatMap(id => Array(this.bag[id] ?? 0).fill(id) as string[]);
@@ -654,7 +718,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   private makeInfoBox(x: number, y: number, w: number, isPlayer: boolean): InfoBox {
-    const root = this.add.container(x, y).setDepth(20);
+    const root = markHud(this.add.container(x, y).setDepth(20));
     // hoog genoeg dat het type-icoontje (16 px) binnen de rand past
     const h = isPlayer ? 45 : 32;
     let portrait: Phaser.GameObjects.Image | undefined;
@@ -721,7 +785,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       box.speedTag.on('pointerout', () => this.hideHudTip());
       box.speedTag.on('pointerdown', () => { if (this.hudTip) this.hideHudTip(); else showSpeed(); });
       // Boost-meter: 6 blokjes onder de HP-balk
-      root.add(this.add.text(8, 30, 'BOOST', { fontFamily: FONT, fontSize: '8px', color: '#6ad8ff' }));
+      box.boostLabel = this.add.text(8, 30, 'BOOST', { fontFamily: FONT, fontSize: '8px', color: '#6ad8ff' });
+      root.add(box.boostLabel);
       box.boostPips = Array.from({ length: MAX_BOOST }, (_, i) => this.add.rectangle(52 + i * 9, 31, 7, 6, HUD.pipEmpty).setOrigin(0).setStrokeStyle(1, HUD.outline));
       root.add(box.boostPips);
       box.hpText = this.add.text(w - 8, 30, '', { fontFamily: FONT, fontSize: '8px', color: '#cfd6ee' }).setOrigin(1, 0);
@@ -729,6 +794,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       box.exp = this.add.rectangle(8, 39, 0, 2, HUD.cyan).setOrigin(0, 0);
       root.add([box.hpText, box.exp]);
     }
+    this.juiceBox(box);
     return box;
   }
 
@@ -738,12 +804,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // zone-effect rechts boven je box, zodat het nooit over de hoofdjes van je team valt
     this.fieldText = this.add.text(W - 8, 160, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#281060', strokeThickness: 3 })
       .setOrigin(1, 0).setDepth(20);
+    markHud(this.fieldText);
     // je team als kleine hoofdjes boven het portret (donker = KO)
-    this.partyHeads = this.party.map(() => this.add.image(0, 154, 'ui', 'head_sonic').setOrigin(0, 0).setDepth(20));
-    addMenuButton(this, W - 12, 10, () => this.openPause()).setDepth(21);
-    addHelpButton(this, W - 12, 30, () => this.openHelp()).setDepth(21);
+    this.partyHeads = this.party.map(() => markHud(this.add.image(0, 154, 'ui', 'head_sonic').setOrigin(0, 0).setDepth(20)));
+    markHud(addMenuButton(this, W - 12, 10, () => this.openPause()).setDepth(21));
+    markHud(addHelpButton(this, W - 12, 30, () => this.openHelp()).setDepth(21));
     this.waveText = this.add.text(W - 24, 5, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#281060', strokeThickness: 3 })
       .setOrigin(1, 0).setDepth(20);
+    markHud(this.waveText);
     // ring-teller in Sonic-stijl; boven het reward-scherm zodat je ziet wat je kunt kopen
     this.ringText = new RingCounter(this, W - 24 - RingCounter.W, 17);
     this.ringText.root.setDepth(42);
@@ -754,7 +822,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.hoverTip(ringHit, W - 24 - RingCounter.W - 3, 17, 'RINGS', () => this.rings.toLocaleString('en-US'), undefined, true);
     // Chaos Emerald-slots: donker tot je ze verdient (1 per zone-boss)
     EMERALDS.forEach((c, i) => {
-      const e = this.add.sprite(18 + i * 22, 13, 'emeralds', `emerald_${c}_0`).setDepth(20);
+      const e = markHud(this.add.sprite(18 + i * 22, 13, 'emeralds', `emerald_${c}_0`).setDepth(20));
       e.setTint(0x30344a).setAlpha(0.75);
       this.emeraldSlots.push(e);
     });
@@ -825,7 +893,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.statsLayer.add([t, b]);
     }
     this.cmdLayer.add(this.add.text(12, PANEL_Y + 30, 'C stats  I info  V field', { fontFamily: FONT, fontSize: '8px', color: HUD.inkMuted }));
-    const statsHit = this.add.zone(this.pBox.root.x, this.pBox.root.y, 178, 45).setOrigin(0).setDepth(21).setInteractive({ useHandCursor: true });
+    const statsHit = markHud(this.add.zone(this.pBox.root.x, this.pBox.root.y, 178, 45).setOrigin(0).setDepth(21)).setInteractive({ useHandCursor: true });
     statsHit.on('pointerdown', () => { if (this.menu === 'command' && !this.duo) this.toggleStats(); });
     this.statsHit = statsHit;
 
@@ -886,8 +954,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const p = who ?? this.player;
     // op een andere box klikken terwijl de stats open zijn: meteen die van hem
     const show = force ?? (!this.statsLayer.visible || (this.statsWho !== p));
+    const wasOpen = this.statsLayer.visible;
     this.statsLayer.setVisible(show && this.menu === 'command');
     if (!this.statsLayer.visible) { this.statsWho = undefined; return; }
+    if (!wasOpen) this.slideIn(this.statsLayer, 6);
     this.statsWho = p;
     // stage zoals in PokéRogue: +2, -1 (inclusief het zone-effect)
     const st = (k: StageKey) => { const v = p.stage(k); return v === 0 ? '' : `${v > 0 ? '+' : ''}${v}`; };
@@ -919,8 +989,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** C in het Fight-menu: uitleg over de move waar je op staat. */
   private toggleMoveInfo(force?: boolean) {
     const show = force ?? !this.infoLayer.visible;
+    const wasOpen = this.infoLayer.visible;
     this.infoLayer.setVisible(show && this.menu === 'fight');
     if (this.infoLayer.visible) this.updateMoveInfo();
+    if (this.infoLayer.visible && !wasOpen) this.slideIn(this.infoLayer, 6);
   }
 
   private updateMoveInfo() {
@@ -961,18 +1033,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // kolom 2 iets naar rechts, zodat lange namen (Light Speed Combo) niet tegen elkaar aan lopen
       const t = this.add.text(24 + (i % 2) * 154, PANEL_Y + 15 + Math.floor(i / 2) * 15, m ? m.name : '-',
         { fontFamily: FONT, fontSize: '8px', color });
-      // groene gloed = type-voordeel tegen deze vijand, oranje = nadeel (zoals in PokéRogue)
-      const eff = m && !m.heal && m.power > 0 ? typeMultiplier(this.player.type, this.enemy.type) : 1;
-      if (eff !== 1 && this.player.canUse(m!)) {
-        // groen pijltje omhoog = type-voordeel, oranje omlaag = nadeel
-        const ax = t.x + t.width + 5, ay = t.y + 4;
-        const arrow = eff > 1
-          ? this.add.triangle(ax, ay, 0, 6, 8, 6, 4, 0, 0x3cd85a).setOrigin(0, 0.5)
-          : this.add.triangle(ax, ay, 0, 0, 8, 0, 4, 6, 0xff8a2a).setOrigin(0, 0.5);
-        arrow.setStrokeStyle(1, HUD.outline);
-        this.fightGlows.push(arrow);
-        this.fightLayer.add(arrow);
-      }
       if (id) {
         t.setInteractive({ useHandCursor: true });
         t.on('pointerover', () => { if (this.menu === 'fight') { this.cursor = i; this.refreshCursor(); } });
@@ -980,6 +1040,36 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       }
       this.fightItems.push(t);
       this.fightLayer.add(t);
+    });
+    this.refreshFightArrows();
+  }
+
+  /** Tegen wie de type-pijltjes naast je moves gelden: in een duo het doelwit dat je (nu) kiest, anders de vijand. */
+  private arrowTarget(): Fighter {
+    if (!this.duo) return this.enemy;
+    const sl = this.foeSlots[this.targetIdx];
+    if (sl && !sl.gone && !sl.f.fainted) return sl.f;
+    return this.foeSlots.find(x => !x.gone && !x.f.fainted)?.f ?? this.enemy;
+  }
+
+  /** Groen pijltje omhoog = type-voordeel tegen het doelwit, oranje omlaag = nadeel (zoals in PokéRogue). */
+  private refreshFightArrows() {
+    this.fightGlows.forEach(g => g.destroy());
+    this.fightGlows = [];
+    const foe = this.arrowTarget();
+    this.player.moves.forEach((id, i) => {
+      const m = id ? MOVES[id] : undefined;
+      const t = this.fightItems[i];
+      if (!m || !t || m.heal || m.power <= 0 || !this.player.canUse(m)) return;
+      const eff = typeMultiplier(this.player.type, foe.type);
+      if (eff === 1) return;
+      const ax = t.x + t.width + 5, ay = t.y + 4;
+      const arrow = eff > 1
+        ? this.add.triangle(ax, ay, 0, 6, 8, 6, 4, 0, 0x3cd85a).setOrigin(0, 0.5)
+        : this.add.triangle(ax, ay, 0, 0, 8, 0, 4, 6, 0xff8a2a).setOrigin(0, 0.5);
+      arrow.setStrokeStyle(1, HUD.outline);
+      this.fightGlows.push(arrow);
+      this.fightLayer.add(arrow);
     });
   }
 
@@ -1068,10 +1158,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.pointer.setVisible(this.menu === 'command' || this.menu === 'fight' || (this.menu === 'bag' && this.bagIds.length > 0));
     if (this.menu === 'command') {
       const t = this.cmdItems[this.cursor];
-      this.pointer.setPosition(t.x - 11, t.y);
+      this.movePointer(t.x - 11, t.y, 'command');
     } else if (this.menu === 'fight') {
       const t = this.fightItems[this.cursor];
-      this.pointer.setPosition(t.x - 11, t.y);
+      this.movePointer(t.x - 11, t.y, 'fight');
       const m = MOVES[this.player.moves[this.cursor]];
       const p = this.player;
       const boost = costLabel(p, m, 'BOOST') || 'BOOST 0';
@@ -1082,19 +1172,19 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     } else if (this.menu === 'bag') {
       if (!this.bagIds.length) { this.bagInfo.setText('Bag is empty.\nVisit the shop!'); return; }
       const t = this.bagItems[this.cursor];
-      this.pointer.setPosition(t.x - 11, t.y + 2);
+      this.movePointer(t.x - 11, t.y + 2, 'bag');
       const it = ITEMS[this.bagIds[this.cursor]];
       this.bagInfo.setText(it.desc);
     } else if (this.menu === 'reward') {
       this.rewardCards.forEach((c, i) => {
         const sel = this.rewardRow === 0 && i === this.cursor;
-        c.y = sel ? 163 : 166;
+        this.glideY(c, sel ? 162 : 166);
         (c.getByName('sel') as Phaser.GameObjects.Graphics).setVisible(sel);
       });
       this.shopButtons.forEach((b, i) => {
         const sel = this.rewardRow === 1 && i === this.cursor;
         (b.getByName('sel') as Phaser.GameObjects.Graphics).setVisible(sel);
-        b.y = sel ? SHOP_TILE_Y - 2 : SHOP_TILE_Y;
+        this.glideY(b, sel ? SHOP_TILE_Y - 2 : SHOP_TILE_Y);
       });
       if (this.rewardRow === 0) {
         const r = this.rewardChoices[this.cursor];
@@ -1106,6 +1196,32 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         this.msg.setText(`Reroll: new free rewards\nCost ${this.rerollCost()} rings.`);
       }
     }
+  }
+
+  /** Het ring-cursortje glijdt naar zijn nieuwe plek (binnen hetzelfde menu); bij een ander menu springt het er meteen heen. */
+  private pointerKey = '';
+  private pointerTween?: Phaser.Tweens.Tween;
+  private movePointer(x: number, y: number, key: string) {
+    this.pointerTween?.stop();
+    const glide = this.pointerKey === key && this.pointer.visible && (this.pointer.x !== x || this.pointer.y !== y);
+    this.pointerKey = key;
+    if (!glide) { this.pointer.setPosition(x, y); return; }
+    this.pointerTween = this.tweens.add({ targets: this.pointer, x, y, duration: 80, ease: 'Cubic.easeOut' });
+  }
+
+  /** Iets (een kaart, een shop-knop) soepel naar een nieuwe hoogte; een eigen tween, zodat andere animaties erop blijven lopen. */
+  private glideY(o: Phaser.GameObjects.Container, y: number) {
+    if (o.getData('toY') === y) return;
+    o.setData('toY', y);
+    (o.getData('yTween') as Phaser.Tweens.Tween | undefined)?.stop();
+    o.setData('yTween', this.tweens.add({ targets: o, y, duration: 110, ease: 'Cubic.easeOut' }));
+  }
+
+  /** Een paneel schuift er met een kleine fade in. */
+  private slideIn(layer: Phaser.GameObjects.Container, dy = 8) {
+    (layer.getData('inTween') as Phaser.Tweens.Tween | undefined)?.stop();
+    layer.setY(dy).setAlpha(0);
+    layer.setData('inTween', this.tweens.add({ targets: layer, y: 0, alpha: 1, duration: 150, ease: 'Cubic.easeOut' }));
   }
 
   /** Tutorial: mag deze actie nu? Zo niet, dan schudt Tails nee. Buiten de tutorial mag alles. */
@@ -1167,6 +1283,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   private openCommand(cursor = 0) {
     if (this.duo) { this.duoCommand(cursor); return; }
+    this.cam.reset();
     // Maximum Heat: de beurt na het opladen duikt Knuckles vanzelf
     const dive = this.player && !this.player.fainted ? this.player.windup : '';
     if (dive && !this.enemy?.fainted) { this.player.windup = ''; void this.runTurn(MOVES[dive]); return; }
@@ -1177,6 +1294,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.bagLayer.setVisible(false);
     this.infoLayer.setVisible(false);
     this.statsLayer.setVisible(false);
+    if (!this.cmdLayer.visible) this.slideIn(this.cmdLayer);
     this.cmdLayer.setVisible(true);
     this.msg.setVisible(true).setText(`What will ${this.player.name} do?`);
     this.refreshCursor();
@@ -1189,6 +1307,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // cursor begint op de laatst gebruikte move (gereset na een boss)
     this.cursor = this.player.moves[this.lastMove] ? this.lastMove : 0;
     this.buildFightItems();
+    // niet opnieuw inschuiven als het paneel al stond (terug uit het kiezen van een doelwit)
+    if (!this.fightLayer.visible) this.slideIn(this.fightLayer);
     this.fightLayer.setVisible(true);
     this.msg.setVisible(false);
     this.refreshCursor();
@@ -1199,6 +1319,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.menu = 'bag';
     this.cursor = 0;
     this.buildBagItems();
+    this.slideIn(this.bagLayer);
     this.bagLayer.setVisible(true);
     this.cmdLayer.setVisible(false);
     this.msg.setVisible(false);
@@ -1425,7 +1546,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         for (let i = 1; i < f.segments; i++) box.segments!.fillRect(34 + (box.barW * i) / f.segments - 1, BOX_BAR_Y, 2, 4);
       }
     }
-    box.boostPips?.forEach((pip, i) => pip.setFillStyle(i < f.boost ? (f.boost >= MAX_BOOST ? HUD.pipFull : HUD.pip) : HUD.pipEmpty));
+    this.setBoostPips(box, f.boost);
     if (!box.expAnimating) box.level.setText(`Lv.${f.level}`);
     const target = Math.max(0, f.hp);
     const apply = (hp: number) => {
@@ -1435,10 +1556,96 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       box.hpText?.setText(`${Math.ceil(hp)}/${f.maxHp}`);
     };
     if (box.exp && !box.expAnimating) box.exp.width = this.expWidth(f.exp / f.expToNext);
-    if (!animate) { box.shownHp = target; apply(target); return Promise.resolve(); }
+    const trail = box.trail;
+    const toW = Math.max(0, box.barW * target / f.maxHp);
+    const running = !!box.hpTweens?.some(t => !(t.isFinished() || t.isDestroyed() || t.isPendingRemove()));
+    // zelfde HP als waar hij al heen loopt (bijv. een setBox om de naam of Boost te verversen): de animatie laten lopen
+    if (target === box.shownHp && running) return Promise.resolve();
+    box.hpTweens?.forEach(t => t.stop());
+    box.hpTweens = [];
+    if (box.baseX !== undefined) box.root.x = box.baseX;
+    if (!animate || target === box.shownHp) {
+      box.shownHp = target; apply(target);
+      if (trail) trail.width = toW;
+      return Promise.resolve();
+    }
+    const hurt = target < box.shownHp;
+    const lost = (box.shownHp - target) / f.maxHp;
     const from = { v: box.shownHp };
     box.shownHp = target;
-    return this.tween({ targets: from, v: target, duration: 450, ease: 'Sine.easeOut', onUpdate: () => apply(from.v) });
+    if (trail) {
+      if (hurt) {
+        // het spoor begint waar de balk nu staat, blijft even hangen en loopt dan leeg
+        trail.fillColor = HP_TRAIL_HURT;
+        trail.width = Math.max(trail.width, box.bar.width);
+        box.hpTweens.push(this.tweens.add({ targets: trail, width: toW, delay: 380, duration: 450, ease: 'Quad.easeIn' }));
+      } else {
+        // healen: het lichtgroene stuk staat meteen op de nieuwe stand, de balk loopt erheen
+        trail.fillColor = HP_TRAIL_HEAL;
+        trail.width = toW;
+      }
+    }
+    if (hurt) {
+      // witte flits op de balk en de box schudt even (hoe harder de klap, hoe meer)
+      box.bar.setFillStyle(0xffffff);
+      const amp = Phaser.Math.Clamp(1 + lost * 8, 1, 4);
+      const base = box.baseX ?? box.root.x;
+      const shake = { t: 0 };
+      box.hpTweens.push(this.tweens.add({ targets: shake, t: 1, duration: 220, onUpdate: () => {
+        box.root.x = base + Math.sin(shake.t * Math.PI * 6) * amp * (1 - shake.t);
+      }, onComplete: () => { box.root.x = base; } }));
+    }
+    // de balk zakt snel (bij schade), het getal telt rustig mee
+    box.hpTweens.push(this.tweens.add({ targets: box.bar, width: toW, delay: hurt ? 60 : 0, duration: hurt ? 220 : 600, ease: hurt ? 'Cubic.easeOut' : 'Sine.easeOut',
+      onStart: () => { box.bar.fillColor = this.hpColor(target / f.maxHp); } }));
+    return new Promise<void>(resolve => {
+      const t = this.tweens.add({ targets: from, v: target, duration: 450, ease: 'Sine.easeOut',
+        onUpdate: () => {
+          const frac = from.v / f.maxHp;
+          box.hpText?.setText(`${Math.ceil(from.v)}/${f.maxHp}`);
+          if (!hurt || box.bar.fillColor !== 0xffffff) box.bar.fillColor = this.hpColor(Math.min(frac, target / f.maxHp + 0.0001));
+        },
+        onComplete: () => { apply(target); resolve(); }, onStop: () => resolve() });
+      box.hpTweens!.push(t);
+    });
+  }
+
+  /** Eén ring-glinster (het sterretje van een opgepakte ring) ergens op de Boost-meter. */
+  private boostSparkle(root: Phaser.GameObjects.Container, pips: Phaser.GameObjects.Rectangle[]) {
+    const p = pips[Phaser.Math.Between(0, pips.length - 1)];
+    const sp = this.add.sprite(p.x + Phaser.Math.Between(-4, 4), p.y + Phaser.Math.Between(-5, 4), 'ui', 'sparkle_0').play('sparkle');
+    root.add(sp);
+    sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sp.destroy());
+  }
+
+  /** Boost-blokjes: nieuwe vullen met een popje, een volle meter wordt goud en glinstert. */
+  private setBoostPips(box: InfoBox, boost: number) {
+    const pips = box.boostPips;
+    if (!pips) return;
+    const before = box.shownBoost ?? boost;
+    box.shownBoost = boost;
+    const full = boost >= MAX_BOOST;
+    pips.forEach((pip, i) => {
+      pip.setFillStyle(i < boost ? (full ? HUD.pipFull : HUD.pip) : HUD.pipEmpty);
+      if (i >= before && i < boost) {
+        this.tweens.killTweensOf(pip);
+        pip.setScale(1.8);
+        // eindigt altijd precies op 1 (Back schiet even door; zonder dit bleef een blokje soms kleiner)
+        this.tweens.add({ targets: pip, scale: 1, duration: 260, delay: (i - before) * 45, ease: 'Back.easeOut', onComplete: () => pip.setScale(1), onStop: () => pip.setScale(1) });
+      }
+    });
+    if (box.boostFx) {
+      const wasFull = box.boostFx.full;
+      box.boostFx.full = full;
+      if (full !== wasFull) {
+        box.boostLabel?.setVisible(!full);
+        box.boostFx.letters?.forEach(t => t.setVisible(full).setColor(BOOST_SHINE[2]));
+      }
+      // net vol: alle blokjes nog een keer samen, als een golfje
+      // pas na de popjes (anders begint het golfje halverwege een popje en blijft dat blokje te klein)
+      const after = 260 + (boost - before) * 45;
+      if (full && !wasFull && before < boost) pips.forEach((pip, i) => this.tweens.add({ targets: pip, scaleY: { from: 1, to: 1.5 }, duration: 90, delay: after + i * 35, yoyo: true, onComplete: () => pip.setScale(1) }));
+    }
   }
 
   private expWidth(frac: number) { return Math.max(0, Math.min(1, frac)) * (this.pBox.barW + 26); }
@@ -1462,7 +1669,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // level-up flits op de box + glinster
       bar.fillColor = 0xffffff;
       this.tweens.add({ targets: box.level, scale: 1.4, duration: 120, yoyo: true });
-      const sp = this.add.sprite(box.root.x + box.barW, box.root.y + 8, 'ui', 'sparkle_0').setDepth(25).setScale(2).play('sparkle');
+      const sp = markHud(this.add.sprite(box.root.x + box.barW, box.root.y + 8, 'ui', 'sparkle_0').setDepth(25)).setScale(2).play('sparkle');
       sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sp.destroy());
       // nieuwe max-HP direct tonen
       this.setBox(box, p, true);
@@ -1546,8 +1753,106 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.land(spr, sx);
   }
 
+  /** Geraakt: de sprite flitst twee keer helemaal wit (zoals in Sonic Battle en Pokémon); een tint die hij had (bevroren) komt terug. */
   private hitFlash(target: Phaser.GameObjects.Sprite) {
-    return this.tween({ targets: target, alpha: 0.2, duration: 60, yoyo: true, repeat: 2 });
+    const times = [55, 45, 55];
+    return new Promise<void>(resolve => {
+      let i = 0;
+      const next = () => {
+        if (!target.active) { resolve(); return; }
+        if (i === times.length) { resolve(); return; }
+        this.whiteFlash(target, i % 2 === 0);
+        if (i === times.length - 1) this.time.delayedCall(times[i++], () => { this.whiteFlash(target, false); next(); });
+        else this.time.delayedCall(times[i++], next);
+      };
+      next();
+    });
+  }
+
+  /**
+   * Sprite wit maken (on) of terug (off). Telt mee hoeveel flitsen er tegelijk lopen (snelle klappen achter elkaar,
+   * het impact-frame) en onthoudt de echte kleur alleen bij de eerste; pas als de laatste klaar is komt die terug.
+   * Zo raakt een bevroren sprite zijn blauwe tint niet kwijt.
+   */
+  private whiteFlash(s: Phaser.GameObjects.Sprite, on: boolean) {
+    if (!s.active) return;
+    const n: number = s.getData('whiteN') ?? 0;
+    if (on) {
+      if (n === 0) s.setData('whiteBase', s.isTinted && !s.tintFill ? s.tintTopLeft : undefined);
+      s.setData('whiteN', n + 1);
+      s.setTintFill(0xffffff);
+      return;
+    }
+    if (n === 0) return;
+    s.setData('whiteN', n - 1);
+    if (n - 1 > 0) return;
+    const base = s.getData('whiteBase') as number | undefined;
+    if (base !== undefined) s.setTint(base); else s.clearTint();
+  }
+
+  /**
+   * Crit of super effective klap van jouw team: een impact-frame zoals in anime en vechtgames. Heel even wordt het
+   * veld donker en zijn aanvaller en doelwit witte silhouetten, dan knalt er een dubbele schokgolf (Sonic Advance 3) uit.
+   * Een crit krijgt er actielijnen bij die naar het doelwit schieten, duurt iets langer en heeft gouden ringen.
+   * Loopt op echte tijd, zodat het samenvalt met de hit-stop.
+   */
+  private bigHitFx(x: number, y: number, aSpr: Phaser.GameObjects.Sprite, tSpr: Phaser.GameObjects.Sprite, crit: boolean) {
+    const anim = crit ? 'sa_ring_gold' : 'sa_ring';
+    const ring = (scale: number, alpha: number, delay: number) => {
+      const sp = this.add.sprite(x, y, 'safx', crit ? 8 : 0).setScale(scale).setAlpha(alpha).setDepth(17).setVisible(false);
+      this.time.delayedCall(delay, () => { if (sp.active) sp.setVisible(true).play({ key: anim, repeat: 0 }); });
+      sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sp.destroy());
+    };
+    // Screen Flashes uit (Settings): geen donker frame, actielijnen of witte silhouetten, alleen de schokgolf
+    const flashes = settings.flashes === 0;
+    const dark = flashes ? this.add.rectangle(0, 0, W, H, 0x05061a, 0.85).setOrigin(0).setDepth(3.5) : undefined;
+    const lines = crit && flashes ? this.add.graphics().setDepth(3.6) : undefined;
+    if (lines) { this.drawSpeedLines(lines, x, y); window.setTimeout(() => { if (lines.active) this.drawSpeedLines(lines, x, y); }, 70); }
+    const sprs = flashes ? [aSpr, tSpr].filter(s => s.active) : [];
+    sprs.forEach(s => this.whiteFlash(s, true));
+    window.setTimeout(() => {
+      dark?.destroy();
+      lines?.destroy();
+      sprs.forEach(s => this.whiteFlash(s, false));
+      if (!this.sys.isActive()) return;
+      ring(crit ? 2.8 : 2.4, 1, 0);
+      ring(crit ? 3.8 : 3.2, 0.55, 60);
+      if (crit) ring(4.6, 0.3, 120);
+    }, crit ? 150 : 110);
+  }
+
+  /** Anime-actielijnen: witte spieën vanaf de rand van het beeld die naar (x, y) toe wijzen, in hele pixels. */
+  private drawSpeedLines(g: Phaser.GameObjects.Graphics, x: number, y: number) {
+    g.clear();
+    const n = 30;
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.18;
+      const inner = 34 + Math.random() * 36;      // waar de punt stopt, rond het doelwit
+      const outer = 320;
+      const half = (0.012 + Math.random() * 0.02);  // halve breedte van de spie (hoek)
+      const tip = { x: Math.round(x + Math.cos(a) * inner), y: Math.round(y + Math.sin(a) * inner) };
+      const p1 = { x: Math.round(x + Math.cos(a - half) * outer), y: Math.round(y + Math.sin(a - half) * outer) };
+      const p2 = { x: Math.round(x + Math.cos(a + half) * outer), y: Math.round(y + Math.sin(a + half) * outer) };
+      g.fillStyle(i % 3 === 0 ? 0xfff2a0 : 0xffffff, 0.9).fillTriangle(tip.x, tip.y, p1.x, p1.y, p2.x, p2.y);
+    }
+  }
+
+  /** CRITICAL! die er groot in slaat, even te klein neerkomt, terugveert en dan wegzweeft; met een paar ring-glinsters. */
+  private critSlam(x: number, y: number) {
+    const t = markField(this.add.text(x, y, 'CRITICAL!', { fontFamily: FONT, fontSize: '16px', color: '#ffd23a', stroke: '#000000', strokeThickness: 5 })
+      .setOrigin(0.5).setDepth(40).setScale(2.6).setAlpha(0).setAngle(-8));
+    this.tweens.chain({ targets: t, tweens: [
+      { scale: 0.9, alpha: 1, duration: 110, ease: 'Quad.easeIn' },
+      { scale: 1.15, duration: 140, ease: 'Back.easeOut' },
+      { y: y - 16, alpha: 0, duration: 600, delay: 380, ease: 'Sine.easeIn' },
+    ], onComplete: () => t.destroy() });
+    // bij het neerkomen: glinsters om de tekst
+    this.time.delayedCall(110, () => {
+      for (let i = 0; i < 5; i++) {
+        const sp = markField(this.add.sprite(x + Phaser.Math.Between(-52, 52), y + Phaser.Math.Between(-12, 10), 'ui', 'sparkle_0').setDepth(41)).play({ key: 'sparkle', delay: i * 45 });
+        sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sp.destroy());
+      }
+    });
   }
 
   /** Midden van een sprite (origin zit onderaan). */
@@ -1576,9 +1881,18 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async startWave() {
     this.autoSave();
     this.menu = 'busy';
+    this.cam.reset(300);
     // nieuwe zone (of de eindbaas): eerst over de wereldkaart naar de volgende plek
     const trip = this.tutorialMode ? undefined : mapTripFor(this.wave, this.zoneOrder);
     if (trip) await this.showMap(trip.from, trip.to, trip.step);
+    // na de kaart is het scherm al dicht (de Heroes-panelen vegen dicht over de kaart): zoneIntro hieronder gaat
+    // verder vanaf dat dichte scherm; komt er geen zone-titel (de eindbaas), dan vegen ze alleen open
+    if (trip && (this.tutorialMode || waveInZone(this.wave) !== 1)) await heroesReveal(this, battleTimeScale());
+    // nieuwe zone: de Sonic Heroes-wipe (de achtergrond wisselt als het scherm dicht is)
+    if (!this.tutorialMode && waveInZone(this.wave) === 1) {
+      const z = zoneForWave(this.wave, this.zoneOrder);
+      await zoneIntro(this, z.name, Math.floor((this.wave - 1) / 10) + 1, this.wave, battleTimeScale(), () => this.setBackdrop(z.backdrop, 0), !!trip);
+    }
     this.foeFled = false;
     // gif, ijs en stat-verlagingen van badniks duren maar één gevecht
     this.party.forEach(f => {
@@ -1615,6 +1929,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.rival = !!rivalId;
     const elite = ((isEliteWave(this.wave) || this.alarmWave) && !this.rival && !boss) || !!this.forceElite;
     this.elite = elite;
+    // een speciaal gevecht krijgt de klassieke titelkaart (een gewone wave niet, anders wordt het te veel)
+    if (!this.tutorialMode && waveInZone(this.wave) !== 1 && (boss || this.rival || elite)) {
+      await waveCard(this, boss ? 'BOSS!' : this.rival ? 'RIVAL!' : 'ELITE!', this.wave, zone.name, battleTimeScale());
+    }
     // main boss (wave 20, 40, ...): Eggman of Shadow; zone-boss: die van de zone
     const mainBoss = boss && isMainBossWave(this.wave) && !this.tutorialMode;
     const id = this.forceFoe ?? (this.tutorialMode ? 'beetle' : undefined) ?? rivalId ?? (finalBoss ? 'eggrobo' : mainBoss ? mainBossFor(this.wave, this.party.map(f => f.def.id), this.mainBossRoll) : boss ? zone.boss : Phaser.Utils.Array.GetRandom(zone.enemies));
@@ -1652,7 +1970,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // duo battle: een tweede vijand uit de zone (niet bij bosses, rivals, elites of in de tutorial)
     this.duo = false;
     const canDuo = !boss && !this.rival && !elite && !this.tutorialMode && this.party.filter(f => !f.fainted).length >= 2;
-    const duoNow = canDuo && (this.forceDuo || Math.random() < duoChance(this.wave));
+    const duoNow = canDuo && (this.forceDuo || this.duoRoll() < duoChance(this.wave));
     this.forceDuo = false;
     let duoSecond: Fighter | undefined;
     if (duoNow) {
@@ -1676,7 +1994,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const zoneName = id === 'eggrobo' ? 'Final Battle' : zone.name;
     this.waveText.setText(`${zoneName} - Wave ${this.wave}`);
     this.hero.play(this.player.anim('idle'));
-    if (firstOfZone) await this.zoneBanner(zone.name, Math.floor((this.wave - 1) / 10) + 1);
+    // (de zone-titel staat in de Heroes-wipe aan het begin van de wave, zie zoneIntro)
     if (firstOfZone && zone.effect && !this.fieldCleared) {
       await this.say(`${zone.effect.name}! ${zone.effect.desc}.`, 700);
       await this.tip('zone');
@@ -1856,7 +2174,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   /** Compacte box voor een duo: naam, level, type en HP; jouw kant ook het hoofdje, Boost en HP in getallen. */
   private makeCompactBox(x: number, y: number, w: number, isPlayer: boolean): InfoBox {
-    const root = this.add.container(x, y).setDepth(20);
+    const root = markHud(this.add.container(x, y).setDepth(20));
     const h = isPlayer ? 39 : 32;
     const g = this.add.graphics();
     sonicPanel(g, 0, 0, w, h, 'blue', 0.94);
@@ -1875,7 +2193,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const box: InfoBox = { root, name, level, bar, barW, shownHp: 0, typeIcon };
     if (isPlayer) {
       box.head = this.add.image(5, 6, 'ui', 'head_sonic').setOrigin(0, 0);
-      root.add(this.add.text(textX, 29, 'BOOST', { fontFamily: FONT, fontSize: '8px', color: '#6ad8ff' }));
+      box.boostLabel = this.add.text(textX, 29, 'BOOST', { fontFamily: FONT, fontSize: '8px', color: '#6ad8ff' });
+      root.add(box.boostLabel);
       box.boostPips = Array.from({ length: MAX_BOOST }, (_, i) => this.add.rectangle(70 + i * 8, 30, 6, 6, HUD.pipEmpty).setOrigin(0).setStrokeStyle(1, HUD.outline));
       box.hpText = this.add.text(w - 8, 29, '', { fontFamily: FONT, fontSize: '8px', color: '#cfd6ee' }).setOrigin(1, 0);
       root.add([box.head, ...box.boostPips, box.hpText]);
@@ -1887,17 +2206,54 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         if (this.menu === 'command' && sl && !sl.gone) this.toggleStats(undefined, sl.f);
       });
     }
+    this.juiceBox(box);
     this.duoUi.push(root);
     return box;
+  }
+
+  /** HP-spoor achter de balk, Boost-blokjes die vanuit hun midden kunnen poppen, en de glinsters voor een volle meter. */
+  private juiceBox(box: InfoBox) {
+    const { root, bar } = box;
+    box.trail = this.add.rectangle(bar.x, bar.y, 0, bar.height, HP_TRAIL_HURT).setOrigin(0, 0);
+    root.addAt(box.trail, root.getIndex(bar));
+    box.baseX = root.x;
+    const pips = box.boostPips;
+    if (pips?.length) {
+      for (const pip of pips) pip.setOrigin(0.5).setPosition(pip.x + pip.width / 2, pip.y + pip.height / 2);
+      const fx: NonNullable<InfoBox['boostFx']> = { full: false };
+      box.boostFx = fx;
+      // het woord BOOST: bij een volle meter glijdt er een glans over de letters (elk een eigen tekstje)
+      const label = box.boostLabel;
+      if (label) {
+        const letters = label.text.split('').map((ch, i) => this.add.text(label.x + i * 8, label.y, ch, { fontFamily: FONT, fontSize: '8px', color: BOOST_SHINE[2] }).setVisible(false));
+        root.addAt(letters, root.getIndex(label) + 1);
+        fx.letters = letters;
+        const sweep = { p: -2 };
+        const tw = this.tweens.add({ targets: sweep, p: letters.length + 1, duration: 900, repeat: -1, repeatDelay: 500, onUpdate: () => {
+          if (!root.active) { tw.stop(); return; }
+          if (!fx.full) return;
+          letters.forEach((t, i) => {
+            const d = Math.abs(i - sweep.p);
+            const c = BOOST_SHINE[d < 0.7 ? 0 : d < 1.5 ? 1 : 2];
+            if (t.style.color !== c) t.setColor(c);
+          });
+        } });
+      }
+      // elke paar frames een kans op een glinster op een willekeurig blokje (tot de box weg is)
+      const timer = this.time.addEvent({ delay: 90, loop: true, callback: () => {
+        if (!root.active) { timer.remove(); return; }
+        if (fx.full && Math.random() < 0.55) this.boostSparkle(root, pips);
+      } });
+    }
   }
 
   /** Team-meter: strook boven je twee boxen, goud gevulde blokjes. */
   private drawGauge() {
     const x = W - 178, y = 123;
-    const g = this.add.graphics().setDepth(20);
+    const g = markHud(this.add.graphics().setDepth(20));
     sonicPanel(g, x, y, 170, 17, 'blue', 0.94);
-    this.gaugeLabel = this.add.text(x + 8, y + 5, 'TEAM', { fontFamily: FONT, fontSize: '8px', color: '#ffd23a' }).setDepth(21);
-    this.gaugePips = Array.from({ length: TEAM_GAUGE_MAX }, (_, i) => this.add.rectangle(x + 50 + i * 9, y + 5, 7, 7, HUD.pipEmpty).setOrigin(0).setStrokeStyle(1, HUD.outline).setDepth(21));
+    this.gaugeLabel = markHud(this.add.text(x + 8, y + 5, 'TEAM', { fontFamily: FONT, fontSize: '8px', color: '#ffd23a' }).setDepth(21));
+    this.gaugePips = Array.from({ length: TEAM_GAUGE_MAX }, (_, i) => markHud(this.add.rectangle(x + 50 + i * 9, y + 5, 7, 7, HUD.pipEmpty).setOrigin(0).setStrokeStyle(1, HUD.outline).setDepth(21)));
     this.duoUi.push(g, this.gaugeLabel, ...this.gaugePips);
     this.updateGauge();
   }
@@ -1927,13 +2283,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** Duo battle beginnen: beide vijanden komen binnen, je leider schuift naar achteren en je kiest wie meevecht. */
   private async duoIntro(second: Fighter) {
     this.single = { pBox: this.pBox, eBox: this.eBox, hero: this.hero, foe: this.foe };
-    this.pBox.root.setVisible(false);
+    // de gewone box vervaagt, de compacte duo-boxen komen ervoor in de plaats
+    const oldBox = this.pBox.root;
+    this.tweens.add({ targets: oldBox, alpha: 0, duration: 200, onComplete: () => oldBox.setVisible(false).setAlpha(1) });
     this.eBox.root.setVisible(false);
     this.teamBless = 0;
     this.skipUsed = false;
     this.duoPicks = [];
     this.duoPicking = 0;
-    this.drawPlatforms();
+    this.drawPlatforms(550);
     this.refreshPartyHeads();
     this.foeHover?.stop();
     // twee duo's achter elkaar: de partner staat er nog (en vecht gewoon verder); de rest van de vorige duo weg
@@ -1962,9 +2320,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.heroSlots = [lead];
     this.focus(lead, this.foeSlots[0]);
     this.drawGauge();
+    // de camera niet zo ver omlaag dat de vijanden achter de ringteller en de tas verdwijnen
+    this.cam.capY = H / 2;
     for (const sl of this.foeSlots) this.setBox(sl.box, sl.f, false);
     this.setBox(lead.box, lead.f, false);
-    this.tween({ targets: this.hero, x: lead.home.x, y: lead.home.y, duration: 400, ease: 'Quad.easeOut' });
+    lead.box.root.setAlpha(0);
+    this.tweens.add({ targets: lead.box.root, alpha: 1, duration: 260, delay: 120 });
+    this.tween({ targets: this.hero, x: lead.home.x, y: lead.home.y, duration: 450, ease: 'Sine.easeInOut' });
     await Promise.all(this.foeSlots.map(sl => this.tween({ targets: sl.spr, x: sl.home.x, duration: 700, ease: 'Cubic.easeOut' })));
     for (const sl of this.foeSlots) { this.startSlotHover(sl); this.tweens.add({ targets: sl.box.root, alpha: 1, duration: 250 }); }
     await this.say(`A wild ${this.foeSlots[0].f.name} and a wild ${second.name} appeared! It's a duo battle!`, 600);
@@ -1979,16 +2341,18 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const others = this.party.filter(f => !f.fainted && f !== lead.f);
     const partner = kept ? kept.f : others.length > 1 ? this.party[await this.pickTeammate(`Who fights with\n${lead.f.name}?`, false)] : others[0];
     const pos = DUO_HERO_POS[1];
-    const spr2 = kept ? kept.spr : this.add.sprite(-60, pos.y, partner.def.atlas).setOrigin(0.5, 1).setScale(partner.def.scale).setFlipX(true).setDepth(6);
-    spr2.setAlpha(1).clearTint().play(partner.anim('idle'));
+    const spr2 = kept ? kept.spr : this.add.sprite(-40, pos.y, partner.def.atlas).setOrigin(0.5, 1).setScale(partner.def.scale).setFlipX(true).setDepth(6);
+    spr2.setAlpha(1).clearTint();
+    if (kept) spr2.play(partner.anim('idle'));
     if (!kept) this.duoSprites.push(spr2);
     const slot2: Slot = { f: partner, spr: spr2, box: this.makeCompactBox(W - 178, 183, 170, true), home: { ...pos } };
     this.heroSlots.push(slot2);
     this.setBox(slot2.box, partner, false);
+    if (!kept) { slot2.box.root.setAlpha(0); this.tweens.add({ targets: slot2.box.root, alpha: 1, duration: 260, delay: 200 }); }
     this.waveFighters.add(partner);
     if (!kept) {
       audio.voice(`call_${partner.def.id}` as Parameters<typeof audio.voice>[0], 0.8);
-      await this.tween({ targets: spr2, x: pos.x, duration: 300, ease: 'Quad.easeOut' });
+      await this.hopIn(spr2, partner, pos);
     } else this.tween({ targets: spr2, x: pos.x, y: pos.y, duration: 250, ease: 'Quad.easeOut' });
     this.updateShield();
     await this.say(kept ? `${lead.f.name} and ${partner.name} fight on together!` : `Go, ${lead.f.name} and ${partner.name}!`, 300);
@@ -2012,6 +2376,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private highlightPicker(sl?: Slot) {
     this.pickerOutline?.destroy();
     this.pickerOutline = undefined;
+    // de camera schuift een klein stukje naar wie er kiest
+    if (sl) this.cam.look(this.center(sl.spr), 1.08, 500);
     for (const h of this.heroSlots) {
       if (h.gone) continue;
       const on = h === sl;
@@ -2022,7 +2388,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     }
     if (!sl) return;
     const r = sl.box.root;
-    const g = this.add.graphics().setDepth(21);
+    const g = markHud(this.add.graphics().setDepth(21));
     g.lineStyle(2, 0xffd23a, 1).strokeRoundedRect(r.x - 1, r.y - 1, 172, 41, 5);
     this.tweens.add({ targets: g, alpha: 0.4, duration: 420, yoyo: true, repeat: -1 });
     this.pickerOutline = g;
@@ -2052,6 +2418,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.bagLayer.setVisible(false);
     this.infoLayer.setVisible(false);
     this.statsLayer.setVisible(false);
+    if (!this.cmdLayer.visible) this.slideIn(this.cmdLayer);
     this.cmdLayer.setVisible(true);
     const ready = this.teamGauge >= TEAM_GAUGE_MAX && this.aliveHeroSlots().length === 2;
     this.cmdItems[3].setText('Team').setColor(ready ? '#ffd23a' : '#8a94e0');
@@ -2095,10 +2462,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.targetFor = tf;
     this.menu = 'target';
     if (this.foeSlots[this.targetIdx]?.gone || this.foeSlots[this.targetIdx]?.f.fainted) this.targetIdx = this.firstFoeIdx();
-    this.fightLayer.setVisible(false);
+    // een move richten: het movepaneel blijft staan (met het cursortje op de gekozen move), zodat de
+    // type-pijltjes laten zien hoe de moves uitpakken tegen het doelwit dat je nu kiest
+    const aimMove = !tf.team;
+    this.fightLayer.setVisible(aimMove);
     this.cmdLayer.setVisible(false);
     this.infoLayer.setVisible(false);
-    this.pointer.setVisible(false);
+    this.pointer.setVisible(aimMove);
     this.showTargetFx();
   }
   /** Doelwit: gouden ring onder zijn voeten en een pijl die er van links naar wijst. */
@@ -2115,11 +2485,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.tweens.add({ targets: arrow, x: ax + 4, duration: 300, yoyo: true, repeat: -1 });
     this.targetFx = [ring, arrow];
     audio.sfx('cursormove');
-    // in het tekstvak: wie je kiest, en of dat type-voordeel geeft
     const tf = this.targetFor;
-    const eff = typeMultiplier(this.player.type, sl.f.type);
-    const tip = tf?.team ? '' : eff > 1 ? ' (super effective)' : eff < 1 ? ' (not very effective)' : '';
-    this.msg.setVisible(true).setText(`${tf?.team?.name ?? tf?.move?.name}: which foe?\n> ${sl.f.name}${tip}`);
+    if (tf?.team) {
+      this.msg.setVisible(true).setText(`${tf.team.name}: which foe?\n> ${sl.f.name}`);
+      return;
+    }
+    // een move richten: rechts in het movepaneel wie je kiest; de pijltjes bij de moves gelden voor hem
+    this.msg.setVisible(false);
+    this.moveInfo.setText(`WHICH FOE?\n> ${sl.f.name}`).setColor('#ffffff');
+    this.refreshFightArrows();
   }
   private clearTargetFx() { this.targetFx.forEach(o => o.destroy()); this.targetFx = []; }
   private async confirmTarget() {
@@ -2404,6 +2778,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   /** Duo gewonnen: de partner stapt opzij, het veld wordt weer gewoon, en dan de beloning (tweede vijand: een deel). */
   private async duoWin() {
+    this.cam.reset(600);
     this.tut?.event('win');
     this.hideTurnMarker();
     this.clearTargetFx();
@@ -2469,7 +2844,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.time.delayedCall(2500, cheer);
     }
     this.endDuoHud();
-    this.pBox.root.setVisible(true);
+    this.pBox.root.setVisible(true).setAlpha(0);
+    this.tweens.add({ targets: this.pBox.root, alpha: 1, duration: 260, delay: 120 });
     this.eBox.root.setVisible(true).setAlpha(0);
     this.pBox.portrait?.setTexture(`portrait_${this.player.def.id}`);
     this.setBox(this.pBox, this.player, false);
@@ -2480,8 +2856,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** De HUD van de duo weg (boxen, team-meter, pijltjes); de sprites blijven nog staan voor de overwinning. */
   private endDuoHud() {
     this.duo = false;
-    this.duoUi.forEach(o => o.destroy());
+    this.cam.capY = undefined;
+    // duo-boxen en team-meter vervagen in plaats van in één frame te verdwijnen
+    const ui = this.duoUi;
     this.duoUi = [];
+    for (const o of ui) this.tweens.add({ targets: o, alpha: 0, duration: 220, onComplete: () => o.destroy() });
     this.gaugePips = [];
     this.gaugeLabel = undefined;
     this.heroSlots = [];
@@ -2502,16 +2881,20 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (!this.duoSprites.length && this.heroHome.x === PLAYER_POS.x && this.heroHome.y === PLAYER_POS.y) return;
     const sprites = this.duoSprites;
     this.duoSprites = [];
+    const partner = this.keptPartner;
     // de partner gaat uit het veld: zijn stat-veranderingen zijn weg (Amy houdt haar ATK, zoals bij een wissel)
-    if (this.keptPartner) this.dropStages(this.keptPartner.f);
+    if (partner) this.dropStages(partner.f);
     this.keptPartner = undefined;
     this.updateShield();   // de bubbel van de partner gaat met hem mee weg
-    for (const spr of sprites) if (spr.visible) this.tween({ targets: spr, x: -60, alpha: 0, duration: 300 });
+    const leaving = sprites.filter(spr => spr.visible).map(spr => spr === partner?.spr
+      ? this.hopOut(spr, partner.f)
+      : this.tween({ targets: spr, x: -60, alpha: 0, duration: 300 }));
+    // het grote duo-platform krimpt terug terwijl je held naar zijn gewone plek loopt
     this.heroHome = { x: PLAYER_POS.x, y: PLAYER_POS.y };
-    await this.tween({ targets: this.hero, x: PLAYER_POS.x, y: PLAYER_POS.y, duration: 350, ease: 'Quad.easeOut' });
+    this.drawPlatforms(500);
+    await Promise.all([...leaving, this.tween({ targets: this.hero, x: PLAYER_POS.x, y: PLAYER_POS.y, duration: 450, ease: 'Sine.easeInOut' })]);
     sprites.forEach(spr => spr.destroy());
     this.hero.setDepth(5);
-    this.drawPlatforms();
     this.updateShield();
   }
 
@@ -2684,6 +3067,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** Dobbelstenen voor de keuze van de main boss en Sonic's ontwijken (de tests zetten ze vast). */
   private mainBossRoll = () => Math.random();
   private dodgeRoll = () => Math.random();
+  /** kans-worp voor een duo battle (de e2e-tests zetten hem vast, zodat een gewone test nooit toevallig een duo krijgt) */
+  private duoRoll = () => Math.random();
   /** Testmodus/tests: deze vijand (en elite-eigenschap) op de volgende wave. */
   private forceFoe?: string;
   private forceElite?: typeof ELITE_IDS[number];
@@ -2738,6 +3123,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   private async doAttack(att: Fighter, tgt: Fighter, move: MoveDef, ally?: Fighter, again: boolean | 'lucky' | 'counter' | 'multi' = false) {
     const isPlayer = att === this.player;
+    // tijdens moves staat de camera stil op het hele veld (terug van de duo-keuze)
+    this.cam.reset();
     if (again !== 'multi') await this.say(again === 'counter' ? `${this.who(att)} hit back${move.power >= MOVES.guardCounter.power ? ' hard' : ''}!` : again === 'lucky' ? `Lucky Swing! ${this.who(att)} swung again!` : again ? `${this.who(att)} homed in again!` : move.id === 'heatDive' ? `${this.who(att)} dives down with Maximum Heat!` : `${this.who(att)} used ${move.name}!`, 150);
     if (move.heal || move.teamHeal) return this.doHeal(att, move, ally ?? att);
     if (move.charge) return this.doCharge(att);
@@ -2817,16 +3204,28 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         this.impactFx(att, c.x, c.y, hit.crit, isPlayer ? 1 : -1);
         this.knockback(spr, isPlayer ? 1 : -1, hit.crit);
       }
-      this.hitStop(hit.crit ? 120 : 55);
+      // crit of super effective van jouw team: een extra harde inslag en iets langer stilstaan
+      const bigHit = isPlayer && !status && move.id !== att.def.ultimate && (hit.crit || hit.effect > 1);
+      if (bigHit) this.bigHitFx(c.x, c.y, isPlayer ? this.hero : this.foe, spr, hit.crit);
+      // crits staan het langst stil, dan voelen ze het zwaarst
+      this.hitStop(bigHit ? (hit.crit ? 190 : 130) : hit.crit ? 120 : 55);
       // CRITICAL! boven het doelwit (Tornado Hammer doet dat zelf al)
-      if (hit.crit && !move.alwaysCrit) void bigText(this, c.x, c.y - 40, 'CRITICAL!', isPlayer ? '#ffd23a' : '#ff6a5a');
+      if (hit.crit && !move.alwaysCrit) {
+        // jouw crit: de tekst slaat in na het impact-frame; die van de vijand blijft de gewone
+        if (bigHit) window.setTimeout(() => { if (this.sys.isActive()) this.critSlam(c.x, c.y - 40); }, 150);
+        else void bigText(this, c.x, c.y - 40, 'CRITICAL!', isPlayer ? '#ffd23a' : '#ff6a5a');
+      }
       this.popNumber(spr.x, spr.y - this.bodyHeight(spr) - 4, `-${hit.damage}`, hit.crit ? '#f2c230' : '#ffffff');
       this.cameras.main.shake(hit.crit ? 220 : 120, hit.crit ? 0.008 : 0.004);
       if (isPlayer) {
-        audio.sfx(isBossWave(this.wave) ? 'bosshit' : 'enemyhit', { volume: 0.8 });
+        // crit: het crit-geluid in plaats van de gewone klap (valt samen met het impact-frame)
+        if (hit.crit) audio.sfx('crit', { volume: 0.85 });
+        else audio.sfx(isBossWave(this.wave) ? 'bosshit' : 'enemyhit', { volume: 0.8 });
         if (tgt.def.id === 'eggman' && Math.random() < 0.4) audio.voice('eggmanow', 0.8);
       } else {
-        audio.sfx('hurtrings', { volume: 0.7 });
+        // een vijand crit jou: ook het crit-geluid
+        if (hit.crit) audio.sfx('crit', { volume: 0.85 });
+        else audio.sfx('hurtrings', { volume: 0.7 });
         // Shark Jet's Drill Ram: geen Boost voor de klap (hij steelt er juist een, zie hieronder)
         if (!move.drainBoost) this.player.gainBoost(BOOST_ON_HIT);
       }
@@ -3390,7 +3789,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** Homing Attack-vizier: vier hoekjes die op het doelwit dichtklappen. */
   private async lockOn(target: Phaser.GameObjects.Sprite) {
     const c = this.center(target);
-    const g = this.add.graphics().setDepth(30);
+    const g = markField(this.add.graphics().setDepth(30));
     const draw = (r: number, color: number) => {
       g.clear().lineStyle(2, color);
       for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -3799,6 +4198,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   private async finishWin(c: { x: number; y: number }) {
+    this.cam.reset(600);
     // Sonic Speed: na elke KO SPD +1
     if (this.player.def.passive?.id === 'speedster' && !this.player.fainted) {
       audio.sfx('speedup', { volume: 0.5 });
@@ -4089,7 +4489,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private refreshChoice() {
     const t = this.choiceTexts[this.cursor];
     if (!t) return;
-    this.pointer.setVisible(true).setDepth(47).setPosition(t.x - (this.choiceRows[this.cursor].head ? 31 : 11), t.y);
+    this.pointer.setDepth(47);
+    this.movePointer(t.x - (this.choiceRows[this.cursor].head ? 31 : 11), t.y, 'choice');
+    this.pointer.setVisible(true);
   }
 
   private moveChoice(d: number) {
@@ -4293,7 +4695,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     newbie.field = { ...this.player.field };
     if (this.party.length < MAX_PARTY) {
       this.party.push(newbie);
-      this.partyHeads.push(this.add.image(0, 154, 'ui', `head_${id}`).setOrigin(0, 0).setDepth(20));
+      this.partyHeads.push(markHud(this.add.image(0, 154, 'ui', `head_${id}`).setOrigin(0, 0).setDepth(20)));
     } else {
       const i = await this.pickTeammate(`Your team is full.\nWho leaves the team?`, false, true, { label: 'Never mind' });
       if (i >= this.party.length) { await this.say(`${name} went on their way.`, 400); return; }
@@ -4758,24 +5160,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     });
   }
 
-  private async zoneBanner(name: string, act: number) {
-    const c = this.add.container(-260, 84).setDepth(45);
-    const g = this.add.graphics();
-    g.fillGradientStyle(HUD.blueTop, HUD.blueTop, HUD.blueBottom, HUD.blueBottom, 0.95).fillRect(0, 0, 250, 46);
-    checkerBand(g, 0, 0, 250, 1, 4);
-    checkerBand(g, 0, 42, 250, 1, 4);
-    g.fillStyle(HUD.outline).fillRect(0, 4, 250, 1).fillRect(0, 41, 250, 1);
-    const t1 = this.add.text(16, 12, name.toUpperCase(), { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setScale(2);
-    const t2 = this.add.text(234, 30, `ZONE ${act}`, { fontFamily: FONT, fontSize: '8px', color: HUD.label }).setOrigin(1, 0);
-    // tekst op 2x is te groot voor lange namen: schalen naar wat past
-    if (t1.displayWidth > 218) t1.setScale(1);
-    c.add([g, t1, t2]);
-    await this.tween({ targets: c, x: 0, duration: 350, ease: 'Cubic.easeOut' });
-    await this.wait(1100);
-    await this.tween({ targets: c, x: -260, duration: 300, ease: 'Cubic.easeIn' });
-    c.destroy();
-  }
-
   /** "Alright!" / "Yeah!" van je character bij de victory-pose. */
   private victoryVoice(who: Fighter = this.player) {
     const boss = isBossWave(this.wave);
@@ -4900,14 +5284,82 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (r.tier !== 'common') {
         const glow = this.add.rectangle(0, 0, 110, 82, col, 0.06);
         c.addAt(glow, 1);
-        this.tweens.add({ targets: glow, alpha: 0.3, duration: 900, yoyo: true, repeat: -1 });
+        // rustig, zodat de glans de aandacht trekt en de kaart niet troebel wordt
+        this.tweens.add({ targets: glow, alpha: 0.16, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       }
       c.setSize(116, 88).setInteractive({ useHandCursor: true });
       c.on('pointerover', () => { if (this.menu === 'reward') { this.rewardRow = 0; this.cursor = i; this.refreshCursor(); } });
       c.on('pointerdown', () => { if (this.menu === 'reward') this.pickReward(i); });
       this.rewardLayer!.add(c);
+      this.flipIn(c, i, r.tier, col);
       return c;
     });
+  }
+
+  /** Reward-kaart ligt eerst met de achterkant boven (blauw paneel met een draaiende ring) en draait dan om. */
+  private flipIn(c: Phaser.GameObjects.Container, i: number, tier: Tier, col: number) {
+    const back = this.add.container(c.x, c.y);
+    back.add(sonicPanel(this.add.graphics(), -58, -44, 116, 88, 'blue', 1));
+    back.add(this.add.sprite(0, 0, 'ui', 'ring_0').setScale(2).play('ring_spin'));
+    this.rewardLayer!.add(back);
+    c.setScale(0, 1);
+    this.tweens.add({ targets: back, scaleX: 0, duration: 110, delay: 160 + i * 130, ease: 'Quad.easeIn', onComplete: () => {
+      back.destroy();
+      if (!c.active) return;
+      this.tweens.add({ targets: c, scaleX: 1, duration: 170, ease: 'Back.easeOut', onComplete: () => this.cardShine(c, tier, col) });
+      // zeldzaam: een paar glinsters bij het omdraaien (in de kaart zelf, dus boven het donkere scherm)
+      if (tier !== 'common') for (let k = 0; k < (tier === 'ultraRare' ? 5 : 3); k++) {
+        const sp = this.add.sprite(Phaser.Math.Between(-48, 48), Phaser.Math.Between(-36, 30), 'ui', 'sparkle_0').play({ key: 'sparkle', delay: k * 60 });
+        c.add(sp);
+        sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sp.destroy());
+      }
+    } });
+  }
+
+  /**
+   * Zeldzame kaart: een glans die er af en toe schuin overheen glijdt (hoe zeldzamer, hoe vaker en feller); de twee
+   * hoogste tiers glinsteren ook. De glans is pixel-art: per rij een paar losse pixels, zodat de schuine rand strak
+   * getrapt is (een gedraaide rechthoek wordt rafelig), met een witte kern, randen in een lichte tint van de tier,
+   * en een dun streepje erachter. Hij is afgesneden op de binnenkant van de kaart.
+   */
+  private cardShine(c: Phaser.GameObjects.Container, tier: Tier, col: number) {
+    if (tier === 'common' || !c.active) return;
+    const [alpha, every, core] = ({ uncommon: [0.45, 2600, 3], rare: [0.55, 2000, 4], superRare: [0.65, 1500, 5], ultraRare: [0.8, 1100, 6] } as const)[tier];
+    const tint = Phaser.Display.Color.ValueToColor(col);
+    const light = Phaser.Display.Color.GetColor(tint.red + (255 - tint.red) * 0.6, tint.green + (255 - tint.green) * 0.6, tint.blue + (255 - tint.blue) * 0.6);
+    const g = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+    c.addAt(g, 2);
+    // masker op de binnenkant van de kaart; een masker volgt zijn container niet, dus elke frame mee naar de kaart
+    const maskG = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(-55, -41, 110, 82);
+    g.setMask(maskG.createGeometryMask());
+    c.once(Phaser.GameObjects.Events.DESTROY, () => maskG.destroy());
+    const top = -41, bottom = 41, slope = 0.4;
+    const draw = (p: number) => {
+      g.clear();
+      maskG.setPosition(c.x, c.y);
+      const a = alpha * Math.min(1, Math.sin(p * Math.PI) * 1.8);
+      if (a <= 0.01) return;
+      const x0 = -78 + 156 * p;
+      for (let y = top; y <= bottom; y++) {
+        const x = Math.round(x0 + (y - top) * slope - 16);
+        g.fillStyle(light, a * 0.4).fillRect(x - 2, y, 2, 1);
+        g.fillStyle(0xffffff, a).fillRect(x, y, core, 1);
+        g.fillStyle(light, a * 0.4).fillRect(x + core, y, 2, 1);
+        g.fillStyle(0xffffff, a * 0.5).fillRect(x - 6, y, 1, 1);
+      }
+    };
+    const st = { p: 0 };
+    const tw = this.tweens.add({ targets: st, p: 1, duration: 420, repeat: -1, repeatDelay: every, ease: 'Sine.easeInOut', onUpdate: () => {
+      if (!c.active) { tw.stop(); return; }
+      draw(st.p);
+    }, onRepeat: () => g.clear() });
+    if (tier !== 'superRare' && tier !== 'ultraRare') return;
+    const timer = this.time.addEvent({ delay: tier === 'ultraRare' ? 220 : 340, loop: true, callback: () => {
+      if (!c.active) { timer.remove(); return; }
+      const sp = this.add.sprite(Phaser.Math.Between(-54, 54), Phaser.Math.Between(-40, 40), 'ui', 'sparkle_0').play('sparkle');
+      c.add(sp);
+      sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sp.destroy());
+    } });
   }
 
   /** Icoon voor een shop-item, getekend met sprites uit de ui-atlas. */

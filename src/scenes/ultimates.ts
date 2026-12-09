@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { audio } from '../audio';
 import type { Fighter } from '../data/fighters';
 import { EMERALDS } from '../data/zones';
+import { markField } from './battleCamera';
 
 const W = 480;
 const H = 270;
@@ -105,6 +106,7 @@ export function shockwave(scene: Phaser.Scene, x: number, y: number, color = 0xf
 export async function bigText(scene: Phaser.Scene, x: number, y: number, text: string, color: string) {
   const t = scene.add.text(x, y, text, { fontFamily: FONT, fontSize: '16px', color, stroke: '#000000', strokeThickness: 5 })
     .setOrigin(0.5).setDepth(40).setScale(0).setAngle(-8);
+  markField(t);
   await tween(scene, { targets: t, scale: 1.2, duration: 160, ease: 'Back.easeOut' });
   scene.tweens.add({ targets: t, y: y - 16, alpha: 0, duration: 700, delay: 350, onComplete: () => t.destroy() });
 }

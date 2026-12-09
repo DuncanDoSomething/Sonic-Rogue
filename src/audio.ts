@@ -37,6 +37,8 @@ export const SFX_FILES = [
   'ringcollect', 'spindash', 'statup', 'statdown', 'whoosh', 'punch',
   // Sonic Advance 3 (tools/build_sa3_sfx.py)
   'spinrelease', 'dash', 'cheese', 'creamfly', 'shield', 'spikes', 'speedup', 'freeze',
+  // crit van jouw team (Pokémon Gen 3 "super effective"-klap, stilte vooraan eraf)
+  'crit',
 ] as const;
 export type SfxKey = typeof SFX_FILES[number];
 

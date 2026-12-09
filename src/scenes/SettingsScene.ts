@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BATTLE_SPEEDS, BATTLE_STYLES, TALK_OPTIONS, TEXT_SPEEDS, TIP_OPTIONS, VOLUMES, saveSettings, settings } from '../data/settings';
+import { BATTLE_SPEEDS, BATTLE_STYLES, FLASH_OPTIONS, TALK_OPTIONS, TEXT_SPEEDS, TIP_OPTIONS, VOLUMES, saveSettings, settings } from '../data/settings';
 import { audio } from '../audio';
 import { HUD, checkerBand, sonicPanel } from './hud';
 
@@ -13,6 +13,7 @@ const ROWS = [
   { label: 'Battle Style', key: 'battleStyle' as const, options: BATTLE_STYLES },
   { label: 'Tails Tips', key: 'tips' as const, options: TIP_OPTIONS },
   { label: 'Rival Talk', key: 'talk' as const, options: TALK_OPTIONS },
+  { label: 'Screen Flashes', key: 'flashes' as const, options: FLASH_OPTIONS },
   { label: 'Music', key: 'musicVolume' as const, options: VOLUMES },
   { label: 'Sound FX', key: 'sfxVolume' as const, options: VOLUMES },
 ];
@@ -51,7 +52,8 @@ export class SettingsScene extends Phaser.Scene {
     this.highlight = this.add.graphics();
 
     ROWS.forEach((r, i) => {
-      const y = by + 44 + i * 22;
+      // 20 px per regel: dan passen ze allemaal boven Close
+      const y = by + 44 + i * 20;
       // waarde in een donker venstertje, zoals de ring-teller
       g.fillStyle(HUD.outline).fillRoundedRect(bx + 168, y - 4, 96, 16, 3);
       g.fillStyle(HUD.pipEmpty).fillRoundedRect(bx + 169, y - 3, 94, 14, 2);

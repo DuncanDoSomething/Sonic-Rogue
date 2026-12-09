@@ -44,6 +44,10 @@ import emeraldsPng from '../assets/bg/emeralds.png';
 import emeraldsAtlas from '../assets/bg/emeralds.json';
 import fxPng from '../assets/fx.png';
 import fxAtlas from '../assets/fx.json';
+// Sonic Advance 3: schokgolf-ring (32x32), voor het impact-frame bij crits en super effective klappen; rij 2 = goud (crits)
+import saFxPng from '../assets/sa_fx.png';
+// Sunset Hill: de waterval op de achtergrond in 7 frames (uit een opname van het echte spel; in de rip staat hij stil)
+import sunsetFallsPng from '../assets/sunset_falls.png';
 import fxAnims from '../assets/fx_anims.json';
 import sonicIdlePng from '../assets/sonic_idle.png';
 import sonicIdleAtlas from '../assets/sonic_idle.json';
@@ -113,6 +117,8 @@ export class BootScene extends Phaser.Scene {
     this.load.atlas('emeralds', emeraldsPng, emeraldsAtlas as unknown as string);
     this.load.atlas('ui', uiPng, uiAtlas as unknown as string);
     this.load.atlas('fx', fxPng, fxAtlas as unknown as string);
+    this.load.spritesheet('safx', saFxPng, { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('sunset_falls', sunsetFallsPng, { frameWidth: 60, frameHeight: 54 });
     this.load.atlas('shadowfx', shadowFxPng, shadowFxAtlas as unknown as string);
     for (const [png, json, anim] of GIF_IDLES) this.load.atlas(anim.texture, png, json as string);
     for (const [path, url] of Object.entries(CUTINS)) this.load.image(`cutin_${path.split('/').pop()!.replace('.png', '')}`, url);
@@ -177,6 +183,11 @@ export class BootScene extends Phaser.Scene {
     this.anims.create({ key: 'sparkle', frames: strip('sparkle', 4), frameRate: 14, repeat: 0 });
     this.anims.create({ key: 'smoke', frames: strip('smoke', 4), frameRate: 12, repeat: 0 });
     this.anims.create({ key: 'bigring_spin', frames: strip('bigring', 7), frameRate: 10, repeat: -1 });
+    // schokgolf van het impact-frame (crits en super effective klappen)
+    this.anims.create({ key: 'sa_ring', frames: this.anims.generateFrameNumbers('safx', { start: 0, end: 7 }), frameRate: 22, repeat: 0 });
+    this.anims.create({ key: 'sunset_falls', frames: this.anims.generateFrameNumbers('sunset_falls', { start: 0, end: 6 }), frameRate: 12.5, repeat: -1 });
+    // goud-witte versie voor crits (tweede rij van de sheet)
+    this.anims.create({ key: 'sa_ring_gold', frames: this.anims.generateFrameNumbers('safx', { start: 8, end: 15 }), frameRate: 22, repeat: 0 });
     // shield-bubbel en Toy Kingdom-ballonnen (losse plaatjes uit assets/menu)
     this.anims.create({ key: 'shield', frames: Array.from({ length: 6 }, (_, i) => ({ key: `fx_shield_${i}` })), frameRate: 12, repeat: -1 });
     // zeemeeuw uit de Advance 2-intro
