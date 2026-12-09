@@ -366,6 +366,10 @@ export interface MoveDef {
   multiHit?: boolean;
   /** Super Barrage: kost alle Boost (minstens `min`); power = base + per x de betaalde Boost. */
   boostAll?: { base: number; per: number; min: number };
+  /** Duo battles: raakt beide vijanden (Super Combo, Thunder Shoot). */
+  spread?: boolean;
+  /** Een team-move (duo battles): vult de team-meter niet. */
+  team?: boolean;
   /** Chaos Boost: geeft een random aantal Boost [min, max] in plaats van aan te vallen. */
   boostRange?: [number, number];
   /** Stat stages die het doelwit krijgt als de move raakt (Chao Attack: ATK -1). */
@@ -428,8 +432,8 @@ export const MOVES: Record<string, MoveDef> = {
   copterDive:   { id: 'copterDive', name: 'Copter Dive', power: 50, accuracy: 100, priority: 1, anim: 'fly', cost: 1, debuffDouble: true, desc: 'Drills down on the foe and always strikes first. Does 2x damage if the foe has a lowered stat or another debuff.' },
   copterDiveClassic: { id: 'copterDiveClassic', name: 'Copter Dive', power: 50, accuracy: 100, priority: 1, anim: 'fly', cost: 1, targetStages: { spd: -1 }, desc: 'Drills down on the foe and always strikes first. Lowers its SPD by 1.' },
   // --- ultimates (kosten de hele Boost-meter, geleerd op ULTIMATE_LEVEL)
-  lightSpeed:   { id: 'lightSpeed', name: 'Super Combo', power: 150, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, evade: 2, selfStages: { spd: 3 }, desc: 'Goes Super and strikes faster than light. Raises SPD by 3, and the foe misses its next 2 attacks on Sonic.' },
-  thunderShoot: { id: 'thunderShoot', name: 'Thunder Shoot', power: 80, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, shock: 3, desc: 'Fires himself like a lightning bolt. Foe above half HP: it is shocked and takes 50% more damage for 3 turns. Below half HP: 2x damage.' },
+  lightSpeed:   { id: 'lightSpeed', name: 'Super Combo', power: 150, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, spread: true, evade: 2, selfStages: { spd: 3 }, desc: 'Goes Super and strikes faster than light. Raises SPD by 3, and the foe misses its next 2 attacks on Sonic.' },
+  thunderShoot: { id: 'thunderShoot', name: 'Thunder Shoot', power: 80, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, spread: true, shock: 3, desc: 'Fires himself like a lightning bolt. Foe above half HP: it is shocked and takes 50% more damage for 3 turns. Below half HP: 2x damage.' },
   thunderShootClassic: { id: 'thunderShootClassic', name: 'Thunder Shoot', power: 80, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, stun: [3, 3], desc: 'Fires himself like a lightning bolt and stuns the foe for 3 turns.' },
   maximumHeat:  { id: 'maximumHeat', name: 'Maximum Heat', power: 100, scaling: 'atk', accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, windup: 'heatDive', desc: 'Powers up for a turn (he can still be hit, and still counters), then meteor-dives the next turn: +25 power for every ATK stage. His ATK goes back to 0.' },
   heatDive:     { id: 'heatDive', name: 'Maximum Heat', power: 100, scaling: 'atk', accuracy: 100, priority: 0, anim: 'ultimate', sure: true, spendAtk: true, desc: '' },
@@ -659,6 +663,8 @@ export class Fighter {
   runDowns = 0;
   /** Mirror Shine: glimt deze beurt (schade kaatst terug). */
   shining = false;
+  /** Gevlucht (Slot in een duo battle): telt als weg, maar geeft geen EXP of rings. */
+  fled = false;
   /** Ring Thief: gestolen rings en beurten tot hij vlucht. */
   stolen = 0;
   thiefTurns = 0;

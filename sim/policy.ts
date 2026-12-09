@@ -155,6 +155,21 @@ export const goodPlayer: Policy = {
     return { kind: 'move', move: choice };
   },
 
+  // duo: de vijand die hij zeker KO slaat, anders die met type-voordeel en de minste HP
+  target(b, hero, foes) {
+    const best = (f: Fighter) => Math.max(...hero.moves.map(id => MOVES[id]).filter(m => hero.canUse(m)).map(m => expDamage(hero, f, m, b)));
+    const ko = foes.filter(f => best(f) >= f.hp);
+    if (ko.length) return ko.sort((x, y) => y.hp - x.hp)[0];
+    return [...foes].sort((x, y) => (typeMultiplier(hero.type, y.type) - typeMultiplier(hero.type, x.type)) || (hpFrac(x) - hpFrac(y)))[0];
+  },
+
+  // duo: team-move zodra de meter vol is (support alleen als het team geraakt is, of er niets anders te doen is)
+  teamMove(b, tm, heroes, foes) {
+    if (tm.kind === 'support' && heroes.every(h => hpFrac(h) > 0.7) && foes.some(f => hpFrac(f) > 0.3)) return undefined;
+    if (tm.both) return foes[0];
+    return [...foes].sort((x, y) => y.hp - x.hp)[0];   // finisher: op de taaiste
+  },
+
   next(b, alive) {
     return alive.sort((a, c) => matchup(b, c) - matchup(b, a))[0];
   },

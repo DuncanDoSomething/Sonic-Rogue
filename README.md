@@ -23,6 +23,7 @@ Non-commercial fan project. Not affiliated with SEGA or Sonic Team.
 ## Gameplay
 
 - **Team of three.** Sonic, Tails and Amy are available from the start. Knuckles and Cream show up as rivals and Shadow as a rare boss; beat them to unlock them, and they can join your current run. Rivals have 2 shields and their own trick: Sonic attacks before you can move, Tails ambushes you, Knuckles hangs on once with Iron Will, Cream revives with Chao Blessing, Amy starts warmed up. Before and after the fight they trade a few lines with whoever you have on the field, Sonic Battle-style with portraits (turn it off with Rival Talk in Settings).
+- **Duo battles.** Sometimes a wave is 2 vs 2, like double battles in Pokémon (more often the further you get). You pick a move and a target for both of your fighters, and every pair has its own team move, a free bonus once the team gauge is full. Design notes: [docs/design/duo-battles.md](docs/design/duo-battles.md).
 - **Boost meter instead of PP.** The basic Attack is free and builds Boost. Stronger moves cost Boost and never miss. Every character learns an ultimate at level 30 that uses the full meter.
 - **Stuns and flinches.** Some moves stop the foe from acting for a turn or more.
 - **Ultimate cut-ins.** Every ultimate opens with a Persona-style cut-in and has its own animation: Sonic turns Super Sonic, Tails calls down lightning, Knuckles hits like a meteor, Amy whips up a tornado, Cream calls in the Chao and Shadow goes Super Shadow for a Chaos Blast.

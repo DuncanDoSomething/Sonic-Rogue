@@ -20,4 +20,5 @@ export const TEST_KEYS: Array<[string, string]> = [
   ['7', 'KO the active character'],
   ['8', '+1000 rings'],
   ['9', 'Next zone'],
+  ['0', 'Next wave is a duo'],
 ];

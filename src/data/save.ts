@@ -33,6 +33,8 @@ export interface RunSave {
   timeMs?: number;
   /** index in `party` van wie er vecht */
   active: number;
+  /** team-meter voor duo battles (blijft staan tussen duo's) */
+  teamGauge?: number;
   party: SavedFighter[];
 }
 

@@ -23,6 +23,7 @@ import { playTalk, type TalkHandle } from './talk';
 import { bigText, chaoBlessing, cutIn, fxOnce, hearts, playUltimate, shockwave, type UltCtx } from './ultimates';
 import { chaosBoost, chaosControl, chaosSpear, superShadow } from './shadowMoves';
 import { TEST_KEYS, TEST_MODE } from '../data/testMode';
+import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../data/duo';
 import { TutorialCoach, tailsTip, type TutorialHost } from './tutorial';
 import { SERIOUS_TIPS, TIPS, markTip, tipDue, type TipId } from '../data/tips';
 
@@ -39,6 +40,10 @@ const SHOP_W = 360;
 const SHOP_TILE_Y = 63;
 
 const PLAYER_POS = { x: 118, y: 208 };
+/** Duo battles: je twee characters links (de leider iets naar achteren), de twee vijanden rechts, elk op één groot platform. */
+const DUO_HERO_POS = [{ x: 86, y: 198 }, { x: 174, y: 208 }];
+const DUO_FOE_POS = [{ x: 296, y: 114 }, { x: 380, y: 122 }];
+const DUO_PLATFORMS = [{ x: 130, y: 204, w: 236, h: 30 }, { x: 338, y: 120, w: 192, h: 24 }];
 /** textures van de speelbare characters (zie bodyHeight) */
 const CHARACTER_TEXTURES = new Set(['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow', 'shadowfx', 'knucklesball', 'shadowball', 'sonicidle', 'amyidle', 'tailssit', 'amyvictory', 'sonicbosswin', 'sbmoves']);
 /** lichaamshoogte van een character in sprite-pixels */
@@ -69,7 +74,12 @@ function costLabel(p: Fighter, m: MoveDef, word: string) {
   return p.gainOf(m) ? `${word} +${p.gainOf(m)}` : '';
 }
 
-type MenuState = 'busy' | 'command' | 'fight' | 'bag' | 'reward' | 'gameover' | 'choice';
+type MenuState = 'busy' | 'command' | 'fight' | 'bag' | 'reward' | 'gameover' | 'choice' | 'target';
+
+/** Duo battles: één plek in het veld (een held of een vijand), met zijn sprite, box en thuisplek. */
+interface Slot { f: Fighter; spr: Phaser.GameObjects.Sprite; box: InfoBox; home: { x: number; y: number }; hover?: Phaser.Tweens.Tween; gone?: boolean }
+/** Wat een held in een duo deze ronde doet. `auto` = niet zelf gekozen (verdoofd, Maximum Heat-duik). */
+interface DuoPick { slot: number; move: MoveDef; target: number; ally?: Fighter; swap?: Fighter; auto?: boolean }
 
 /** Een regel in een keuze-lijstje (ja/nee, wie wissel je in, ...). */
 interface ChoiceRow { label: string; right?: string; head?: string; disabled?: boolean; /** Boost-meter van een teamgenoot */ boost?: number; }
@@ -96,6 +106,8 @@ interface InfoBox {
   speedTagBg?: Phaser.GameObjects.Graphics;
   portrait?: Phaser.GameObjects.Image;
   segments?: Phaser.GameObjects.Graphics;
+  /** compacte box (duo): hoofdje van het character */
+  head?: Phaser.GameObjects.Image;
 }
 
 export class BattleScene extends Phaser.Scene implements TutorialHost {
@@ -164,6 +176,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private emeraldSlots: Phaser.GameObjects.Sprite[] = [];
   private decorTimer?: Phaser.Time.TimerEvent;
   private shieldFx?: Phaser.GameObjects.Sprite;
+  /** duo: de bubbel om je tweede held */
+  private shieldFx2?: Phaser.GameObjects.Sprite;
   /** index van de laatst gebruikte move, zodat Fight daar weer opent */
   private lastMove = 0;
 
@@ -171,6 +185,41 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private foe!: Phaser.GameObjects.Sprite;
   private foeHome = { x: ENEMY_POS.x, y: ENEMY_POS.y };
   private foeHover?: Phaser.Tweens.Tween;
+  /** thuisplek van wie er nu aan zet is (in een duo verschilt die per held) */
+  private heroHome = { x: PLAYER_POS.x, y: PLAYER_POS.y };
+  // ---- duo battles
+  /** Deze wave is een duo battle (2 tegen 2). */
+  private duo = false;
+  /** Testmodus/tests: de volgende wave wordt een duo (als dat kan). */
+  private forceDuo = false;
+  /** Team-meter: +1 per klap die je duo geeft of krijgt, blijft staan tussen duo battles. */
+  private teamGauge = 0;
+  /** Friendship Heart: nog zoveel rondes meer schade voor je team. */
+  private teamBless = 0;
+  /** Chaos Meteor heeft de vijanden al een beurt laten overslaan. */
+  private skipUsed = false;
+  private heroSlots: Slot[] = [];
+  private foeSlots: Slot[] = [];
+  private duoPicks: DuoPick[] = [];
+  /** welke held nu een actie kiest (0 of 1) */
+  private duoPicking = 0;
+  /** doelwit kiezen: voor welke move (of team-move), en welke vijand staat geselecteerd */
+  private targetFor?: { move?: MoveDef; ally?: Fighter; team?: TeamMoveDef };
+  private targetIdx = 0;
+  /** alles wat alleen in een duo in beeld is (boxen, team-meter, tweede sprites) */
+  private duoUi: Phaser.GameObjects.GameObject[] = [];
+  /** de tweede held en vijand (blijven na het winnen nog even staan voor de overwinning) */
+  private duoSprites: Phaser.GameObjects.Sprite[] = [];
+  /** de partner die na een gewonnen duo bleef staan: is de volgende wave weer een duo, dan vecht hij gewoon verder */
+  private keptPartner?: { f: Fighter; spr: Phaser.GameObjects.Sprite };
+  private gaugePips: Phaser.GameObjects.Rectangle[] = [];
+  private gaugeLabel?: Phaser.GameObjects.Text;
+  private targetFx: Phaser.GameObjects.GameObject[] = [];
+  private turnMarker?: Phaser.GameObjects.Triangle;
+  /** de boxen en sprites van een gewone wave (die van een duo worden erover gezet) */
+  private single?: { pBox: InfoBox; eBox: InfoBox; hero: Phaser.GameObjects.Sprite; foe: Phaser.GameObjects.Sprite };
+  /** extra rings en EXP van de tweede vijand (DUO_SECOND_REWARD) */
+  private duoExtra = { rings: 0, exp: 0 };
 
   private pBox!: InfoBox;
   private eBox!: InfoBox;
@@ -261,7 +310,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private idleState = new Map<Phaser.GameObjects.Sprite, { t: number; stage: number }>();
   private updateIdle(dt: number) {
     const waiting = this.menu === 'command' || this.menu === 'fight' || this.menu === 'bag';
-    const pairs: Array<[Phaser.GameObjects.Sprite, Fighter | undefined]> = [[this.hero, this.player]];
+    const pairs: Array<[Phaser.GameObjects.Sprite, Fighter | undefined]> = this.duo
+      ? this.heroSlots.filter(sl => !sl.gone).map(sl => [sl.spr, sl.f] as [Phaser.GameObjects.Sprite, Fighter])
+      : [[this.hero, this.player]];
     if (this.charFoe) pairs.push([this.foe, this.enemy]);
     for (const [spr, f] of pairs) {
       if (!f || f.fainted) continue;
@@ -310,7 +361,19 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.hudSig = '';
     this.events.on('update', () => {
       // de bubbel volgt je character, ook tijdens aanvallen
-      if (this.shieldFx) this.shieldFx.setPosition(this.hero.x, this.center(this.hero).y).setVisible(this.hero.visible);
+      if (this.duo && this.heroSlots.length) {
+        // duo: één bubbel per held (het schild geldt voor het hele team)
+        ([[this.shieldFx, this.heroSlots[0]], [this.shieldFx2, this.heroSlots[1]]] as const).forEach(([fx, sl]) => {
+          if (!fx) return;
+          if (!sl || sl.gone) { fx.setVisible(false); return; }
+          fx.setPosition(sl.spr.x, this.center(sl.spr).y).setVisible(sl.spr.visible);
+        });
+      } else {
+        if (this.shieldFx) this.shieldFx.setPosition(this.hero.x, this.center(this.hero).y).setVisible(this.hero.visible);
+        // net een duo gewonnen: de partner staat er nog, met zijn bubbel
+        const kp = this.keptPartner;
+        if (this.shieldFx2 && kp?.spr.active) this.shieldFx2.setPosition(kp.spr.x, this.center(kp.spr).y).setVisible(kp.spr.visible);
+      }
     });
     this.party = this.partyIds.map(id => new Fighter(id, 5));
     this.player = this.party[0];
@@ -334,6 +397,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.rivalsMet = [...sv.rivalsMet];
       this.fieldCleared = !!sv.fieldCleared;
       this.buffs = { ...emptyBuffs(), ...(sv.buffs ?? {}) };
+      this.teamGauge = sv.teamGauge ?? 0;
       // oude saves hebben nog geen zone-volgorde: dan de vaste
       const ok = sv.zoneOrder?.length && sv.zoneOrder.every(id => ZONES.some(z => z.id === id));
       this.zoneOrder = ok ? sv.zoneOrder! : DEFAULT_ZONE_ORDER;
@@ -390,7 +454,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private drawPlatforms() {
     const st = this.backdrop.platform;
     const g = this.platformGfx.clear();
-    for (const [p, w, h] of [[PLAYER_POS, 140, 22], [ENEMY_POS, 112, 16]] as const) {
+    const list = this.duo ? DUO_PLATFORMS.map(p => [p, p.w, p.h] as const) : [[PLAYER_POS, 140, 22] as const, [ENEMY_POS, 112, 16] as const];
+    for (const [p, w, h] of list) {
       g.fillStyle(st.shadow, 0.45).fillEllipse(p.x, p.y + 3, w + 10, h + 6);
       g.fillStyle(st.side).fillEllipse(p.x, p.y, w, h);
       g.fillStyle(st.top).fillEllipse(p.x, p.y - 3, w - 8, h - 7);
@@ -421,13 +486,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   /** Groene shield-bubbel om je character zolang er een Shield (reward) actief is. */
   private updateShield() {
-    const on = !!this.player && !this.player.fainted && (this.waveShield || this.buffs.shieldHit);
-    if (on && !this.shieldFx) {
-      this.shieldFx = this.add.sprite(this.hero.x, this.hero.y, 'fx_shield_0').setScale(2).setAlpha(0.7).setBlendMode(Phaser.BlendModes.ADD).setDepth(6).play('shield');
-    } else if (!on && this.shieldFx) {
-      this.shieldFx.destroy();
-      this.shieldFx = undefined;
-    }
+    const someone = this.duo ? this.aliveHeroSlots().length > 0 : !!this.player && !this.player.fainted;
+    const on = someone && (this.waveShield || this.buffs.shieldHit);
+    const bubble = () => this.add.sprite(this.hero.x, this.hero.y, 'fx_shield_0').setScale(2).setAlpha(0.7).setBlendMode(Phaser.BlendModes.ADD).setDepth(7).play('shield');
+    if (on && !this.shieldFx) this.shieldFx = bubble();
+    else if (!on && this.shieldFx) { this.shieldFx.destroy(); this.shieldFx = undefined; }
+    // tweede bubbel: je partner in een duo, of de partner die na een gewonnen duo nog naast je staat
+    const second = (this.duo && this.heroSlots.length > 1) || (!!this.keptPartner && !this.keptPartner.f.fainted && this.keptPartner.spr.active);
+    if (on && second && !this.shieldFx2) this.shieldFx2 = bubble();
+    else if ((!on || !second) && this.shieldFx2) { this.shieldFx2.destroy(); this.shieldFx2 = undefined; }
   }
 
   /** Actieve reward-effecten, voor de icoontjes links in beeld. */
@@ -522,14 +589,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
    */
   private refreshHudExtras() {
     const buffs = this.activeBuffs();
-    const sig = JSON.stringify([buffs.map(b => b.key + (b.count ?? '')), this.bag, this.itemsUsed, this.menu === 'reward']);
+    const sig = JSON.stringify([buffs.map(b => b.key + (b.count ?? '')), this.bag, this.itemsUsed, this.menu === 'reward', this.duo]);
     if (sig === this.hudSig) return;
     this.hudSig = sig;
     this.hideHudTip();
 
     this.buffIcons.forEach(c => c.destroy());
     this.buffIcons = buffs.map((b, i) => {
-      const c = this.add.container(16, 76 + i * 25).setDepth(20);
+      // in een duo onder de tweede vijand-box
+      const c = this.add.container(16, (this.duo ? 112 : 76) + i * 25).setDepth(20);
       const g = sonicPanel(this.add.graphics(), -11, -11, 22, 22, 'blue', 0.92);
       const icon = this.hudIcon(b.icon);
       icon.setScale(Math.min(16 / icon.width, 17 / icon.height));
@@ -758,7 +826,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     }
     this.cmdLayer.add(this.add.text(12, PANEL_Y + 30, 'C stats  I info  V field', { fontFamily: FONT, fontSize: '8px', color: HUD.inkMuted }));
     const statsHit = this.add.zone(this.pBox.root.x, this.pBox.root.y, 178, 45).setOrigin(0).setDepth(21).setInteractive({ useHandCursor: true });
-    statsHit.on('pointerdown', () => { if (this.menu === 'command') this.toggleStats(); });
+    statsHit.on('pointerdown', () => { if (this.menu === 'command' && !this.duo) this.toggleStats(); });
+    this.statsHit = statsHit;
 
     // Tas (Items)
     this.bagLayer = this.add.container(0, 0).setDepth(32).setVisible(false);
@@ -810,11 +879,16 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** C in het hoofdmenu: je stats en stat changes. */
-  private toggleStats(force?: boolean) {
-    const show = force ?? !this.statsLayer.visible;
+  private statsHit?: Phaser.GameObjects.Zone;
+  /** wiens stats er nu open staan (in een duo kun je op elke box klikken) */
+  private statsWho?: Fighter;
+  private toggleStats(force?: boolean, who?: Fighter) {
+    const p = who ?? this.player;
+    // op een andere box klikken terwijl de stats open zijn: meteen die van hem
+    const show = force ?? (!this.statsLayer.visible || (this.statsWho !== p));
     this.statsLayer.setVisible(show && this.menu === 'command');
-    if (!this.statsLayer.visible) return;
-    const p = this.player;
+    if (!this.statsLayer.visible) { this.statsWho = undefined; return; }
+    this.statsWho = p;
     // stage zoals in PokéRogue: +2, -1 (inclusief het zone-effect)
     const st = (k: StageKey) => { const v = p.stage(k); return v === 0 ? '' : `${v > 0 ? '+' : ''}${v}`; };
     const rows: Array<[string, string]> = [
@@ -963,6 +1037,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   private moveCursorInner(dx: number, dy: number) {
+    if (this.menu === 'target') {
+      const alive = this.foeSlots.map((sl, i) => (sl.gone ? -1 : i)).filter(i => i >= 0);
+      if (alive.length > 1 && (dx || dy)) { this.targetIdx = alive.find(i => i !== this.targetIdx) ?? this.targetIdx; this.showTargetFx(); }
+      return;
+    }
     if (this.menu === 'command' || this.menu === 'fight' || this.menu === 'bag') {
       let col = this.cursor % 2, row = Math.floor(this.cursor / 2);
       col = Phaser.Math.Clamp(col + dx, 0, 1);
@@ -1043,8 +1122,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.menu === 'command' || this.menu === 'fight' || this.menu === 'bag') audio.sfx('confirm');
     if (this.menu === 'command') {
       if (this.cursor === 0) this.openFight();
+      else if (this.cursor === 1 && this.duo) void this.duoSwitchPick();
       else if (this.cursor === 1) this.switchInBattle();
       else if (this.cursor === 2) this.openBag();
+      else if (this.duo) this.teamCommand();
       else this.flash(`${this.player.name} doesn't run from a fight!`);
     } else if (this.menu === 'fight') {
       const id = this.player.moves[this.cursor];
@@ -1057,8 +1138,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       }
       this.lastMove = this.cursor; this.toggleMoveInfo(false);
       const move = MOVES[id];
-      if (move.ally && this.party.filter(f => !f.fainted).length > 1) this.pickHealTarget(move);
+      if (this.duo) void this.duoChooseMove(move);
+      else if (move.ally && this.party.filter(f => !f.fainted).length > 1) this.pickHealTarget(move);
       else this.runTurn(move);
+    } else if (this.menu === 'target') {
+      void this.confirmTarget();
     } else if (this.menu === 'bag') {
       const id = this.bagIds[this.cursor];
       if (id && this.tossMode) void this.tossItem();
@@ -1072,6 +1156,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private back() {
     if (['fight', 'bag'].includes(this.menu) || this.statsLayer.visible) audio.sfx('back');
     if (this.fieldLayer) { this.toggleField(false); return; }
+    if (this.menu === 'target') { audio.sfx('back'); this.clearTargetFx(); if (this.targetFor?.team) this.openCommand(3); else this.openFight(); return; }
+    if (this.menu === 'command' && this.duo && this.duoPicking > 0 && !this.statsLayer.visible) { audio.sfx('back'); this.duoUndoPick(); return; }
     if (this.menu === 'command' && this.statsLayer.visible) this.toggleStats(false);
     else if (this.menu === 'fight' && this.infoLayer.visible) this.toggleMoveInfo(false);
     else if (this.menu === 'fight') this.openCommand(0);
@@ -1080,6 +1166,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   private openCommand(cursor = 0) {
+    if (this.duo) { this.duoCommand(cursor); return; }
     // Maximum Heat: de beurt na het opladen duikt Knuckles vanzelf
     const dive = this.player && !this.player.fainted ? this.player.windup : '';
     if (dive && !this.enemy?.fainted) { this.player.windup = ''; void this.runTurn(MOVES[dive]); return; }
@@ -1317,6 +1404,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   private setBox(box: InfoBox, f: Fighter, animate: boolean) {
     box.name.setText(f.def.boxName ?? f.name);
+    box.head?.setFrame(`head_${f.def.id}`);
     if (box === this.pBox) this.refreshPartyHeads();
     box.typeIcon.setTexture(`type_${f.type}`).setX(box.name.x + box.name.width + 4);
     if (box.badge) {
@@ -1481,7 +1569,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     saveRun({
       wave, rings: this.rings, emeralds: this.emeralds, expShare: this.expShare,
       bag: { ...this.bag }, rivalsMet: [...this.rivalsMet], fieldCleared: this.fieldCleared, buffs: { ...this.buffs }, zoneOrder: [...this.zoneOrder], timeMs: Date.now() - this.runStart,
-      active: Math.max(0, this.party.indexOf(this.player)), party: this.party.map(fighterToSave),
+      active: Math.max(0, this.party.indexOf(this.player)), party: this.party.map(fighterToSave), teamGauge: this.teamGauge,
     });
   }
 
@@ -1561,6 +1649,22 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.enemy.hpMult = FINAL_BOSS_HP; this.enemy.atkMult = FINAL_BOSS_ATK; this.enemy.hp = this.enemy.maxHp;
     }
 
+    // duo battle: een tweede vijand uit de zone (niet bij bosses, rivals, elites of in de tutorial)
+    this.duo = false;
+    const canDuo = !boss && !this.rival && !elite && !this.tutorialMode && this.party.filter(f => !f.fainted).length >= 2;
+    const duoNow = canDuo && (this.forceDuo || Math.random() < duoChance(this.wave));
+    this.forceDuo = false;
+    let duoSecond: Fighter | undefined;
+    if (duoNow) {
+      duoSecond = new Fighter(Phaser.Utils.Array.GetRandom(zone.enemies), this.enemy.level);
+      duoSecond.statMult = this.enemy.statMult; duoSecond.hpMult = this.enemy.hpMult; duoSecond.atkMult = this.enemy.atkMult;
+      // minder max-HP (zo duurt een duo niet twee keer zo lang), maar ze beginnen wel vol
+      for (const f of [this.enemy, duoSecond]) { f.hpMult *= DUO_FOE_HP; f.hp = f.maxHp; }
+      this.duo = true;
+    }
+    // vorige wave was een duo: is deze dat niet, dan loopt de partner nu weg (anders blijft hij staan)
+    if (!this.duo) await this.clearDuoLeftovers();
+
     // nieuwe zone: achtergrond wisselen + zone-titel; boss-wave: Chaos Angel
     const firstOfZone = waveInZone(this.wave) === 1;
     // main bosses in de ruimte: X-Zone (wave 20, 60) en XX (wave 40, 80, en altijd bij Shadow)
@@ -1581,6 +1685,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.waveText.setText(this.tutorialMode ? 'TUTORIAL  -  M: quit' : `${zoneName} - Wave ${this.wave}`);
     this.ringText.setText(`${this.rings}`);
 
+    if (this.duo && duoSecond) { await this.duoIntro(duoSecond); return; }
     this.foeHover?.stop();
     this.foeHome = { x: ENEMY_POS.x, y: ENEMY_POS.y - (d.hover ?? 0) };
     this.foe.setTexture(d.atlas).setAlpha(1).setAngle(0).clearTint().setScale(d.scale)
@@ -1639,7 +1744,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async chaoCare() {
     const cream = this.party.find(f => f.def.passive?.id === 'chaoCare' && !f.fainted);
     if (!cream) return;
-    const onField = cream === this.player;
+    const onField = cream === this.player || (this.duo && this.heroSlots.some(sl => sl.f === cream && !sl.gone));
     const hurt = this.party.filter(f => !f.fainted && f.hp < f.maxHp);
     if (!hurt.length) return;
     const heal = onField ? CHAO_CARE_HEAL : chaoCareBench(this.careRoll);
@@ -1680,7 +1785,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.updateSpeedTag();
     this.updateTypeArrow();
     this.statusClock += dt;
-    const pairs: Array<[Phaser.GameObjects.Sprite, Fighter | undefined]> = [[this.hero, this.player], [this.foe, this.enemy]];
+    const pairs: Array<[Phaser.GameObjects.Sprite, Fighter | undefined]> = this.duo
+      ? [...this.heroSlots, ...this.foeSlots].map(sl => [sl.spr, sl.gone ? undefined : sl.f] as [Phaser.GameObjects.Sprite, Fighter | undefined])
+      : [[this.hero, this.player], [this.foe, this.enemy]];
     for (const [spr, f] of pairs) {
       if (!spr) continue;
       const stunned = !!f && f.stun > 0 && !f.fainted && spr.visible;
@@ -1733,6 +1840,681 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     }
   }
 
+  // ---------------------------------------------------------------- duo battles (2 tegen 2)
+  // Alle bestaande aanvalscode werkt met this.player/this.enemy, this.hero/this.foe en this.pBox/this.eBox.
+  // In een duo zet `focus` die vóór elke actie op de held en vijand die meedoen; zo hoeft die code niet te veranderen.
+
+  private focus(h?: Slot, e?: Slot) {
+    if (h) { this.player = h.f; this.hero = h.spr; this.pBox = h.box; this.heroHome = h.home; }
+    if (e) { this.enemy = e.f; this.foe = e.spr; this.eBox = e.box; this.foeHome = e.home; this.foeHover = e.hover; }
+  }
+  private aliveHeroSlots() { return this.heroSlots.filter(sl => !sl.gone && !sl.f.fainted); }
+  private aliveFoeSlots() { return this.foeSlots.filter(sl => !sl.gone && !sl.f.fainted); }
+  private firstFoeIdx() { return Math.max(0, this.foeSlots.findIndex(sl => !sl.gone && !sl.f.fainted)); }
+  /** Teamgenoten op de bank die kunnen vechten (niet in het veld, niet KO). */
+  private benchFighters() { return this.party.filter(f => !f.fainted && !this.heroSlots.some(sl => !sl.gone && sl.f === f)); }
+
+  /** Compacte box voor een duo: naam, level, type en HP; jouw kant ook het hoofdje, Boost en HP in getallen. */
+  private makeCompactBox(x: number, y: number, w: number, isPlayer: boolean): InfoBox {
+    const root = this.add.container(x, y).setDepth(20);
+    const h = isPlayer ? 39 : 32;
+    const g = this.add.graphics();
+    sonicPanel(g, 0, 0, w, h, 'blue', 0.94);
+    const barX = isPlayer ? 46 : 34, barY = isPlayer ? 20 : BOX_BAR_Y, barW = w - barX - 8;
+    g.fillStyle(HUD.outline).fillRect(barX - 2, barY - 2, barW + 4, 8);
+    g.fillStyle(HUD.pipEmpty).fillRect(barX - 1, barY - 1, barW + 2, 6);
+    root.add(g);
+    const textX = isPlayer ? 26 : 8;
+    root.add(this.add.text(textX, barY - 1, 'HP', { fontFamily: FONT, fontSize: '8px', color: HUD.label }));
+    const bar = this.add.rectangle(barX, barY, barW, 4, 0x4ade5a).setOrigin(0, 0);
+    const name = this.add.text(textX, 7, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' });
+    const level = this.add.text(w - 8, 7, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setOrigin(1, 0);
+    // zelfde maat als in de gewone box (geschaald pixel-art wordt vlekkerig)
+    const typeIcon = this.add.image(0, 4, 'type_speed').setOrigin(0, 0);
+    root.add([bar, name, level, typeIcon]);
+    const box: InfoBox = { root, name, level, bar, barW, shownHp: 0, typeIcon };
+    if (isPlayer) {
+      box.head = this.add.image(5, 6, 'ui', 'head_sonic').setOrigin(0, 0);
+      root.add(this.add.text(textX, 29, 'BOOST', { fontFamily: FONT, fontSize: '8px', color: '#6ad8ff' }));
+      box.boostPips = Array.from({ length: MAX_BOOST }, (_, i) => this.add.rectangle(70 + i * 8, 30, 6, 6, HUD.pipEmpty).setOrigin(0).setStrokeStyle(1, HUD.outline));
+      box.hpText = this.add.text(w - 8, 29, '', { fontFamily: FONT, fontSize: '8px', color: '#cfd6ee' }).setOrigin(1, 0);
+      root.add([box.head, ...box.boostPips, box.hpText]);
+      // klik op de box: de stats van dit character
+      const hit = this.add.zone(0, 0, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+      root.add(hit);
+      hit.on('pointerdown', () => {
+        const sl = this.heroSlots.find(x => x.box === box);
+        if (this.menu === 'command' && sl && !sl.gone) this.toggleStats(undefined, sl.f);
+      });
+    }
+    this.duoUi.push(root);
+    return box;
+  }
+
+  /** Team-meter: strook boven je twee boxen, goud gevulde blokjes. */
+  private drawGauge() {
+    const x = W - 178, y = 123;
+    const g = this.add.graphics().setDepth(20);
+    sonicPanel(g, x, y, 170, 17, 'blue', 0.94);
+    this.gaugeLabel = this.add.text(x + 8, y + 5, 'TEAM', { fontFamily: FONT, fontSize: '8px', color: '#ffd23a' }).setDepth(21);
+    this.gaugePips = Array.from({ length: TEAM_GAUGE_MAX }, (_, i) => this.add.rectangle(x + 50 + i * 9, y + 5, 7, 7, HUD.pipEmpty).setOrigin(0).setStrokeStyle(1, HUD.outline).setDepth(21));
+    this.duoUi.push(g, this.gaugeLabel, ...this.gaugePips);
+    this.updateGauge();
+  }
+  private updateGauge() {
+    const full = this.teamGauge >= TEAM_GAUGE_MAX;
+    this.gaugePips.forEach((p, i) => p.setFillStyle(i < this.teamGauge ? (full ? 0xfff27a : HUD.pipFull) : HUD.pipEmpty));
+    if (this.gaugeLabel) {
+      this.tweens.killTweensOf(this.gaugeLabel);
+      this.gaugeLabel.setAlpha(1).setText(full ? 'READY' : 'TEAM');
+      if (full) this.tweens.add({ targets: this.gaugeLabel, alpha: 0.35, duration: 380, yoyo: true, repeat: -1 });
+    }
+  }
+  private gainGauge() {
+    if (this.teamGauge >= TEAM_GAUGE_MAX) return;
+    this.teamGauge++;
+    this.updateGauge();
+    if (this.teamGauge >= TEAM_GAUGE_MAX) audio.sfx('ringchime', { volume: 0.6 });
+  }
+
+  private startSlotHover(sl: Slot) {
+    sl.hover?.stop();
+    sl.spr.setPosition(sl.home.x, sl.home.y);
+    sl.hover = sl.f.def.hover ? this.tweens.add({ targets: sl.spr, y: sl.home.y - 4, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }) : undefined;
+    if (this.foe === sl.spr) this.foeHover = sl.hover;
+  }
+
+  /** Duo battle beginnen: beide vijanden komen binnen, je leider schuift naar achteren en je kiest wie meevecht. */
+  private async duoIntro(second: Fighter) {
+    this.single = { pBox: this.pBox, eBox: this.eBox, hero: this.hero, foe: this.foe };
+    this.pBox.root.setVisible(false);
+    this.eBox.root.setVisible(false);
+    this.teamBless = 0;
+    this.skipUsed = false;
+    this.duoPicks = [];
+    this.duoPicking = 0;
+    this.drawPlatforms();
+    this.refreshPartyHeads();
+    this.foeHover?.stop();
+    // twee duo's achter elkaar: de partner staat er nog (en vecht gewoon verder); de rest van de vorige duo weg
+    const kept = this.keptPartner && !this.keptPartner.f.fainted && this.keptPartner.f !== this.player && this.party.includes(this.keptPartner.f) ? this.keptPartner : undefined;
+    // stond er een partner die nu niet meedoet, dan is hij uit het veld geweest: stats terug
+    if (this.keptPartner && this.keptPartner !== kept && this.keptPartner.f !== this.player) this.dropStages(this.keptPartner.f);
+    this.keptPartner = undefined;
+    for (const spr of this.duoSprites) if (spr !== kept?.spr) spr.destroy();
+    this.duoSprites = kept ? [kept.spr] : [];
+    const foe2 = this.add.sprite(W + 120, 0, second.def.atlas).setOrigin(0.5, 1);
+    this.duoSprites.push(foe2);
+    this.statsHit?.disableInteractive();
+    this.foeSlots = [this.enemy, second].map((f, i) => {
+      const spr = i === 0 ? this.foe : foe2;
+      const pos = DUO_FOE_POS[i];
+      const home = { x: pos.x, y: pos.y - (f.def.hover ?? 0) };
+      spr.setTexture(f.def.atlas).setAlpha(1).setAngle(0).clearTint().setScale(f.def.scale).setFlipX(!!f.def.facesRight)
+        .setPosition(W + 80 + i * 50, home.y).setVisible(true).setDepth(4 + i * 0.1);
+      spr.play(f.anim('idle'));
+      const box = this.makeCompactBox(10, 26 + i * 36, 170, false);
+      box.root.setAlpha(0);
+      return { f, spr, box, home };
+    });
+    // je leider: compacte box en naar zijn plek achteraan
+    const lead: Slot = { f: this.player, spr: this.hero, box: this.makeCompactBox(W - 178, 142, 170, true), home: { ...DUO_HERO_POS[0] } };
+    this.heroSlots = [lead];
+    this.focus(lead, this.foeSlots[0]);
+    this.drawGauge();
+    for (const sl of this.foeSlots) this.setBox(sl.box, sl.f, false);
+    this.setBox(lead.box, lead.f, false);
+    this.tween({ targets: this.hero, x: lead.home.x, y: lead.home.y, duration: 400, ease: 'Quad.easeOut' });
+    await Promise.all(this.foeSlots.map(sl => this.tween({ targets: sl.spr, x: sl.home.x, duration: 700, ease: 'Cubic.easeOut' })));
+    for (const sl of this.foeSlots) { this.startSlotHover(sl); this.tweens.add({ targets: sl.box.root, alpha: 1, duration: 250 }); }
+    await this.say(`A wild ${this.foeSlots[0].f.name} and a wild ${second.name} appeared! It's a duo battle!`, 600);
+    // met 3 in je team kun je eerst je leider wisselen; daarna kies je wie meevecht (niet als het duo al staat)
+    if (!kept && settings.battleStyle === 0 && this.party.filter(f => !f.fainted).length > 2) {
+      const yes = await this.choose(`Will you switch\ncharacters?`, [{ label: 'Yes' }, { label: 'No' }], true);
+      if (yes === 0) {
+        const i = await this.pickTeammate('Who goes in?', true);
+        if (i >= 0) { await this.switchTo(this.party[i]); lead.f = this.player; }
+      }
+    }
+    const others = this.party.filter(f => !f.fainted && f !== lead.f);
+    const partner = kept ? kept.f : others.length > 1 ? this.party[await this.pickTeammate(`Who fights with\n${lead.f.name}?`, false)] : others[0];
+    const pos = DUO_HERO_POS[1];
+    const spr2 = kept ? kept.spr : this.add.sprite(-60, pos.y, partner.def.atlas).setOrigin(0.5, 1).setScale(partner.def.scale).setFlipX(true).setDepth(6);
+    spr2.setAlpha(1).clearTint().play(partner.anim('idle'));
+    if (!kept) this.duoSprites.push(spr2);
+    const slot2: Slot = { f: partner, spr: spr2, box: this.makeCompactBox(W - 178, 183, 170, true), home: { ...pos } };
+    this.heroSlots.push(slot2);
+    this.setBox(slot2.box, partner, false);
+    this.waveFighters.add(partner);
+    if (!kept) {
+      audio.voice(`call_${partner.def.id}` as Parameters<typeof audio.voice>[0], 0.8);
+      await this.tween({ targets: spr2, x: pos.x, duration: 300, ease: 'Quad.easeOut' });
+    } else this.tween({ targets: spr2, x: pos.x, y: pos.y, duration: 250, ease: 'Quad.easeOut' });
+    this.updateShield();
+    await this.say(kept ? `${lead.f.name} and ${partner.name} fight on together!` : `Go, ${lead.f.name} and ${partner.name}!`, 300);
+    await this.chaoCare();
+    for (const sl of this.heroSlots) this.setBox(sl.box, sl.f, false);
+    this.openCommand();
+  }
+
+  /** Klein wit pijltje boven de held die nu een actie kiest. */
+  private showTurnMarker(sl: Slot) {
+    this.hideTurnMarker();
+    const y = sl.spr.y - this.bodyHeight(sl.spr) - 10;
+    this.turnMarker = this.add.triangle(sl.spr.x, y, 0, 0, 12, 0, 6, 8, 0xffffff).setStrokeStyle(2, HUD.outline).setDepth(22);
+    this.tweens.add({ targets: this.turnMarker, y: y + 3, duration: 300, yoyo: true, repeat: -1 });
+  }
+  private hideTurnMarker() { this.turnMarker?.destroy(); this.turnMarker = undefined; }
+
+  /** Wie er kiest: iets groter (een kleine zoom), de ander iets donkerder, en een gouden rand om zijn box. Zonder `sl`: alles weer gewoon. */
+  private pickerOutline?: Phaser.GameObjects.Graphics;
+  private pickTweens = new Map<Phaser.GameObjects.Sprite, Phaser.Tweens.Tween>();
+  private highlightPicker(sl?: Slot) {
+    this.pickerOutline?.destroy();
+    this.pickerOutline = undefined;
+    for (const h of this.heroSlots) {
+      if (h.gone) continue;
+      const on = h === sl;
+      const base = h.f.def.scale;
+      this.pickTweens.get(h.spr)?.stop();
+      this.pickTweens.set(h.spr, this.tweens.add({ targets: h.spr, scaleX: (on ? base * 1.08 : base) * Math.sign(h.spr.scaleX || 1), scaleY: on ? base * 1.08 : base, duration: 160, ease: 'Quad.easeOut' }));
+      if (sl && !on && !h.f.fainted) h.spr.setTint(0xa8aec8); else if (!h.f.frozen || h.f.stun <= 0) h.spr.clearTint();
+    }
+    if (!sl) return;
+    const r = sl.box.root;
+    const g = this.add.graphics().setDepth(21);
+    g.lineStyle(2, 0xffd23a, 1).strokeRoundedRect(r.x - 1, r.y - 1, 172, 41, 5);
+    this.tweens.add({ targets: g, alpha: 0.4, duration: 420, yoyo: true, repeat: -1 });
+    this.pickerOutline = g;
+  }
+
+  /** Command-menu in een duo: voor elke held om de beurt (wie verdoofd is of duikt, slaat het kiezen over). */
+  private duoCommand(cursor = 0) {
+    while (this.duoPicking < this.heroSlots.length) {
+      const sl = this.heroSlots[this.duoPicking];
+      if (sl.gone || sl.f.fainted) { this.duoPicking++; continue; }
+      if (sl.f.windup) {
+        const m = MOVES[sl.f.windup];
+        sl.f.windup = '';
+        this.duoPicks.push({ slot: this.duoPicking, move: m, target: this.firstFoeIdx(), auto: true });
+        this.duoPicking++;
+        continue;
+      }
+      if (sl.f.stun > 0) { this.duoPicks.push({ slot: this.duoPicking, move: MOVES.spinAttack, target: this.firstFoeIdx(), auto: true }); this.duoPicking++; continue; }
+      break;
+    }
+    if (this.duoPicking >= this.heroSlots.length) { void this.runDuoTurn(); return; }
+    const sl = this.heroSlots[this.duoPicking];
+    this.focus(sl, this.foeSlots[this.firstFoeIdx()]);
+    this.menu = 'command';
+    this.cursor = cursor;
+    this.fightLayer.setVisible(false);
+    this.bagLayer.setVisible(false);
+    this.infoLayer.setVisible(false);
+    this.statsLayer.setVisible(false);
+    this.cmdLayer.setVisible(true);
+    const ready = this.teamGauge >= TEAM_GAUGE_MAX && this.aliveHeroSlots().length === 2;
+    this.cmdItems[3].setText('Team').setColor(ready ? '#ffd23a' : '#8a94e0');
+    this.msg.setVisible(true).setText(`What will ${sl.f.name} do?${ready ? '\nTeam move ready!' : ''}`);
+    this.showTurnMarker(sl);
+    this.highlightPicker(sl);
+    this.refreshCursor();
+  }
+
+  private storePick(p: DuoPick) {
+    this.duoPicks.push(p);
+    this.duoPicking++;
+    this.hideTurnMarker();
+    this.openCommand(0);
+  }
+  /** X bij de tweede held: terug naar de keuze van de eerste. */
+  private duoUndoPick() {
+    let i = this.duoPicks.length - 1;
+    while (i >= 0 && this.duoPicks[i].auto) i--;
+    if (i < 0) return;
+    this.duoPicking = this.duoPicks[i].slot;
+    this.duoPicks = this.duoPicks.slice(0, i);
+    this.openCommand(0);
+  }
+
+  /** Een move gekozen: genezen kiest een teamgenoot, een aanval kiest een doelwit (als er twee vijanden staan). */
+  private async duoChooseMove(move: MoveDef) {
+    let ally: Fighter | undefined;
+    if (move.ally && this.party.filter(f => !f.fainted).length > 1) {
+      const i = await this.choose('Heal who?', this.party.map(f => this.partyRow(f, f.fainted)), true);
+      if (i < 0) { this.openFight(); return; }
+      ally = this.party[i];
+    }
+    const alive = this.foeSlots.map((sl, i) => (sl.gone || sl.f.fainted ? -1 : i)).filter(i => i >= 0);
+    const aims = move.power > 0 && !move.spread && !move.windup && !move.guard;
+    if (aims && alive.length > 1) { this.openTarget({ move, ally }); return; }
+    this.storePick({ slot: this.duoPicking, move, target: alive[0] ?? 0, ally });
+  }
+
+  private openTarget(tf: { move?: MoveDef; ally?: Fighter; team?: TeamMoveDef }) {
+    this.targetFor = tf;
+    this.menu = 'target';
+    if (this.foeSlots[this.targetIdx]?.gone || this.foeSlots[this.targetIdx]?.f.fainted) this.targetIdx = this.firstFoeIdx();
+    this.fightLayer.setVisible(false);
+    this.cmdLayer.setVisible(false);
+    this.infoLayer.setVisible(false);
+    this.pointer.setVisible(false);
+    this.showTargetFx();
+  }
+  /** Doelwit: gouden ring onder zijn voeten en een pijl die er van links naar wijst. */
+  private showTargetFx() {
+    this.clearTargetFx();
+    const sl = this.foeSlots[this.targetIdx];
+    const ground = DUO_FOE_POS[this.targetIdx];
+    const ring = this.add.graphics().setDepth(2);
+    ring.lineStyle(2, 0xffd23a, 1).strokeEllipse(ground.x, ground.y - 2, 66, 12);
+    ring.lineStyle(1, 0xffffff, 0.8).strokeEllipse(ground.x, ground.y - 2, 58, 8);
+    this.tweens.add({ targets: ring, alpha: 0.35, duration: 380, yoyo: true, repeat: -1 });
+    const ax = sl.spr.x - sl.spr.displayWidth / 2 - 12, ay = sl.home.y - this.bodyHeight(sl.spr) * 0.55;
+    const arrow = this.add.triangle(ax, ay, 0, 0, 0, 16, 11, 8, 0xffd23a).setStrokeStyle(2, HUD.outline).setDepth(22);
+    this.tweens.add({ targets: arrow, x: ax + 4, duration: 300, yoyo: true, repeat: -1 });
+    this.targetFx = [ring, arrow];
+    audio.sfx('cursormove');
+    // in het tekstvak: wie je kiest, en of dat type-voordeel geeft
+    const tf = this.targetFor;
+    const eff = typeMultiplier(this.player.type, sl.f.type);
+    const tip = tf?.team ? '' : eff > 1 ? ' (super effective)' : eff < 1 ? ' (not very effective)' : '';
+    this.msg.setVisible(true).setText(`${tf?.team?.name ?? tf?.move?.name}: which foe?\n> ${sl.f.name}${tip}`);
+  }
+  private clearTargetFx() { this.targetFx.forEach(o => o.destroy()); this.targetFx = []; }
+  private async confirmTarget() {
+    const tf = this.targetFor;
+    if (!tf) return;
+    this.clearTargetFx();
+    audio.sfx('confirm');
+    if (tf.team) { await this.doTeamMoveGame(tf.team, this.targetIdx); return; }
+    this.storePick({ slot: this.duoPicking, move: tf.move!, target: this.targetIdx, ally: tf.ally });
+  }
+
+  /** Party in een duo: deze held wisselt met de bank (kost zijn beurt). */
+  private async duoSwitchPick() {
+    const bench = this.benchFighters();
+    if (!bench.length) { void this.flash('Nobody on the bench can fight right now!'); return; }
+    const i = await this.choose(`Switch ${this.player.name}\nwith who?`, this.party.map(f => this.partyRow(f, !bench.includes(f))), true);
+    if (i < 0) { this.openCommand(1); return; }
+    this.storePick({ slot: this.duoPicking, move: MOVES.spinAttack, target: this.firstFoeIdx(), swap: this.party[i] });
+  }
+
+  /** Team in het menu: de team-move van dit duo, als de meter vol is (een gratis bonus, kost geen beurt). */
+  private teamCommand() {
+    const heroes = this.aliveHeroSlots();
+    const tm = heroes.length === 2 ? teamMoveFor(heroes[0].f.def.id, heroes[1].f.def.id) : undefined;
+    if (!tm) { void this.flash('A team move needs both characters on the field!'); return; }
+    if (this.teamGauge < TEAM_GAUGE_MAX) { void this.flash(`The team gauge isn't full yet (${this.teamGauge}/${TEAM_GAUGE_MAX}). Every hit your duo lands or takes fills it.`); return; }
+    const alive = this.foeSlots.map((sl, i) => (sl.gone || sl.f.fainted ? -1 : i)).filter(i => i >= 0);
+    if (!tm.both && tm.power > 0 && alive.length > 1) { this.openTarget({ team: tm }); return; }
+    void this.doTeamMoveGame(tm, alive[0] ?? 0);
+  }
+
+  /** Een held wisselen met iemand van de bank (dezelfde animatie als een gewone wissel). */
+  private async duoSwap(sl: Slot, next: Fighter) {
+    this.focus(sl);
+    await this.switchTo(next);
+    sl.f = next;
+    this.setBox(sl.box, next, false);
+  }
+
+  /** Een ronde in een duo: jouw keuzes en die van de vijanden, op volgorde van priority en speed. */
+  private async runDuoTurn() {
+    this.menu = 'busy';
+    this.pointer.setVisible(false);
+    this.toggleField(false);
+    this.hideTurnMarker();
+    this.highlightPicker();
+    this.cmdLayer.setVisible(false);
+    this.fightLayer.setVisible(false);
+    type Act = { hero: boolean; slot: Slot; who: Fighter; move: MoveDef; target: number; ally?: Fighter; swap?: Fighter };
+    const acts: Act[] = this.duoPicks.map(p => {
+      const sl = this.heroSlots[p.slot];
+      return { hero: true, slot: sl, who: sl.f, move: p.move, target: p.target, ally: p.ally, swap: p.swap };
+    });
+    for (const fs of this.aliveFoeSlots()) {
+      const hs = Phaser.Utils.Array.GetRandom(this.aliveHeroSlots());
+      this.focus(hs, fs);
+      const move = this.pickEnemyMove();
+      fs.f.chargeReady = fs.f.charged;
+      acts.push({ hero: false, slot: fs, who: fs.f, move, target: this.heroSlots.indexOf(hs) });
+    }
+    // wissels eerst, dan priority, dan speed
+    const speed = (a: Act) => (a.swap ? 99 : a.move.priority) * 10000 + a.who.spd + Math.random() * 0.5;
+    acts.sort((a, b) => speed(b) - speed(a));
+    this.flinched.clear();
+    for (const a of acts) {
+      if (!this.aliveFoeSlots().length || !this.aliveHeroSlots().length) break;
+      if (a.hero) {
+        if (a.slot.gone || a.slot.f !== a.who || a.who.fainted) continue;
+        if (a.swap) {
+          if (!a.swap.fainted && this.benchFighters().includes(a.swap)) await this.duoSwap(a.slot, a.swap);
+          continue;
+        }
+        let ts = this.foeSlots[a.target];
+        if (!ts || ts.gone || ts.f.fainted) ts = this.aliveFoeSlots()[0];
+        this.focus(a.slot, ts);
+        this.lastLanded = false;
+        await this.act(a.who, ts.f, a.move, a.ally);
+        // Super Combo en Thunder Shoot raken in een duo beide vijanden
+        const other = this.aliveFoeSlots().find(x => x !== ts);
+        if (a.move.spread && other && this.lastLanded && !a.who.fainted) {
+          this.focus(a.slot, other);
+          await this.doAttack(a.who, other.f, a.move, undefined, 'multi');
+        }
+        // Glove Punch: Tails wisselt met de bank (geen bank = geen wissel)
+        if (a.move.pivot && this.lastLanded && !a.who.fainted && a.slot.f === a.who) {
+          const bench = this.benchFighters();
+          if (bench.length) {
+            await this.say(`${a.who.name} swaps out!`, 300);
+            const next = bench.length > 1 ? this.party[await this.choose('Who comes in?', this.party.map(f => this.partyRow(f, !bench.includes(f))), false)] : bench[0];
+            await this.duoSwap(a.slot, next);
+          }
+        }
+        await this.duoFoesDown();
+      } else {
+        if (a.slot.gone || a.who.fainted) continue;
+        let hs = this.heroSlots[a.target];
+        if (!hs || hs.gone || hs.f.fainted) hs = Phaser.Utils.Array.GetRandom(this.aliveHeroSlots());
+        // Guard (Knuckles) springt voor zijn partner
+        const guard = this.aliveHeroSlots().find(x => x !== hs && x.f.guarding);
+        if (guard) {
+          await this.say(`${guard.f.name} jumps in front of ${hs.f.name}!`, 300);
+          this.tween({ targets: guard.spr, x: (guard.home.x + hs.home.x) / 2 + 10, duration: 140, yoyo: true, hold: 300 });
+          hs = guard;
+        }
+        this.focus(hs, a.slot);
+        await this.act(a.who, hs.f, a.move);
+        if (hs.f.fainted) hs.spr.play(hs.f.anim('ko'));
+        await this.duoFoesDown();
+      }
+    }
+    this.flinched.clear();
+    for (const sl of this.heroSlots) {
+      sl.f.guarding = false;
+      if (!sl.gone && !sl.f.fainted && sl.spr.anims.currentAnim?.key.endsWith('_guard')) sl.spr.play(sl.f.anim('idle'));
+    }
+    await this.duoTickSuper();
+    if (!this.aliveFoeSlots().length) { await this.duoWin(); return; }
+    if (!(await this.duoFaints())) return;
+    await this.duoEndOfTurn();
+    if (!this.aliveFoeSlots().length) { await this.duoWin(); return; }
+    if (!(await this.duoFaints())) return;
+    this.duoPicks = [];
+    this.duoPicking = 0;
+    this.openCommand(0);
+  }
+
+  private async duoTickSuper() {
+    for (const sl of [...this.heroSlots, ...this.foeSlots]) {
+      const f = sl.f;
+      if (sl.gone || f.superTurns <= 0) continue;
+      f.superTurns--;
+      if (f.superTurns === 0 && !f.fainted) await this.say(`${f.name}'s Super power wore off.`, 350);
+    }
+  }
+
+  /** Einde van een ronde in een duo: tellers, de vijanden (Piggy Bank, Slot...) en gif/hitte voor je helden. */
+  private async duoEndOfTurn() {
+    for (const sl of [...this.aliveHeroSlots(), ...this.aliveFoeSlots()]) {
+      for (const k of sl.f.tickTurns()) {
+        if (k === 'pierced') await this.say(`${sl.f.name} is no longer pierced.`, 350);
+        if (k === 'shocked') await this.say(`${sl.f.name} is no longer shocked.`, 350);
+      }
+    }
+    if (this.teamBless > 0) this.teamBless--;
+    for (const fs of this.aliveFoeSlots()) {
+      const hs = this.aliveHeroSlots()[0];
+      if (!hs) break;
+      this.focus(hs, fs);
+      this.foeFled = false;
+      await this.foeEndOfTurn();
+      if (this.foeFled) { await this.duoFoeFlee(fs); this.foeFled = false; }
+    }
+    for (const hs of this.aliveHeroSlots()) {
+      this.focus(hs, this.aliveFoeSlots()[0] ?? this.foeSlots[0]);
+      await this.heroEndOfTurn();
+    }
+  }
+
+  /** Vijanden die net neergingen: ontploffen en uit beeld. */
+  private async duoFoesDown() {
+    for (const sl of this.foeSlots) {
+      if (sl.gone || !sl.f.fainted) continue;
+      sl.gone = true;
+      sl.hover?.stop();
+      if (!this.player.fainted) this.player.runKos++;
+      const c = this.center(sl.spr);
+      const boom = this.add.sprite(c.x, c.y + 10, 'badniks').setOrigin(0.5, 1).setScale(sl.f.def.scale * 1.1).setDepth(16);
+      boom.play('explosion');
+      boom.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => boom.destroy());
+      audio.sfx('monitorbreak');
+      this.burst(c.x, c.y, 0xf2c230, 18);
+      this.tween({ targets: sl.box.root, alpha: 0, duration: 300 });
+      this.time.delayedCall(120, () => sl.spr.setVisible(false));
+      await this.wait(450);
+      await this.say(`Foe ${sl.f.name} was destroyed!`, 300);
+    }
+  }
+  /** Slot vlucht met je rings: hij is weg (geen EXP of rings voor hem). */
+  private async duoFoeFlee(sl: Slot) {
+    sl.f.fled = true;
+    sl.gone = true;
+    sl.hover?.stop();
+    sl.spr.play(sl.f.anim('attack'));
+    audio.sfx('dash', { volume: 0.6 });
+    this.tween({ targets: sl.spr, y: sl.spr.y - 140, x: sl.spr.x + 60, alpha: 0, duration: 600, ease: 'Quad.easeIn' });
+    this.tween({ targets: sl.box.root, alpha: 0, duration: 300 });
+    await this.wait(650);
+    sl.spr.setVisible(false);
+    await this.say(`${sl.f.name} flew off with ${sl.f.stolen} of your rings!`, 500);
+  }
+
+  /** Helden die neergingen: iemand van de bank erin, of die plek blijft leeg. false = iedereen is neer (game over). */
+  private async duoFaints(): Promise<boolean> {
+    for (const sl of this.heroSlots) {
+      if (sl.gone || !sl.f.fainted) continue;
+      sl.f.runDowns++;
+      this.defeatedBy = this.who(this.aliveFoeSlots()[0]?.f ?? this.foeSlots[0].f);
+      sl.spr.play(sl.f.anim('ko'));
+      this.focus(sl);
+      this.setBox(sl.box, sl.f, false);
+      await this.say(`${sl.f.name} is down!`, 400);
+      const bench = this.benchFighters();
+      if (bench.length && this.aliveFoeSlots().length) {
+        const next = bench.length > 1 ? this.party[await this.choose(`Who replaces\n${sl.f.name}?`, this.party.map(f => this.partyRow(f, !bench.includes(f))), false)] : bench[0];
+        await this.duoSwap(sl, next);
+      } else {
+        sl.gone = true;
+        this.dropStages(sl.f);
+        this.tween({ targets: [sl.box.root, sl.spr], alpha: 0.35, duration: 250 });
+      }
+    }
+    if (!this.aliveHeroSlots().length) { await this.loseRun(); return false; }
+    return true;
+  }
+
+  /** Een team-move: een gratis bonus, kost geen beurt. Daarna kiezen je helden gewoon verder. */
+  private async doTeamMoveGame(tm: TeamMoveDef, targetIdx: number) {
+    this.menu = 'busy';
+    this.pointer.setVisible(false);
+    this.cmdLayer.setVisible(false);
+    this.fightLayer.setVisible(false);
+    this.hideTurnMarker();
+    this.highlightPicker();
+    const heroes = this.aliveHeroSlots();
+    if (heroes.length < 2) { this.openCommand(0); return; }
+    const lead = heroes[0].f.atk >= heroes[1].f.atk ? heroes[0] : heroes[1];
+    const mate = heroes.find(h => h !== lead)!;
+    this.teamGauge = 0;
+    this.updateGauge();
+    this.cameras.main.flash(200, 255, 230, 120);
+    audio.sfx('confirm2');
+    void bigText(this, W / 2, 70, `${tm.name.toUpperCase()}!`, '#ffd23a');
+    await Promise.all([lead, mate].map(h => this.tween({ targets: h.spr, y: h.home.y - 26, duration: 180, yoyo: true, ease: 'Quad.easeOut' })));
+    await this.say(`${lead.f.name} and ${mate.f.name}: ${tm.name}!`, 350);
+    const move: MoveDef = { id: tm.id, name: tm.name, power: tm.power, accuracy: 100, priority: 0, anim: 'spin', cost: MAX_BOOST, team: true,
+      alwaysCrit: tm.alwaysCrit, critDouble: tm.critDouble, ignoreDefBoost: tm.ignoreDefBoost, desc: tm.desc };
+    const targets = tm.both ? this.aliveFoeSlots() : [this.foeSlots[targetIdx]].filter(sl => sl && !sl.gone && !sl.f.fainted);
+    for (const t of targets) {
+      if (t.f.fainted) continue;
+      this.focus(lead, t);
+      this.critBonus = 0; this.chargedHit = false;
+      this.dmgBonus = this.teamBless > 0 ? 1 + TEAM_BLESS_BONUS : 1;
+      if (tm.power > 0) await this.doAttack(lead.f, t.f, move);
+      if (t.f.fainted) continue;
+      for (const [k, v] of Object.entries(tm.targetStages ?? {})) await this.changeStage(t.f, k as StageKey, v);
+      if (tm.stunChance && Math.random() < tm.stunChance) { t.f.stun = Math.max(t.f.stun, 1); await this.say(`${this.who(t.f)} is stunned!`, 350); }
+      if (tm.shock) { t.f.shocked = tm.shock; t.f.freshTurns.add('shocked'); await this.say(`${this.who(t.f)} is shocked! It takes ${Math.round((SHOCK_BONUS - 1) * 100)}% more damage for ${tm.shock} turns.`, 400); }
+    }
+    this.dmgBonus = 1;
+    await this.duoFoesDown();
+    if (tm.skipTurn && !this.skipUsed && this.aliveFoeSlots().length) {
+      this.skipUsed = true;
+      for (const t of this.aliveFoeSlots()) t.f.stun = Math.max(t.f.stun, 1);
+      await this.say('Time stopped! The foes skip their next turn.', 450);
+    }
+    for (const h of [lead, mate]) {
+      if (h.f.fainted) continue;
+      this.focus(h);
+      if (tm.heal && h.f.hp < h.f.maxHp) {
+        const n = Math.min(h.f.maxHp - h.f.hp, Math.ceil(h.f.maxHp * tm.heal));
+        h.f.hp += n;
+        hearts(this, h.spr.x, h.spr.y - this.bodyHeight(h.spr) * 0.6, 5, 0x7cf07c);
+        this.popNumber(h.spr.x, h.spr.y - this.bodyHeight(h.spr) - 4, `+${n}`, '#7cf07c');
+      }
+      if (tm.recoil) {
+        h.f.hp = Math.max(0, h.f.hp - Math.ceil(h.f.maxHp * tm.recoil));
+        this.hitFlash(h.spr);
+      }
+      if (tm.boost) h.f.gainBoost(tm.boost);
+      if (tm.buff && h.f.def.id === tm.buff.who) for (const [k, v] of Object.entries(tm.buff.stages)) await this.changeStage(h.f, k as StageKey, v);
+      await this.setBox(h.box, h.f, true);
+    }
+    if (tm.heal) await this.say(`${lead.f.name} and ${mate.f.name} recovered HP!`, 350);
+    if (tm.recoil) await this.say('The effort cost them both some HP!', 350);
+    if (tm.boost) await this.say(`${lead.f.name} and ${mate.f.name} gained ${tm.boost} Boost!`, 350);
+    if (tm.shield) { this.buffs.shieldHit = true; this.updateShield(); await this.say('The team is shielded: the next hit does half damage.', 400); }
+    if (tm.bless) { this.teamBless = tm.bless; await this.say(`Your team does ${Math.round(TEAM_BLESS_BONUS * 100)}% more damage for ${tm.bless} turns!`, 400); }
+    if (!this.aliveFoeSlots().length) { await this.duoWin(); return; }
+    if (!(await this.duoFaints())) return;
+    this.openCommand(0);
+  }
+
+  /** Duo gewonnen: de partner stapt opzij, het veld wordt weer gewoon, en dan de beloning (tweede vijand: een deel). */
+  private async duoWin() {
+    this.tut?.event('win');
+    this.hideTurnMarker();
+    this.clearTargetFx();
+    const [a, b] = this.foeSlots;
+    const primary = !a.f.fled ? a : b;
+    const extra = primary === a ? b : a;
+    this.foeFled = primary.f.fled;
+    if (!extra.f.fled) {
+      const e = extra.f;
+      const piggy = e.def.trait === 'piggyBank' ? 2 : 1;
+      const back = e.stolen ? Math.round(e.stolen * THIEF_BONUS) : 0;
+      this.duoExtra = {
+        rings: Math.round(waveRings(this.wave, 'normal') * DUO_SECOND_REWARD * piggy * (this.waveMagnet ? 1 + MAGNET_BONUS : 1)) + back,
+        exp: Math.round((e.def.expYield + e.level * 3) * DUO_SECOND_REWARD),
+      };
+    }
+    // wie blijft er staan? Die krijgt de gewone sprite en box (voor de EXP); de partner staat er nog naast
+    const single = this.single!;
+    const alive = this.aliveHeroSlots();
+    const keep = alive.find(sl => sl.spr === single.hero) ?? alive[0];
+    if (keep.spr !== single.hero) {
+      single.hero.setTexture(keep.f.def.atlas).setScale(keep.f.def.scale).setFlipX(true).clearTint().setAlpha(1)
+        .setPosition(keep.spr.x, keep.spr.y).setDepth(keep.spr.depth).play(keep.f.anim('idle'));
+      keep.spr.setVisible(false);
+    }
+    for (const sl of this.foeSlots) sl.hover?.stop();
+    this.player = keep.f;
+    this.hero = single.hero;
+    this.pBox = single.pBox;
+    this.eBox = single.eBox;
+    this.foe = single.foe;
+    this.enemy = primary.f;
+    this.heroHome = { x: single.hero.x, y: single.hero.y };
+    this.foeHome = { x: ENEMY_POS.x, y: ENEMY_POS.y };
+    // ook de partner juicht (en zegt iets), net na de leider; hij blijft staan voor een eventuele volgende duo
+    const boss = isBossWave(this.wave);
+    const other = alive.find(sl => sl !== keep && sl.spr !== single.hero);
+    this.keptPartner = other ? { f: other.f, spr: other.spr } : undefined;
+    // de partner juicht tegelijk met de leider en blijft net zo lang in zijn pose: pas als de leider weer iets
+    // anders doet (de volgende wave), gaat hij ook terug naar idle
+    const partners = alive.filter(sl => sl !== keep);
+    if (partners.length) {
+      const hero = single.hero;
+      let cheered = false;
+      const cheer = () => {
+        if (cheered) return;
+        cheered = true;
+        for (const sl of partners) {
+          const win = sl.f.anim('bosswin');
+          if (sl.spr.active) sl.spr.play(boss && this.anims.exists(win) ? win : sl.f.anim('victory'));
+          this.time.delayedCall(450, () => this.victoryVoice(sl.f));
+        }
+      };
+      const isWin = (key: string) => key === keep.f.anim('victory') || key === keep.f.anim('bosswin');
+      const onStart = (a: Phaser.Animations.Animation) => {
+        if (isWin(a.key)) { this.time.delayedCall(120, cheer); return; }
+        if (!cheered) return;
+        hero.off(Phaser.Animations.Events.ANIMATION_START, onStart);
+        for (const sl of partners) if (sl.spr.active && !sl.f.fainted) sl.spr.play(sl.f.anim('idle'));
+      };
+      hero.on(Phaser.Animations.Events.ANIMATION_START, onStart);
+      // vangnet: juicht de leider om wat voor reden ook niet, dan de partner toch
+      this.time.delayedCall(2500, cheer);
+    }
+    this.endDuoHud();
+    this.pBox.root.setVisible(true);
+    this.eBox.root.setVisible(true).setAlpha(0);
+    this.pBox.portrait?.setTexture(`portrait_${this.player.def.id}`);
+    this.setBox(this.pBox, this.player, false);
+    this.refreshPartyHeads();
+    await this.finishWin({ x: (DUO_FOE_POS[0].x + DUO_FOE_POS[1].x) / 2, y: DUO_FOE_POS[0].y - 24 });
+  }
+
+  /** De HUD van de duo weg (boxen, team-meter, pijltjes); de sprites blijven nog staan voor de overwinning. */
+  private endDuoHud() {
+    this.duo = false;
+    this.duoUi.forEach(o => o.destroy());
+    this.duoUi = [];
+    this.gaugePips = [];
+    this.gaugeLabel = undefined;
+    this.heroSlots = [];
+    this.foeSlots = [];
+    this.duoPicks = [];
+    this.duoPicking = 0;
+    this.teamBless = 0;
+    this.clearTargetFx();
+    this.hideTurnMarker();
+    this.cmdItems[3]?.setText('Run').setColor('#ffffff');
+    this.statsHit?.setInteractive({ useHandCursor: true });
+    this.highlightPicker();
+    this.updateShield();
+  }
+
+  /** Begin van de volgende wave: de partner loopt weg, je held gaat terug naar de gewone plek, gewone platforms. */
+  private async clearDuoLeftovers() {
+    if (!this.duoSprites.length && this.heroHome.x === PLAYER_POS.x && this.heroHome.y === PLAYER_POS.y) return;
+    const sprites = this.duoSprites;
+    this.duoSprites = [];
+    // de partner gaat uit het veld: zijn stat-veranderingen zijn weg (Amy houdt haar ATK, zoals bij een wissel)
+    if (this.keptPartner) this.dropStages(this.keptPartner.f);
+    this.keptPartner = undefined;
+    this.updateShield();   // de bubbel van de partner gaat met hem mee weg
+    for (const spr of sprites) if (spr.visible) this.tween({ targets: spr, x: -60, alpha: 0, duration: 300 });
+    this.heroHome = { x: PLAYER_POS.x, y: PLAYER_POS.y };
+    await this.tween({ targets: this.hero, x: PLAYER_POS.x, y: PLAYER_POS.y, duration: 350, ease: 'Quad.easeOut' });
+    sprites.forEach(spr => spr.destroy());
+    this.hero.setDepth(5);
+    this.drawPlatforms();
+    this.updateShield();
+  }
+
   // ---------------------------------------------------------------- testmodus (?test in de URL)
   /** Label linksonder in beeld zodat je altijd ziet dat je in de testmodus zit. */
   private drawTestBadge() {
@@ -1753,7 +2535,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.testPanel = c;
       return true;
     }
-    if (!/^[1-9]$/.test(k)) return false;
+    if (!/^[0-9]$/.test(k)) return false;
     if (this.menu !== 'command') return true; // alleen als je een actie kiest, anders loopt er iets door elkaar
     const done = (text: string) => { this.setBox(this.pBox, this.player, false); this.refreshPartyHeads(); void this.flash(`TEST: ${text}`); };
     const jump = (wave: number) => {
@@ -1769,7 +2551,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         this.party.forEach(f => { const before = f.maxHp; f.level += 10; f.exp = 0; if (!f.fainted) f.hp = Math.min(f.maxHp, f.hp + f.maxHp - before); });
         done(`team +10 levels (${this.player.name} is Lv.${this.player.level}).`);
         break;
-      case '3': this.menu = 'busy'; this.enemy.hp = 0; this.setBox(this.eBox, this.enemy, false); void this.winWave(); break;
+      case '3':
+        this.menu = 'busy';
+        if (this.duo) { this.pointer.setVisible(false); this.cmdLayer.setVisible(false); this.hideTurnMarker(); this.foeSlots.forEach(sl => { sl.f.hp = 0; }); void this.duoFoesDown().then(() => this.duoWin()); break; }
+        this.enemy.hp = 0; this.setBox(this.eBox, this.enemy, false); void this.winWave(); break;
       case '4': this.party.forEach(f => { f.hp = f.maxHp; }); done('team healed and revived.'); break;
       case '5': if (isBossWave(this.wave)) void this.flash('TEST: this is already the boss.'); else jump(Math.ceil(this.wave / 10) * 10); break;
       case '6': this.forceRival = true; void this.flash('TEST: the next wave is a rival.'); break;
@@ -1781,6 +2566,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         break;
       case '8': this.rings += 1000; this.ringText.setText(`${this.rings}`); done('+1000 rings.'); break;
       case '9': jump(Math.ceil(this.wave / 10) * 10 + 1); break;
+      case '0': this.forceDuo = true; void this.flash('TEST: the next wave is a duo battle (if it can be).'); break;
     }
     return true;
   }
@@ -1814,6 +2600,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (att === this.player && blessed) this.buffs.blessTurns--;
     else if (blessed) this.foeBless--;
     this.dmgBonus = blessed ? 1 + BLESS_BONUS : 1;
+    // Friendship Heart (duo): je team doet een paar rondes meer schade
+    if (this.duo && this.teamBless > 0 && this.party.includes(att)) this.dmgBonus *= 1 + TEAM_BLESS_BONUS;
     // Charge: de opgeladen aanval doet dubbele schade (ook als hij mist is de lading op)
     this.chargedHit = att !== this.player && att.charged && att.chargeReady && move.power > 0;
     if (this.chargedHit) { att.charged = false; this.dmgBonus *= chargeMult(att); }
@@ -1850,7 +2638,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.combo = undefined;
     // eerder gestopt dan gepland: nog even naar huis springen
     const spr = att === this.player ? this.hero : this.foe;
-    const home = att === this.player ? PLAYER_POS : this.foeHome;
+    const home = att === this.player ? this.heroHome : this.foeHome;
     if (ended !== 'last' && !att.fainted && (Math.abs(spr.x - home.x) > 2 || Math.abs(spr.y - home.y) > 2)) {
       spr.play(att.anim('spin'));
       await this.tween({ targets: spr, x: (home.x + spr.x) / 2, y: home.y - 60, duration: 240, ease: 'Quad.easeOut' });
@@ -2053,7 +2841,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.setActionSpeed(isPlayer ? this.hero : this.foe);
     // Super Barrage die gratis is na een KO: geen cut-in, hij is nog super en gaat meteen door
     if (move.id === att.def.ultimate && (isPlayer || this.charFoe) && !(this.freeUse && move.resets)) await cutIn(this, att.def.id, move.name);
-    if (isPlayer) await this.charAttack(this.hero, this.player, this.foe, PLAYER_POS, 1, move, strike, hit.missed);
+    if (isPlayer) await this.charAttack(this.hero, this.player, this.foe, this.heroHome, 1, move, strike, hit.missed);
     else if (this.charFoe) await this.charAttack(this.foe, this.enemy, this.hero, this.foeHome, -1, move, strike, hit.missed);
     else await this.foeAttack(move, strike, hit.missed);
 
@@ -2138,6 +2926,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // evade-check hierboven, waardoor Light Speed zijn SPD +3 nooit gaf)
     if (!hit.missed) {
       this.lastLanded = !status;
+      // duo: elke klap die je duo geeft of krijgt vult de team-meter (team-moves zelf niet)
+      if (this.duo && !status && !move.team && (this.party.includes(att) || this.party.includes(tgt))) this.gainGauge();
       if (hit.crit) await this.say('A critical hit!', 350);
       if (hit.effect > 1) await this.say("It's super effective!", 350);
       else if (hit.effect < 1) await this.say("It's not very effective...", 350);
@@ -2327,7 +3117,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       await cutIn(this, att.def.id, move.name);
       // Cheese' vriendjes rennen erbij (en weer weg als de zegen klaar is)
       const leave = chaoFriends(this, spr);
-      await chaoBlessing({ ...this.ultCtx(spr, att, this.foe, PLAYER_POS, 1, () => undefined), clearsField: !!(move.clearField && this.fieldEffect) });
+      await chaoBlessing({ ...this.ultCtx(spr, att, this.foe, this.heroHome, 1, () => undefined), clearsField: !!(move.clearField && this.fieldEffect) });
       await leave();
     } else if (att.def.id === 'cream') {
       // Chao Cheer: Cheese cirkelt om wie er geneest wordt (op de bank: om zijn hoofdje in de HUD)
@@ -2752,7 +3542,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
           });
         })));
       }
-      if (missed) this.tween({ targets: this.hero, y: PLAYER_POS.y - 34, duration: 180, yoyo: true, ease: 'Quad.easeOut' });
+      if (missed) this.tween({ targets: this.hero, y: this.heroHome.y - 34, duration: 180, yoyo: true, ease: 'Quad.easeOut' });
       await Promise.all(flights);
       await this.wait(200);
       return;
@@ -2765,9 +3555,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const bomb = this.add.sprite(b.x + (i - 1) * 16, b.y - 4, 'eggman').setScale(2).setDepth(15).play('eggman_bomb');
       const tx = missed ? heroC.x + 60 + i * 10 : heroC.x + (i - 1) * 12;
       audio.sfx('cursormove', { volume: 0.5 });
-      this.tweens.add({ targets: bomb, x: tx, y: PLAYER_POS.y - 6, duration: 360, ease: 'Quad.easeIn', onComplete: () => {
+      this.tweens.add({ targets: bomb, x: tx, y: this.heroHome.y - 6, duration: 360, ease: 'Quad.easeIn', onComplete: () => {
         bomb.destroy();
-        const boom = this.add.sprite(tx, PLAYER_POS.y + 4, 'badniks').setOrigin(0.5, 1).setScale(1.4).setDepth(16).play('explosion');
+        const boom = this.add.sprite(tx, this.heroHome.y + 4, 'badniks').setOrigin(0.5, 1).setScale(1.4).setDepth(16).play('explosion');
         boom.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => boom.destroy());
         audio.sfx('explosion', { volume: 0.5 });
         this.cameras.main.shake(120, 0.006);
@@ -2775,7 +3565,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       } });
       await this.wait(150);
     }
-    if (missed) this.tween({ targets: this.hero, x: PLAYER_POS.x - 30, duration: 160, yoyo: true });
+    if (missed) this.tween({ targets: this.hero, x: this.heroHome.x - 30, duration: 160, yoyo: true });
     await this.wait(420);
     await this.tween({ targets: b, x: this.foeHome.x, y: this.foeHome.y, duration: 480, ease: 'Sine.easeInOut' });
   }
@@ -2810,23 +3600,23 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
           },
         });
       }
-      if (missed) this.tween({ targets: this.hero, y: PLAYER_POS.y - 34, duration: 160, yoyo: true, ease: 'Quad.easeOut' });
+      if (missed) this.tween({ targets: this.hero, y: this.heroHome.y - 34, duration: 160, yoyo: true, ease: 'Quad.easeOut' });
       await this.wait(shots * 90 + 300);
       await anim;
     } else if (move.anim === 'tackle') {
       // terugtrekken, dan dwars door de held heen razen
       this.playOnce(b, attackAnim);
       await this.tween({ targets: b, x: b.x + 14, duration: 160, ease: 'Quad.easeOut' });
-      await this.tween({ targets: b, x: heroC.x + 20, y: PLAYER_POS.y - 10, duration: 240, ease: 'Quad.easeIn' });
+      await this.tween({ targets: b, x: heroC.x + 20, y: this.heroHome.y - 10, duration: 240, ease: 'Quad.easeIn' });
       strike();
-      if (missed) await this.tween({ targets: this.hero, y: PLAYER_POS.y - 36, duration: 150, yoyo: true });
+      if (missed) await this.tween({ targets: this.hero, y: this.heroHome.y - 36, duration: 150, yoyo: true });
       await this.tween({ targets: b, x: this.foeHome.x, y: this.foeHome.y, duration: 380, ease: 'Quad.easeOut' });
     } else if (move.anim === 'lash') {
       // dichterbij springen, tong uit, raak op het einde
       await this.tween({ targets: b, x: b.x - 90, y: b.y + 40, duration: 260, ease: 'Quad.easeOut' });
       await this.playOnce(b, attackAnim);
       strike();
-      if (missed) await this.tween({ targets: this.hero, x: PLAYER_POS.x - 24, duration: 120, yoyo: true });
+      if (missed) await this.tween({ targets: this.hero, x: this.heroHome.x - 24, duration: 120, yoyo: true });
       await this.wait(150);
       b.play(e.anim('idle'));
       await this.tween({ targets: b, x: this.foeHome.x, y: this.foeHome.y, duration: 300, ease: 'Quad.easeOut' });
@@ -2834,10 +3624,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // slam: opspringen en op de held landen
       this.playOnce(b, attackAnim);
       await this.tween({ targets: b, y: b.y - 34, duration: 220, ease: 'Quad.easeOut' });
-      await this.tween({ targets: b, x: PLAYER_POS.x + 40, y: PLAYER_POS.y, duration: 280, ease: 'Quad.easeIn' });
+      await this.tween({ targets: b, x: this.heroHome.x + 40, y: this.heroHome.y, duration: 280, ease: 'Quad.easeIn' });
       strike();
       this.cameras.main.shake(160, 0.006);
-      if (missed) this.tween({ targets: this.hero, y: PLAYER_POS.y - 30, duration: 150, yoyo: true });
+      if (missed) this.tween({ targets: this.hero, y: this.heroHome.y - 30, duration: 150, yoyo: true });
       await this.tween({ targets: b, x: this.foeHome.x, y: this.foeHome.y, duration: 400, ease: 'Quad.easeOut' });
     }
     b.play(e.anim('idle'), true);
@@ -2913,7 +3703,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         });
       })));
     }
-    if (missed) this.tween({ targets: this.hero, y: PLAYER_POS.y - 34, duration: 180, yoyo: true, ease: 'Quad.easeOut' });
+    if (missed) this.tween({ targets: this.hero, y: this.heroHome.y - 34, duration: 180, yoyo: true, ease: 'Quad.easeOut' });
     await Promise.all(flights);
     await this.wait(200);
   }
@@ -3022,7 +3812,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const fled = this.foeFled;
     // Ring Thief verslagen: je gestolen rings terug, met bonus
     const back = !fled && this.enemy.stolen ? Math.round(this.enemy.stolen * THIEF_BONUS) : 0;
-    const gained = fled ? 0 : Math.round(waveRings(this.wave, kind) * piggy * (this.waveMagnet ? 1 + MAGNET_BONUS : 1)) + back;
+    const gained = (fled ? 0 : Math.round(waveRings(this.wave, kind) * piggy * (this.waveMagnet ? 1 + MAGNET_BONUS : 1)) + back) + this.duoExtra.rings;
     // na een boss: een eigen, grotere overwinning als die er is (Sonic: breakdance en duim omhoog)
     const bossWin = this.player.anim('bosswin');
     if (!this.player.fainted) this.hero.play(isBossWave(this.wave) && this.anims.exists(bossWin) ? bossWin : this.player.anim('victory'));
@@ -3030,7 +3820,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (isBossWave(this.wave)) audio.playJingle('victory', zoneForWave(this.wave + 1, this.zoneOrder).backdrop as MusicKey);
     this.spillRings(c.x, c.y, gained);
 
-    const exp = fled ? 0 : this.enemy.def.expYield + this.enemy.level * 3;
+    const exp = (fled ? 0 : this.enemy.def.expYield + this.enemy.level * 3) + this.duoExtra.exp;
+    this.duoExtra = { rings: 0, exp: 0 };
     const before = { level: this.player.level, exp: this.player.exp };
     const ups = this.player.gainExp(exp);
     this.pBox.expAnimating = true;
@@ -3230,7 +4021,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const x0 = W - 186 - 54;
     this.partyHeads.forEach((img, i) => {
       const f = this.party[i];
-      img.setVisible(!!f && this.party.length > 1);
+      img.setVisible(!!f && this.party.length > 1 && !this.duo);
       if (!f) return;
       img.setFrame(`head_${f.def.id}`).setX(x0 + i * 18);
       if (f.fainted) img.setTint(0x30344a).setAlpha(0.8);
@@ -3394,13 +4185,18 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     return this.choose(title, rows, cancel);
   }
 
+  /** Uit het veld: stat stages terug naar 0. Lucky Swing (Amy): ze houdt haar ATK-verhogingen (niet als ze KO is). */
+  private dropStages(f: Fighter) {
+    f.stages = { ...emptyStages(), atk: f.def.passive?.id === 'luckySwing' && !f.fainted ? f.stages.atk : 0 };
+  }
+
   /** Iemand anders in het veld zetten. Stat stages van wie eruit gaat worden gereset (zoals in Pokémon). */
   private async switchTo(next: Fighter, resetStages = true) {
     this.waveFighters.add(next);
     const prev = this.player;
     if (prev === next) return;
     // Lucky Swing (Amy): ze houdt haar ATK-verhogingen als ze wisselt (niet als ze KO is)
-    if (resetStages) prev.stages = { ...emptyStages(), atk: prev.def.passive?.id === 'luckySwing' && !prev.fainted ? prev.stages.atk : 0 };
+    if (resetStages) this.dropStages(prev);
     prev.stun = 0;
     prev.frozen = false;
     prev.windup = '';
@@ -3414,11 +4210,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.player = next;
     this.lastMove = 0;
     this.hero.setTexture(next.def.atlas).setScale(next.def.scale).setFlipX(true).clearTint()
-      .setPosition(-60, PLAYER_POS.y).setAlpha(1).play(next.anim('idle'));
+      .setPosition(-60, this.heroHome.y).setAlpha(1).play(next.anim('idle'));
     this.pBox.portrait?.setTexture(`portrait_${next.def.id}`);
     this.setBox(this.pBox, next, false);
     audio.voice(`call_${next.def.id}` as Parameters<typeof audio.voice>[0], 0.8);
-    await this.tween({ targets: this.hero, x: PLAYER_POS.x, duration: 260, ease: 'Quad.easeOut' });
+    await this.tween({ targets: this.hero, x: this.heroHome.x, duration: 260, ease: 'Quad.easeOut' });
     await this.say(`Go, ${next.name}!`, 300);
   }
 
@@ -3632,6 +4428,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       }
     }
     await this.foeEndOfTurn();
+    await this.heroEndOfTurn();
+  }
+
+  /** Einde van de beurt voor je character in het veld: gif en de hitte van Hot Crater. */
+  private async heroEndOfTurn() {
     // gif (Buzz Cannon)
     const p = this.player;
     if (p.poison > 0 && !p.fainted) {
@@ -3818,7 +4619,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private typeArrowState = 0;
   private updateTypeArrow() {
     const box = this.pBox;
-    if (!box) return;
+    if (!box || this.duo) return;   // in een duo wisselt de focus steeds, dan geen pijltje
     const p = this.player, e = this.enemy;
     const eff = p && e && !e.fainted && this.foe?.visible ? typeMultiplier(p.type, e.type) : 1;
     const state = eff > 1 ? 1 : eff < 1 ? -1 : 0;
@@ -3862,9 +4663,34 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** "!" boven een opgeladen vijand, zodat je ziet dat er een dubbele klap aankomt. */
+  /** duo: het "!" boven elke vijand die oplaadt (of wiens bom bijna ontploft) */
+  private intentFxDuo = new Map<Phaser.GameObjects.Sprite, Phaser.GameObjects.Container>();
+  private intentIcon() {
+    const g = this.add.graphics();
+    g.fillStyle(HUD.outline).fillCircle(0, 0, 9);
+    g.fillStyle(0xff7a2a).fillCircle(0, 0, 7.5);
+    g.fillStyle(0xffd23a).fillCircle(-2, -2, 3);
+    const t = this.add.text(0, 0, '!', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#5a1800', strokeThickness: 3 }).setOrigin(0.5).setScale(1.5);
+    return this.add.container(0, 0, [g, t]).setDepth(21).setName('intent');
+  }
   private updateIntent() {
+    const warn = (f?: Fighter) => !!f && (f.charged || (f.def.trait === 'bomber' && f.fuse === 0)) && !f.fainted;
+    if (this.duo || this.intentFxDuo.size) {
+      this.intentFx?.destroy(); this.intentFx = undefined;
+      const want = new Set(this.duo ? this.foeSlots.filter(sl => !sl.gone && sl.spr.visible && warn(sl.f)).map(sl => sl.spr) : []);
+      for (const [spr, c] of this.intentFxDuo) if (!want.has(spr)) { c.destroy(); this.intentFxDuo.delete(spr); }
+      for (const spr of want) {
+        let c = this.intentFxDuo.get(spr);
+        if (!c) { c = this.intentIcon(); this.intentFxDuo.set(spr, c); }
+        // schuin linksboven het lijf (boven de koppen en rechts zitten in een duo de ringen en de tas)
+        const c0 = this.center(spr);
+        c.setPosition(c0.x - 24, c0.y - 22 + Math.sin(this.statusClock / 160) * 3).setScale(1 + 0.08 * Math.sin(this.statusClock / 90));
+        if (Math.floor(this.statusClock / 220) !== Math.floor((this.statusClock - 16) / 220)) this.ghost(spr, 0xff9a3a);
+      }
+      if (this.duo) return;
+    }
     const e = this.enemy;
-    const show = !!e && (e.charged || (e.def.trait === 'bomber' && e.fuse === 0)) && !e.fainted && this.foe?.visible;
+    const show = warn(e) && this.foe?.visible;
     if (!show) { this.intentFx?.destroy(); this.intentFx = undefined; return; }
     if (!this.intentFx) {
       const g = this.add.graphics();
@@ -3951,7 +4777,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** "Alright!" / "Yeah!" van je character bij de victory-pose. */
-  private victoryVoice() {
+  private victoryVoice(who: Fighter = this.player) {
     const boss = isBossWave(this.wave);
     const lines: Record<string, string[]> = {
       sonic: ['sonicalright', 'sonicyeah'], tails: boss ? ['tailsbosswin'] : ['tailsalright', 'tailsyeah'],
@@ -3960,7 +4786,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // na een boss: "Didn't even break a sweat."
       shadow: boss ? ['shadowsweat'] : ['shadowhmph', 'shadowhuh'],
     };
-    const opts = lines[this.player.def.id];
+    const opts = lines[who.def.id];
     if (opts) audio.voice(Phaser.Utils.Array.GetRandom(opts) as Parameters<typeof audio.voice>[0]);
   }
 

@@ -17,6 +17,7 @@ import {
   enemyScaling, BADNIK_HP_MULT, BADNIK_ATK_MULT, START_RINGS, isBossWave, isEliteWave, isMainBossWave, mainBossFor, rivalChance, rivalLevelBonus, rollZoneOrder, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK,
 } from '../src/data/zones';
 import { BOSS_TIER_ODDS, HAMMER_CRIT, MAGNET_BONUS, RewardCtx, RewardDef, RunBuffs, SHIELD_FACTOR, TIER_ODDS, Tier, emptyBuffs, rollRewards } from '../src/data/rewards';
+import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../src/data/duo';
 import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT, ItemDef, bagCount, shopStock, waveRings } from '../src/data/items';
 
 export type Rng = () => number;
@@ -53,6 +54,10 @@ export interface Policy {
   shop(b: Battle, stock: ItemDef[]): Array<{ item: ItemDef; target?: Fighter }>;
   /** Rival verslagen en hij wil meedoen: wie gaat er weg (index), of -1 = niet. */
   recruit(b: Battle, newbie: Fighter): number;
+  /** Duo battle: op welke vijand valt deze held aan? */
+  target(b: Battle, hero: Fighter, foes: Fighter[]): Fighter;
+  /** Duo battle: de team-meter is vol. De team-move nu gebruiken (en op wie)? undefined = niet. */
+  teamMove(b: Battle, tm: TeamMoveDef, heroes: Fighter[], foes: Fighter[]): Fighter | undefined;
 }
 
 /** Wat we per run bijhouden voor de statistieken. */
@@ -62,7 +67,7 @@ export interface RunLog {
   reached: number;
   /** waar je op verloor: soort vijand */
   lostTo: string;
-  lostKind: 'normal' | 'elite' | 'boss' | 'mainBoss' | 'final' | 'rival' | 'none';
+  lostKind: 'normal' | 'duo' | 'elite' | 'boss' | 'mainBoss' | 'final' | 'rival' | 'none';
   /** classic gewonnen (Super Egg Robo Z op wave 90 verslagen) */
   won?: boolean;
   /** per character: schade gedaan, KO's gemaakt, keren KO gegaan, beurten in het veld */
@@ -78,6 +83,8 @@ export interface RunLog {
   rivals: Array<{ wave: number; id: string; won: boolean }>;
   /** level van je team (gemiddeld) per 10 waves, en het level van de vijand */
   levels: Array<{ wave: number; team: number; foe: number }>;
+  /** duo battles: hoeveel, hoeveel gewonnen, en welke team-moves (en hoe vaak) */
+  duo: { waves: number; won: number; teamMoves: Record<string, number>; gaugeAtEnd: number };
 }
 
 export class Battle {
@@ -113,10 +120,23 @@ export class Battle {
   minTier: Tier = 'common';
   flinched = new Set<Fighter>();
   turn = 0;
+  // duo battles
+  /** Deze wave is een duo battle (2 tegen 2). */
+  duo = false;
+  /** Je tweede character in het veld (alleen in een duo). `player` is de eerste. */
+  partner?: Fighter;
+  /** De twee vijanden in een duo (`enemy` wijst tijdens een actie naar de vijand die meedoet). */
+  foes: Fighter[] = [];
+  /** Team-meter (blijft staan tussen duo battles). */
+  teamGauge = 0;
+  /** Friendship Heart: nog zoveel beurten meer schade. */
+  teamBless = 0;
+  /** Chaos Meteor liet de vijanden al een beurt overslaan. */
+  skipUsed = false;
   log: RunLog;
 
   /** Experimenten met regels die niet in src/data staan (zie run.ts --exp). */
-  static opts: { bossRandomType?: boolean; eggmanLevel?: number; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; noEliteTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalElite?: EliteId; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
+  static opts: { duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; noEliteTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalElite?: EliteId; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
 
   constructor(partyIds: string[], private policy: Policy, seed: number, private maxWave = 200) {
     this.rng = seeded(seed);
@@ -125,6 +145,7 @@ export class Battle {
     this.zoneOrder = rollZoneOrder(this.rng);
     this.log = {
       party: partyIds, reached: 0, lostTo: '', lostKind: 'none', per: {}, fights: {}, bosses: [], rivals: [], levels: [], picks: {}, bought: {}, itemsUsed: 0,
+      duo: { waves: 0, won: 0, teamMoves: {}, gaugeAtEnd: 0 },
     };
     for (const f of this.party) this.stat(f);
   }
@@ -134,6 +155,7 @@ export class Battle {
   }
   get isBoss() { return isBossWave(this.wave); }
   get kind(): RunLog['lostKind'] {
+    if (this.duo) return 'duo';
     if (this.rival) return 'rival';
     if (this.isBoss) return isFinalWave(this.wave) && !Battle.opts.endless ? 'final' : isMainBossWave(this.wave) ? 'mainBoss' : 'boss';
     return this.elite ? 'elite' : 'normal';
@@ -149,6 +171,7 @@ export class Battle {
       this.wave++;
     }
     this.log.reached = this.wave;
+    this.log.duo.gaugeAtEnd = this.teamGauge;
     for (const f of this.party) this.stat(f).level = f.level;
     return this.log;
   }
@@ -218,6 +241,10 @@ export class Battle {
       const to = this.policy.preWave(this);
       if (to !== this.player && !to.fainted) this.switchTo(to);
     }
+    this.duo = false; this.partner = undefined; this.foes = []; this.teamBless = 0; this.skipUsed = false;
+    if (!boss && !this.rival && !this.elite && !Battle.opts.noDuo && this.party.filter(f => !f.fainted).length >= 2 && this.rng() < duoChance(this.wave) * (Battle.opts.duoMult ?? 1)) {
+      this.startDuo(zone.enemies);
+    }
     this.chaoCare();
     // rival-trucs: Head Start (gratis aanval), Ambush (jij begint verdoofd)
     if (this.rival && this.enemy.rivalTrait === 'headStart') {
@@ -238,7 +265,7 @@ export class Battle {
   private chaoCare() {
     const cream = this.party.find(f => f.def.passive?.id === 'chaoCare' && !f.fainted);
     if (!cream) return;
-    const heal = cream === this.player ? CHAO_CARE_HEAL : chaoCareBench(this.rng);
+    const heal = cream === this.player || cream === this.partner ? CHAO_CARE_HEAL : chaoCareBench(this.rng);
     for (const f of this.party) if (!f.fainted && f.hp < f.maxHp) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * heal));
   }
 
@@ -256,6 +283,7 @@ export class Battle {
   private playWave(): boolean {
     this.startWave();
     this.foeFled = false;
+    if (this.duo) return this.playDuoWave();
     const kind = this.kind;
     if (this.player.fainted && !this.handleFaint()) return this.lose(kind, this.enemy.def.id);
     const hpBefore = this.teamHpFrac();
@@ -389,6 +417,7 @@ export class Battle {
     if (att === this.player && blessed) this.buffs.blessTurns--;
     else if (blessed) this.foeBless--;
     let dmgBonus = blessed ? 1 + BLESS_BONUS : 1;
+    if (this.duo && this.teamBless > 0 && this.party.includes(att)) dmgBonus *= 1 + TEAM_BLESS_BONUS;
     if (att !== this.player && att.charged && att.chargeReady && move.power > 0) { att.charged = false; dmgBonus *= chargeMult(att); }
     this.lastLanded = false;
     if (move.multiHit) {
@@ -405,7 +434,11 @@ export class Battle {
     } else this.doAttack(att, tgt, move, ally, critBonus, dmgBonus, freeUse);
     att.ultSpent = 0;
     if (move.extraHit && this.lastLanded && !att.fainted && !tgt.fainted && this.rng() < move.extraHit) {
-      this.doAttack(att, tgt, { ...move, selfStages: undefined, extraHit: undefined }, ally, critBonus, dmgBonus * (Battle.opts.extraMult ?? 1), freeUse);
+      // duo: de tweede Homing-klap kan naar de andere vijand
+      const t2 = this.duo && this.party.includes(att) ? pick(this.rng, this.foes.filter(f => !f.fainted)) ?? tgt : tgt;
+      if (this.duo) this.enemy = t2;
+      this.doAttack(att, t2, { ...move, selfStages: undefined, extraHit: undefined }, ally, critBonus, dmgBonus * (Battle.opts.extraMult ?? 1), freeUse);
+      if (this.duo) this.enemy = tgt;
     }
     // Lucky Swing (Amy) bij ATK +6: kans op dezelfde aanval nog een keer
     else if (this.lastLanded && !att.fainted && !tgt.fainted && this.rng() < luckyExtraChance(att, move)) {
@@ -462,6 +495,10 @@ export class Battle {
         if (!move.drainBoost) this.player.gainBoost(BOOST_ON_HIT);
         if (tgt.fainted) this.stat(tgt).downs++;
       }
+    }
+    // duo: elke klap die je duo geeft of krijgt vult de team-meter (team-moves zelf niet)
+    if (this.duo && !hit.missed && !status && !move.team && (this.party.includes(att) || this.party.includes(tgt))) {
+      this.teamGauge = Math.min(Battle.opts.gaugeMax ?? TEAM_GAUGE_MAX, this.teamGauge + 1);
     }
     if (broken && tgt.def.trait === 'shellUp' && !tgt.fainted && !Battle.opts.noTraits) { tgt.shell = !Battle.opts.tankNoShell; tgt.charged = true; }
     if (isPlayer && !Battle.opts.noTraits) att.hp -= spikeRecoil(tgt, att, dealt);
@@ -596,9 +633,244 @@ export class Battle {
     return true;
   }
 
+
+  // ------------------------------------------------------------------ duo battles
+  /** Duo battle opzetten: een tweede vijand uit de zone, beide 75% HP, en een tweede held in het veld. */
+  private startDuo(enemies: string[]) {
+    this.duo = true;
+    this.log.duo.waves++;
+    const second = new Fighter(pick(this.rng, enemies), this.enemy.level);
+    second.statMult = this.enemy.statMult;
+    second.hpMult = this.enemy.hpMult;
+    second.atkMult = this.enemy.atkMult;
+    this.foes = [this.enemy, second];
+    for (const f of this.foes) { f.hpMult *= Battle.opts.duoHp ?? DUO_FOE_HP; f.hp = f.maxHp; }
+    const others = this.party.filter(f => !f.fainted && f !== this.player);
+    this.partner = others.length > 1 ? this.policy.next(this, others) : others[0];
+    this.waveFighters.add(this.partner);
+  }
+
+  private heroes() { return [this.player, this.partner].filter((f): f is Fighter => !!f && !f.fainted); }
+  private aliveFoes() { return this.foes.filter(f => !f.fainted); }
+  private bench() { return this.party.filter(f => !f.fainted && f !== this.player && f !== this.partner); }
+
+  /** Een held in het veld wisselen met de bank (stages weg, net als switchTo). */
+  private swapActive(out: Fighter, inn: Fighter) {
+    this.waveFighters.add(inn);
+    out.stages = { ...emptyStages(), atk: out.def.passive?.id === 'luckySwing' && !out.fainted ? out.stages.atk : 0 };
+    out.stun = 0; out.frozen = false; out.windup = ''; out.guarding = false;
+    if (out === this.player) this.player = inn; else this.partner = inn;
+  }
+
+  /** Neergegane helden vervangen door de bank. false = niemand meer in het veld. */
+  private duoFaints(): boolean {
+    for (const h of [this.player, this.partner]) {
+      if (!h || !h.fainted) continue;
+      const b = this.bench();
+      if (b.length) this.swapActive(h, b.length > 1 ? this.policy.next(this, b) : b[0]);
+      else if (h === this.partner) this.partner = undefined;
+    }
+    if (this.player.fainted && this.partner && !this.partner.fainted) { this.player = this.partner; this.partner = undefined; }
+    return !this.player.fainted;
+  }
+
+  private playDuoWave(): boolean {
+    const kind: RunLog['lostKind'] = 'duo';
+    const hpBefore = this.teamHpFrac();
+    const foeId = this.foes.map(f => f.def.id).join('+');
+    let turns = 0;
+    while (turns++ < 200) {
+      this.turn++;
+      if (this.itemsUsed < ITEMS_PER_FIGHT) {
+        const use = this.policy.item(this);
+        if (use && (this.bag[use.id] ?? 0) > 0) { this.bag[use.id]--; ITEMS[use.id].use(use.target); this.itemsUsed++; this.log.itemsUsed++; }
+      }
+      this.duoTurn();
+      const foes = this.aliveFoes();
+      if (!foes.length) {
+        this.recordFight(kind, turns, hpBefore);
+        this.log.duo.won++;
+        this.enemy = this.foes[0];
+        if (!this.duoFaints() && this.party.every(f => f.fainted)) return this.lose(kind, foeId);
+        this.duo = false; this.partner = undefined;
+        if (this.player.fainted) { const a = this.party.filter(f => !f.fainted); if (!a.length) return this.lose(kind, foeId); this.player = a[0]; }
+        this.winWave(this.foes.slice(1).filter(f => !f.fled));
+        this.foes = [];
+        if (this.party.every(f => f.fainted)) return this.lose(kind, foeId);
+        return true;
+      }
+      if (!this.duoFaints()) return this.lose(kind, foeId);
+      this.endOfTurnDuo();
+      if (!this.duoFaints()) return this.lose(kind, foeId);
+      if (!this.aliveFoes().length) { this.recordFight(kind, turns, hpBefore); this.duo = false; this.partner = undefined; this.foes = []; return true; }
+    }
+    return this.lose(kind, `stalled:${foeId}`);
+  }
+
+  /** Eén ronde in een duo: beide helden en beide vijanden kiezen, dan op volgorde van priority en speed. */
+  private duoTurn() {
+    type Act = { who: Fighter; hero: boolean; move: MoveDef; target: Fighter; ally?: Fighter; swap?: Fighter };
+    const acts: Act[] = [];
+    // team-move: meter vol en beide in het veld. Een gratis bonus: kost geen beurt, gaat meteen af aan het begin van de ronde.
+    const both = this.heroes();
+    const tm = both.length === 2 ? teamMoveFor(both[0].def.id, both[1].def.id) : undefined;
+    const tmTarget = tm && this.teamGauge >= (Battle.opts.gaugeMax ?? TEAM_GAUGE_MAX) ? this.policy.teamMove(this, tm, both, this.aliveFoes()) : undefined;
+    if (tm && tmTarget) {
+      const lead = both[0].atk >= both[1].atk ? both[0] : both[1];
+      this.doTeamMove(lead, lead === both[0] ? both[1] : both[0], tm, tmTarget);
+      if (!this.aliveFoes().length || !this.heroes().length) return;
+    }
+    const heroes = this.heroes();
+    {
+      for (const h of heroes) {
+        const target = this.policy.target(this, h, this.aliveFoes());
+        const ctx = this.ctx(h, target);   // de policy kijkt naar b.player / b.enemy
+        const dive = h.windup;
+        h.windup = '';
+        let a: Action = dive ? { kind: 'move', move: MOVES[dive] } : this.policy.action(this);
+        ctx();
+        if (a.kind === 'switch') {
+          const b = this.bench();
+          if (b.includes(a.to)) { acts.push({ who: h, hero: true, move: MOVES.spinAttack, target, swap: a.to }); continue; }
+          a = { kind: 'move', move: MOVES.spinAttack };
+        }
+        acts.push({ who: h, hero: true, move: a.move, target, ally: a.ally });
+      }
+    }
+    for (const e of this.aliveFoes()) {
+      const hs = this.heroes();
+      if (!hs.length) break;
+      const target = pick(this.rng, hs);
+      const restore = this.ctx(target, e);
+      const move = this.pickEnemyMove();
+      e.chargeReady = e.charged;
+      restore();
+      acts.push({ who: e, hero: false, move, target });
+    }
+    // wissels gaan eerst, net als in Pokémon
+    const speed = (a: Act) => (a.swap ? 99 : a.move.priority) * 10000 + a.who.spd + this.rng() * 0.5;
+    acts.sort((a, b) => speed(b) - speed(a));
+    this.flinched.clear();
+    for (const a of acts) {
+      if (a.who.fainted) continue;
+      if (a.swap) {
+        if (!a.swap.fainted && this.bench().includes(a.swap) && (a.who === this.player || a.who === this.partner)) { this.stat(a.who).switches++; this.swapActive(a.who, a.swap); }
+        continue;
+      }
+      if (a.hero && a.who !== this.player && a.who !== this.partner) continue;  // al gewisseld
+      if (a.hero) {
+        const target = a.target.fainted ? this.aliveFoes()[0] : a.target;
+        if (!target) continue;
+        const restore = this.ctx(a.who, target);
+        this.act(a.who, target, a.move, a.ally);
+        // Super Combo en Thunder Shoot raken in een duo beide vijanden
+        const other = this.aliveFoes().find(f => f !== target);
+        if (a.move.spread && other && !a.who.fainted && a.who.stun === 0) {
+          this.enemy = other;
+          this.doAttack(a.who, other, a.move, undefined, 0, 1, false);
+        }
+        // Glove Punch: wisselen met de bank (geen bank = geen wissel)
+        if (a.move.pivot && this.lastLanded && !a.who.fainted) {
+          const b = this.bench();
+          if (b.length) this.swapActive(a.who, b.length > 1 ? this.policy.next(this, b) : b[0]);
+        }
+        restore();
+      } else {
+        if (!this.heroes().length) break;
+        let target = a.target.fainted || (a.target !== this.player && a.target !== this.partner) ? pick(this.rng, this.heroes()) : a.target;
+        if (!target) continue;
+        // Guard (Knuckles) vangt ook een klap op zijn partner op
+        const guard = this.heroes().find(h => h !== target && h.guarding);
+        if (guard) target = guard;
+        const restore = this.ctx(target, a.who);
+        this.act(a.who, target, a.move);
+        restore();
+      }
+    }
+    this.flinched.clear();
+    for (const h of [this.player, this.partner]) if (h) h.guarding = false;
+    for (const f of [...this.heroes(), ...this.foes]) if (f.superTurns > 0) f.superTurns--;
+  }
+
+  /** Zet `player` en `enemy` tijdelijk op deze held en vijand (zo werkt alle bestaande logica). Geeft een herstel-functie. */
+  private ctx(hero: Fighter, foe: Fighter) {
+    const p = this.player, q = this.partner;
+    const swapped = hero === q;
+    if (swapped) { this.partner = p; this.player = hero; }
+    this.enemy = foe;
+    return () => {
+      if (!swapped) return;
+      // de held kan intussen gewisseld zijn (Glove Punch): zet de nieuwe terug op de partner-plek
+      const now = this.player;
+      this.player = this.partner!;
+      this.partner = now;
+    };
+  }
+
+  /** Een team-move: een gratis bonus (kost geen beurt), de meter is daarna leeg. */
+  private doTeamMove(lead: Fighter, mate: Fighter, tm: TeamMoveDef, target: Fighter) {
+    this.teamGauge = 0;
+    this.log.duo.teamMoves[tm.id] = (this.log.duo.teamMoves[tm.id] ?? 0) + 1;
+    const targets = tm.both ? this.aliveFoes() : [target.fainted ? this.aliveFoes()[0] : target].filter(Boolean);
+    const move: MoveDef = { id: tm.id, name: tm.name, power: Math.round(tm.power * (Battle.opts.teamPower ?? 1)), accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, team: true,
+      alwaysCrit: tm.alwaysCrit, critDouble: tm.critDouble, ignoreDefBoost: tm.ignoreDefBoost, desc: '' };
+    const restore = this.ctx(lead, targets[0] ?? target);
+    for (const t of targets) {
+      if (t.fainted) continue;
+      this.enemy = t;
+      if (tm.power > 0) this.doAttack(lead, t, move, undefined, 0, this.teamBless > 0 ? 1 + TEAM_BLESS_BONUS : 1, false);
+      if (t.fainted) continue;
+      for (const [k, v] of Object.entries(tm.targetStages ?? {})) t.raise(k as StageKey, v);
+      if (tm.stunChance && this.rng() < tm.stunChance) t.stun = Math.max(t.stun, 1);
+      if (tm.shock) { t.shocked = tm.shock; t.freshTurns.add('shocked'); }
+    }
+    restore();
+    if (tm.skipTurn && !this.skipUsed) { this.skipUsed = true; for (const t of this.aliveFoes()) t.stun = Math.max(t.stun, 1); }
+    for (const h of [lead, mate]) {
+      if (h.fainted) continue;
+      if (tm.heal) h.hp = Math.min(h.maxHp, h.hp + Math.ceil(h.maxHp * tm.heal));
+      if (tm.recoil) { h.hp = Math.max(0, h.hp - Math.ceil(h.maxHp * tm.recoil)); if (h.fainted) this.stat(h).downs++; }
+      if (tm.boost) h.gainBoost(tm.boost);
+      if (tm.buff && h.def.id === tm.buff.who) for (const [k, v] of Object.entries(tm.buff.stages)) h.raise(k as StageKey, v);
+    }
+    if (tm.shield) this.buffs.shieldHit = true;
+    if (tm.bless) this.teamBless = tm.bless;
+  }
+
+  private endOfTurnDuo() {
+    for (const f of [...this.heroes(), ...this.aliveFoes()]) f.tickTurns();
+    if (this.teamBless > 0) this.teamBless--;
+    for (const e of this.aliveFoes()) {
+      if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) e.raise('def', 1);
+      if (e.elite === 'enraged') e.raise('atk', 1);
+      regenTick(e);
+      if (!Battle.opts.noTraits) {
+        const ev = traitEndOfTurn(e, this.rings);
+        this.rings -= ev.stole;
+        // Slot vlucht: hij is weg (geen EXP of rings voor hem)
+        if (ev.fled) { e.fled = true; e.hp = 0; }
+      }
+    }
+    for (const p of this.heroes()) {
+      if (p.poison > 0) { p.hp = Math.max(0, p.hp - poisonDamage(p)); p.poison--; if (p.fainted) { this.stat(p).downs++; continue; } }
+      const burn = this.fieldEffect?.burn;
+      if (burn && p.def.passive?.id !== 'lifeform') { p.hp = Math.max(0, p.hp - Math.max(1, Math.floor(p.maxHp * burn))); if (p.fainted) this.stat(p).downs++; }
+    }
+  }
+
   // ------------------------------------------------------------------ gewonnen
-  private winWave() {
+  private winWave(extraFoes: Fighter[] = []) {
     if (this.player.def.passive?.id === 'speedster' && !this.player.fainted) this.player.raise('spd', 1);
+    // duo: de tweede vijand telt ook voor EXP en rings
+    const extra = Battle.opts.duoReward ?? DUO_SECOND_REWARD;
+    for (const e of extraFoes) {
+      this.rings += Math.round(waveRings(this.wave, 'normal') * extra * (e.def.trait === 'piggyBank' && !Battle.opts.noTraits ? 2 : 1) * (this.waveMagnet ? 1 + MAGNET_BONUS : 1));
+      if (e.stolen) this.rings += Math.round(e.stolen * THIEF_BONUS);
+      const x = Math.round((e.def.expYield + e.level * 3) * extra);
+      if (x <= 0) continue;
+      if (!this.player.fainted) this.player.gainExp(x);
+      this.teamExp(x);
+    }
     const kind = isBossWave(this.wave) ? 'boss' : this.elite ? 'elite' : 'normal';
     this.minTier = this.alarmWave && !this.rival ? 'uncommon' : 'common';
     const piggy = this.enemy.def.trait === 'piggyBank' && !Battle.opts.noTraits ? 2 : 1;

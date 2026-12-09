@@ -107,6 +107,23 @@ const EXPERIMENTS: Record<string, () => void> = {
   lateRivalNone: () => { Battle.opts.lateRivalMult = 0; },
   // alleen de elite-eigenschappen uit
   noEliteTraits: () => { Battle.opts.noEliteTraits = true; },
+  // --- duo battles: zonder (de game zoals hij nu live staat), en varianten
+  noDuo: () => { Battle.opts.noDuo = true; },
+  duoHp100: () => { Battle.opts.duoHp = 1; },
+  // EXP en rings van de tweede vijand in een duo (standaard 25%, zie DUO_SECOND_REWARD)
+  duoReward100: () => { Battle.opts.duoReward = 1; },
+  duoReward0: () => { Battle.opts.duoReward = 0; },
+  duoReward50: () => { Battle.opts.duoReward = 0.5; },
+  duoReward25: () => { Battle.opts.duoReward = 0.25; },
+  gauge8: () => { Battle.opts.gaugeMax = 8; },
+  gauge14: () => { Battle.opts.gaugeMax = 14; },
+  // team-moves sterker / zwakker, en helemaal geen team-moves
+  team150: () => { Battle.opts.teamPower = 1.5; },
+  team200: () => { Battle.opts.teamPower = 2; },
+  team75: () => { Battle.opts.teamPower = 0.75; },
+  team50: () => { Battle.opts.teamPower = 0.5; },
+  gauge20: () => { Battle.opts.gaugeMax = 20; },
+  noTeam: () => { Battle.opts.gaugeMax = 9999; },
   // --- Tails na de rework (9 dec): wat maakt hem weer sterker?
   // ter vergelijking: Glove Punch zonder wissel
   tailsNoPivot: () => { MOVES.glovePunch.pivot = undefined; },
@@ -212,7 +229,7 @@ for (const l of logs) for (const r of l.rivals) {
 const rivalRows = [...rivalMap.entries()].map(([id, s]) => ({ rival: id, fights: s.n, winPct: pct(s.won, s.n) }));
 
 // gevechten: beurten en HP-verlies per soort
-const fightRows = ['normal', 'elite', 'rival', 'boss', 'mainBoss'].map(k => {
+const fightRows = ['normal', 'duo', 'elite', 'rival', 'boss', 'mainBoss'].map(k => {
   const fs = logs.map(l => l.fights[k]).filter(Boolean);
   const n = fs.reduce((a, f) => a + f.n, 0);
   return { kind: k, fights: n, turns: Math.round((fs.reduce((a, f) => a + f.turns, 0) / Math.max(1, n)) * 10) / 10, hpLostPct: pct(fs.reduce((a, f) => a + f.hpLost, 0), n) };
@@ -247,6 +264,19 @@ const eggmanByHero = Object.fromEntries(HEROES.map(h => {
   return [h, { all: pct(fights.filter(b => b.won).length, fights.length), w20: byWave(20), w40: byWave(40), w60: byWave(60), w80: byWave(80), w90: byWave(90) }];
 }));
 
+// duo battles: hoe vaak, winkans, en hoe vaak elke team-move per duo battle
+const duoWaves = logs.reduce((n, l) => n + l.duo.waves, 0);
+const duoWon = logs.reduce((n, l) => n + l.duo.won, 0);
+const teamTot: Record<string, number> = {};
+for (const l of logs) for (const [k, n] of Object.entries(l.duo.teamMoves)) teamTot[k] = (teamTot[k] ?? 0) + n;
+const duo = {
+  wavesPerRun: Math.round((duoWaves / logs.length) * 10) / 10,
+  winPct: pct(duoWon, duoWaves),
+  teamMovesPerDuo: Math.round((Object.values(teamTot).reduce((a, v) => a + v, 0) / Math.max(1, duoWaves)) * 100) / 100,
+  teamMoves: Object.fromEntries(Object.entries(teamTot).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, n])),
+  lostInDuoPct: pct(logs.filter(l => l.lostKind === 'duo').length, logs.length),
+};
+
 const result = {
   meta: { experiments: exps, runs: logs.length, perTeam: RUNS, teams: teams.length, maxWave: MAX_WAVE, seconds: secs, date: new Date().toISOString() },
   overall: {
@@ -255,7 +285,7 @@ const result = {
     capped: pct(logs.filter(l => l.reached > MAX_WAVE).length, logs.length),
     won: pct(logs.filter(l => l.won).length, logs.length),
   },
-  survival, moveUse, economy, eggmanByHero, teams: teamRows, heroes: heroRows, deathBuckets, deathKinds, deathFoes, bosses: bossRows, rivals: rivalRows, fights: fightRows, levels: levelRows,
+  survival, moveUse, economy, eggmanByHero, teams: teamRows, heroes: heroRows, deathBuckets, deathKinds, deathFoes, bosses: bossRows, rivals: rivalRows, fights: fightRows, levels: levelRows, duo,
 };
 writeFileSync(OUT, JSON.stringify(result, null, 1));
 
@@ -271,3 +301,4 @@ console.log('moves', moveUse);
 console.log('economie', economy);
 console.log('dood per wave-blok', deathBuckets);
 console.log('dood door', deathKinds, deathFoes);
+console.log('duo', duo);

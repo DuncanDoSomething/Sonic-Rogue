@@ -383,7 +383,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     r = await k();
     expect(r.moves).toContain('counterPunch');                           // geraakt tijdens het opladen: zwakke counter
     expect(r.moves.indexOf('maximumHeat')).toBeLessThan(r.moves.indexOf('heatDive'));
-    expect(r.atk).toBeLessThanOrEqual(1);                                // de duik maakte zijn ATK op (daarna kan hij weer geraakt zijn)
+    expect(r.atk).toBeLessThanOrEqual(2);                                // de duik maakte zijn ATK op; de duik zelf (+1, Guardian) en een klap erna (+1) tellen weer
     expect(errors).toEqual([]);
   });
 
@@ -985,6 +985,48 @@ test.describe('Sonic Rogue smoke tests', () => {
     await turn(page, `s.enemy.segments = 4; s.enemy.hp = s.enemy.maxHp; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.shellCannon, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 900, priority: 5 });`);
     expect(await foeState(page)).toMatchObject({ shell: true, charged: true });
     expect(await page.evaluate(() => { const b = (window as any).game.scene.getScene('Battle'); delete b.pickEnemyMove; return b.pickEnemyMove().id; })).toBe('tankSlam');
+    expect(errors).toEqual([]);
+  });
+
+  test('duo battle: two foes, a move and a target for each hero, a free team move, and the field goes back to normal', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'amy']);
+    const st = () => page.evaluate(() => {
+      const s = (window as any).game.scene.getScene('Battle');
+      return { menu: s.menu, duo: s.duo, heroes: s.heroSlots.map((x: any) => x.f.def.id), foes: s.foeSlots.map((x: any) => (x.gone ? 'down' : x.f.def.id)),
+        picking: s.duoPicking, gauge: s.teamGauge, foeHp: s.foeSlots.map((x: any) => x.f.hp), foeMax: s.foeSlots.map((x: any) => x.f.maxHp) };
+    });
+    // de volgende wave is een duo (testmodus-haakje); geen wissel, Tails vecht mee
+    await setup(page, "s.forceDuo = true; s.forceFoe = 'beetle'; s.wave = 3; s.menu = 'busy'; s.startWave();");
+    await waitForMenu(page, 'choice');
+    await press(page, 'ArrowDown', 'z');                // niet wisselen
+    await waitForMenu(page, 'choice');
+    await press(page, 'z');                             // Tails vecht mee
+    await waitForMenu(page, 'command');
+    let r = await st();
+    expect(r.duo).toBe(true);
+    expect(r.heroes).toEqual(['sonic', 'tails']);
+    expect(r.foes).toHaveLength(2);
+    expect(r.foeHp).toEqual(r.foeMax);                  // ze beginnen vol (met minder max-HP)
+    // team-move: een gratis bonus, Sonic kiest daarna gewoon
+    await setup(page, 's.teamGauge = 12; s.foeSlots.forEach(x => { x.f.hp = 999; }); s.openCommand(0);');
+    await press(page, 'ArrowDown', 'ArrowRight', 'z');  // Team (Tornado Toss raakt beide vijanden)
+    await expect.poll(async () => (await st()).gauge, { timeout: 30_000 }).toBe(0);
+    await waitForMenu(page, 'command');
+    r = await st();
+    expect(r.picking).toBe(0);
+    // beide vijanden flink geraakt, dan Sonic en Tails elk een aanval met een doelwit
+    await setup(page, 's.foeSlots.forEach(x => { if (!x.gone) x.f.hp = 1; }); s.pickEnemyMove = () => window.MOVES.chargeUp;');
+    await press(page, 'z', 'z');                        // Sonic: Fight > Attack
+    if ((await st()).menu === 'target') await press(page, 'z');
+    await expect.poll(async () => (await st()).picking).toBe(1);
+    await press(page, 'z', 'z');                        // Tails: Fight > Attack
+    if ((await st()).menu === 'target') await press(page, 'z');
+    await waitForMenu(page, 'reward');
+    r = await st();
+    expect(r.duo).toBe(false);
     expect(errors).toEqual([]);
   });
 });
