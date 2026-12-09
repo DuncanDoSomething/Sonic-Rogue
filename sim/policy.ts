@@ -4,7 +4,7 @@
 // Een echte speler kan beter (of slechter); kijk dus vooral naar VERSCHILLEN tussen characters en
 // naar wat er verandert als je een getal aanpast, niet naar de precieze waves.
 // ---------------------------------------------------------------------------
-import { Fighter, MAX_BOOST, MOVES, MoveDef, ULTIMATE_LEVEL, calcHit, critChance, critMult, luckyExtraChance, dodgeChance, shieldCap, typeMultiplier } from '../src/data/fighters';
+import { Fighter, isGuardian, MAX_BOOST, MOVES, MoveDef, ULTIMATE_LEVEL, calcHit, critChance, critMult, luckyExtraChance, dodgeChance, shieldCap, typeMultiplier } from '../src/data/fighters';
 import { isBossWave } from '../src/data/zones';
 import type { RewardDef } from '../src/data/rewards';
 import type { ItemDef } from '../src/data/items';
@@ -27,7 +27,9 @@ export function expDamage(att: Fighter, tgt: Fighter, m: MoveDef, b?: Battle): n
   // Homing Attack: kans op een tweede klap
   const extra = 1 + (m.extraHit ?? 0) * (Battle.opts.extraMult ?? 1) + (m.extraHit ? 0 : luckyExtraChance(att, m));
   const cm = critMult(att);
-  const raw = hit.damage * (m.alwaysCrit ? cm : 1 + (cm - 1) * crit) * acc * extra;
+  // Knuckle Punch: gemiddeld 3,1 klappen (en elke klap is +1 ATK voor de volgende)
+  const hits = m.multiHit ? 3.1 * (isGuardian(att) && att.stage('atk') < 6 ? 1.25 : 1) : 1;
+  const raw = hit.damage * (m.alwaysCrit ? cm : 1 + (cm - 1) * crit) * acc * extra * hits;
   return shieldCap(tgt, Math.floor(raw)).damage;
 }
 /** Schade zonder crit en met de laagste roll: haalt hij het zeker? */
@@ -117,7 +119,9 @@ export const goodPlayer: Policy = {
     // 5. ultimate in een zwaar gevecht, of als het gevecht nog lang duurt
     if (canUlt && !ult!.teamHeal) {
       const safe = !ult!.recoil || p.hp > Math.ceil(p.maxHp * ult!.recoil) + foeHit;
-      if (safe && (hard(b) || turnsLeft > 2.5) && (p.isFree(ult!) || dmg.get(ult!)! > best * (ult!.windup ? 2.2 : 1.4) || ult!.stun)) return { kind: 'move', move: ult! };
+      // Super Barrage (alle Boost): pas met een (bijna) volle meter
+      const full = !ult!.boostAll || p.boost >= MAX_BOOST - 1;
+      if (safe && full && (hard(b) || turnsLeft > 2.5) && (p.isFree(ult!) || dmg.get(ult!)! > best * (ult!.windup ? 2.2 : 1.4) || ult!.stun || (ult!.shock && e.hp >= e.maxHp * 0.5 && hard(b)))) return { kind: 'move', move: ult! };
     }
     // 6. de rest: schade + wat de move later oplevert - wat de Boost waard is
     const spin = dmg.get(MOVES.spinAttack) ?? best * 0.5;
@@ -135,7 +139,12 @@ export const goodPlayer: Policy = {
       if (m.pierce && e.pierced === 0) v += best * 0.5 * Math.min(3, later);
       if (m.stun && e.stun === 0) v += (foeHit * 2 + (p.def.passive?.id === 'weakSpot' ? best * Math.min(2, later) : 0));
       if (m.targetStages?.atk) v += foeHit * 0.2 * later;
-      if (m.extendStun && e.stun > 0 && !b.stunUsed.has('p:extend')) v += foeHit + (p.def.passive?.id === 'weakSpot' ? best : 0);
+      // Chaos Boost: Boost erbij; met Super Barrage is elke Boost 25 power (crit) waard
+      if (m.boostRange) {
+        const gain = Math.min((m.boostRange[0] + m.boostRange[1]) / 2, MAX_BOOST - p.boost);
+        const per = ult?.boostAll && p.level >= ULTIMATE_LEVEL ? spin * 0.9 : boostValue;
+        v += gain * per;
+      }
       if (m.selfHeal) v += Math.min(p.maxHp - p.hp, p.maxHp * m.selfHeal) * 0.5;
       if (m.priority > 0 && foeFirst && foeHit >= p.hp) v += best;
       v -= p.costOf(m) * boostValue;

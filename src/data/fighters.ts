@@ -65,19 +65,21 @@ export function expShareAfter(cleared: number) {
 }
 
 // ---------------------------------------------------------------- passives
-export type PassiveId = 'speedster' | 'weakSpot' | 'flinch' | 'luckySwing' | 'chaoCare' | 'lifeform' | 'guardian';
+export type PassiveId = 'speedster' | 'weakSpot' | 'sabotage' | 'flinch' | 'luckySwing' | 'chaoCare' | 'lifeform' | 'guardian';
 export interface PassiveDef { id: PassiveId; name: string; desc: string; }
 export const PASSIVES: Record<PassiveId, PassiveDef> = {
   speedster:  { id: 'speedster', name: 'Sonic Speed', desc: '+1 SPD after every KO. The faster he is than the foe, the harder he hits (+25% per time as fast, up to +50%) and the more attacks he dodges (up to 35%).' },
   weakSpot:   { id: 'weakSpot', name: 'Weak Spot', desc: 'Stunned foes take 2x damage from Tails.' },
+  sabotage:   { id: 'sabotage', name: 'Sabotage', desc: 'Every hit Tails lands lowers a random stat of the foe by 1: ATK, DEF or SPD.' },
   flinch:     { id: 'flinch', name: 'Iron Fists', desc: 'His stat raises are doubled. Hits can make the foe flinch (20%). Once per zone he survives a KO with 1 HP, if he had more than half his HP.' },
   luckySwing: { id: 'luckySwing', name: 'Lucky Swing', desc: 'ATK +1: 39% crit chance. ATK +2: always crits. ATK +4: crits do 2x. ATK +6: 30% chance to attack again. She keeps her ATK raises when she switches out.' },
   chaoCare:   { id: 'chaoCare', name: 'Chao Care', desc: 'When a wave starts, the whole team heals 5% HP if Cream is on the field, or 1-5% (random) if she is on the bench.' },
-  guardian:   { id: 'guardian', name: 'Guardian', desc: 'Every hit he takes raises his ATK by 1 for this wave (up to +6), and he hits back with a quick counter. Once per zone he has a 50% chance to survive a KO with 1 HP.' },
+  guardian:   { id: 'guardian', name: 'Guardian', desc: 'Every hit he takes and every hit he lands raises his ATK by 1 for this wave (up to +6). He hits back with a quick counter when hit. Once per zone he has a 50% chance to survive a KO with 1 HP.' },
   lifeform:   { id: 'lifeform', name: 'Ultimate Lifeform', desc: 'Zone effects and stat drops don\'t affect him. Every KO he lands gives him 1 Boost.' },
 };
 export const FLINCH_CHANCE = 0.2;
-/** Guardian (Knuckles): per klap die hij krijgt +1 ATK (tot het max), en hij slaat terug met COUNTER (of GUARD_COUNTER na Guard). */
+/** Guardian (Knuckles): per klap die hij krijgt én per klap die hij uitdeelt +1 ATK (tot het max; counters tellen niet),
+ *  en hij slaat terug met COUNTER (of GUARD_COUNTER na Guard). */
 export const GUARDIAN_MAX_ATK = 6;
 /** Guardian: kans dat hij een KO-klap met 1 HP overleeft (één keer per zone). */
 export const GUARDIAN_SURVIVE_CHANCE = 0.5;
@@ -87,6 +89,28 @@ export const SASH_MIN_HP = 0.5;
 /** Ultimate Lifeform (Shadow): zoveel Boost per KO die hij maakt. */
 export const LIFEFORM_KO_BOOST = 1;
 export const WEAK_SPOT_BONUS = 2;
+/** Sabotage (Tails): deze stats kan elke klap van hem verlagen (één, random). */
+export const SABOTAGE_STATS: StageKey[] = ['atk', 'def', 'spd'];
+/** Welke stat Sabotage verlaagt: random uit de stats die nog niet op -6 staan (undefined = alles al op de bodem). */
+export function sabotageStat(target: Fighter, rng: () => number = Math.random): StageKey | undefined {
+  const open = SABOTAGE_STATS.filter(k => target.stages[k] > -MAX_STAGE);
+  return open.length ? open[Math.floor(rng() * open.length)] : undefined;
+}
+/** Heeft het doelwit een debuff? (een verlaagde stat, of Shocked/Pierced) Voor Copter Dive. */
+export function isDebuffed(f: Fighter) {
+  return Object.values(f.stages).some(v => v < 0) || f.shocked > 0 || f.pierced > 0;
+}
+/** Shocked (Thunder Shoot): het doelwit krijgt zoveel extra schade, een paar beurten lang. */
+export const SHOCK_BONUS = 1.5;
+/** Thunder Shoot: onder dit deel van zijn HP doet hij dubbel, erboven geeft hij Shocked. */
+export const THUNDER_SPLIT = 0.5;
+/** Knuckle Punch: kans op 2, 3, 4 of 5 klappen (zoals multi-hit moves in Pokémon). */
+export const MULTI_HIT_ODDS: Array<[number, number]> = [[2, 0.35], [3, 0.35], [4, 0.15], [5, 0.15]];
+export function multiHitCount(rng: () => number = Math.random) {
+  let r = rng();
+  for (const [n, p] of MULTI_HIT_ODDS) { if (r < p) return n; r -= p; }
+  return MULTI_HIT_ODDS[MULTI_HIT_ODDS.length - 1][0];
+}
 export const CHAO_CARE_HEAL = 0.05;
 /** Chao Care vanaf de bank: een willekeurig deel tussen 1% en 5% (hele procenten). */
 export const CHAO_CARE_BENCH: [number, number] = [0.01, 0.05];
@@ -332,8 +356,18 @@ export interface MoveDef {
   allyBoost?: number;
   /** Homing Attack: gratis (de Boost komt terug) als hij een gewone vijand KO slaat, niet een boss of rival. */
   refundOnKo?: boolean;
-  /** Copter Dive: een verdoofd doelwit blijft zoveel beurten langer verdoofd (één keer per gevecht); anders SPD -1. */
-  extendStun?: number;
+  /** Copter Dive: dubbele power als het doelwit een debuff heeft (zie isDebuffed). */
+  debuffDouble?: boolean;
+  /** Glove Punch: na de klap wisselt de gebruiker met een teamgenoot (zoals U-turn). */
+  pivot?: boolean;
+  /** Thunder Shoot: doelwit boven THUNDER_SPLIT HP = n beurten Shocked; eronder dubbele power. */
+  shock?: number;
+  /** Knuckle Punch: raakt 2-5 keer (zie MULTI_HIT_ODDS). */
+  multiHit?: boolean;
+  /** Super Barrage: kost alle Boost (minstens `min`); power = base + per x de betaalde Boost. */
+  boostAll?: { base: number; per: number; min: number };
+  /** Chaos Boost: geeft een random aantal Boost [min, max] in plaats van aan te vallen. */
+  boostRange?: [number, number];
   /** Stat stages die het doelwit krijgt als de move raakt (Chao Attack: ATK -1). */
   targetStages?: Partial<Record<StageKey, number>>;
   /** Na gebruik verliest de gebruiker dit deel van zijn max-HP (kan hem KO slaan). */
@@ -379,19 +413,24 @@ export const MOVES: Record<string, MoveDef> = {
   spinAttack:   { id: 'spinAttack', name: 'Attack', power: 40, accuracy: 95, priority: 0, anim: 'spin', boostGain: 1, desc: 'A quick basic attack. Free, and builds Boost.' },
   homingAttack: { id: 'homingAttack', name: 'Homing Attack', power: 50, scaling: 'speed', speedTable: [[4, 80], [3, 70], [2, 60], [1, 50], [0, 40]], accuracy: 100, priority: 1, anim: 'homing', cost: 1, selfStages: { spd: 1 }, extraHit: 0.5, desc: 'Locks on and strikes first. Raises SPD by 1. Hits harder the faster Sonic is (40-80). 50% chance to home in for a second hit.' },
   spinDash:     { id: 'spinDash', name: 'Light Speed Combo', power: 70, scaling: 'speed', accuracy: 100, priority: 0, anim: 'dash', cost: 2, ignoreDefBoost: true, desc: 'A flurry of punches and kicks too fast to see. The faster Sonic is than the foe, the harder it hits (50-150). Ignores the foe\'s DEF boosts.' },
-  glovePunch:   { id: 'glovePunch', name: 'Glove Punch', power: 70, accuracy: 100, priority: 0, anim: 'punch', cost: 3, stun: [2, 2], stunOnce: true, desc: 'Pulls a boxing glove out of thin air, swings it on its chain and lets it fly. Stuns the foe for 2 turns (once per fight).' },
+  glovePunch:   { id: 'glovePunch', name: 'Glove Punch', power: 70, accuracy: 100, priority: 0, anim: 'punch', cost: 3, stun: [2, 2], stunOnce: true, pivot: true, desc: 'Lets a boxing glove fly on its chain and stuns the foe for 2 turns (once per fight). Then Tails swaps out for a teammate of your choice.' },
+  glovePunchClassic: { id: 'glovePunchClassic', name: 'Glove Punch', power: 70, accuracy: 100, priority: 0, anim: 'punch', cost: 3, stun: [2, 2], stunOnce: true, desc: 'Pulls a boxing glove out of thin air, swings it on its chain and lets it fly. Stuns the foe for 2 turns (once per fight).' },
   glideAttack:  { id: 'glideAttack', name: 'Glide Attack', power: 45, accuracy: 100, priority: 0, anim: 'glide', cost: 1, selfStages: { atk: 1, def: -1 }, desc: 'Glides in fists first. Raises ATK by 1, lowers DEF by 1.' },
-  drillPunch:   { id: 'drillPunch', name: 'Knuckle Punch', power: 80, accuracy: 100, priority: 1, anim: 'punch', cost: 3, desc: 'Rushes in and throws a burning Megaton Hook, the strongest fist on Angel Island. Always strikes first.' },
+  drillPunch:   { id: 'drillPunch', name: 'Knuckle Punch', power: 20, accuracy: 100, priority: 1, anim: 'punch', cost: 3, multiHit: true, desc: 'Rushes in with a flurry of burning punches: hits 2-5 times. Always strikes first.' },
+  drillPunchClassic: { id: 'drillPunchClassic', name: 'Knuckle Punch', power: 80, accuracy: 100, priority: 1, anim: 'punch', cost: 3, desc: 'Rushes in and throws a burning Megaton Hook, the strongest fist on Angel Island. Always strikes first.' },
   cheeseAttack: { id: 'cheeseAttack', name: 'Chao Attack', power: 45, accuracy: 100, priority: 0, anim: 'chao', cost: 1, targetStages: { atk: -1 }, desc: 'Cream sends Cheese flying into the foe as a ball of energy. Lowers the foe\'s ATK by 1.' },
   chaoCheer:    { id: 'chaoCheer', name: 'Chao Cheer', power: 0, accuracy: 100, priority: 0, anim: 'heal', heal: 0.3, allyBoost: 1, ally: true, cost: 2, desc: 'Heals 30% max HP and gives 1 Boost. Use it on Cream or on a teammate.' },
   hammerSmash:  { id: 'hammerSmash', name: 'Piko Hammer', power: 60, accuracy: 100, priority: 0, anim: 'hammer', cost: 1, selfStages: { atk: 1 }, desc: 'Swings her Piko Piko Hammer down on the foe. Raises ATK by 1.' },
   hammerTwirl:  { id: 'hammerTwirl', name: 'Hammer Twirl', power: 80, accuracy: 100, priority: 0, anim: 'twirl', cost: 2, selfHeal: 0.25, desc: 'Spins around with her hammer out and heals 25% of her max HP.' },
+  chaosBoost:   { id: 'chaosBoost', name: 'Chaos Boost', power: 0, accuracy: 100, priority: 0, anim: 'chaos', boostRange: [3, 6], desc: 'Draws power from the Chaos Emeralds: gains 3-6 Boost. Costs nothing.' },
   chaosSpear:   { id: 'chaosSpear', name: 'Chaos Spear', power: 50, accuracy: 100, priority: 0, anim: 'spear', cost: 2, pierce: 3, desc: 'Chaos spears hit and mark the foe: it takes 50% more damage from your team for 3 turns.' },
   chaosControl: { id: 'chaosControl', name: 'Chaos Control', power: 100, accuracy: 100, priority: 0, anim: 'chaos', cost: 4, resets: 'anyKo', selfStages: { atk: 1, spd: 1 }, desc: 'Stops time and strikes freely. Raises ATK and SPD by 1. Becomes free once after every KO Shadow lands.' },
-  copterDive:   { id: 'copterDive', name: 'Copter Dive', power: 50, accuracy: 100, priority: 1, anim: 'fly', cost: 1, extendStun: 1, desc: 'Drills down on the foe and always strikes first. A stunned foe stays stunned 1 turn longer (once per fight); otherwise lowers its SPD by 1.' },
+  copterDive:   { id: 'copterDive', name: 'Copter Dive', power: 50, accuracy: 100, priority: 1, anim: 'fly', cost: 1, debuffDouble: true, desc: 'Drills down on the foe and always strikes first. Does 2x damage if the foe has a lowered stat or another debuff.' },
+  copterDiveClassic: { id: 'copterDiveClassic', name: 'Copter Dive', power: 50, accuracy: 100, priority: 1, anim: 'fly', cost: 1, targetStages: { spd: -1 }, desc: 'Drills down on the foe and always strikes first. Lowers its SPD by 1.' },
   // --- ultimates (kosten de hele Boost-meter, geleerd op ULTIMATE_LEVEL)
   lightSpeed:   { id: 'lightSpeed', name: 'Super Combo', power: 150, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, evade: 2, selfStages: { spd: 3 }, desc: 'Goes Super and strikes faster than light. Raises SPD by 3, and the foe misses its next 2 attacks on Sonic.' },
-  thunderShoot: { id: 'thunderShoot', name: 'Thunder Shoot', power: 80, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, stun: [3, 3], desc: 'Fires himself like a lightning bolt and stuns the foe for 3 turns.' },
+  thunderShoot: { id: 'thunderShoot', name: 'Thunder Shoot', power: 80, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, shock: 3, desc: 'Fires himself like a lightning bolt. Foe above half HP: it is shocked and takes 50% more damage for 3 turns. Below half HP: 2x damage.' },
+  thunderShootClassic: { id: 'thunderShootClassic', name: 'Thunder Shoot', power: 80, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, stun: [3, 3], desc: 'Fires himself like a lightning bolt and stuns the foe for 3 turns.' },
   maximumHeat:  { id: 'maximumHeat', name: 'Maximum Heat', power: 100, scaling: 'atk', accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, windup: 'heatDive', desc: 'Powers up for a turn (he can still be hit, and still counters), then meteor-dives the next turn: +25 power for every ATK stage. His ATK goes back to 0.' },
   heatDive:     { id: 'heatDive', name: 'Maximum Heat', power: 100, scaling: 'atk', accuracy: 100, priority: 0, anim: 'ultimate', sure: true, spendAtk: true, desc: '' },
   maximumHeatClassic: { id: 'maximumHeatClassic', name: 'Maximum Heat', power: 100, scaling: 'stages', accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, spendStages: true, desc: 'A meteor dive. +25 power for every stat stage Knuckles has, up or down; uses them all up.' },
@@ -401,7 +440,8 @@ export const MOVES: Record<string, MoveDef> = {
   chaoAttack:   { id: 'chaoAttack', name: 'Chao Blessing', power: 0, accuracy: 100, priority: 1, anim: 'heal', teamHeal: 1, revive: BLESS_REVIVE, blessing: true, clearField: true, cost: MAX_BOOST,
     desc: 'Cheese and friends heal the team to full HP, revive fallen teammates with 50% HP and clear the zone effect. Your team then does 50% more damage for 5 turns.' },
   tornadoHammer:{ id: 'tornadoHammer', name: 'Tornado Hammer', power: 120, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, alwaysCrit: true, critDouble: true, recoil: 0.5, desc: 'A hammer storm. Always crits; doubles once her crits are guaranteed (ATK +2). Costs Amy 50% max HP (KO if below half).' },
-  superBarrage: { id: 'superBarrage', name: 'Super Barrage', power: 100, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, alwaysCrit: true, superTurns: 3, resets: 'ownKo', desc: 'Goes Super and unloads a barrage. Always crits. For 3 turns: 100% crit, but he takes double damage (a chain does not refresh it). A KO makes it free again (max 2x).' },
+  superBarrage: { id: 'superBarrage', name: 'Super Barrage', power: 50, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, boostAll: { base: 50, per: 25, min: 2 }, alwaysCrit: true, superTurns: 2, desc: 'Goes Super and unloads a barrage with all his Boost (at least 2): 50 power +25 per Boost. Always crits. For 2 turns: 100% crit, but he takes double damage (not refreshed while Super).' },
+  superBarrageClassic: { id: 'superBarrageClassic', name: 'Super Barrage', power: 100, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, alwaysCrit: true, superTurns: 3, desc: 'Goes Super and unloads a barrage. Always crits. For 3 turns: 100% crit, but he takes double damage.' },
   // --- Eggman (main boss)
   eggMissile: { id: 'eggMissile', name: 'Egg Missile', power: 40, accuracy: 95, priority: 0, anim: 'missile', desc: '' },
   eggBomb:    { id: 'eggBomb', name: 'Egg Bomb', power: 60, accuracy: 85, priority: 0, anim: 'bomb', desc: '' },
@@ -456,7 +496,7 @@ export interface FighterDef {
   spinGain?: number;
   /** vaste eigenschap van een badnik (zie TRAITS) */
   trait?: TraitId;
-  /** andere moves/passive als hij een rival is */
+  /** andere moves/passive als hij een vijand is (rival, of Shadow als boss) */
   rivalKit?: Partial<Pick<FighterDef, 'moves' | 'passive' | 'ultimate'>>;
 }
 
@@ -472,11 +512,13 @@ export const FIGHTERS: Record<string, FighterDef> = {
     expYield: 20, // alleen als rival
   },
   tails: {
-    type: 'fly', ultimate: 'thunderShoot', passive: PASSIVES.weakSpot,
+    type: 'fly', ultimate: 'thunderShoot', passive: PASSIVES.sabotage,
     id: 'tails', name: 'Tails', atlas: 'tails', animPrefix: 'tails', scale: 2,
     base: { hp: 26, atk: 10, def: 8, spd: 16 },
     growth: { hp: 3.4, atk: 1.8, def: 1.3, spd: 1.9 },
     moves: ['spinAttack', 'copterDive', 'glovePunch'],
+    // als rival de oude set: een vijand heeft geen bank om naar te wisselen, en Sabotage op jouw team is vooral irritant
+    rivalKit: { moves: ['spinAttack', 'copterDiveClassic', 'glovePunchClassic'], passive: PASSIVES.weakSpot, ultimate: 'thunderShootClassic' },
     expYield: 20, // alleen als rival
   },
   knuckles: {
@@ -486,7 +528,7 @@ export const FIGHTERS: Record<string, FighterDef> = {
     growth: { hp: 3.6, atk: 1.9, def: 1.6, spd: 1.1 },
     moves: ['spinAttack', 'guard', 'drillPunch'],
     // als rival houdt hij zijn oude set (anders worden de rival-gevechten weer zwaarder)
-    rivalKit: { moves: ['spinAttack', 'glideAttack', 'drillPunch'], passive: PASSIVES.flinch, ultimate: 'maximumHeatClassic' },
+    rivalKit: { moves: ['spinAttack', 'glideAttack', 'drillPunchClassic'], passive: PASSIVES.flinch, ultimate: 'maximumHeatClassic' },
     expYield: 20, // alleen als rival
   },
   cream: {
@@ -512,7 +554,9 @@ export const FIGHTERS: Record<string, FighterDef> = {
     // net iets trager dan Sonic, en harder
     base: { hp: 20, atk: 14, def: 8, spd: 17 },
     growth: { hp: 2.6, atk: 2.2, def: 1.2, spd: 2.2 },
-    moves: ['spinAttack', 'chaosSpear', 'chaosControl'],
+    moves: ['spinAttack', 'chaosBoost', 'chaosControl'],
+    // als boss de oude set: een vijand heeft geen Boost, dus Chaos Boost en de schalende ultimate doen niks
+    rivalKit: { moves: ['spinAttack', 'chaosSpear', 'chaosControl'], ultimate: 'superBarrageClassic' },
     expYield: 20, // alleen als rival
   },
   // ------------------------------------------------------------- badniks
@@ -591,12 +635,16 @@ export class Fighter {
   ultChain = 0;
   /** Chaos Spear: beurten dat hij PIERCE_BONUS extra schade krijgt. */
   pierced = 0;
+  /** Thunder Shoot: beurten dat hij SHOCK_BONUS extra schade krijgt. */
+  shocked = 0;
+  /** Super Barrage: hoeveel Boost hij er de laatste keer in stopte (bepaalt de power). */
+  ultSpent = 0;
   /** Super Barrage: 100% crit en SUPER_VULNERABLE schade krijgen, tot hij zo vaak geraakt is (hij is dan weer gewone Shadow). */
   superTurns = 0;
   /** Boss-schilden (zoals PokéRogue): de HP-balk is in zoveel stukken verdeeld (0 = geen schilden). */
   segments = 0;
   /** net gezet: de teller loopt pas vanaf de volgende beurt (zo krijg je echt n hele beurten) */
-  freshTurns = new Set<'pierced'>();
+  freshTurns = new Set<'pierced' | 'shocked'>();
   /** Hard Shell / Shell Up: de volgende klap doet SHELL_FACTOR schade. */
   shell = false;
   /** Charge (Copter Octo, Shell Tank): de volgende aanval doet CHARGE_MULT schade. */
@@ -682,20 +730,21 @@ export class Fighter {
     return (m.id === 'chaosControl' && this.chaosFree) || (m.id === this.def.ultimate && this.ultFree);
   }
   /** Wat de move nu kost (0 als hij gratis is). */
-  costOf(m: MoveDef) { return this.isFree(m) ? 0 : m.cost ?? 0; }
+  costOf(m: MoveDef) { return this.isFree(m) ? 0 : m.boostAll ? Math.max(m.boostAll.min, this.boost) : m.cost ?? 0; }
   /** Boost die de move oplevert (Shadow's Spin Attack: +2). */
   gainOf(m: MoveDef) { return m.id === 'spinAttack' && this.def.spinGain ? this.def.spinGain : m.boostGain ?? 0; }
   canUse(m: MoveDef) { return this.costOf(m) <= this.boost && !(m.guard && this.lastMove === m.id); }
   spendBoost(m: MoveDef) {
     const cost = this.costOf(m);
+    if (m.boostAll) this.ultSpent = Math.min(cost, this.boost);
     // een gratis move is daarna weer gewoon te betalen
     if (this.isFree(m)) { if (m.id === 'chaosControl') this.chaosFree = false; else this.ultFree = false; }
     this.boost = Math.max(0, Math.min(MAX_BOOST, this.boost - cost + this.gainOf(m)));
   }
   /** Einde van een beurt: de teller van Chaos Spear loopt af. Geeft terug wat er net afliep. */
-  tickTurns(): Array<'pierced'> {
-    const ended: Array<'pierced'> = [];
-    for (const k of ['pierced'] as const) {
+  tickTurns(): Array<'pierced' | 'shocked'> {
+    const ended: Array<'pierced' | 'shocked'> = [];
+    for (const k of ['pierced', 'shocked'] as const) {
       if (this.freshTurns.has(k)) { this.freshTurns.delete(k); continue; }
       if (this[k] > 0) { this[k]--; if (this[k] === 0) ended.push(k); }
     }
@@ -754,6 +803,11 @@ export function movePower(m: MoveDef, user: Fighter, target?: Fighter) {
   if (m.scaling === 'stages') return stagesPower(m.power, user);
   if (m.scaling === 'atk') return Math.min(STAGES_POWER_MAX, m.power + STAGES_POWER_STEP * Math.max(0, user.stage('atk')));
   if (m.id === 'spinAttack' && user.spinChip) return m.power + MOVE_CHIP_POWER;
+  // Super Barrage: 50 + 25 per betaalde Boost
+  if (m.boostAll) return m.boostAll.base + m.boostAll.per * (user.ultSpent || Math.max(m.boostAll.min, Math.min(MAX_BOOST, user.boost)));
+  // Copter Dive: dubbel tegen een gedebuffde vijand; Thunder Shoot: dubbel onder de helft
+  if (m.debuffDouble && target && isDebuffed(target)) return m.power * 2;
+  if (m.shock && target && target.hp < target.maxHp * THUNDER_SPLIT) return m.power * 2;
   return m.power;
 }
 
@@ -779,8 +833,8 @@ export function calcHit(attacker: Fighter, target: Fighter, move: MoveDef, rng: 
   const roll = 0.85 + rng() * 0.15;
   // Weak Spot (Tails): verdoofde vijanden krijgen extra schade
   const weakSpot = attacker.def.passive?.id === 'weakSpot' && target.stun > 0 ? WEAK_SPOT_BONUS : 1;
-  // Chaos Spear en Super Shadow: het doelwit krijgt meer schade
-  const exposed = (target.pierced > 0 ? PIERCE_BONUS : 1) * (target.superTurns > 0 ? SUPER_VULNERABLE : 1);
+  // Chaos Spear, Thunder Shoot en Super Shadow: het doelwit krijgt meer schade
+  const exposed = (target.pierced > 0 ? PIERCE_BONUS : 1) * (target.shocked > 0 ? SHOCK_BONUS : 1) * (target.superTurns > 0 ? SUPER_VULNERABLE : 1);
   const dmg = base * roll * effect * speedBonus(attacker, target) * weakSpot * exposed * dmgMult * (crit ? critMult(attacker) : 1);
   return { damage: Math.max(1, Math.floor(dmg)), crit, missed: false, effect };
 }
@@ -862,8 +916,12 @@ export const RIVAL_TRAITS: Record<string, RivalTraitDef> = {
 export const RIVAL_REVIVE_HP = 0.5;
 export const RIVAL_REVIVE_ATK = -2;
 /** Rival klaarzetten (bij de start van de wave): schilden en zijn eigenschap. */
+/** Een character als vijand (rival of boss-Shadow) krijgt zijn vijand-set (rivalKit). */
+export function applyFoeKit(e: Fighter) {
+  if (e.def.rivalKit) (e as { def: FighterDef }).def = { ...e.def, ...e.def.rivalKit, rivalKit: undefined };
+}
 export function applyRival(e: Fighter) {
-  if (e.def.rivalKit) (e as { def: FighterDef }).def = { ...e.def, ...e.def.rivalKit };
+  applyFoeKit(e);
   e.segments = Math.max(e.segments, RIVAL_SHIELDS);
   e.rivalTrait = RIVAL_TRAITS[e.def.id]?.id;
   if (e.rivalTrait === 'warmedUp') e.stages.atk = Math.max(e.stages.atk, 1);

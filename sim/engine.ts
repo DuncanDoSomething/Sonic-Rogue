@@ -10,7 +10,7 @@ import {
   BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, FIGHTER_TYPES, FLINCH_CHANCE,
   Fighter, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
   benchExpRate, calcHit, emptyStages, expShareAfter, shieldCap, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase,
-  CHARGE_MULT, chargeMult, luckyExtraChance, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, ELITE_IDS, RIVAL_REVIVE_ATK, applyRival, chaoRevival, ironWill, rivalOptions, type EliteId, PIGGY_MAX_DEF, regenTick, applyElite, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS,
+  CHARGE_MULT, chargeMult, luckyExtraChance, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, ELITE_IDS, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, type EliteId, PIGGY_MAX_DEF, regenTick, applyElite, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS,
 } from '../src/data/fighters';
 import {
   EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZoneEffect,
@@ -156,7 +156,7 @@ export class Battle {
   // ------------------------------------------------------------------ wave
   private startWave() {
     this.party.forEach(f => {
-      f.stun = 0; f.evade = 0; f.pierced = 0; f.poison = 0; f.frozen = false; f.windup = ''; f.guarding = false; f.lastMove = '';
+      f.stun = 0; f.evade = 0; f.pierced = 0; f.shocked = 0; f.poison = 0; f.frozen = false; f.windup = ''; f.guarding = false; f.lastMove = '';
       for (const k of Object.keys(f.stages) as StageKey[]) f.stages[k] = Math.max(0, f.stages[k]);
       if (isGuardian(f)) f.stages.atk = 0;   // Guardian: zijn ATK geldt per wave
     });
@@ -189,7 +189,7 @@ export class Battle {
     this.waveFighters = new Set([this.player]);
     this.foeUltUsed = false;
     this.foeBless = 0;
-    if (this.charFoe && boss) { this.enemy.hpMult = SHADOW_BOSS_HP; this.enemy.hp = this.enemy.maxHp; }
+    if (this.charFoe && boss) { applyFoeKit(this.enemy); this.enemy.hpMult = SHADOW_BOSS_HP; this.enemy.hp = this.enemy.maxHp; }
     if (boss) this.enemy.segments = finalBoss ? FINAL_BOSS_SHIELDS : mainBoss ? MAIN_BOSS_SHIELDS : ZONE_BOSS_SHIELDS;
     if (finalBoss) {
       this.enemy.phase = 1; this.enemy.typeOverride = FINAL_PHASE_TYPES[0];
@@ -351,13 +351,19 @@ export class Battle {
     const enemyMove = this.pickEnemyMove();
     this.enemy.chargeReady = this.enemy.charged;
     const playerFirst = playerMove.priority !== enemyMove.priority ? playerMove.priority > enemyMove.priority : this.player.spd >= this.enemy.spd;
-    const order: Array<[Fighter, Fighter, MoveDef]> = playerFirst
-      ? [[this.player, this.enemy, playerMove], [this.enemy, this.player, enemyMove]]
-      : [[this.enemy, this.player, enemyMove], [this.player, this.enemy, playerMove]];
+    const order: Array<'p' | 'e'> = playerFirst ? ['p', 'e'] : ['e', 'p'];
     this.flinched.clear();
-    for (const [att, tgt, move] of order) {
+    const user = this.player;
+    for (const side of order) {
+      if (side === 'p' && this.player !== user) continue;
+      const [att, tgt, move] = side === 'p' ? [this.player, this.enemy, playerMove] : [this.enemy, this.player, enemyMove];
       if (att.fainted || tgt.fainted) continue;
       this.act(att, tgt, move, att === this.player ? ally : undefined);
+      // Glove Punch (Tails): raak = wisselen met een teamgenoot (U-turn)
+      if (side === 'p' && move.pivot && this.lastLanded && !att.fainted && !this.enemy.fainted) {
+        const alive = this.party.filter(f => !f.fainted && f !== att);
+        if (alive.length) this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]);
+      }
     }
     this.flinched.clear();
     this.player.guarding = false;
@@ -385,7 +391,19 @@ export class Battle {
     let dmgBonus = blessed ? 1 + BLESS_BONUS : 1;
     if (att !== this.player && att.charged && att.chargeReady && move.power > 0) { att.charged = false; dmgBonus *= chargeMult(att); }
     this.lastLanded = false;
-    this.doAttack(att, tgt, move, ally, critBonus, dmgBonus, freeUse);
+    if (move.multiHit) {
+      // Knuckle Punch: 2-5 klappen, stopt bij een KO of een misser
+      const n = multiHitCount(this.rng);
+      let hits = 0;
+      for (let i = 0; i < n; i++) {
+        this.lastLanded = false;
+        this.doAttack(att, tgt, move, ally, critBonus, dmgBonus, freeUse);
+        if (this.lastLanded) hits++;
+        if (!this.lastLanded || att.fainted || tgt.fainted) break;
+      }
+      this.lastLanded = hits > 0;
+    } else this.doAttack(att, tgt, move, ally, critBonus, dmgBonus, freeUse);
+    att.ultSpent = 0;
     if (move.extraHit && this.lastLanded && !att.fainted && !tgt.fainted && this.rng() < move.extraHit) {
       this.doAttack(att, tgt, { ...move, selfStages: undefined, extraHit: undefined }, ally, critBonus, dmgBonus * (Battle.opts.extraMult ?? 1), freeUse);
     }
@@ -404,6 +422,8 @@ export class Battle {
     if (move.charge) { att.charged = true; return; }
     if (move.guard) { att.guarding = true; return; }
     if (move.windup) { att.windup = move.windup; return; }
+    if (move.boostRange) { att.gainBoost(move.boostRange[0] + Math.floor(this.rng() * (move.boostRange[1] - move.boostRange[0] + 1))); return; }
+    const hpHighBefore = tgt.hp >= tgt.maxHp * THUNDER_SPLIT;
     let hit = calcHit(att, tgt, move, this.rng, isPlayer ? critBonus : 0, dmgBonus);
     const status = move.power === 0;
     if (status) hit = { damage: 0, crit: false, missed: false, effect: 1 };
@@ -474,13 +494,16 @@ export class Battle {
         if (once) this.stunUsed.add(stunKey);
         tgt.stun = Math.max(tgt.stun, move.stun[0] + Math.floor(this.rng() * (move.stun[1] - move.stun[0] + 1)));
       }
-      if (move.extendStun && !tgt.fainted) {
-        const extKey = isPlayer ? 'p:extend' : 'e:extend';
-        if (tgt.stun > 0 && !this.stunUsed.has(extKey)) { this.stunUsed.add(extKey); tgt.stun += move.extendStun; }
-        else tgt.raise('spd', -1);
-      }
+      if (move.shock && hpHighBefore && !tgt.fainted) { tgt.shocked = move.shock; tgt.freshTurns.add('shocked'); }
       if (move.refundOnKo && tgt.fainted && isPlayer && !isBossWave(this.wave) && !this.rival) att.gainBoost(move.cost ?? 0);
       if (move.pierce && !tgt.fainted) { tgt.pierced = move.pierce; tgt.freshTurns.add('pierced'); }
+      // Sabotage (Tails): random stat van het doelwit -1
+      if (att.def.passive?.id === 'sabotage' && !status && !blocked && !tgt.fainted) {
+        const k = sabotageStat(tgt, this.rng);
+        if (k) tgt.raise(k, -1);
+      }
+      // Guardian (Knuckles): elke klap die hij uitdeelt +1 ATK (counters niet)
+      if (isGuardian(att) && !move.counter && !status && !blocked && !att.fainted && att.stage('atk') < (Battle.opts.guardMax ?? GUARDIAN_MAX_ATK)) att.raise('atk', 1);
     }
     if (move.superTurns && !att.fainted && att.superTurns <= 0) att.superTurns = move.superTurns;
     this.shadowAfter(att, tgt, move, freeUse);

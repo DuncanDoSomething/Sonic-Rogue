@@ -41,6 +41,10 @@ export function wrap(text: string, n: number): string[] {
 export function powerLabel(m: MoveDef) {
   if (m.teamHeal) return `HEAL ${Math.round(m.teamHeal * 100)}%`;
   if (m.heal) return `HEAL ${Math.round(m.heal * 100)}%`;
+  if (m.boostAll) return `PWR ${m.boostAll.base + m.boostAll.per * m.boostAll.min}-${m.boostAll.base + m.boostAll.per * MAX_BOOST}`;
+  if (m.multiHit) return `PWR ${m.power} x2-5`;
+  if (m.debuffDouble || m.shock) return `PWR ${m.power}/${m.power * 2}`;
+  if (m.boostRange) return 'STATUS';
   if (m.power === 0) return 'STATUS';
   if (m.scaling === 'speed') { const t = m.speedTable ?? SPEED_POWER; return `PWR ${t[t.length - 1][1]}-${t[0][1]}`; }
   if (m.scaling === 'stages' || m.scaling === 'atk') return `PWR ${m.power}+`;
@@ -49,6 +53,8 @@ export function powerLabel(m: MoveDef) {
 
 /** "+1 BOOST" voor gratis moves, anders wat hij kost. */
 export function costLabel(m: MoveDef, spinGain?: number) {
+  if (m.boostRange) return `+${m.boostRange[0]}-${m.boostRange[1]} BOOST`;
+  if (m.boostAll) return `ALL BOOST (${m.boostAll.min}+)`;
   if (!m.cost) return `+${m.id === 'spinAttack' && spinGain ? spinGain : m.boostGain ?? 0} BOOST`;
   return m.cost >= MAX_BOOST ? 'ALL BOOST' : `${m.cost} BOOST`;
 }

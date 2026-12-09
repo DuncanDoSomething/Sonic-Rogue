@@ -107,6 +107,19 @@ const EXPERIMENTS: Record<string, () => void> = {
   lateRivalNone: () => { Battle.opts.lateRivalMult = 0; },
   // alleen de elite-eigenschappen uit
   noEliteTraits: () => { Battle.opts.noEliteTraits = true; },
+  // --- Tails na de rework (9 dec): wat maakt hem weer sterker?
+  // ter vergelijking: Glove Punch zonder wissel
+  tailsNoPivot: () => { MOVES.glovePunch.pivot = undefined; },
+  // Copter Dive 40 (80 met debuff), de eerste versie van de rework; 50 is nu de standaard
+  tailsCopter40: () => { MOVES.copterDive.power = 40; },
+  // Glove Punch kost 2 in plaats van 3
+  tailsGlove2: () => { MOVES.glovePunch.cost = 2; },
+  // Thunder Shoot 100 power (200 onder de helft)
+  tailsThunder100: () => { MOVES.thunderShoot.power = 100; },
+  // Tails steviger: meer HP en DEF
+  tailsBulk: () => { Object.assign(FIGHTERS.tails.base, { hp: 29, def: 9 }); Object.assign(FIGHTERS.tails.growth, { hp: 3.8, def: 1.5 }); },
+  // Tails harder: meer ATK
+  tailsAtk: () => { Object.assign(FIGHTERS.tails.base, { atk: 12 }); Object.assign(FIGHTERS.tails.growth, { atk: 2.1 }); },
 };
 const exps = args.includes('--exp') ? args[args.indexOf('--exp') + 1].split(',') : [];
 for (const e of exps) { if (!EXPERIMENTS[e]) throw new Error(`onbekend experiment ${e}`); EXPERIMENTS[e](); }

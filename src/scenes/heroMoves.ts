@@ -20,6 +20,8 @@ type Sprite = Phaser.GameObjects.Sprite;
 /** Wat deze moves extra nodig hebben: mist hij, stofwolkjes en hoe hoog een character is. */
 export interface HeroCtx extends UltCtx {
   missed: boolean;
+  /** Multi-hit (Knuckle Punch): de eerste klap is de grote aanloop, daarna snelle klappen ter plekke; pas na de laatste naar huis. */
+  combo?: 'first' | 'mid' | 'last';
   dust: (x: number, y: number, n: number) => void;
   bodyHeight: (s: Sprite) => number;
   /** Vizier dat zich vastklikt op het doelwit (Homing Attack). */
@@ -272,6 +274,7 @@ export async function glovePunch(c: HeroCtx) {
 // ---------------------------------------------------------------- Knuckles: Knuckle Punch
 /** Vuisten laden op (vuur), op het doelwit afstormen, arm als een windmolen en dan de Megaton Hook: een vuist die explodeert. */
 export async function knucklePunch(c: HeroCtx) {
+  if (c.combo === 'mid' || c.combo === 'last') return knuckleFollowUp(c);
   const { scene, s, dir } = c;
   const cam = scene.cameras.main;
   const pos = closeIn(c, 44);
@@ -316,8 +319,31 @@ export async function knucklePunch(c: HeroCtx) {
     rocks(scene, fist.x, fist.y + 10, dir, 10);
     for (let i = 0; i < 10; i++) flame(scene, fist.x + rnd(-12, 12), fist.y + rnd(-10, 10), 1.3);
   }
+  // in een combo blijft hij staan voor de volgende klap
+  if (c.combo === 'first') { await sleep(scene, 120); return; }
   await sleep(scene, 340);
   await hopHome(c);
+}
+
+/** De volgende klappen van Knuckle Punch: hij staat er al, dus meteen een vurige hook (afwisselend windmolen en hook). */
+async function knuckleFollowUp(c: HeroCtx) {
+  const { scene, s, dir } = c;
+  const cam = scene.cameras.main;
+  audio.sfx('whoosh', { volume: 0.7 });
+  await playUntil(scene, s, 'knuckles_hook', '15_12', 260);
+  const fist = { x: s.x + dir * 30, y: s.y - c.bodyHeight(s) * 0.5 };
+  c.strike();
+  audio.sfx('punch');
+  if (!c.missed) {
+    sbfx(scene, fist.x + dir * 10, fist.y + rnd(-8, 8), 'sbfx_kboom', 1.2, 19, dir < 0);
+    cam.shake(140, 0.008);
+    shockwave(scene, fist.x, fist.y, 0xff8a1a, 46, 220);
+    for (let i = 0; i < 5; i++) flame(scene, fist.x + rnd(-10, 10), fist.y + rnd(-8, 8), 1.1);
+  }
+  if (c.combo === 'last') {
+    await sleep(scene, 300);
+    await hopHome(c);
+  } else await sleep(scene, 140);
 }
 
 // ---------------------------------------------------------------- Amy: Hammer Twirl

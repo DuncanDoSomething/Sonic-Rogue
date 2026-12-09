@@ -350,3 +350,45 @@ export async function superShadow(c: ShadowCtx) {
   s.play(c.p.anim('idle'));
   s.setScale(scale);
 }
+
+// ---------------------------------------------------------------- Chaos Boost
+/** Wat Chaos Boost nodig heeft (geen doelwit: hij laadt alleen zichzelf op). */
+export interface BoostCtx {
+  scene: Phaser.Scene;
+  s: Sprite;
+  p: { anim: (name: string) => string };
+  dir: number;
+  center: (s: Sprite) => { x: number; y: number };
+  burst: (x: number, y: number, color?: number, n?: number) => void;
+}
+/** Een rode Chaos Emerald boven zijn hand, rode chaos-energie die naar hem toe trekt, en een rode aura die opvlamt. */
+export async function chaosBoost(c: BoostCtx) {
+  const { scene, s, dir } = c;
+  const sc = c.center(s);
+  s.play(c.p.anim('charge'));
+  const em = scene.add.sprite(s.x + dir * 4, s.y - 30, 'emeralds', 'emerald_red_0').setDepth(s.depth + 1).setScale(1.2).play('emerald_red');
+  audio.sfx('ringchime', { volume: 0.6 });
+  await tween(scene, { targets: em, y: s.y - 62, duration: 260, ease: 'Quad.easeOut' });
+  // energie trekt naar hem toe
+  audio.sfx('spindash', { volume: 0.5 });
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const pt = scene.add.image(sc.x + Math.cos(a) * 56, sc.y + Math.sin(a) * 50, 'px').setScale(3)
+      .setTint(i % 2 ? 0xff3a4a : 0xffd23a).setDepth(s.depth + 1).setBlendMode(ADD);
+    scene.tweens.add({ targets: pt, x: sc.x, y: sc.y, alpha: 0.2, duration: 360, delay: i * 16, ease: 'Quad.easeIn', onComplete: () => pt.destroy() });
+  }
+  const aura = scene.add.sprite(sc.x, sc.y, 'shadowfx').play('sh_orb').setDepth(s.depth - 1).setScale(0.6).setTint(0xff3a3a).setBlendMode(ADD).setAlpha(0);
+  scene.tweens.add({ targets: aura, alpha: 0.85, scale: 2.2, duration: 420, ease: 'Quad.easeOut' });
+  await sleep(scene, 380);
+  // opvlammen
+  void bigText(scene, W / 2, 50, 'CHAOS BOOST!', '#ff5a5a');
+  audio.voice('shadowhah');
+  audio.sfx('explosion2', { volume: 0.4 });
+  shockwave(scene, sc.x, sc.y, 0xff3a4a, 60, 320);
+  c.burst(sc.x, sc.y, 0xff6a6a, 14);
+  s.setTint(0xff9a9a);
+  scene.time.delayedCall(200, () => s.clearTint());
+  scene.tweens.add({ targets: [em], alpha: 0, y: em.y - 10, duration: 260, onComplete: () => em.destroy() });
+  scene.tweens.add({ targets: aura, alpha: 0, scale: 2.8, duration: 420, delay: 120, onComplete: () => aura.destroy() });
+  await sleep(scene, 420);
+}

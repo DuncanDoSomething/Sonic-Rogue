@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, PIERCE_BONUS, LIFEFORM_KO_BOOST, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, ELITE_IDS, PIGGY_MAX_DEF, regenTick, ELITE_TRAITS, SHELL_FACTOR, applyElite, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase } from '../data/fighters';
+import { BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, PIERCE_BONUS, LIFEFORM_KO_BOOST, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, SHOCK_BONUS, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, ELITE_IDS, PIGGY_MAX_DEF, regenTick, ELITE_TRAITS, SHELL_FACTOR, applyElite, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase } from '../data/fighters';
 import { DEFAULT_ZONE_ORDER, EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZONES, mainBossFor, enemyScaling, BADNIK_HP_MULT, BADNIK_ATK_MULT, START_RINGS, isBossWave, isEliteWave, isMainBossWave, rivalChance, rivalLevelBonus, rollZoneOrder, waveInZone, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK } from '../data/zones';
 import { buildSummary } from '../data/summary';
 import { isUnlocked, unlock } from '../data/unlocks';
@@ -21,7 +21,7 @@ import { basicAttack, chaoAttack, chaoCheer, chaoFriends, copterDive, glideAttac
 import { pickTalk, pickFinalTalk } from '../data/dialogue';
 import { playTalk, type TalkHandle } from './talk';
 import { bigText, chaoBlessing, cutIn, fxOnce, hearts, playUltimate, shockwave, type UltCtx } from './ultimates';
-import { chaosControl, chaosSpear, superShadow } from './shadowMoves';
+import { chaosBoost, chaosControl, chaosSpear, superShadow } from './shadowMoves';
 import { TEST_KEYS, TEST_MODE } from '../data/testMode';
 import { TutorialCoach, tailsTip, type TutorialHost } from './tutorial';
 import { SERIOUS_TIPS, TIPS, markTip, tipDue, type TipId } from '../data/tips';
@@ -47,6 +47,9 @@ const CHARACTER_BODY = 38;
 const HERO_MOVES: Record<string, [string, (c: HeroCtx) => Promise<void>]> = {
   homingAttack: ['sonic', homingAttack],
   copterDive: ['tails', copterDive],
+  copterDiveClassic: ['tails', copterDive],
+  glovePunchClassic: ['tails', glovePunch],
+  drillPunchClassic: ['knuckles', knucklePunch],
   glideAttack: ['knuckles', glideAttack],
   hammerSmash: ['amy', pikoHammer],
   cheeseAttack: ['cream', chaoAttack],
@@ -56,6 +59,15 @@ const HERO_MOVES: Record<string, [string, (c: HeroCtx) => Promise<void>]> = {
   hammerTwirl: ['amy', hammerTwirl],
 };
 const ENEMY_POS = { x: 352, y: 132 };
+
+/** Wat een move kost of oplevert, voor het menu ("Boost 3", "Boost +2", "Boost ALL (2+)", "FREE"). */
+function costLabel(p: Fighter, m: MoveDef, word: string) {
+  if (p.isFree(m)) return word === 'BOOST' ? 'FREE!' : 'FREE';
+  if (m.boostAll) return `${word} ALL (${m.boostAll.min}+)`;
+  if (m.boostRange) return `${word} +${m.boostRange[0]}-${m.boostRange[1]}`;
+  if (m.cost) return `${word} ${m.cost}`;
+  return p.gainOf(m) ? `${word} +${p.gainOf(m)}` : '';
+}
 
 type MenuState = 'busy' | 'command' | 'fight' | 'bag' | 'reward' | 'gameover' | 'choice';
 
@@ -438,6 +450,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (p?.superTurns > 0) out.push({ key: 'super', icon: 'shadowfx:ssh_idle_0', name: 'Super power', desc: `100% crit, but ${p.name} takes double damage. ${n(p.superTurns, 'turn')} left, this one included.`, count: p.superTurns });
     if (p?.chaosFree && p.moves.includes('chaosControl')) out.push({ key: 'chaosFree', icon: 'emeralds:emerald_green_0', name: 'Chaos Control', desc: 'Free to use: costs no Boost.' });
     if (p?.ultFree && p.def.ultimate && p.moves.includes(p.def.ultimate)) out.push({ key: 'ultFree', icon: 'shadowfx:ssh_spear_2', name: MOVES[p.def.ultimate].name, desc: `Free to use: costs no Boost (${p.ultChain}/${ULT_CHAIN_MAX} in a row).` });
+    if (this.enemy?.shocked > 0) out.push({ key: 'shocked', icon: 'monitor_thunder', name: 'Shocked', desc: `The foe takes ${Math.round((SHOCK_BONUS - 1) * 100)}% more damage. ${n(this.enemy.shocked, 'turn')} left.`, count: this.enemy.shocked });
     if (this.enemy?.pierced > 0) out.push({ key: 'pierced', icon: 'shadowfx:sh_rune_pink_0', name: 'Pierced', desc: `The foe takes ${Math.round((PIERCE_BONUS - 1) * 100)}% more damage. ${n(this.enemy.pierced, 'turn')} left.`, count: this.enemy.pierced });
     if (b.blessTurns) out.push({ key: 'blessing', icon: 'sbmoves:sbfx_cheese_fly_0', name: 'Chao Blessing', desc: `Your team does ${Math.round(BLESS_BONUS * 100)}% more damage for ${n(b.blessTurns, 'more turn')}.`, count: b.blessTurns });
     if (this.foeBless) out.push({ key: 'foeBless', icon: 'sbmoves:sbfx_cheese_fly_0', name: 'Chao Blessing (foe)', desc: `The foe does ${Math.round(BLESS_BONUS * 100)}% more damage for ${n(this.foeBless, 'more turn')}.`, count: this.foeBless });
@@ -841,9 +854,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (!m) return;
     this.infoTitle.setText(m.name);
     const p = this.player;
-    const cost = p.isFree(m) ? '   FREE' : m.cost ? `   Boost ${m.cost}` : p.gainOf(m) ? `   Boost +${p.gainOf(m)}` : '';
+    const cost = `   ${costLabel(p, m, 'Boost')}`.replace(/^ +$/, '');
     const stats = m.teamHeal ? `Heals the team ${Math.round(m.teamHeal * 100)}% HP${cost}`
       : m.heal ? `Heals ${Math.round(m.heal * 100)}% HP${cost}`
+      : m.boostRange ? `Powers up${cost}`
       : m.power === 0 ? `Status move   Never misses${cost}`
       : `Power ${movePower(m, this.player, this.enemy)}   Acc ${m.accuracy}%${m.priority > 0 ? '   First' : ''}${cost}`;
     // getallen goud, stats cyaan, wat de move doet groen, nadelen oranje
@@ -981,7 +995,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.pointer.setPosition(t.x - 11, t.y);
       const m = MOVES[this.player.moves[this.cursor]];
       const p = this.player;
-      const boost = p.isFree(m) ? 'FREE!' : m.cost ? `BOOST ${m.cost}` : p.gainOf(m) ? `BOOST +${p.gainOf(m)}` : 'BOOST 0';
+      const boost = costLabel(p, m, 'BOOST') || 'BOOST 0';
       const acc = Math.min(100, Math.round(m.accuracy * stageMultiplier(this.player.stage('acc'))));
       this.moveInfo.setText(m.heal ? `HEAL ${Math.round(m.heal * 100)}%\n${boost}` : m.power === 0 ? `STATUS\n${boost}` : `PWR ${movePower(m, this.player, this.enemy)} ACC ${acc}\n${boost}`);
       this.moveInfo.setColor(this.player.canUse(m) ? '#ffffff' : '#ff7a6a');
@@ -1480,7 +1494,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.foeFled = false;
     // gif, ijs en stat-verlagingen van badniks duren maar één gevecht
     this.party.forEach(f => {
-      f.stun = 0; f.evade = 0; f.pierced = 0; f.poison = 0; f.frozen = false;
+      f.stun = 0; f.evade = 0; f.pierced = 0; f.shocked = 0; f.poison = 0; f.frozen = false;
       for (const k of Object.keys(f.stages) as StageKey[]) f.stages[k] = Math.max(0, f.stages[k]);
       if (isGuardian(f)) f.stages.atk = 0;   // Guardian: zijn ATK uit klappen geldt per wave
       f.windup = ''; f.guarding = false; f.lastMove = '';
@@ -1530,7 +1544,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.foeUltUsed = false;
     this.foeBless = 0;
     // boss-Shadow: meer HP; bosses krijgen schilden (stukken HP-balk)
-    if (this.charFoe && boss) { this.enemy.hpMult = SHADOW_BOSS_HP; this.enemy.hp = this.enemy.maxHp; }
+    if (this.charFoe && boss) { applyFoeKit(this.enemy); this.enemy.hpMult = SHADOW_BOSS_HP; this.enemy.hp = this.enemy.maxHp; }
     if (boss && !this.tutorialMode) this.enemy.segments = id === 'eggrobo' ? FINAL_BOSS_SHIELDS : mainBoss ? MAIN_BOSS_SHIELDS : ZONE_BOSS_SHIELDS;
     // elites krijgen een random extra eigenschap (Armored, Enraged, Regenerating, Swift)
     if (elite) applyElite(this.enemy, this.forceElite ?? Phaser.Utils.Array.GetRandom(ELITE_IDS));
@@ -1804,7 +1818,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.chargedHit = att !== this.player && att.charged && att.chargeReady && move.power > 0;
     if (this.chargedHit) { att.charged = false; this.dmgBonus *= chargeMult(att); }
     this.lastLanded = false;
-    await this.doAttack(att, tgt, move, ally);
+    if (move.multiHit) await this.multiAttack(att, tgt, move);
+    else await this.doAttack(att, tgt, move, ally);
+    att.ultSpent = 0;
     // Homing Attack: kans op nog een klap (één keer per beurt, zonder extra SPD)
     if (move.extraHit && this.lastLanded && !att.fainted && !tgt.fainted && this.extraRoll() < move.extraHit) {
       await this.doAttack(att, tgt, { ...move, selfStages: undefined, extraHit: undefined }, ally, true);
@@ -1815,6 +1831,34 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     }
     // Chao Revival (rival-Cream): één keer terug, en jouw team ATK -2
     if (tgt === this.enemy && this.rival && chaoRevival(tgt)) await this.rivalRevive();
+  }
+
+  /** Hoe ver in een multi-hit we zijn (voor de animatie: alleen de eerste is de grote aanloop). */
+  private combo?: 'first' | 'mid' | 'last';
+  /** Knuckle Punch: 2-5 klappen achter elkaar; stopt als het doelwit neergaat of hij mist. */
+  private async multiAttack(att: Fighter, tgt: Fighter, move: MoveDef) {
+    const n = multiHitCount();
+    let hits = 0;
+    for (let i = 0; i < n; i++) {
+      this.combo = i === 0 ? 'first' : i === n - 1 ? 'last' : 'mid';
+      this.lastLanded = false;
+      await this.doAttack(att, tgt, move, undefined, i > 0 ? 'multi' : false);
+      if (this.lastLanded) hits++;
+      if (!this.lastLanded || att.fainted || tgt.fainted || i === n - 1) break;
+    }
+    const ended = this.combo;
+    this.combo = undefined;
+    // eerder gestopt dan gepland: nog even naar huis springen
+    const spr = att === this.player ? this.hero : this.foe;
+    const home = att === this.player ? PLAYER_POS : this.foeHome;
+    if (ended !== 'last' && !att.fainted && (Math.abs(spr.x - home.x) > 2 || Math.abs(spr.y - home.y) > 2)) {
+      spr.play(att.anim('spin'));
+      await this.tween({ targets: spr, x: (home.x + spr.x) / 2, y: home.y - 60, duration: 240, ease: 'Quad.easeOut' });
+      await this.tween({ targets: spr, x: home.x, y: home.y, duration: 220, ease: 'Quad.easeIn' });
+      spr.play(att.anim('idle'));
+    }
+    this.lastLanded = hits > 0;
+    if (hits > 1) await this.say(`Hit ${hits} times!`, 400);
   }
 
   private async rivalRevive() {
@@ -1875,14 +1919,20 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       ? playerMove.priority > enemyMove.priority
       : this.player.spd >= this.enemy.spd;
 
-    const order: Array<[Fighter, Fighter, MoveDef]> = playerFirst
-      ? [[this.player, this.enemy, playerMove], [this.enemy, this.player, enemyMove]]
-      : [[this.enemy, this.player, enemyMove], [this.player, this.enemy, playerMove]];
+    const order: Array<'p' | 'e'> = playerFirst ? ['p', 'e'] : ['e', 'p'];
 
     this.flinched.clear();
-    for (const [att, tgt, move] of order) {
+    const user = this.player;
+    for (const side of order) {
+      // wie er staat bepalen we pas nu: na Glove Punch kan er een ander in het veld staan
+      if (side === 'p' && this.player !== user) continue;
+      const [att, tgt, move] = side === 'p' ? [this.player, this.enemy, playerMove] : [this.enemy, this.player, enemyMove];
       if (att.fainted || tgt.fainted) continue;
       await this.act(att, tgt, move, att === this.player ? ally : undefined);
+      // Glove Punch (Tails): raak = wisselen met een teamgenoot naar keuze, zoals U-turn
+      if (side === 'p' && move.pivot && this.lastLanded && !att.fainted && !this.enemy.fainted && this.party.some(f => !f.fainted && f !== att)) {
+        await this.pivotOut();
+      }
     }
     this.flinched.clear();
     this.player.guarding = false;
@@ -1898,13 +1948,16 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.openCommand();
   }
 
-  private async doAttack(att: Fighter, tgt: Fighter, move: MoveDef, ally?: Fighter, again: boolean | 'lucky' | 'counter' = false) {
+  private async doAttack(att: Fighter, tgt: Fighter, move: MoveDef, ally?: Fighter, again: boolean | 'lucky' | 'counter' | 'multi' = false) {
     const isPlayer = att === this.player;
-    await this.say(again === 'counter' ? `${this.who(att)} hit back${move.power >= MOVES.guardCounter.power ? ' hard' : ''}!` : again === 'lucky' ? `Lucky Swing! ${this.who(att)} swung again!` : again ? `${this.who(att)} homed in again!` : move.id === 'heatDive' ? `${this.who(att)} dives down with Maximum Heat!` : `${this.who(att)} used ${move.name}!`, 150);
+    if (again !== 'multi') await this.say(again === 'counter' ? `${this.who(att)} hit back${move.power >= MOVES.guardCounter.power ? ' hard' : ''}!` : again === 'lucky' ? `Lucky Swing! ${this.who(att)} swung again!` : again ? `${this.who(att)} homed in again!` : move.id === 'heatDive' ? `${this.who(att)} dives down with Maximum Heat!` : `${this.who(att)} used ${move.name}!`, 150);
     if (move.heal || move.teamHeal) return this.doHeal(att, move, ally ?? att);
     if (move.charge) return this.doCharge(att);
     if (move.guard) return this.doGuard(att);
     if (move.windup) return this.doWindup(att, move);
+    if (move.boostRange) return this.doChaosBoost(att, move);
+    // Thunder Shoot: kijkt naar de HP van vóór de klap (boven de helft = Shocked, eronder dubbele power)
+    const hpHighBefore = tgt.hp >= tgt.maxHp * THUNDER_SPLIT;
     let hit = calcHit(att, tgt, move, Math.random, isPlayer ? this.critBonus : 0, this.dmgBonus);
     // status-move (Chaos Spear): raakt altijd en doet geen schade, alleen het effect
     const status = move.power === 0;
@@ -2147,16 +2200,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         audio.sfx('enemyhit', { volume: 0.5 });
         await this.say(`${this.who(tgt)} is stunned!`, 400);
       }
-      // Copter Dive: een verdoofd doelwit blijft 1 beurt langer verdoofd (één keer per gevecht), anders SPD -1
-      if (move.extendStun && !tgt.fainted) {
-        const extKey = isPlayer ? 'p:extend' : 'e:extend';
-        if (tgt.stun > 0 && !this.stunUsed.has(extKey)) {
-          this.stunUsed.add(extKey);
-          tgt.stun += move.extendStun;
-          await this.say(`${this.who(tgt)} stays stunned ${move.extendStun} turn longer!`, 400);
-        } else {
-          await this.changeStage(tgt, 'spd', -1);
-        }
+      // Thunder Shoot: doelwit boven de helft = Shocked (meer schade, een paar beurten)
+      if (move.shock && hpHighBefore && !tgt.fainted) {
+        tgt.shocked = move.shock;
+        tgt.freshTurns.add('shocked');
+        await this.say(`${this.who(tgt)} is shocked! It takes ${Math.round((SHOCK_BONUS - 1) * 100)}% more damage for ${move.shock} turns.`, 450);
+      } else if (move.shock && !hpHighBefore) {
+        await this.say('Thunder Shoot hit twice as hard!', 350);
       }
       // Homing Attack: een gewone vijand KO = de Boost komt terug
       if (move.refundOnKo && tgt.fainted && isPlayer && !isBossWave(this.wave) && !this.rival && (move.cost ?? 0) > 0) {
@@ -2169,6 +2219,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         tgt.pierced = move.pierce;
         tgt.freshTurns.add('pierced');
         await this.say(`${this.who(tgt)} is pierced! It takes ${Math.round((PIERCE_BONUS - 1) * 100)}% more damage for ${move.pierce} turns.`, 450);
+      }
+      // Sabotage (Tails): elke klap verlaagt een random stat van het doelwit (ATK, DEF of SPD)
+      if (att.def.passive?.id === 'sabotage' && !status && !blocked && !tgt.fainted) {
+        const k = sabotageStat(tgt);
+        if (k) await this.changeStage(tgt, k, -1, 'Sabotage! ');
+      }
+      // Guardian (Knuckles): elke klap die hij uitdeelt is ook +1 ATK (counters niet)
+      if (isGuardian(att) && !move.counter && !status && !blocked && !att.fainted && att.stage('atk') < GUARDIAN_MAX_ATK) {
+        await this.changeStage(att, 'atk', 1, 'Guardian! ');
       }
     }
     // Super Barrage: Shadow blijft een paar beurten super (ook als hij mist)
@@ -2372,7 +2431,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const signature: [string, (c: HeroCtx) => Promise<void>] | undefined =
       move.id === 'spinAttack' && hasBasicAttack(p.def.id) ? [p.def.id, basicAttack] : HERO_MOVES[move.id];
     if (signature && p.def.id === signature[0]) {
-      await signature[1]({ ...this.ultCtx(s, p, target, home, dir, strike), missed, dust: (x, y, n) => this.dust(x, y, n), bodyHeight: spr => this.bodyHeight(spr),
+      await signature[1]({ ...this.ultCtx(s, p, target, home, dir, strike), missed, combo: this.combo, dust: (x, y, n) => this.dust(x, y, n), bodyHeight: spr => this.bodyHeight(spr),
         lockOn: t => this.lockOn(t), rotorWash: (x, y) => this.rotorWash(x, y) });
       s.play(p.anim('idle'));
       return;
@@ -3363,6 +3422,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     await this.say(`Go, ${next.name}!`, 300);
   }
 
+  /** Glove Punch: Tails wisselt meteen na zijn klap; wie erin komt vangt de rest van de beurt op. */
+  private async pivotOut() {
+    const alive = this.party.filter(f => !f.fainted && f !== this.player);
+    await this.say(`${this.player.name} swaps out!`, 300);
+    const next = alive.length > 1 ? this.party[await this.pickTeammate('Who comes in?', false)] : alive[0];
+    await this.switchTo(next);
+  }
+
   /** Party in het menu: wisselen midden in een gevecht kost je beurt (de vijand valt gratis aan). */
   private async switchInBattle() {
     if (this.party.length < 2) { this.flash(`${this.player.name} is your only teammate... for now.`); return; }
@@ -3561,6 +3628,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (!f || f.fainted) continue;
       for (const k of f.tickTurns()) {
         if (k === 'pierced') await this.say(`${this.who(f)} is no longer pierced.`, 350);
+        if (k === 'shocked') await this.say(`${this.who(f)} is no longer shocked.`, 350);
       }
     }
     await this.foeEndOfTurn();
@@ -3704,6 +3772,22 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private careRoll = () => Math.random();
   /** Dobbelsteen voor Guardian's KO-overleven (de tests zetten hem vast). */
   private surviveRoll = () => Math.random();
+
+  /** Chaos Boost (Shadow): kracht uit de Chaos Emerald, 3-6 Boost erbij. */
+  private async doChaosBoost(att: Fighter, move: MoveDef) {
+    const spr = att === this.player ? this.hero : this.foe;
+    const [lo, hi] = move.boostRange!;
+    const n = Phaser.Math.Between(lo, hi);
+    this.setActionSpeed(spr);
+    await chaosBoost({ scene: this, s: spr, p: att, dir: att === this.player ? 1 : -1, center: o => this.center(o), burst: (x, y, c, k) => this.burst(x, y, c, k) });
+    this.setActionSpeed(null);
+    spr.play(att.anim('idle'));
+    const before = att.boost;
+    att.gainBoost(n);
+    if (att === this.player) this.setBox(this.pBox, att, false);
+    const got = att.boost - before;
+    await this.say(got < n ? `${this.who(att)} gained ${got} Boost! (full)` : `${this.who(att)} gained ${n} Boost!`, 450);
+  }
 
   private async doCharge(att: Fighter) {
     const spr = att === this.player ? this.hero : this.foe;

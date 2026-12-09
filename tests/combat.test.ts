@@ -4,6 +4,7 @@ import {
   calcHit, stageMultiplier, typeMultiplier, TYPE_STRONG, TYPE_WEAK, speedPower, movePower,
   speedBonus, critChance, BASE_CRIT, stagesPower, STAGES_POWER_MAX, WEAK_SPOT_BONUS, FIGHTERS,
   PIERCE_BONUS, SUPER_VULNERABLE, HEROES, RIVAL_HEROES, ULT_CHAIN_MAX, LIFEFORM_KO_BOOST, dodgeChance, DODGE_CAP, DODGE_PER_RATIO, shieldCap, benchExpRate, BLESS_BONUS, CHAO_CARE_HEAL, chaoCareBench, isGuardian, GUARDIAN_SURVIVE_CHANCE, critMult, luckyExtraChance, luckyInfo, applyRival, RIVAL_SHIELDS, RIVAL_TRAITS, rivalOptions, ironWill, chaoRevival,
+  sabotageStat, isDebuffed, SHOCK_BONUS, multiHitCount, MULTI_HIT_ODDS, applyFoeKit,
   shellHit, traitMove, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, applyElite, regenTick, ELITE_REGEN_TOTAL, ELITE_IDS, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
 import { mainBossFor, MAIN_BOSS_SHIELDS, SHADOW_BOSS_CHANCE, enemyScaling, rivalChance, rivalLevelBonus } from '../src/data/zones';
@@ -218,11 +219,13 @@ describe('nieuwe moves en ultimates', () => {
     expect(MOVES.glideAttack.selfStages).toEqual({ atk: 1, def: -1 });
     expect(MOVES.hammerSmash.selfStages).toEqual({ atk: 1 });
   });
-  it('Glove Punch kost 3 en verdooft 2 beurten, één keer per gevecht; Thunder Shoot 3 beurten', () => {
+  it('Glove Punch kost 3, verdooft 2 beurten (één keer per gevecht) en wisselt Tails daarna; Thunder Shoot verdooft niet meer', () => {
     expect(MOVES.glovePunch.cost).toBe(3);
     expect(MOVES.glovePunch.stun).toEqual([2, 2]);
     expect(MOVES.glovePunch.stunOnce).toBe(true);   // een boss elke keer opnieuw verdoven was te sterk
-    expect(MOVES.thunderShoot.stun).toEqual([3, 3]);
+    expect(MOVES.glovePunch.pivot).toBe(true);
+    expect(MOVES.thunderShoot.stun).toBeUndefined();
+    expect(MOVES.thunderShoot.shock).toBe(3);
   });
   it('Knuckle Punch gaat eerst; Maximum Heat laadt op en de duik maakt zijn ATK op', () => {
     expect(MOVES.drillPunch.priority).toBeGreaterThan(0);
@@ -261,8 +264,9 @@ describe('nieuwe moves en ultimates', () => {
     const noDouble = calcHit(amy, foe, { ...MOVES.tornadoHammer, alwaysCrit: false, critDouble: false }, fixed(0));
     expect(maxed.damage).toBeGreaterThan(noDouble.damage * 1.8);
   });
-  it('Weak Spot: Tails doet 1.5x schade tegen een verdoofde vijand, anderen niet', () => {
+  it('Weak Spot (rival-Tails): 2x schade tegen een verdoofde vijand, anderen niet', () => {
     const tails = new Fighter('tails', 20);
+    applyRival(tails);
     const amy = new Fighter('amy', 20);
     const foe = new Fighter('beetle', 20);
     const before = calcHit(tails, foe, MOVES.spinAttack, fixed(0.5)).damage;
@@ -277,7 +281,79 @@ describe('nieuwe moves en ultimates', () => {
   });
   it('alle zes characters hebben een passive', () => {
     expect(['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow'].map(id => FIGHTERS[id].passive?.id))
-      .toEqual(['speedster', 'weakSpot', 'guardian', 'luckySwing', 'chaoCare', 'lifeform']);
+      .toEqual(['speedster', 'sabotage', 'guardian', 'luckySwing', 'chaoCare', 'lifeform']);
+  });
+});
+
+describe('rework Tails, Shadow en Knuckles (9 dec)', () => {
+  it('Sabotage: een random stat (ATK, DEF of SPD) die nog niet op -6 staat', () => {
+    const foe = new Fighter('beetle', 20);
+    expect(sabotageStat(foe, fixed(0))).toBe('atk');
+    expect(sabotageStat(foe, fixed(0.99))).toBe('spd');
+    foe.stages.atk = -6; foe.stages.def = -6;
+    expect(sabotageStat(foe, fixed(0))).toBe('spd');
+    foe.stages.spd = -6;
+    expect(sabotageStat(foe, fixed(0))).toBeUndefined();
+  });
+  it('Copter Dive: 50, dubbel tegen een vijand met een debuff (verlaagde stat of Shocked)', () => {
+    const tails = new Fighter('tails', 20);
+    const foe = new Fighter('beetle', 20);
+    expect(isDebuffed(foe)).toBe(false);
+    expect(movePower(MOVES.copterDive, tails, foe)).toBe(50);
+    foe.stages.def = -1;
+    expect(isDebuffed(foe)).toBe(true);
+    expect(movePower(MOVES.copterDive, tails, foe)).toBe(100);
+    foe.stages.def = 1; foe.shocked = 2;
+    expect(movePower(MOVES.copterDive, tails, foe)).toBe(100);
+  });
+  it('Thunder Shoot: dubbel onder de halve HP; Shocked = 50% meer schade', () => {
+    const tails = new Fighter('tails', 30);
+    const foe = new Fighter('beetle', 30);
+    expect(movePower(MOVES.thunderShoot, tails, foe)).toBe(80);
+    foe.hp = Math.floor(foe.maxHp * 0.4);
+    expect(movePower(MOVES.thunderShoot, tails, foe)).toBe(160);
+    const sonic = new Fighter('sonic', 20), b = new Fighter('beetle', 20);
+    const before = calcHit(sonic, b, MOVES.spinAttack, fixed(0.5)).damage;
+    b.shocked = 3;
+    expect(calcHit(sonic, b, MOVES.spinAttack, fixed(0.5)).damage).toBeCloseTo(before * SHOCK_BONUS, -1);
+  });
+  it('Knuckle Punch: 2-5 klappen van 20 power (35/35/15/15%)', () => {
+    expect(MOVES.drillPunch.power).toBe(20);
+    expect(MOVES.drillPunch.multiHit).toBe(true);
+    expect(MULTI_HIT_ODDS.reduce((n, [, p]) => n + p, 0)).toBeCloseTo(1);
+    expect([0, 0.34, 0.36, 0.69, 0.71, 0.84, 0.86, 0.999].map(r => multiHitCount(fixed(r)))).toEqual([2, 2, 3, 3, 4, 4, 5, 5]);
+  });
+  it('Super Barrage kost alle Boost (minstens 2): 50 + 25 per Boost', () => {
+    const sh = new Fighter('shadow', 30);
+    const ult = MOVES.superBarrage;
+    sh.boost = 1;
+    expect(sh.canUse(ult)).toBe(false);
+    sh.boost = 2;
+    expect(sh.canUse(ult)).toBe(true);
+    expect(movePower(ult, sh)).toBe(100);
+    sh.boost = 6;
+    expect(movePower(ult, sh)).toBe(200);
+    sh.spendBoost(ult);
+    expect(sh.boost).toBe(0);
+    expect(sh.ultSpent).toBe(6);
+    expect(movePower(ult, sh)).toBe(200);   // de power hoort bij de betaalde Boost
+    expect(ult.resets).toBeUndefined();
+  });
+  it('Chaos Boost: gratis, 3-6 Boost', () => {
+    expect(MOVES.chaosBoost.cost).toBeUndefined();
+    expect(MOVES.chaosBoost.boostRange).toEqual([3, 6]);
+  });
+  it('als vijand de oude sets: rival-Tails, rival-Knuckles en boss-Shadow', () => {
+    const t = new Fighter('tails', 20); applyRival(t);
+    expect(t.def.moves).toEqual(['spinAttack', 'copterDiveClassic', 'glovePunchClassic']);
+    expect(t.def.passive?.id).toBe('weakSpot');
+    expect(t.def.ultimate).toBe('thunderShootClassic');
+    const k = new Fighter('knuckles', 20); applyRival(k);
+    expect(k.def.moves).toContain('drillPunchClassic');
+    const sh = new Fighter('shadow', 30); applyFoeKit(sh);
+    expect(sh.def.moves).toEqual(['spinAttack', 'chaosSpear', 'chaosControl']);
+    expect(sh.def.ultimate).toBe('superBarrageClassic');
+    expect(sh.def.passive?.id).toBe('lifeform');
   });
 });
 
@@ -316,7 +392,7 @@ describe('Shadow', () => {
     const d = FIGHTERS.shadow;
     expect(d.type).toBe('speed');
     expect(d.passive?.id).toBe('lifeform');
-    expect(d.moves).toEqual(['spinAttack', 'chaosSpear', 'chaosControl']);
+    expect(d.moves).toEqual(['spinAttack', 'chaosBoost', 'chaosControl']);
     expect(d.ultimate).toBe('superBarrage');
     expect(HEROES).toContain('shadow');
   });
@@ -359,12 +435,13 @@ describe('Shadow', () => {
     expect(sh.boost).toBe(0);
     expect(sh.canUse(MOVES.chaosControl)).toBe(false);
   });
-  it('Super Barrage: altijd crit, daarna 100% crit maar 33% meer schade krijgen; gratis na een KO', () => {
+  it('Super Barrage: altijd crit, daarna 2 beurten 100% crit maar dubbele schade krijgen', () => {
     const sh = new Fighter('shadow', 30);
     const foe = new Fighter('beetle', 30);
     expect(sh.moves).toContain('superBarrage');
     expect(calcHit(sh, foe, MOVES.superBarrage, fixed(0.99)).crit).toBe(true);
-    expect(MOVES.superBarrage.superTurns).toBe(3);
+    expect(MOVES.superBarrage.superTurns).toBe(2);
+    sh.boost = 6;
     // super: elke aanval crit, en geen dubbele power zoals bij Tornado Hammer
     sh.superTurns = 3;
     expect(critChance(sh)).toBe(1);
@@ -377,12 +454,6 @@ describe('Shadow', () => {
     const before = calcHit(foe, sh, MOVES.bodyCheck, fixed(0.5)).damage;
     sh.superTurns = 2;
     expect(calcHit(foe, sh, MOVES.bodyCheck, fixed(0.5)).damage).toBeCloseTo(before * SUPER_VULNERABLE, -1);
-    // gratis
-    sh.boost = 0;
-    sh.ultFree = true;
-    expect(sh.canUse(MOVES.superBarrage)).toBe(true);
-    sh.spendBoost(MOVES.superBarrage);
-    expect(sh.ultFree).toBe(false);
   });
   it('na de ultimate is hij weer gewone Shadow (alleen de Super-kracht blijft)', () => {
     const sh = new Fighter('shadow', 30);
@@ -562,7 +633,6 @@ describe('nieuwe kits (balance-ronde 2)', () => {
     expect(MOVES.homingAttack.selfStages).toEqual({ spd: 1 });
     expect(MOVES.homingAttack.extraHit).toBe(0.5);
     expect(MOVES.homingAttack.refundOnKo).toBeUndefined();
-    expect(MOVES.copterDive.extendStun).toBe(1);
   });
   it('Amy: meer HP en DEF', () => {
     expect(FIGHTERS.amy.base).toMatchObject({ hp: 25, def: 8 });

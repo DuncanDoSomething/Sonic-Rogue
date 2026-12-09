@@ -137,27 +137,52 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Glove Punch stuns the foe for 2 turns, once per fight; Copter Dive keeps it stunned 1 turn longer', async ({ page }) => {
+  test('Tails: Sabotage lowers a foe stat on every hit; Glove Punch stuns 2 turns (once per fight), then he swaps out', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
-    await startRun(page);
-    const foe = () => page.evaluate(() => { const e = (window as any).game.scene.getScene('Battle').enemy; return { stun: e.stun, spd: e.stages.spd }; });
-    // Glove Punch eerst: 2 beurten verdoofd, de vijand slaat er meteen één over
-    await setup(page, 's.enemy.stun = 0; s.player.boost = 6; s.enemy.hp = 9999; s.runTurn({ ...window.MOVES.glovePunch, priority: 9 });');
+    await startBattleWith(page, ['tails', 'sonic', 'amy']);
+    const st = () => page.evaluate(() => {
+      const s = (window as any).game.scene.getScene('Battle');
+      return { stun: s.enemy.stun, sabotage: (window as any).__sab, active: s.player.def.id, menu: s.menu };
+    });
+    // Copter Dive: Sabotage verlaagt één stat van de vijand met 1
+    await setup(page, `
+      window.__sab = 0;
+      const say = s.say.bind(s);
+      s.say = (t, ...a) => { if (t.startsWith('Sabotage!')) window.__sab++; return say(t, ...a); };
+      s.player.boost = 6; s.player.hp = 9999; s.enemy.hp = 9999; s.runTurn(window.MOVES.copterDive);`);
+    await expect.poll(async () => (await st()).sabotage, { timeout: 20_000 }).toBe(1);
     await waitForMenu(page, 'command');
-    expect((await foe()).stun).toBe(1);
-    // Copter Dive op een verdoofde vijand: 1 beurt erbij (en hij slaat er weer één over)
-    await setup(page, 's.player.boost = 6; s.runTurn(window.MOVES.copterDive);');
-    await waitForMenu(page, 'command');
-    expect((await foe()).stun).toBe(1);
-    // nog een Glove Punch in hetzelfde gevecht: geen stun meer
+    // Glove Punch eerst: verdoofd, en daarna kies je wie erin komt (zoals U-turn)
     await setup(page, 's.enemy.stun = 0; s.player.boost = 6; s.runTurn({ ...window.MOVES.glovePunch, priority: 9 });');
+    await waitForMenu(page, 'choice');
+    await press(page, 'z');                     // Sonic komt erin
     await waitForMenu(page, 'command');
-    expect((await foe()).stun).toBe(0);
-    // Copter Dive zonder stun: SPD -1 bij de vijand
-    await setup(page, 's.player.boost = 6; s.runTurn(window.MOVES.copterDive);');
+    const r = await st();
+    expect(r.active).toBe('sonic');
+    expect(r.stun).toBe(1);                      // 2 beurten, de vijand sloeg er meteen één over
+    expect(r.sabotage).toBe(2);
+    expect(errors).toEqual([]);
+  });
+
+  test('Knuckles: Knuckle Punch hits 2-5 times, and every hit he lands raises his ATK', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['knuckles', 'tails']);
+    await setup(page, `
+      s.player.boost = 6; s.player.hp = 9999; s.enemy.hp = 9999; s.dodgeRoll = () => 1;
+      s.pickEnemyMove = () => window.MOVES.chargeUp;
+      window.__hits = 0;
+      const orig = s.doAttack.bind(s);
+      s.doAttack = (a, t, m, al, again) => { if (m.id === 'drillPunch') window.__hits++; return orig(a, t, m, al, again); };
+      s.runTurn(window.MOVES.drillPunch);`);
+    await expect.poll(async () => (await battle(page)).menu, { timeout: 20_000 }).not.toBe('command');
     await waitForMenu(page, 'command');
-    expect((await foe()).spd).toBe(-1);
+    const r = await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { hits: (window as any).__hits, atk: s.player.stages.atk, x: s.hero.x }; });
+    expect(r.hits).toBeGreaterThanOrEqual(2);
+    expect(r.hits).toBeLessThanOrEqual(5);
+    expect(r.atk).toBe(r.hits);
+    expect(r.x).toBe(118);                       // na de laatste klap weer thuis
     expect(errors).toEqual([]);
   });
 
@@ -620,25 +645,25 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await page.evaluate(() => localStorage.getItem('sonicrogue_tips_seen'))).toContain('shop');
   });
 
-  test('Shadow: Chaos Spear pierces, Chaos Control raises ATK/SPD, a KO makes it free and gives 1 Boost', async ({ page }) => {
+  test('Shadow: Chaos Boost gives 3-6 Boost, Chaos Control raises ATK/SPD, a KO makes it free and gives 1 Boost', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
     await startBattleWith(page, ['shadow', 'tails']);
     const shadow = () => page.evaluate(() => {
       const s = (window as any).game.scene.getScene('Battle');
       const f = s.player;
-      return { pierced: s.enemy.pierced, chaosFree: f.chaosFree, atk: f.stages.atk, spd: f.stages.spd, boost: f.boost, canChaos: f.canUse((window as any).MOVES.chaosControl) };
+      return { chaosFree: f.chaosFree, atk: f.stages.atk, spd: f.stages.spd, boost: f.boost, canChaos: f.canUse((window as any).MOVES.chaosControl) };
     });
-    // Chaos Spear (kost 2): doet schade en de vijand is 3 beurten pierced
-    await setup(page, 's.enemy.hp = 9999; s.player.boost = 6;');
+    // Chaos Boost (gratis): 3-6 Boost erbij, geen schade
+    await setup(page, 's.enemy.hp = 9999; s.player.boost = 0;');
     await press(page, 'z', 'ArrowRight', 'z');
     await waitForMenu(page, 'command');
-    const marked = await shadow();
-    expect(marked.pierced).toBe(3);
-    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').enemy.hp)).toBeLessThan(9999);
+    const boosted = await shadow();
+    expect(boosted.boost).toBeGreaterThanOrEqual(3);
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').enemy.hp)).toBe(9999);
     // Chaos Control maakt de KO: ATK en SPD +1, daarna is hij gratis, en Ultimate Lifeform geeft 1 Boost (6 - 4 + 1 = 3)
     await setup(page, 's.enemy.hp = 1; s.player.boost = 6;');
-    await press(page, 'z', 'ArrowLeft', 'ArrowDown', 'z');   // de cursor stond nog op Chaos Spear
+    await press(page, 'z', 'ArrowLeft', 'ArrowDown', 'z');   // de cursor stond nog op Chaos Boost
     await waitForMenu(page, 'reward');
     const after = await shadow();
     expect(after.chaosFree).toBe(true);
@@ -649,29 +674,19 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Shadow: Super Barrage resets after a KO at most 2 times, then costs 6 Boost again', async ({ page }) => {
-    test.setTimeout(180_000);
+  test('Shadow: Super Barrage spends all his Boost (at least 2) and is not free after a KO', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
     await startBattleWith(page, ['shadow', 'tails']);
-    await setup(page, 's.player.level = 30; s.player.boost = 6;');
-    const free: boolean[] = [];
-    for (let i = 0; i < 3; i++) {
-      await setup(page, 's.enemy.hp = 1; s.runTurn(window.MOVES.superBarrage);');
-      await waitForMenu(page, 'reward');
-      free.push(await page.evaluate(() => (window as any).game.scene.getScene('Battle').player.ultFree));
-      await fixReward(page);
-      await press(page, 'z');                   // reward
-      await waitForMenu(page, 'choice');
-      await press(page, 'ArrowDown', 'z');      // niet wisselen
-      await waitForMenu(page, 'command');
-      await setup(page, 's.player.boost = 0;');  // alleen gratis kan hij hem nog gebruiken
-    }
-    expect(free).toEqual([true, true, false]);
-    expect(await page.evaluate(() => {
-      const s = (window as any).game.scene.getScene('Battle');
-      return s.player.canUse((window as any).MOVES.superBarrage);
-    })).toBe(false);
+    const sh = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { boost: s.player.boost, free: s.player.ultFree, can: s.player.canUse((window as any).MOVES.superBarrage) }; });
+    await setup(page, 's.player.level = 30; s.player.boost = 1;');
+    expect((await sh()).can).toBe(false);
+    await setup(page, 's.player.boost = 5; s.enemy.hp = 1; s.runTurn(window.MOVES.superBarrage);');
+    await waitForMenu(page, 'reward');
+    const r = await sh();
+    expect(r.boost).toBe(1);                     // alles op, en Ultimate Lifeform geeft 1 voor de KO
+    expect(r.free).toBe(false);
+    expect(r.can).toBe(false);
     expect(errors).toEqual([]);
   });
 
@@ -725,7 +740,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').bag)).toEqual({});
   });
 
-  test('Shadow: the Super power lasts 3 turns, counted from the ultimate', async ({ page }) => {
+  test('Shadow: the Super power lasts 2 turns, counted from the ultimate', async ({ page }) => {
     test.setTimeout(120_000);
     await openGame(page);
     await startBattleWith(page, ['shadow', 'tails']);
@@ -733,8 +748,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     await setup(page, 's.player.level = 30; s.player.boost = 6; s.player.hp = 9999; s.enemy.hp = 99999; s.runTurn(window.MOVES.superBarrage);');
     await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
     await waitForMenu(page, 'command');
-    expect(await superTurns()).toBe(2);
-    for (const left of [1, 0]) {
+    expect(await superTurns()).toBe(1);
+    for (const left of [0]) {
       await setup(page, 's.runTurn(window.MOVES.spinAttack);');
       await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
       await waitForMenu(page, 'command');
