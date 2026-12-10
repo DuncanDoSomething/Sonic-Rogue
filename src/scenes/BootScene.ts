@@ -66,6 +66,10 @@ import amyVictoryAnim from '../assets/amy_victory_anim.json';
 import sonicBossWinPng from '../assets/sonic_bosswin.png';
 import sonicBossWinAtlas from '../assets/sonic_bosswin.json';
 import sonicBossWinAnim from '../assets/sonic_bosswin_anim.json';
+// Cream's idle uit Sonic Advance 2 (tools/build_cream_idle.py)
+import creamIdlePng from '../assets/cream_idle.png';
+import creamIdleAtlas from '../assets/cream_idle.json';
+import creamIdleAnim from '../assets/cream_idle_anim.json';
 
 /**
  * Animaties uit een referentie-GIF (tools/build_idle_gif.py): eigen atlas met de originele uitlijning en timing.
@@ -77,6 +81,7 @@ const GIF_IDLES: Array<[string, unknown, { key: string; texture: string; repeat?
   [tailsSitPng, tailsSitAtlas, tailsSitAnim],
   [amyVictoryPng, amyVictoryAtlas, amyVictoryAnim],
   [sonicBossWinPng, sonicBossWinAtlas, sonicBossWinAnim],
+  [creamIdlePng, creamIdleAtlas, creamIdleAnim],
   // spin-bal voor Knuckles en Shadow (tools/build_balls.py)
   [knucklesBallPng, knucklesBallAtlas, knucklesBallAnim],
   [shadowBallPng, shadowBallAtlas, shadowBallAnim],

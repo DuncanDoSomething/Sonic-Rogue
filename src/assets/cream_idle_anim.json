@@ -1,0 +1,38 @@
+{
+ "key": "cream_idle",
+ "texture": "creamidle",
+ "frames": [
+  {
+   "frame": "creamidle_0",
+   "duration": 110
+  },
+  {
+   "frame": "creamidle_1",
+   "duration": 110
+  },
+  {
+   "frame": "creamidle_2",
+   "duration": 110
+  },
+  {
+   "frame": "creamidle_3",
+   "duration": 110
+  },
+  {
+   "frame": "creamidle_4",
+   "duration": 110
+  },
+  {
+   "frame": "creamidle_5",
+   "duration": 110
+  },
+  {
+   "frame": "creamidle_6",
+   "duration": 110
+  },
+  {
+   "frame": "creamidle_7",
+   "duration": 110
+  }
+ ]
+}

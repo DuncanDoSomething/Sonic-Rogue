@@ -49,6 +49,8 @@ const SHOP_W = 360;
 const SHOP_TILE_Y = 63;
 /** reward-kaart: schuin, gecentreerd rond x = 0 */
 const CARD = { w: 110, lean: 12, x: -61, y: 170 };
+/** kleur van een move-naam op de gouden selectie (normaal, te duur, gratis, ultimate) */
+const MOVE_ON_GOLD: Record<string, string> = { '#ffffff': '#281060', '#6a74a8': '#8a6a30', '#6aff8a': '#0a6a20', '#ffb030': '#a03000' };
 /** volgorde van de hoofdjes in tab_icons.png */
 const TAB_ICONS = ['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow'];
 /** commando-knoppen rechts onderin (2 x 2) */
@@ -726,8 +728,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // in het reward-scherm: zichtbaar knopje om een item weg te gooien (C of klik)
     if (this.menu === 'reward' && items.length) {
       const btn = this.add.container(0, 26);
-      btn.add(sonicPanel(this.add.graphics(), 0, 0, RingCounter.W, 15, 'blue', 0.92));
-      btn.add(this.add.text(RingCounter.W / 2, 4, 'C  Toss item', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setOrigin(0.5, 0));
+      // glazen knop met een C-toetsje erin en TOSS ernaast (past binnen de knop)
+      const bg = this.add.graphics();
+      glass(bg, 1, 1, RingCounter.W - 6, 13, false, 4);
+      bg.fillStyle(KIT.navy).fillRect(7, 2, 11, 11);
+      bg.fillGradientStyle(KIT.glassTop, KIT.glassTop, KIT.glassBottom, KIT.glassBottom, 1).fillRect(8, 3, 9, 9);
+      bg.fillStyle(0xffffff, 0.45).fillRect(8, 3, 9, 1);
+      btn.add([bg, this.add.text(9, 4, 'C', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }),
+        this.add.text(23, 4, 'TOSS', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#0a0a30', strokeThickness: 3 })]);
       const bh = this.add.zone(0, 0, RingCounter.W, 15).setOrigin(0).setInteractive({ useHandCursor: true });
       bh.on('pointerdown', () => { if (this.menu === 'reward') { this.hideHudTip(); this.openTossBag(); } });
       btn.add(bh);
@@ -1176,7 +1184,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const color = !m || !this.player.canUse(m) ? '#6a74a8' : this.player.isFree(m) ? '#6aff8a' : m.anim === 'ultimate' ? '#ffb030' : '#ffffff';
       // kolom 2 iets naar rechts, zodat lange namen (Light Speed Combo) niet tegen elkaar aan lopen
       const t = this.add.text(24 + (i % 2) * 154, PANEL_Y + 15 + Math.floor(i / 2) * 15, m ? m.name : '-',
-        { fontFamily: FONT, fontSize: '8px', color, stroke: '#0a0a30', strokeThickness: 3 });
+        { fontFamily: FONT, fontSize: '8px', color, stroke: '#0a0a30', strokeThickness: 3 }).setData('col', color);
       if (id) {
         t.setInteractive({ useHandCursor: true });
         t.on('pointerover', () => { if (this.menu === 'fight') { this.cursor = i; this.refreshCursor(); } });
@@ -1236,7 +1244,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // tutorial: als Tails praat, gaat Z verder (M opent het pauzemenu, verder niks)
       if (this.tut?.talking) {
         if (['z', 'enter', ' '].includes(k)) this.tut.next();
-        else if (k === 'm') this.openPause();
+        else if (k === 'm' || k === 'escape') this.openPause();
         return;
       }
       if (TEST_MODE && this.testKey(k)) return;
@@ -1252,6 +1260,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       else if (['arrowup', 'w'].includes(k)) this.moveCursor(0, -1);
       else if (['arrowdown', 's'].includes(k)) this.moveCursor(0, 1);
       else if (['z', 'enter', ' '].includes(k)) this.confirm();
+      // Esc: het pauzemenu, tenzij er nog iets open staat om eerst te sluiten (stats, veld, een submenu)
+      else if (k === 'escape' && ((this.menu === 'command' && !this.statsLayer.visible && !this.fieldLayer) || this.menu === 'reward')) this.openPause();
       else if (['x', 'escape', 'backspace'].includes(k)) this.back();
       else if (k === 'c' && this.menu === 'fight') this.toggleMoveInfo();
       else if (k === 'c' && this.menu === 'command') this.toggleStats();
@@ -1305,9 +1315,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.drawCmdButtons();
     } else if (this.menu === 'fight') {
       const t = this.fightItems[this.cursor];
+      // gekozen move: dezelfde gouden glas-balk als de commando-knoppen, de tekst donker (in een donkere tint van zijn eigen kleur)
       this.fightSel.clear();
-      slant(this.fightSel, t.x - 15, t.y - 4, 150, 15, 4, KIT.gold, KIT.goldDark, 0.55);
-      this.fightSel.fillStyle(0xffffff, 0.5).fillRect(t.x - 10, t.y - 4, 144, 1);
+      glass(this.fightSel, t.x - 15, t.y - 3, 146, 13, true, 5);
+      this.fightItems.forEach((f, i) => {
+        const base = (f.getData('col') as string) ?? '#ffffff';
+        if (i === this.cursor) f.setColor(MOVE_ON_GOLD[base] ?? KIT.textNavy).setStroke('#0a0a30', 0);
+        else f.setColor(base).setStroke('#0a0a30', 3);
+      });
       this.movePointer(t.x - 11, t.y, 'fight');
       const m = MOVES[this.player.moves[this.cursor]];
       const p = this.player;
