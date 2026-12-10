@@ -11,7 +11,7 @@ const TAB_ICONS = ['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow'];
 
 const W = 480;
 /** menu rechts: het blauwe vlak, en de opties (eerste x/y, stap, maat) */
-const MENU = { panelX: 302, x: 330, y: 70, step: 36, w: 150, h: 24 };
+const MENU = { panelX: 302, x: 330, y: 70, step: 36, w: 150, h: 24, peek: 108 };
 const H = 270;
 const FONT = '"Press Start 2P", monospace';
 
@@ -37,11 +37,14 @@ export class TitleScene extends Phaser.Scene {
   private sky!: Phaser.GameObjects.Image;
   private sea?: Mode7;
   private logo!: Phaser.GameObjects.Container;
-  private press!: Phaser.GameObjects.Image;
+  /** PRESS START: een gouden menuknop met de ring (in een container, zodat finishIntro hem laat staan) */
+  private press!: Phaser.GameObjects.Container;
+  private pressBlink?: Phaser.Tweens.Tween;
   /** menu (Sonic Heroes): rechts een schuin blauw vlak met de opties als witte schuine vlakken onder elkaar */
   private items: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; act: () => void; x: number }> = [];
   private menuLayer?: Phaser.GameObjects.Container;
   private menuRing?: Phaser.GameObjects.Sprite;
+  private menuHint?: Phaser.GameObjects.Text;
   private cursor = 0;
   private introTimers: Phaser.Time.TimerEvent[] = [];
   private introTweens: Phaser.Tweens.Tween[] = [];
@@ -74,7 +77,11 @@ export class TitleScene extends Phaser.Scene {
     this.events.once('shutdown', () => { this.sea?.destroy(); this.sea = undefined; });
 
     this.buildLogo();
-    this.press = this.add.image(W / 2, 214, 'label_press_start').setAlpha(0).setDepth(10);
+    this.press = this.add.container(0, 0).setAlpha(0).setDepth(11);
+    const pg = this.add.graphics();
+    slab(pg, W / 2 - 80, 198, 150, 22, true, 12);
+    this.press.add([pg, text(this, W / 2 + 6, 205, 'PRESS START', KIT.textInk).setOrigin(0.5, 0),
+      this.add.sprite(W / 2 - 62, 209, 'ui', 'ring_0').setScale(0.8).play('ring_spin')]);
     this.buildMenu();
     if (TEST_MODE) {
       this.add.text(W / 2, 4, 'TEST MODE: everyone unlocked, nothing is saved', { fontFamily: FONT, fontSize: '8px', color: '#ff6a5a', stroke: '#000000', strokeThickness: 3 })
@@ -353,6 +360,15 @@ export class TitleScene extends Phaser.Scene {
     if (this.phase !== 'intro') return;
     this.phase = 'press';
     this.press.setAlpha(1);
+    this.pressBlink = this.tweens.add({ targets: this.press, alpha: 0.4, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // het blauwe menuvlak schuift er van rechts in en blijft als een strookje aan de rand staan
+    const layer = this.menuLayer!;
+    this.tweens.killTweensOf(layer);
+    layer.setVisible(true).setX(W - MENU.panelX + 20);
+    this.items.forEach(it => it.c.setAlpha(0));
+    this.menuRing?.setVisible(false);
+    this.menuHint?.setVisible(false);
+    this.tweens.add({ targets: layer, x: MENU.peek, duration: 420, ease: 'Back.easeOut' });
     this.time.addEvent({ delay: 1800, loop: true, callback: () => this.sparkle(this.logo.x + Phaser.Math.Between(-130, 130), this.logo.y + Phaser.Math.Between(-24, 30)) });
   }
 
@@ -371,7 +387,8 @@ export class TitleScene extends Phaser.Scene {
     slant(g, MENU.panelX, 0, 260, H, 70, KIT.blue, KIT.blueDark, 0.96);
     g.fillStyle(0xffffff, 0.07);
     for (let i = MENU.panelX; i < MENU.panelX + 330; i += 10) g.fillTriangle(i + 70, 0, i + 75, 0, i, H);
-    layer.add([g, text(this, W - 10, H - 14, 'Z select   M options', '#cfe0ff').setOrigin(1, 0)]);
+    this.menuHint = text(this, W - 10, H - 14, 'Z select   M options', '#cfe0ff').setOrigin(1, 0);
+    layer.add([g, this.menuHint]);
     entries.forEach(([label, act], i) => {
       const x = MENU.x - i * 9, y = MENU.y + i * MENU.step;
       const c = this.add.container(x, y);
@@ -393,13 +410,19 @@ export class TitleScene extends Phaser.Scene {
   private openMenu() {
     this.phase = 'menu';
     audio.sfx('confirm');
-    this.press.setVisible(false);
-    // het logo schuift naar links, het blauwe vlak met de opties schuift er van rechts in
+    // PRESS START schiet het vlak in, het logo schuift naar links en het strookje klapt open tot het hele menu
+    this.pressBlink?.stop();
+    this.tweens.add({ targets: this.press, x: 90, alpha: 0, duration: 200, ease: 'Cubic.easeIn', onComplete: () => this.press.setVisible(false) });
     this.tweens.add({ targets: this.logo, x: 160, y: 104, scale: 0.82, duration: 320, ease: 'Cubic.easeOut' });
     const layer = this.menuLayer!;
-    layer.setVisible(true).setX(240);
+    this.tweens.killTweensOf(layer);
+    if (!layer.visible) layer.setVisible(true).setX(MENU.peek);
     this.tweens.add({ targets: layer, x: 0, duration: 320, ease: 'Cubic.easeOut' });
     this.refreshMenu(true);
+    this.menuRing?.setVisible(false);
+    // de opties verschijnen kort na elkaar, daarna de ring
+    this.items.forEach((it, i) => { it.c.setAlpha(0); this.tweens.add({ targets: it.c, alpha: 1, duration: 140, delay: 160 + i * 50 }); });
+    this.time.delayedCall(160 + this.items.length * 50, () => { this.menuRing?.setVisible(true); this.menuHint?.setVisible(true); });
   }
 
   /** De gekozen optie wordt goud en schuift iets naar links; de ring staat ervoor. */
