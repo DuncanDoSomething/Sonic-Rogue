@@ -1,38 +1,50 @@
 import Phaser from 'phaser';
-import { BOSS_HEROES, FIGHTERS, Fighter, MAX_PARTY, MOVES } from '../data/fighters';
+import { BOSS_HEROES, FIGHTERS, Fighter, MAX_PARTY } from '../data/fighters';
 import { buildCharacterInfo, type InfoView } from './characterInfo';
 import { addMenuButton } from './ui';
-import { HUD, sonicPanel } from './hud';
 import { audio } from '../audio';
 import { isUnlocked } from '../data/unlocks';
+import { HERO_COLORS, KIT, boldBar, bottomBar, medallion, slab, slant, text, titleBanner } from './uiKit';
 
 const W = 480;
 const H = 270;
-const FONT = '"Press Start 2P", monospace';
 
 /** Volgorde in het select-scherm. Alleen Sonic is open; de rest unlock je door ze als rival te verslaan. */
 const ROSTER = ['sonic', 'tails', 'knuckles', 'cream', 'amy', 'shadow'];
-const PANEL_W = 200;
-const ART = { x: 100, y: 150 };
-/** Rijen: eerste y en stap (6 characters passen net boven het info-paneel). */
-const ROW_Y = 42, ROW_STEP = 25;
+/** platte hoofdjes (tab_icons.png); characters zonder eigen hoofdje krijgen het gewone uit de ui-atlas */
+const TAB_ICONS = ['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow'];
+/** het portret links */
+const ART = { x: 112, y: 156 };
+/** de rijen rechts: ze worden lager als er meer characters bij komen (Silver...), zodat alles blijft passen */
+const ROWS_TOP = 50, ROWS_SPACE = 164;
+const ROW_STEP = Math.min(27, Math.floor(ROWS_SPACE / ROSTER.length));
+const ROW_H = Math.max(14, ROW_STEP - 7);
+const ROW_X = 262, ROW_W = 210;
+/** team-medaillons rechtsboven */
+const SLOT = { x: 360, y: 26, step: 38, r: 14 };
+/** kleur voor characters die (nog) geen eigen kleur hebben */
+const DEFAULT_COLOR: [number, number] = [KIT.blue, KIT.blueDark];
+const LOCKED_COLOR: [number, number] = [0x3a3a4a, 0x16161e];
 
-
-/** Character select in Sonic Advance 3-stijl: zand-paneel, draaiende naamring, groot portret. */
+/**
+ * Character select in Sonic Heroes-stijl: links een schuin vlak in de kleur van het character met zijn portret en
+ * zijn naam groot, rechts de characters als dikke vlakken in hun eigen kleur, bovenin je team als medaillons.
+ */
 export class CharSelectScene extends Phaser.Scene {
   private cursor = 0;
   private leaving = false;
   private ring!: Phaser.GameObjects.Image;
   private art!: Phaser.GameObjects.Image;
-  private rows: Phaser.GameObjects.Container[] = [];
-  private arrow!: Phaser.GameObjects.Sprite;
-  private info!: Phaser.GameObjects.Container;
+  private panel!: Phaser.GameObjects.Graphics;
+  private nameText!: Phaser.GameObjects.Text;
+  private typeText!: Phaser.GameObjects.Text;
+  private statsG!: Phaser.GameObjects.Graphics;
+  private rows: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Container; x: number }> = [];
   /** gekozen team, in volgorde (de eerste begint) */
   private picked: string[] = [];
-  private badges: Phaser.GameObjects.Text[] = [];
-  /** team-balkje linksboven: een vakje per plek, met het hoofdje van wie erin zit */
-  private slots: Array<{ x: number; y: number; num: Phaser.GameObjects.Text; head: Phaser.GameObjects.Image }> = [];
-  /** knipperende rand om het volgende lege vakje */
+  /** team-medaillons: een per plek, met het hoofdje van wie erin zit */
+  private slots: Array<{ x: number; y: number; g: Phaser.GameObjects.Graphics; num: Phaser.GameObjects.Text; head: Phaser.GameObjects.Image }> = [];
+  /** gouden ring om het volgende lege medaillon */
   private slotGlow!: Phaser.GameObjects.Graphics;
   /** C: overzicht van alles wat het character kan (passive, moves, ultimate) */
   private detail?: InfoView;
@@ -40,64 +52,74 @@ export class CharSelectScene extends Phaser.Scene {
   constructor() { super('CharSelect'); }
 
   private unlocked(id: string) { return !!FIGHTERS[id] && isUnlocked(id); }
+  private colorOf(id: string): [number, number] { return this.unlocked(id) ? HERO_COLORS[id] ?? DEFAULT_COLOR : LOCKED_COLOR; }
+  /** plat hoofdje als dat er is, anders het hoofdje uit de ui-atlas */
+  private headImage(x: number, y: number, id: string) {
+    const i = TAB_ICONS.indexOf(id);
+    return i >= 0 ? this.add.image(x, y, 'tabicons', i) : this.add.image(x, y, 'ui', `head_${id}`);
+  }
+  private setHead(img: Phaser.GameObjects.Image, id: string) {
+    const i = TAB_ICONS.indexOf(id);
+    if (i >= 0) img.setTexture('tabicons', i); else img.setTexture('ui', `head_${id}`);
+  }
 
   create() {
     this.cursor = 0;
     this.leaving = false;
     this.rows = [];
     this.picked = [];
-    this.badges = [];
     this.slots = [];
+    this.detail = undefined;
     this.cameras.main.fadeIn(300, 255, 255, 255);
     // twee character select-tracks, elke keer willekeurig één (loopt door als hij al speelt)
     audio.playMusic(Math.random() < 0.5 ? 'charselect' : 'charselect2');
 
-    // blauwe S-tegels (Advance 2) die schuin wegscrollen
-    const tile = this.add.tileSprite(0, 0, W, H, 'cs_tile').setOrigin(0);
+    // blauwe S-tegels (Advance 2) die schuin wegscrollen, wat gedimd
+    const tile = this.add.tileSprite(0, 0, W, H, 'cs_tile').setOrigin(0).setAlpha(0.5);
     this.tweens.add({ targets: tile, tilePositionX: 256, tilePositionY: 256, duration: 12000, repeat: -1 });
+    this.add.rectangle(0, 0, W, H, 0x05061a, 0.4).setOrigin(0);
 
-    // zand-paneel links met de zigzag-rand (Advance 3), scrollt langzaam omlaag
-    const sand = this.add.tileSprite(0, 0, PANEL_W, H, 'cs_sand').setOrigin(0);
-    sand.tilePositionX = 240 - PANEL_W;
-    this.tweens.add({ targets: sand, tilePositionY: -160, duration: 6000, repeat: -1 });
-
-    // naamring + portret
-    this.ring = this.add.image(ART.x, ART.y - 22, 'cs_ring_sonic').setScale(2);
+    // links: schuin kleurvlak (kleurt mee met het character), witte naamring en het portret
+    this.panel = this.add.graphics();
+    this.ring = this.add.image(ART.x, ART.y - 38, 'cs_ring_sonic').setScale(2.2).setAlpha(0.35).setTintFill(0xffffff);
     this.tweens.add({ targets: this.ring, angle: 360, duration: 9000, repeat: -1 });
-    this.art = this.add.image(ART.x, ART.y, 'cs_art_sonic').setScale(2).setOrigin(0.5, 0.75);
+    this.art = this.add.image(ART.x, ART.y, 'cs_art_sonic').setScale(2.1).setOrigin(0.5, 0.75);
     this.tweens.add({ targets: this.art, y: ART.y - 3, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.nameText = text(this, 20, 190, '', KIT.text, 24, '#000000', 6);
+    this.typeText = text(this, 22, 218, '', KIT.textGold, 8, '#000000', 3);
 
-    // titel: "PICK YOUR TEAM" in dezelfde pil-stijl als Advance 2's "SELECT A CHARACTER"
-    this.add.image(W - 8, 16, 'cs_team_pill').setOrigin(1, 0.5);
+    titleBanner(this, 'TEAM SELECT', KIT.ink, 0x202028, -16, 8).t.setFontSize(16).setY(16);
+    this.buildTeamTray();
 
-    // rijen: banner + icoon + naam
+    // rechts: een dik schuin vlak per character, in zijn eigen kleur
     ROSTER.forEach((id, i) => {
       const open = this.unlocked(id);
-      const y = ROW_Y + i * ROW_STEP;
-      const c = this.add.container(W - 132, y);
-      const banner = this.add.image(0, 0, open ? `cs_banner_${id}` : 'cs_banner_unknown').setScale(2).setOrigin(0, 0.5);
-      const head = this.add.image(10, 0, 'ui', `head_${id}`).setOrigin(0, 0.5);
-      if (!open) head.setTint(0x2a2f40);
-      const name = this.add.image(34, 0, open ? `cs_name_${id}` : 'cs_name_unknown').setOrigin(0, 0.5);
+      const x = ROW_X - i * 4, y = ROWS_TOP + i * ROW_STEP;
+      const c = this.add.container(x, y);
+      const g = this.add.graphics();
+      const head = this.headImage(26, ROW_H / 2, id);
+      if (!open) head.setTintFill(0x101018);
+      const name = text(this, 44, ROW_H / 2 - 4, open ? FIGHTERS[id].name.toUpperCase() : '???', KIT.text, 8, '#000000', 3);
       // nummer 1/2/3 als hij in je team zit
-      const badge = this.add.text(112, 0, '', { fontFamily: FONT, fontSize: '8px', color: '#ffd23a', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5);
-      this.badges.push(badge);
-      c.add([banner, head, name, badge]);
-      c.setSize(124, 32).setInteractive(new Phaser.Geom.Rectangle(0, -16, 124, 32), Phaser.Geom.Rectangle.Contains);
-      c.on('pointerover', () => { if (!this.leaving && this.cursor !== i) { this.cursor = i; this.moved(); } });
-      c.on('pointerdown', () => { if (!this.leaving) { this.cursor = i; this.confirm(); } });
-      this.rows.push(c);
+      const badge = this.add.container(192, ROW_H / 2).setVisible(false);
+      const bg = this.add.graphics();
+      medallion(bg, 0, 0, 7, true);
+      badge.add([bg, text(this, 0, -4, '', KIT.textInk).setOrigin(0.5, 0)]);
+      const hit = this.add.zone(0, -3, ROW_W + 10, ROW_H + 6).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => { if (!this.leaving && this.cursor !== i) { this.cursor = i; this.moved(); } });
+      hit.on('pointerdown', () => { if (!this.leaving) { this.cursor = i; this.confirm(); } });
+      c.add([g, head, name, badge, hit]);
+      this.rows.push({ c, g, badge, x });
     });
-    // cursor: draaiende ring, net als in het gevecht
-    this.arrow = this.add.sprite(0, 0, 'ui', 'ring_0').setOrigin(0, 0.5).setScale(0.75).play('ring_spin');
 
-    // info-paneel
-    this.info = this.add.container(PANEL_W + 10, 184);
+    // stats onderin rechts, in een wit vlak
+    const sg = this.add.graphics();
+    slab(sg, 236, 218, 228, 26, false, 10);
+    ['HP', 'ATK', 'DEF', 'SPD'].forEach((k, i) => text(this, 252 + (i % 2) * 108, 221 + Math.floor(i / 2) * 11, k, KIT.textInk));
+    this.statsG = this.add.graphics();
 
-    this.add.text(PANEL_W + 10, H - 12, 'Z add to team  X undo  I info', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' })
-      .setShadow(1, 1, '#000', 0);
-    this.buildTeamTray();
-    addMenuButton(this, W - 12, H - 12, () => this.openSettings());
+    bottomBar(this, '> Z ADD TO TEAM   X UNDO   I INFO', '', 250);
+    addMenuButton(this, W - 12, H - 10, () => this.openSettings());
 
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => {
       if (this.leaving) return;
@@ -113,57 +135,96 @@ export class CharSelectScene extends Phaser.Scene {
       else if (['x', 'escape', 'backspace'].includes(k)) this.back();
       else if (k === 'm') this.openSettings();
     });
+    // binnenkomen: rijen schuiven er kort na elkaar in
+    this.rows.forEach((r, i) => { r.c.x = W + 20; this.tweens.add({ targets: r.c, x: r.x, duration: 220, delay: 60 + i * 35, ease: 'Cubic.easeOut', onComplete: () => this.refreshRows() }); });
     this.refresh();
     this.refreshTeam();
+  }
+
+  /** Het kleurvlak links, in de kleur van het character onder de cursor. */
+  private drawPanel(id: string) {
+    const [c1, c2] = this.colorOf(id);
+    const g = this.panel.clear();
+    slant(g, -60, 0, 300, H, 70, KIT.ink);
+    slant(g, -60, 0, 294, H, 70, c1, c2);
+    g.fillStyle(0xffffff, 0.08);
+    for (let i = -320; i < 300; i += 10) g.fillTriangle(i + 70, 0, i + 75, 0, i, H);
+  }
+
+  /** Rijen: de gekozen schuift naar links en krijgt een witte rand. */
+  private refreshRows() {
+    this.rows.forEach((r, i) => {
+      const id = ROSTER[i], sel = i === this.cursor;
+      const [a, b] = this.colorOf(id);
+      const g = r.g.clear();
+      slant(g, -3, -3, ROW_W + 6, ROW_H + 6, 10, sel ? KIT.paper : KIT.ink);
+      slant(g, 0, 0, ROW_W, ROW_H, 10, a, b);
+      g.fillStyle(0xffffff, 0.08);
+      for (let k = 0; k < ROW_W + 10; k += 10) g.fillTriangle(k + 10, 0, k + 15, 0, k, ROW_H);
+      g.fillStyle(0xffffff, 0.3).fillRect(11, 1, ROW_W - 4, 1);
+      if (this.tweens.isTweening(r.c) && r.c.x > r.x + 30) return; // nog aan het binnenkomen
+      (r.c.getData('xt') as Phaser.Tweens.Tween | undefined)?.stop();
+      r.c.setData('xt', this.tweens.add({ targets: r.c, x: r.x - (sel ? 16 : 0), duration: 120, ease: 'Cubic.easeOut' }));
+    });
   }
 
   private refresh() {
     const id = ROSTER[this.cursor];
     const open = this.unlocked(id);
-    this.rows.forEach((r, i) => {
-      const sel = i === this.cursor;
-      this.tweens.killTweensOf(r);
-      this.tweens.add({ targets: r, x: W - 132 - (sel ? 16 : 0), duration: 120 });
-      r.setAlpha(sel ? 1 : 0.8);
-    });
-    const row = this.rows[this.cursor];
-    this.arrow.setPosition(W - 160, row.y);
-
-    this.ring.setTexture(open ? `cs_ring_${id}` : 'cs_ring_unknown');
+    this.drawPanel(id);
+    this.refreshRows();
+    this.ring.setTexture(open ? `cs_ring_${id}` : 'cs_ring_unknown').setTintFill(0xffffff);
     this.art.setTexture(`cs_art_${id}`);
     if (open) this.art.clearTint().setAlpha(1); else this.art.setTint(0x000000).setAlpha(0.85);
     // klein "pop"-effect bij wisselen
-    this.art.setScale(1.8);
-    this.tweens.add({ targets: this.art, scale: 2, duration: 140, ease: 'Back.easeOut' });
-
-    this.info.removeAll(true);
-    const g = sonicPanel(this.add.graphics(), 0, 0, W - PANEL_W - 20, 62, 'blue', 0.95);
-    this.info.add(g);
+    this.art.setScale(1.9);
+    this.tweens.add({ targets: this.art, scale: 2.1, duration: 140, ease: 'Back.easeOut' });
+    const def = FIGHTERS[id];
+    this.nameText.setText(open && def ? def.name.toUpperCase() : '???');
+    // lange namen (later: Silver, Blaze...) iets kleiner, zodat ze in het kleurvlak blijven
+    this.nameText.setFontSize(this.nameText.text.length > 8 ? 16 : 24);
     if (!open) {
-      this.info.add(this.add.text(10, 10, 'LOCKED', { fontFamily: FONT, fontSize: '8px', color: '#e8443a' }));
-      // Shadow is geen rival maar een zeldzame boss (soms in plaats van Eggman)
-      const how = BOSS_HEROES.includes(id) ? 'A rare boss: he can\ntake Eggman\'s place.\nBeat him to recruit him!' : 'Beat them as a rival\n(wave 15, 25, 35...)\nto recruit them!';
-      this.info.add(this.add.text(10, 24, how, { fontFamily: FONT, fontSize: '8px', color: '#cfd6ee', lineSpacing: 4 }));
-      return;
+      const how = BOSS_HEROES.includes(id) ? 'BEAT AS BOSS TO UNLOCK' : 'BEAT AS RIVAL TO UNLOCK';
+      this.typeText.setText(how);
+    } else this.typeText.setText(`${def.type.toUpperCase()} TYPE`);
+    // stats: balken (locked = leeg)
+    const g = this.statsG.clear();
+    const f = open ? new Fighter(id, 5) : undefined;
+    const vals: Array<[number, number]> = [[f?.maxHp ?? 0, 0x4ade5a], [f?.atk ?? 0, KIT.red], [f?.dfn ?? 0, 0x3a9aff], [f?.spd ?? 0, KIT.gold]];
+    vals.forEach(([v, c], i) => boldBar(g, 282 + (i % 2) * 108, 222 + Math.floor(i / 2) * 11, 56, Math.min(1, v / 40), c));
+  }
+
+  /** Team-medaillons rechtsboven: een per plek (meestal 3), zodat je meteen ziet hoeveel je er kiest. */
+  private buildTeamTray() {
+    const n = this.teamSize;
+    for (let i = 0; i < n; i++) {
+      const x = SLOT.x + (MAX_PARTY - n) * SLOT.step / 2 + i * SLOT.step, y = SLOT.y;
+      const g = this.add.graphics();
+      const num = text(this, x, y - 4, `${i + 1}`, KIT.textInk).setOrigin(0.5, 0);
+      const head = this.headImage(x, y, 'sonic').setVisible(false);
+      this.slots.push({ x, y, g, num, head });
     }
-    const f = new Fighter(id, 5);
-    const stats: Array<[string, number]> = [['HP', f.maxHp], ['ATK', f.atk], ['DEF', f.dfn], ['SPD', f.spd]];
-    stats.forEach(([k, v], i) => {
-      const y = 8 + i * 13;
-      this.info.add(this.add.text(10, y, k, { fontFamily: FONT, fontSize: '8px', color: HUD.label }));
-      // balk met een donker spoor erachter, zoals de HP-balk in het gevecht
-      const bar = this.add.graphics();
-      // smaller dan eerst, zodat lange move-namen (Light Speed Combo) rechts in het vak passen
-      bar.fillStyle(HUD.outline).fillRect(43, y + 1, 60, 6);
-      bar.fillStyle(HUD.pipEmpty).fillRect(44, y + 2, 58, 4);
-      bar.fillStyle(HUD.cyan).fillRect(44, y + 2, Math.min(58, Math.round(v * 1.4)), 4);
-      this.info.add(bar);
+    this.slotGlow = this.add.graphics();
+    this.tweens.add({ targets: this.slotGlow, alpha: 0.25, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  private refreshTeam() {
+    this.rows.forEach((r, i) => {
+      const n = this.picked.indexOf(ROSTER[i]);
+      r.badge.setVisible(n >= 0);
+      if (n >= 0) (r.badge.list[1] as Phaser.GameObjects.Text).setText(`${n + 1}`);
     });
-    this.info.add(this.add.text(112, 8, f.def.moves.map(m => MOVES[m].name).join('\n'),
-      { fontFamily: FONT, fontSize: '8px', color: '#ffffff', lineSpacing: 5 }));
-    if (f.def.passive) this.info.add(this.add.text(112, 47, f.def.passive.name, { fontFamily: FONT, fontSize: '8px', color: '#f2c230' }));
-    // type-icoontje rechtsboven in het vak (naast de eerste move, die altijd Spin Attack is)
-    this.info.add(this.add.image(W - PANEL_W - 20 - 6, 5, `type_${f.def.type}`).setOrigin(1, 0));
+    this.slots.forEach((sl, i) => {
+      const id = this.picked[i], next = i === this.picked.length;
+      sl.g.clear();
+      medallion(sl.g, sl.x, sl.y, SLOT.r, next && !id, id ? KIT.paper : next ? undefined : 0x8088a0);
+      sl.head.setVisible(!!id);
+      if (id) this.setHead(sl.head, id);
+      sl.num.setVisible(!id).setColor(next ? KIT.textInk : '#40465a');
+    });
+    this.slotGlow.clear();
+    const next = this.slots[this.picked.length];
+    if (next) this.slotGlow.lineStyle(2, KIT.gold).strokeCircle(next.x, next.y, SLOT.r + 5);
   }
 
   /** cursor verplaatst: tikje + de narrator roept de naam (alleen unlocked characters) */
@@ -178,50 +239,13 @@ export class CharSelectScene extends Phaser.Scene {
   /** Hoeveel je er moet kiezen: 3, of minder als je nog niet zoveel characters hebt. */
   private get teamSize() { return Math.min(MAX_PARTY, ROSTER.filter(id => this.unlocked(id)).length); }
 
-  /**
-   * Team-balkje: "TEAM" en een leeg vakje per plek (meestal 3), zodat je meteen ziet hoeveel je er kiest.
-   * Het volgende lege vakje knippert; gekozen characters vliegen erin.
-   */
-  private buildTeamTray() {
-    const n = this.teamSize;
-    const SLOT = 20, GAP = 3, LABEL = 38;
-    const w = 6 + LABEL + n * SLOT + (n - 1) * GAP + 6;
-    const x0 = PANEL_W + 6, y0 = 4, h = 26;
-    sonicPanel(this.add.graphics(), x0, y0, w, h, 'blue', 0.95);
-    this.add.text(x0 + 8, y0 + h / 2, 'TEAM', { fontFamily: FONT, fontSize: '8px', color: HUD.label }).setOrigin(0, 0.5);
-    const g = this.add.graphics();
-    for (let i = 0; i < n; i++) {
-      const x = x0 + 6 + LABEL + i * (SLOT + GAP), y = y0 + 3;
-      g.fillStyle(HUD.outline).fillRoundedRect(x, y, SLOT, SLOT, 3);
-      g.fillStyle(HUD.pipEmpty).fillRoundedRect(x + 1, y + 1, SLOT - 2, SLOT - 2, 2);
-      const num = this.add.text(x + SLOT / 2, y + SLOT / 2 + 1, `${i + 1}`, { fontFamily: FONT, fontSize: '8px', color: HUD.muted }).setOrigin(0.5);
-      const head = this.add.image(x + SLOT / 2, y + SLOT / 2, 'ui', 'head_sonic').setVisible(false);
-      this.slots.push({ x: x + SLOT / 2, y: y + SLOT / 2, num, head });
-    }
-    this.slotGlow = this.add.graphics();
-    this.tweens.add({ targets: this.slotGlow, alpha: 0.25, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-  }
-
-  private refreshTeam() {
-    this.badges.forEach((b, i) => { const n = this.picked.indexOf(ROSTER[i]); b.setText(n >= 0 ? `${n + 1}` : ''); });
-    this.slots.forEach((sl, i) => {
-      const id = this.picked[i];
-      sl.head.setVisible(!!id);
-      if (id) sl.head.setFrame(`head_${id}`);
-      sl.num.setVisible(!id);
-    });
-    this.slotGlow.clear();
-    const next = this.slots[this.picked.length];
-    if (next) this.slotGlow.lineStyle(2, HUD.gold).strokeRoundedRect(next.x - 11, next.y - 11, 22, 22, 4);
-  }
-
-  /** Het hoofdje vliegt van de rij naar zijn vakje. */
+  /** Het hoofdje vliegt van de rij naar zijn medaillon. */
   private flyToSlot(id: string, slot: number) {
     const sl = this.slots[slot];
     const row = this.rows[ROSTER.indexOf(id)];
     if (!sl || !row) return;
     sl.head.setVisible(false);
-    const fly = this.add.image(row.x + 18, row.y, 'ui', `head_${id}`).setDepth(5).setScale(1.5);
+    const fly = this.headImage(row.c.x + 26, row.c.y + ROW_H / 2, id).setDepth(5).setScale(1.5);
     this.tweens.add({
       targets: fly, x: sl.x, y: sl.y, scale: 1, duration: 260, ease: 'Cubic.easeInOut',
       onComplete: () => {
@@ -259,7 +283,7 @@ export class CharSelectScene extends Phaser.Scene {
     const lines: Record<string, string> = { sonic: 'sonicalright', tails: 'tailsalright', knuckles: 'knucklesalright', cream: 'creamalright', amy: 'amywohoo', shadow: 'shadowhah' };
     if (lines[id]) this.time.delayedCall(120, () => audio.voice(lines[id] as Parameters<typeof audio.voice>[0]));
     // ring wordt "OK" en draait snel, portret springt
-    this.ring.setTexture('cs_ring_ok');
+    this.ring.setTexture('cs_ring_ok').setTintFill(0xffffff).setAlpha(0.7);
     this.tweens.add({ targets: this.ring, angle: this.ring.angle + 720, duration: 700, ease: 'Cubic.easeIn' });
     this.tweens.add({ targets: this.art, y: ART.y - 24, duration: 180, yoyo: true, ease: 'Quad.easeOut' });
     const s = this.add.sprite(ART.x, ART.y - 60, 'ui', 'sparkle_0').setScale(3).play('sparkle');

@@ -4,8 +4,14 @@ import { Mode7 } from './Mode7';
 import { audio } from '../audio';
 import { clearRun, loadRun } from '../data/save';
 import { FIGHTERS } from '../data/fighters';
+import { KIT, bold, medallion, slab, slant, text } from './uiKit';
+import { zoneForWave } from '../data/zones';
+/** platte hoofdjes (tab_icons.png) */
+const TAB_ICONS = ['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow'];
 
 const W = 480;
+/** menu rechts: het blauwe vlak, en de opties (eerste x/y, stap, maat) */
+const MENU = { panelX: 302, x: 330, y: 70, step: 36, w: 150, h: 24 };
 const H = 270;
 const FONT = '"Press Start 2P", monospace';
 
@@ -32,7 +38,10 @@ export class TitleScene extends Phaser.Scene {
   private sea?: Mode7;
   private logo!: Phaser.GameObjects.Container;
   private press!: Phaser.GameObjects.Image;
-  private items: Array<{ off: Phaser.GameObjects.Image; on: Phaser.GameObjects.Image; act: () => void }> = [];
+  /** menu (Sonic Heroes): rechts een schuin blauw vlak met de opties als witte schuine vlakken onder elkaar */
+  private items: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; act: () => void; x: number }> = [];
+  private menuLayer?: Phaser.GameObjects.Container;
+  private menuRing?: Phaser.GameObjects.Sprite;
   private cursor = 0;
   private introTimers: Phaser.Time.TimerEvent[] = [];
   private introTweens: Phaser.Tweens.Tween[] = [];
@@ -350,33 +359,67 @@ export class TitleScene extends Phaser.Scene {
   // ---------------------------------------------------------------- menu
   private buildMenu() {
     const entries: Array<[string, () => void]> = [
-      ['game_start', () => this.openContinue()],
-      ['how_to_play', () => this.openHelp()],
-      ['credits', () => this.openCredits()],
-      ['options', () => this.openSettings()],
+      ['GAME START', () => this.openContinue()],
+      ['HOW TO PLAY', () => this.openHelp()],
+      ['CREDITS', () => this.openCredits()],
+      ['OPTIONS', () => this.openSettings()],
     ];
-    entries.forEach(([key, act], i) => {
-      const y = 192 + i * 16;
-      const off = this.add.image(W / 2, y, `label_${key}`).setVisible(false).setDepth(10);
-      const on = this.add.image(W / 2, y, `label_${key}_on`).setVisible(false).setDepth(10);
-      for (const img of [off, on]) {
-        img.setInteractive({ useHandCursor: true });
-        img.on('pointerover', () => { if (this.phase === 'menu' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshMenu(); } });
-        img.on('pointerdown', () => { if (this.phase === 'menu') { this.cursor = i; act(); } });
-      }
-      this.items.push({ off, on, act });
+    // alles in één container: finishIntro ruimt losse sprites op, deze blijven staan
+    const layer = this.add.container(0, 0).setDepth(10).setVisible(false);
+    const g = this.add.graphics();
+    slant(g, MENU.panelX - 6, 0, 260, H, 70, KIT.ink);
+    slant(g, MENU.panelX, 0, 260, H, 70, KIT.blue, KIT.blueDark, 0.96);
+    g.fillStyle(0xffffff, 0.07);
+    for (let i = MENU.panelX; i < MENU.panelX + 330; i += 10) g.fillTriangle(i + 70, 0, i + 75, 0, i, H);
+    layer.add([g, text(this, W - 10, H - 14, 'Z select   M options', '#cfe0ff').setOrigin(1, 0)]);
+    entries.forEach(([label, act], i) => {
+      const x = MENU.x - i * 9, y = MENU.y + i * MENU.step;
+      const c = this.add.container(x, y);
+      const sg = this.add.graphics();
+      const t = text(this, 34, 8, label, KIT.textInk);
+      const hit = this.add.zone(0, -4, MENU.w + 14, MENU.h + 8).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => { if (this.phase === 'menu' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshMenu(); } });
+      hit.on('pointerdown', () => { if (this.phase === 'menu') { this.cursor = i; act(); } });
+      c.add([sg, t, hit]);
+      layer.add(c);
+      this.items.push({ c, g: sg, act, x });
     });
+    // cursor: de draaiende ring, net als in het pauzemenu
+    this.menuRing = this.add.sprite(0, 0, 'ui', 'ring_0').setScale(0.8).play('ring_spin');
+    layer.add(this.menuRing);
+    this.menuLayer = layer;
   }
 
   private openMenu() {
     this.phase = 'menu';
     audio.sfx('confirm');
     this.press.setVisible(false);
-    this.refreshMenu();
+    // het logo schuift naar links, het blauwe vlak met de opties schuift er van rechts in
+    this.tweens.add({ targets: this.logo, x: 160, y: 104, scale: 0.82, duration: 320, ease: 'Cubic.easeOut' });
+    const layer = this.menuLayer!;
+    layer.setVisible(true).setX(240);
+    this.tweens.add({ targets: layer, x: 0, duration: 320, ease: 'Cubic.easeOut' });
+    this.refreshMenu(true);
   }
 
-  private refreshMenu() {
-    this.items.forEach((it, i) => { it.off.setVisible(i !== this.cursor); it.on.setVisible(i === this.cursor); });
+  /** De gekozen optie wordt goud en schuift iets naar links; de ring staat ervoor. */
+  private refreshMenu(instant = false) {
+    this.menuLayer?.setVisible(this.phase === 'menu');
+    this.items.forEach((it, i) => {
+      const sel = i === this.cursor;
+      it.g.clear();
+      slab(it.g, 0, 0, MENU.w, MENU.h, sel, 12);
+      const tx = it.x - (sel ? 12 : 0);
+      (it.c.getData('xt') as Phaser.Tweens.Tween | undefined)?.stop();
+      if (instant) it.c.x = tx;
+      else it.c.setData('xt', this.tweens.add({ targets: it.c, x: tx, duration: 90, ease: 'Cubic.easeOut' }));
+    });
+    const it = this.items[this.cursor];
+    if (!it || !this.menuRing) return;
+    const rx = it.x - 12 + 22, ry = MENU.y + this.cursor * MENU.step + MENU.h / 2;
+    this.tweens.killTweensOf(this.menuRing);
+    if (instant) this.menuRing.setPosition(rx, ry);
+    else this.tweens.add({ targets: this.menuRing, x: rx, y: ry, duration: 90, ease: 'Cubic.easeOut' });
   }
 
   private advance() {
@@ -398,8 +441,9 @@ export class TitleScene extends Phaser.Scene {
       if (['z', 'enter', ' ', 'x', 'escape'].includes(k)) this.advance();
       return;
     }
-    if (['arrowup', 'w', 'arrowdown', 's'].includes(k)) {
-      this.cursor = Phaser.Math.Wrap(this.cursor + (['arrowup', 'w'].includes(k) ? -1 : 1), 0, this.items.length);
+    // omhoog/omlaag (links/rechts werkt ook)
+    if (['arrowup', 'w', 'arrowdown', 's', 'arrowleft', 'a', 'arrowright', 'd'].includes(k)) {
+      this.cursor = Phaser.Math.Wrap(this.cursor + (['arrowup', 'w', 'arrowleft', 'a'].includes(k) ? -1 : 1), 0, this.items.length);
       audio.sfx('cursormove');
       this.refreshMenu();
     } else if (['z', 'enter', ' '].includes(k)) this.items[this.cursor].act();
@@ -408,8 +452,8 @@ export class TitleScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- continue
   private contLayer?: Phaser.GameObjects.Container;
-  private contTexts: Phaser.GameObjects.Text[] = [];
-  private contArrow?: Phaser.GameObjects.Triangle;
+  /** de twee knoppen (Continue, New Run): vlak en tekst */
+  private contBtns: Array<{ g: Phaser.GameObjects.Graphics; x: number; w: number }> = [];
   private contChoice = 0;
 
   /** Game Start met een opgeslagen run: verder spelen of opnieuw beginnen. */
@@ -419,29 +463,46 @@ export class TitleScene extends Phaser.Scene {
     audio.sfx('confirm');
     this.phase = 'continue';
     this.contChoice = 0;
-    const c = this.add.container(W / 2, 200).setDepth(40);
+    // Heroes-stijl: blauw vlak met je team als medaillons, de wave en de zone, en twee knoppen
+    const c = this.add.container(0, 0).setDepth(40);
+    const dim = this.add.rectangle(0, 0, W, H, 0x05061a, 0.55).setOrigin(0).setInteractive();
     const g = this.add.graphics();
-    g.fillStyle(0x10131c, 0.95).fillRoundedRect(-120, -26, 240, 62, 6);
-    g.lineStyle(1, 0xf2c230).strokeRoundedRect(-119.5, -25.5, 239, 61, 6);
-    const team = sv.party.map(f => FIGHTERS[f.id]?.name ?? f.id).join(', ');
-    const t1 = this.add.text(-96, -16, `CONTINUE  (wave ${sv.wave})`, { fontFamily: FONT, fontSize: '8px', color: '#ffffff' });
-    const sub = this.add.text(-96, -4, team, { fontFamily: FONT, fontSize: '8px', color: '#9aa4c4' });
-    const t2 = this.add.text(-96, 16, 'NEW RUN', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' });
-    const arrow = this.add.triangle(-108, -16, 0, 0, 0, 8, 5, 4, 0xffd23a).setOrigin(0);
-    [t1, t2].forEach((t, i) => t.setInteractive({ useHandCursor: true })
-      .on('pointerover', () => { this.contChoice = i; this.refreshContinue(); })
-      .on('pointerdown', () => this.pickContinue(i)));
-    c.add([g, t1, sub, t2, arrow]);
+    bold(g, 92, 120, 290, 112, KIT.blue, KIT.blueDark, 14);
+    c.add([dim, g, text(this, 116, 128, 'SAVED RUN', KIT.text, 8, '#000000', 3)]);
+    sv.party.slice(0, 3).forEach((f, i) => {
+      const cx = 128 + i * 32, cy = 160, ti = TAB_ICONS.indexOf(f.id);
+      medallion(g, cx, cy, 12, false, f.hp <= 0 ? 0x8088a0 : undefined);
+      const head = ti >= 0 ? this.add.image(cx, cy, 'tabicons', ti) : this.add.image(cx, cy, 'ui', `head_${f.id}`);
+      if (f.hp <= 0) head.setTint(0x30344a);
+      c.add(head);
+    });
+    const zone = zoneForWave(sv.wave, sv.zoneOrder);
+    c.add([
+      text(this, 232, 150, `WAVE ${sv.wave}`, KIT.textGold, 8, '#000000', 3),
+      text(this, 232, 164, zone.name.toUpperCase(), '#cfe0ff'),
+    ]);
+    this.contBtns = [];
+    [['CONTINUE', 112, 124], ['NEW RUN', 250, 112]].forEach(([label, x, w], i) => {
+      const bg = this.add.graphics();
+      const t = text(this, (x as number) + (w as number) / 2 + 4, 193, label as string, KIT.textInk).setOrigin(0.5, 0);
+      const hit = this.add.zone(x as number, 186, (w as number) + 8, 22).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => { if (this.contChoice !== i) { this.contChoice = i; audio.sfx('cursormove'); this.refreshContinue(); } });
+      hit.on('pointerdown', () => this.pickContinue(i));
+      c.add([bg, t, hit]);
+      this.contBtns.push({ g: bg, x: x as number, w: w as number });
+    });
+    c.add(text(this, 237, 218, 'Z pick   X back', '#cfe0ff').setOrigin(0.5, 0));
+    // binnenkomen: kort van onderen
+    c.setY(16).setAlpha(0);
+    this.tweens.add({ targets: c, y: 0, alpha: 1, duration: 160, ease: 'Cubic.easeOut' });
     this.contLayer = c;
-    this.contTexts = [t1, t2];
-    this.contArrow = arrow;
-    this.items.forEach(it => { it.off.setVisible(false); it.on.setVisible(false); });
+    this.menuLayer?.setVisible(false);
     this.refreshContinue();
   }
 
+  /** De gekozen knop wordt goud. */
   private refreshContinue() {
-    this.contTexts.forEach((t, i) => t.setColor(i === this.contChoice ? '#ffd23a' : '#ffffff'));
-    this.contArrow?.setY(this.contTexts[this.contChoice].y);
+    this.contBtns.forEach((b, i) => { b.g.clear(); slab(b.g, b.x, 188, b.w, 18, i === this.contChoice, 8); });
   }
 
   private closeContinue() {
