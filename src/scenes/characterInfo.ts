@@ -3,13 +3,12 @@
 // Gebruikt in character select (C of I) en midden in een run (I in het gevecht, met tabjes voor je team).
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
-import { sonicPanel } from './hud';
 import { richLine } from './richText';
 import { BOSS_HEROES, FIGHTERS, Fighter, MAX_BOOST, MOVES, SPEED_POWER, ULTIMATE_LEVEL, type MoveDef } from '../data/fighters';
+import { HERO_COLORS, KIT, bold, boldBar, bottomBar, medallion, slab, slant, text } from './uiKit';
 
 const W = 480;
 const H = 270;
-const FONT = '"Press Start 2P", monospace';
 
 export interface InfoOptions {
   /** het echte character uit je team: dan ook zijn level (en of hij KO is) */
@@ -60,90 +59,120 @@ export function costLabel(m: MoveDef, spinGain?: number) {
 }
 
 /**
- * Bouwt het overzicht als één container (bovenop alles): een kort lijstje met de passive, de moves en de
- * ultimate, en onderin de volledige uitleg van de regel waar je cursor (of muis) op staat.
+ * Bouwt het overzicht als één container (bovenop alles), in Sonic Heroes-stijl: links een grote schuine kaart in de
+ * kleur van het character met hem erin, zijn naam, level, type en stats; rechts de passive, moves en ultimate als
+ * schuine vlakken (gekozen = goud) en daaronder de volledige uitleg van de regel waar je cursor (of muis) op staat.
  */
 export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptions): InfoView {
   const def = FIGHTERS[id];
   const c = scene.add.container(0, 0).setDepth(50) as InfoView;
   c.row = 0;
   c.moveRow = () => {};
-  const bx = 10, by = 8, bw = W - 20, bh = H - 16;
-  c.add(scene.add.rectangle(0, 0, W, H, 0x05060c, 0.6).setOrigin(0).setInteractive().on('pointerdown', o.onClose));
-  const g = sonicPanel(scene.add.graphics(), bx, by, bw, bh, 'blue', 0.97);
-  c.add(g);
-  const txt = (x: number, y: number, t: string, color = '#ffffff', into: Phaser.GameObjects.Container = c) => {
-    const tt = scene.add.text(x, y, t, { fontFamily: FONT, fontSize: '8px', color });
-    into.add(tt);
-    return tt;
-  };
+  c.add(scene.add.rectangle(0, 0, W, H, 0x05061a, 0.82).setOrigin(0).setInteractive().on('pointerdown', o.onClose));
+  const f = o.fighter;
+  const locked = !def || !!o.locked;
+  const [c1, c2] = locked ? [0x3a3a4a, 0x101018] : HERO_COLORS[id] ?? [KIT.blue, KIT.blueDark];
 
-  if (!def || o.locked) {
-    txt(bx + 14, by + 14, '???', '#e8443a');
+  // ---- links: de kaart
+  const CX = 8, CY = 8, CW = 150, CH = 228, CL = 18;
+  const g = scene.add.graphics();
+  bold(g, CX, CY, CW, CH, c1, c2, CL);
+  c.add(g);
+  // tabjes: hoofdjes van je team in medaillons bovenop de kaart
+  if (o.tabs) {
+    o.tabs.ids.forEach((tid, i) => {
+      const hx = CX + CL + 22 + i * 32, hy = CY + 18, sel = i === o.tabs!.index;
+      const mg = scene.add.graphics();
+      medallion(mg, hx, hy, 11, sel, o.tabs!.fainted?.[i] && !sel ? 0x8088a0 : undefined);
+      const head = scene.add.image(hx, hy, 'ui', `head_${tid}`);
+      if (o.tabs!.fainted?.[i]) head.setTint(0x30344a);
+      c.add([mg, head]);
+    });
+  }
+  const sx = CX + CL / 2 + CW / 2;
+  if (def) {
+    const spr = scene.add.sprite(sx, CY + 129, def.atlas).setOrigin(0.5, 1).setScale(def.scale * 1.3).setFlipX(true);
+    spr.play(new Fighter(id, f?.level ?? 1).anim(f?.fainted ? 'hurt' : 'idle'));
+    if (locked) spr.setTintFill(0x000000);
+    else if (f?.fainted) spr.setTint(0x6a7090);
+    c.add(spr);
+  }
+  const nb = scene.add.graphics();
+  slant(nb, CX + 2, CY + 132, CW + 6, 18, 6, KIT.ink);
+  c.add(nb);
+  c.add(text(scene, sx, CY + 137, locked ? '???' : def.name.toUpperCase(), locked ? '#e8443a' : KIT.text).setOrigin(0.5, 0));
+  if (!locked) {
+    c.add(text(scene, sx, CY + 156, `${f ? `LV ${f.level}  ` : ''}${def.type.toUpperCase()}`, KIT.textGold, 8, '#000000', 3).setOrigin(0.5, 0));
+    // stats: echte waarden van je teamgenoot, of de basis (level 1) in character select
+    const st: Array<[string, number, number]> = f
+      ? [['HP', f.maxHp, 0x4ade5a], ['ATK', f.atk, KIT.red], ['DEF', f.dfn, 0x3a9aff], ['SPD', f.spd, KIT.gold]]
+      : [['HP', def.base.hp, 0x4ade5a], ['ATK', def.base.atk, KIT.red], ['DEF', def.base.def, 0x3a9aff], ['SPD', def.base.spd, KIT.gold]];
+    const top = Math.max(...st.map(x => x[1])) * 1.1;
+    const sg = scene.add.graphics();
+    c.add(sg);
+    st.forEach(([k, v, col], i) => {
+      const y = CY + 174 + i * 13;
+      const lx = CX + 14 - Math.round((y - CY) * CL / CH) + CL;
+      c.add(text(scene, lx, y, k, KIT.text, 8, '#000000', 3));
+      boldBar(sg, lx + 30, y + 1, 62, v / top, col);
+      c.add(text(scene, lx + 124, y, String(v), KIT.text, 8, '#000000', 3).setOrigin(1, 0));
+    });
+  }
+  if (f?.fainted) c.add(text(scene, sx, CY + 60, 'KO', '#ff8a8a', 16, '#000000', 4).setOrigin(0.5, 0));
+
+  // ---- onderbalk met de toetsen
+  const bar = bottomBar(scene, o.footer.toUpperCase(), '', 240);
+  c.add([bar.g, bar.l, bar.r]);
+  if (bar.l.width > 452) bar.l.setText(o.footer);
+
+  const RX = 176, RW = 292;
+  if (locked) {
+    const pg = scene.add.graphics();
+    bold(pg, RX, 60, RW - 10, 80, KIT.blueDark, 0x05061a, 12);
+    c.add(pg);
     const asBoss = BOSS_HEROES.includes(id);
-    txt(bx + 14, by + 32, asBoss ? 'Beat this character as a boss to' : 'Beat this character as a rival to', '#cfd6ee');
-    txt(bx + 14, by + 44, 'find out what they can do.', '#cfd6ee');
-    txt(bx + 14, by + bh - 16, o.footer, '#9aa4c4');
+    c.add(text(scene, RX + 24, 78, 'STILL LOCKED', KIT.textGold, 8, '#000000', 3));
+    c.add(text(scene, RX + 24, 98, 'Beat this character as a', '#cfd6ee'));
+    c.add(text(scene, RX + 24, 110, `${asBoss ? 'boss' : 'rival'} to find out what`, '#cfd6ee'));
+    c.add(text(scene, RX + 24, 122, 'they can do.', '#cfd6ee'));
     return c;
   }
 
-  const x = bx + 14;
-  let y = by + 12;
-  const f = o.fighter;
-
-  // tabjes: hoofdjes van je team rechtsboven
-  if (o.tabs) {
-    o.tabs.ids.forEach((tid, i) => {
-      const hx = bx + bw - 14 - (o.tabs!.ids.length - i) * 22;
-      const sel = i === o.tabs!.index;
-      if (sel) c.add(scene.add.rectangle(hx - 2, y - 4, 20, 18, 0xf2c230, 0.9).setOrigin(0));
-      c.add(scene.add.image(hx, y - 2, 'ui', `head_${tid}`).setOrigin(0).setAlpha(o.tabs!.fainted?.[i] ? 0.35 : 1));
-    });
-  }
-
-  // hoofdje voor de naam, zodat je meteen ziet van wie deze kit is
-  c.add(scene.add.image(x, y + 4, 'ui', `head_${id}`).setOrigin(0, 0.5).setAlpha(f?.fainted ? 0.5 : 1));
-  txt(x + 22, y, def.name.toUpperCase() + (f ? `  Lv.${f.level}` : ''), '#f2c230');
-  txt(x + 22 + (f ? 150 : 110), y, `${def.type.toUpperCase()} type`, '#9aa4c4');
-  y += 18;
-  if (f?.fainted) { txt(x, y - 6, 'KO - back after the zone boss', '#e8443a'); y += 8; }
-
   // de regels: passive, moves, ultimate
-  type Row = { tag: string; tagColor: string; name: string; nameColor: string; meta: string; metaColor: string; desc: string; learned: boolean };
+  type Row = { tag: string; tagCol: number; name: string; meta: string; desc: string; learned: boolean; ult?: boolean };
   const rows: Row[] = [];
-  if (def.passive) rows.push({ tag: 'PASSIVE', tagColor: '#7cf07c', name: def.passive.name, nameColor: '#ffffff', meta: '', metaColor: '#9aa4c4', desc: def.passive.desc, learned: true });
+  if (def.passive) rows.push({ tag: 'PASSIVE', tagCol: 0x4ade5a, name: def.passive.name, meta: '', desc: def.passive.desc, learned: true });
   for (const mid of def.moves) {
     const m = MOVES[mid];
-    rows.push({ tag: 'MOVE', tagColor: '#8ab4ff', name: m.name, nameColor: '#ffffff', meta: `${powerLabel(m)}  ${costLabel(m, def.spinGain)}`, metaColor: '#9aa4c4', desc: m.desc, learned: true });
+    rows.push({ tag: 'MOVE', tagCol: 0x4aa8ff, name: m.name, meta: `${powerLabel(m)}  ${costLabel(m, def.spinGain)}`, desc: m.desc, learned: true });
   }
   if (def.ultimate) {
     const m = MOVES[def.ultimate];
     const learned = !f || f.level >= ULTIMATE_LEVEL;
-    rows.push({ tag: 'ULTIMATE', tagColor: learned ? '#f2c230' : '#8a7a40', name: m.name, nameColor: learned ? '#f2c230' : '#8a7a40',
-      meta: `${powerLabel(m)}  ${costLabel(m, def.spinGain)}  Lv.${ULTIMATE_LEVEL}`, metaColor: learned ? '#9aa4c4' : '#5a6070',
+    rows.push({ tag: 'ULT', tagCol: KIT.gold, name: m.name, ult: true,
+      meta: `${powerLabel(m)}  ${costLabel(m, def.spinGain)}  Lv.${ULTIMATE_LEVEL}`,
       desc: m.desc.replace(/ Uses all Boost\.$/, '') + (learned ? '' : ` Learned at level ${ULTIMATE_LEVEL}.`), learned });
   }
 
-  const ROW_H = 17, rowX = bx + 8, rowW = bw - 16;
-  const highlight = scene.add.graphics();
-  c.add(highlight);
-  const rowsTop = y;
-  rows.forEach((r, i) => {
-    const ry = rowsTop + i * ROW_H;
-    txt(x + 6, ry + 4, r.tag, r.tagColor);
-    txt(x + 84, ry + 4, r.name, r.nameColor);
-    if (r.meta) c.add(scene.add.text(bx + bw - 14, ry + 4, r.meta, { fontFamily: FONT, fontSize: '8px', color: r.metaColor }).setOrigin(1, 0));
-    const hit = scene.add.zone(rowX, ry, rowW, ROW_H).setOrigin(0).setInteractive({ useHandCursor: true });
+  const ROW_H = 22, rowsTop = 10;
+  const rowObjs = rows.map((r, i) => {
+    const rc = scene.add.container(RX + 6 - i * 3, rowsTop + i * ROW_H);
+    const rg = scene.add.graphics();
+    const tag = text(scene, 22, 5, r.tag, '#000000');
+    const name = text(scene, 22 + 70, 5, r.name, r.learned ? KIT.textInk : '#6b7080');
+    rc.add([rg, tag, name]);
+    const hit = scene.add.zone(0, 0, RW, ROW_H - 2).setOrigin(0).setInteractive({ useHandCursor: true });
     hit.on('pointerover', () => select(i));
     hit.on('pointerdown', (_p: unknown, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); select(i); });
-    c.add(hit);
+    rc.add(hit);
+    c.add(rc);
+    return { rc, rg, x: rc.x };
   });
 
-  // onderin: de volledige uitleg van de geselecteerde regel
-  const dy = rowsTop + rows.length * ROW_H + 8;
+  // onderin: de volledige uitleg van de geselecteerde regel, op een donker vlak (de kleuren in de tekst zijn daarvoor)
+  const dy = rowsTop + rows.length * ROW_H + 4;
   const detailBg = scene.add.graphics();
-  detailBg.fillStyle(0x0a1240, 0.85).fillRoundedRect(rowX, dy, rowW, by + bh - 22 - dy, 4);
-  detailBg.lineStyle(1, 0x3a4aa0, 1).strokeRoundedRect(rowX + 0.5, dy + 0.5, rowW - 1, by + bh - 22 - dy - 1, 4);
+  bold(detailBg, RX - 12, dy, RW + 2, 238 - dy, 0x16206a, 0x080c30, 12);
   c.add(detailBg);
   const detail = scene.add.container(0, 0);
   c.add(detail);
@@ -151,25 +180,28 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
   const select = (i: number) => {
     if (!rows.length) return;
     c.row = Phaser.Math.Wrap(i, 0, rows.length);
+    rows.forEach((r, k) => {
+      const sel = k === c.row, ro = rowObjs[k];
+      ro.rg.clear();
+      slab(ro.rg, 0, 0, RW - 20, ROW_H - 6, sel, 8);
+      // tag als gekleurd schuin blokje links in het vlak
+      slant(ro.rg, 14, 2, 62, ROW_H - 10, 4, r.learned ? r.tagCol : 0x8088a0);
+      ro.rc.x = ro.x - (sel ? 6 : 0);
+    });
     const r = rows[c.row];
-    const ry = rowsTop + c.row * ROW_H;
-    highlight.clear();
-    highlight.fillStyle(0xf2c230, 0.18).fillRoundedRect(rowX, ry, rowW, ROW_H - 1, 3);
-    highlight.lineStyle(1, 0xf2c230, 0.9).strokeRoundedRect(rowX + 0.5, ry + 0.5, rowW - 1, ROW_H - 2, 3);
     detail.removeAll(true);
+    const x = RX + 6;
     let ty = dy + 8;
-    txt(x, ty, r.name, r.nameColor, detail);
-    if (r.meta) detail.add(scene.add.text(bx + bw - 14, ty, r.meta, { fontFamily: FONT, fontSize: '8px', color: r.metaColor }).setOrigin(1, 0));
-    ty += 14;
+    detail.add(text(scene, x, ty, r.name, r.ult ? (r.learned ? KIT.textGold : '#8a7a40') : KIT.text));
+    if (r.meta) detail.add(text(scene, RX + RW - 18, ty + 11, r.meta, '#9aa4c4').setOrigin(1, 0));
+    ty += r.meta ? 24 : 14;
     // nog niet geleerd: grijs zonder kleuren; anders getallen, stats en effecten in kleur
-    for (const line of wrap(r.desc, 54)) {
-      if (r.learned) richLine(scene, x, ty, line, '#cfd6ee', detail); else txt(x, ty, line, '#6b7493', detail);
-      ty += 11;
+    for (const line of wrap(r.desc, 34)) {
+      if (r.learned) richLine(scene, x, ty, line, '#cfd6ee', detail); else detail.add(text(scene, x, ty, line, '#6b7493'));
+      ty += 10;
     }
   };
   c.moveRow = (d: number) => select(c.row + d);
   select(Math.min(o.row ?? 0, rows.length - 1));
-
-  txt(x, by + bh - 16, o.footer, '#9aa4c4');
   return c;
 }

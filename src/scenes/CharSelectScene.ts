@@ -153,14 +153,15 @@ export class CharSelectScene extends Phaser.Scene {
       this.info.add(this.add.text(10, y, k, { fontFamily: FONT, fontSize: '8px', color: HUD.label }));
       // balk met een donker spoor erachter, zoals de HP-balk in het gevecht
       const bar = this.add.graphics();
-      bar.fillStyle(HUD.outline).fillRect(43, y + 1, 82, 6);
-      bar.fillStyle(HUD.pipEmpty).fillRect(44, y + 2, 80, 4);
-      bar.fillStyle(HUD.cyan).fillRect(44, y + 2, Math.min(80, Math.round(v * 1.9)), 4);
+      // smaller dan eerst, zodat lange move-namen (Light Speed Combo) rechts in het vak passen
+      bar.fillStyle(HUD.outline).fillRect(43, y + 1, 60, 6);
+      bar.fillStyle(HUD.pipEmpty).fillRect(44, y + 2, 58, 4);
+      bar.fillStyle(HUD.cyan).fillRect(44, y + 2, Math.min(58, Math.round(v * 1.4)), 4);
       this.info.add(bar);
     });
-    this.info.add(this.add.text(138, 8, f.def.moves.map(m => MOVES[m].name).join('\n'),
+    this.info.add(this.add.text(112, 8, f.def.moves.map(m => MOVES[m].name).join('\n'),
       { fontFamily: FONT, fontSize: '8px', color: '#ffffff', lineSpacing: 5 }));
-    if (f.def.passive) this.info.add(this.add.text(138, 47, f.def.passive.name, { fontFamily: FONT, fontSize: '8px', color: '#f2c230' }));
+    if (f.def.passive) this.info.add(this.add.text(112, 47, f.def.passive.name, { fontFamily: FONT, fontSize: '8px', color: '#f2c230' }));
     // type-icoontje rechtsboven in het vak (naast de eerste move, die altijd Spin Attack is)
     this.info.add(this.add.image(W - PANEL_W - 20 - 6, 5, `type_${f.def.type}`).setOrigin(1, 0));
   }

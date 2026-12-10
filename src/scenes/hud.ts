@@ -1,15 +1,15 @@
 // ---------------------------------------------------------------------------
-// Sonic-stijl HUD voor het gevecht, naar de UI van de Tiny Chao Garden (Sonic Advance):
-// paarse rand met een cyaan lijntje, blauwe of crème vulling en goud geblokte banden.
+// Sonic-stijl HUD voor het gevecht, in de "glass"-stijl van Sonic Advance: donkerblauwe rand, glanzend blauw
+// (of crème) verloop met een lichtrandje bovenaan en een dun accentlijntje onderaan, en goud geblokte banden.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { formatRings } from '../data/items';
 
 export const HUD = {
-  outline: 0x381078,
+  outline: 0x0a0a30,
   cyan: 0x50f8f8,
-  blueTop: 0x2c3cc0,
-  blueBottom: 0x141a6c,
+  blueTop: 0x3a5af0,
+  blueBottom: 0x10186a,
   cream: 0xf8f898,
   creamShade: 0xd8d868,
   peachA: 0xf8f0a0,
@@ -30,21 +30,21 @@ export const HUD = {
 export type PanelStyle = 'blue' | 'cream' | 'peach';
 
 /**
- * Paneel met de Chao Garden-rand: paars, cyaan, paars, dan de vulling.
- * Blauw = info (witte tekst), crème = tekstvak (donkere tekst), peach = gestreept vakje.
- * `accent` = kleur van het lijntje in de rand (standaard cyaan; reward-kaarten gebruiken hun tier-kleur).
+ * Glazen paneel (Sonic Advance): donkere rand met afgeschuinde hoekjes, verloop, lichtrandje bovenaan en een dun
+ * accentlijntje onderaan. Blauw = info (witte tekst), crème = tekstvak (donkere tekst), peach = gestreept vakje.
+ * `accent` = kleur van het lijntje (standaard cyaan; reward-kaarten gebruikten hun tier-kleur).
  */
 export function sonicPanel(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, style: PanelStyle = 'blue', alpha = 1, accent: number = HUD.cyan) {
-  g.fillStyle(HUD.outline, alpha).fillRoundedRect(x, y, w, h, 4);
-  g.fillStyle(accent, alpha).fillRoundedRect(x + 1, y + 1, w - 2, h - 2, 3);
-  g.fillStyle(HUD.outline, alpha).fillRoundedRect(x + 2, y + 2, w - 4, h - 4, 2);
-  const ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6;
+  // rand met afgeschuinde hoekjes (1 px), zodat het geen hard blok is
+  g.fillStyle(HUD.outline, alpha).fillRect(x + 1, y, w - 2, h).fillRect(x, y + 1, w, h - 2);
+  const ix = x + 2, iy = y + 2, iw = w - 4, ih = h - 4;
   if (style === 'blue') {
     g.fillGradientStyle(HUD.blueTop, HUD.blueTop, HUD.blueBottom, HUD.blueBottom, alpha).fillRect(ix, iy, iw, ih);
+    g.fillStyle(0xffffff, 0.3 * alpha).fillRect(ix + 1, iy, iw - 2, 1);
+    g.fillStyle(accent, 0.75 * alpha).fillRect(ix, iy + ih - 1, iw, 1);
   } else if (style === 'cream') {
-    // donkerder randje links/boven, net als het tekstvak in de sheet
-    g.fillStyle(HUD.creamShade, alpha).fillRect(ix, iy, iw, ih);
-    g.fillStyle(HUD.cream, alpha).fillRect(ix + 1, iy + 1, iw - 1, ih - 1);
+    g.fillGradientStyle(0xfffbd8, 0xfffbd8, 0xf0e48a, 0xf0e48a, alpha).fillRect(ix, iy, iw, ih);
+    g.fillStyle(0xffffff, 0.8 * alpha).fillRect(ix + 1, iy, iw - 2, 1);
   } else {
     for (let sy = 0; sy < ih; sy++) g.fillStyle(sy % 2 ? HUD.peachB : HUD.peachA, alpha).fillRect(ix, iy + sy, iw, 1);
   }

@@ -1,11 +1,10 @@
 import Phaser from 'phaser';
 import { BATTLE_SPEEDS, BATTLE_STYLES, FLASH_OPTIONS, TALK_OPTIONS, TEXT_SPEEDS, TIP_OPTIONS, VOLUMES, saveSettings, settings } from '../data/settings';
 import { audio } from '../audio';
-import { HUD, checkerBand, sonicPanel } from './hud';
+import { KIT, checker, glass, slant, text } from './uiKit';
 
 const W = 480;
 const H = 270;
-const FONT = '"Press Start 2P", monospace';
 
 const ROWS = [
   { label: 'Text Speed', key: 'textSpeed' as const, options: TEXT_SPEEDS },
@@ -18,74 +17,77 @@ const ROWS = [
   { label: 'Sound FX', key: 'sfxVolume' as const, options: VOLUMES },
 ];
 
-/** Settings-overlay. Wordt boven een andere scene gestart en pauzeert die zolang. */
+const ROW_Y = 46, ROW_STEP = 23, ROW_X = 40, ROW_W = 390, ROW_H = 17;
+/** waarde-vak in de regel: links-pijl, venster, rechts-pijl */
+const VAL = { x: 236, w: 124 };
+
+/**
+ * Options (Sonic Advance-stijl): glanzend blauwe schuine regels onder elkaar, de gekozen regel wordt goud en
+ * schuift iets naar rechts. Rechts in elke regel een donker venster met de waarde (volume als blokjes).
+ * Wordt boven een andere scene gestart en pauzeert die zolang.
+ */
 export class SettingsScene extends Phaser.Scene {
   private from = '';
-  private bx = 0;
-  private bw = 0;
   private row = 0;
-  private valueTexts: Phaser.GameObjects.Text[] = [];
-  private labels: Phaser.GameObjects.Text[] = [];
-  private pointer!: Phaser.GameObjects.Sprite;
-  private highlight!: Phaser.GameObjects.Graphics;
-  private arrows: Phaser.GameObjects.Text[][] = [];
+  private rows: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; lab: Phaser.GameObjects.Text; val: Phaser.GameObjects.Text; arrows: Phaser.GameObjects.Text[] }> = [];
 
   constructor() { super('Settings'); }
 
   init(data: { from: string }) {
     this.from = data.from;
     this.row = 0;
-    this.valueTexts = [];
-    this.labels = [];
-    this.arrows = [];
+    this.rows = [];
   }
 
+  /** regels plus Close onderaan */
+  private get count() { return ROWS.length + 1; }
+
   create() {
-    this.add.rectangle(0, 0, W, H, 0x05060c, 0.7).setOrigin(0).setInteractive();
-    const g = this.add.graphics();
-    const bx = 90, by = 12, bw = 300, bh = 244;
-    // Chao Garden-paneel, met de titel boven een geblokte finish-band
-    sonicPanel(g, bx, by, bw, bh, 'blue', 0.97);
-    this.add.text(W / 2, by + 15, 'SETTINGS', { fontFamily: FONT, fontSize: '8px', color: HUD.label })
-      .setOrigin(0.5).setShadow(1, 1, '#000', 0);
-    checkerBand(g, bx + 3, by + 26, bw - 6);
-    this.highlight = this.add.graphics();
+    this.add.rectangle(0, 0, W, H, 0x05061a, 0.75).setOrigin(0).setInteractive();
+    const tg = this.add.graphics();
+    glass(tg, -10, 10, 186, 24);
+    checker(tg, 0, 36, 176);
+    text(this, 16, 14, 'OPTIONS', KIT.text, 16, '#0a0a30', 5);
+    text(this, W - 14, ROW_Y + ROWS.length * ROW_STEP + 5, 'Arrows change   X / M close', '#8a94e0').setOrigin(1, 0);
 
-    ROWS.forEach((r, i) => {
-      // 20 px per regel: dan passen ze allemaal boven Close
-      const y = by + 44 + i * 20;
-      // waarde in een donker venstertje, zoals de ring-teller
-      g.fillStyle(HUD.outline).fillRoundedRect(bx + 168, y - 4, 96, 16, 3);
-      g.fillStyle(HUD.pipEmpty).fillRoundedRect(bx + 169, y - 3, 94, 14, 2);
-      const lab = this.add.text(bx + 28, y, r.label, { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setShadow(1, 1, '#000', 0);
-      const left = this.add.text(bx + 156, y, '<', { fontFamily: FONT, fontSize: '8px', color: HUD.muted }).setOrigin(0.5, 0).setInteractive({ useHandCursor: true });
-      const val = this.add.text(bx + 216, y, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setOrigin(0.5, 0);
-      const right = this.add.text(bx + 276, y, '>', { fontFamily: FONT, fontSize: '8px', color: HUD.muted }).setOrigin(0.5, 0).setInteractive({ useHandCursor: true });
-      left.on('pointerdown', () => { this.row = i; this.change(-1); });
-      right.on('pointerdown', () => { this.row = i; this.change(1); });
-      lab.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.row = i; this.change(1); });
-      this.labels.push(lab);
-      this.valueTexts.push(val);
-      this.arrows.push([left, right]);
+    [...ROWS.map(r => r.label), 'Close'].forEach((label, i) => {
+      const y = ROW_Y + i * ROW_STEP;
+      const c = this.add.container(ROW_X - i * 2, y);
+      const g = this.add.graphics();
+      const isClose = i === ROWS.length;
+      const lab = text(this, isClose ? ROW_W / 2 - 60 : 20, 5, label, KIT.text, 8, '#0a0a30', 3).setOrigin(isClose ? 0.5 : 0, 0);
+      const hit = this.add.zone(isClose ? ROW_W / 2 - 130 : 0, -2, isClose ? 150 : ROW_W, ROW_H + 4).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => { if (this.row !== i) { this.row = i; audio.sfx('cursormove'); this.refresh(); } });
+      c.add([g, lab]);
+      let val = lab, arrows: Phaser.GameObjects.Text[] = [];
+      if (isClose) hit.on('pointerdown', () => this.close());
+      else {
+        hit.on('pointerdown', () => { this.row = i; this.change(1); });
+        val = text(this, VAL.x + VAL.w / 2, 5, '', KIT.text).setOrigin(0.5, 0);
+        const left = text(this, VAL.x - 12, 5, '<', '#8a94e0').setInteractive({ useHandCursor: true });
+        const right = text(this, VAL.x + VAL.w + 6, 5, '>', '#8a94e0').setInteractive({ useHandCursor: true });
+        left.on('pointerdown', () => { this.row = i; this.change(-1); });
+        right.on('pointerdown', () => { this.row = i; this.change(1); });
+        arrows = [left, right];
+        c.add([hit, val, left, right]);
+      }
+      if (isClose) c.add(hit);
+      this.rows.push({ c, g, lab, val, arrows });
+      // binnenkomen: regels schuiven er kort na elkaar in
+      const x = c.x;
+      c.x = x - 30; c.setAlpha(0);
+      this.tweens.add({ targets: c, x, alpha: 1, duration: 160, delay: i * 22, ease: 'Cubic.easeOut', onComplete: () => this.refresh() });
     });
-
-    const close = this.add.text(W / 2, by + bh - 36, 'Close', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' })
-      .setOrigin(0.5).setShadow(1, 1, '#000', 0).setInteractive({ useHandCursor: true });
-    close.on('pointerdown', () => this.close());
-    // uitleg onderin het paneel (eronder viel hij weg tegen het gevecht)
-    this.add.text(W / 2, by + bh - 14, 'Arrows to change, X / M to close', { fontFamily: FONT, fontSize: '8px', color: HUD.muted })
-      .setOrigin(0.5).setShadow(1, 1, '#000', 0);
-    // cursor: de draaiende ring, net als in het gevecht
-    this.pointer = this.add.sprite(0, 0, 'ui', 'ring_0').setOrigin(0, 0).setScale(0.5).play('ring_spin');
-    this.bx = bx; this.bw = bw;
 
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (['arrowup', 'w'].includes(k)) { this.row = Phaser.Math.Wrap(this.row - 1, 0, ROWS.length); audio.sfx('cursormove'); }
-      else if (['arrowdown', 's'].includes(k)) { this.row = Phaser.Math.Wrap(this.row + 1, 0, ROWS.length); audio.sfx('cursormove'); }
-      else if (['arrowleft', 'a'].includes(k)) this.change(-1);
-      else if (['arrowright', 'd', 'z', 'enter', ' '].includes(k)) this.change(1);
-      else if (['x', 'escape', 'm', 'backspace'].includes(k)) this.close();
+      const onClose = this.row === ROWS.length;
+      if (['arrowup', 'w'].includes(k)) { this.row = Phaser.Math.Wrap(this.row - 1, 0, this.count); audio.sfx('cursormove'); }
+      else if (['arrowdown', 's'].includes(k)) { this.row = Phaser.Math.Wrap(this.row + 1, 0, this.count); audio.sfx('cursormove'); }
+      else if (['z', 'enter', ' '].includes(k) && onClose) { this.close(); return; }
+      else if (['arrowleft', 'a'].includes(k)) { if (!onClose) this.change(-1); }
+      else if (['arrowright', 'd', 'z', 'enter', ' '].includes(k)) { if (!onClose) this.change(1); }
+      else if (['x', 'escape', 'm', 'backspace'].includes(k)) { this.close(); return; }
       this.refresh();
     });
     this.refresh();
@@ -106,16 +108,30 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private refresh() {
-    ROWS.forEach((r, i) => this.valueTexts[i].setText(r.options[settings[r.key]]));
-    const l = this.labels[this.row];
-    this.pointer.setPosition(l.x - 13, l.y);
-    // gekozen regel: donkere balk erachter, gouden label en waarde, cyaan pijltjes
-    this.highlight.clear().fillStyle(HUD.pipEmpty, 0.6).fillRect(this.bx + 8, l.y - 5, this.bw - 16, 18);
-    ROWS.forEach((_, i) => {
-      const on = i === this.row;
-      this.labels[i].setColor(on ? HUD.label : '#ffffff');
-      this.valueTexts[i].setColor(on ? HUD.label : '#ffffff');
-      this.arrows[i].forEach(a => a.setColor(on ? '#50f8f8' : HUD.muted));
+    this.rows.forEach((r, i) => {
+      const sel = i === this.row, isClose = i === ROWS.length;
+      r.g.clear();
+      if (isClose) glass(r.g, ROW_W / 2 - 130, 0, 140, ROW_H, sel, 8);
+      else {
+        glass(r.g, 0, 0, ROW_W, ROW_H, sel, 8);
+        // donker venster voor de waarde
+        slant(r.g, VAL.x, 2, VAL.w, ROW_H - 4, 4, KIT.empty);
+        const key = ROWS[i].key, v = settings[key];
+        if (key === 'musicVolume' || key === 'sfxVolume') {
+          // volume als blokjes: cyaan, en goud als hij op vol staat
+          r.val.setText(v === 0 ? 'Off' : '');
+          for (let k = 0; k < 10; k++) {
+            const bx = VAL.x + 14 + k * 10;
+            r.g.fillStyle(k < v ? (v === 10 ? KIT.gold : KIT.cyan) : 0x20286a).fillRect(bx, 5, 7, ROW_H - 10);
+          }
+          if (v === 0) r.g.fillStyle(KIT.empty).fillRect(VAL.x + 12, 4, VAL.w - 18, ROW_H - 8);
+        } else r.val.setText(ROWS[i].options[v]);
+        r.arrows.forEach(a => a.setColor(sel ? KIT.textNavy : '#8a94e0'));
+      }
+      r.lab.setColor(sel ? KIT.textNavy : KIT.text).setStroke('#0a0a30', sel ? 0 : 3);
+      const base = ROW_X - i * 2;
+      (r.c.getData('xt') as Phaser.Tweens.Tween | undefined)?.stop();
+      if (r.c.alpha === 1) r.c.setData('xt', this.tweens.add({ targets: r.c, x: base + (sel ? 8 : 0), duration: 90, ease: 'Cubic.easeOut' }));
     });
   }
 

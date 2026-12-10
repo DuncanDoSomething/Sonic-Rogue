@@ -48,6 +48,8 @@ import fxAtlas from '../assets/fx.json';
 import saFxPng from '../assets/sa_fx.png';
 // Sunset Hill: de waterval op de achtergrond in 7 frames (uit een opname van het echte spel; in de rip staat hij stil)
 import sunsetFallsPng from '../assets/sunset_falls.png';
+// platte hoofdjes (Sonic Advance 3, met hun witte rand) voor het naamtabje boven het tekstvak; Shadow is een omgekleurde Super Sonic
+import tabIconsPng from '../assets/ui/tab_icons.png';
 import fxAnims from '../assets/fx_anims.json';
 import sonicIdlePng from '../assets/sonic_idle.png';
 import sonicIdleAtlas from '../assets/sonic_idle.json';
@@ -119,6 +121,7 @@ export class BootScene extends Phaser.Scene {
     this.load.atlas('fx', fxPng, fxAtlas as unknown as string);
     this.load.spritesheet('safx', saFxPng, { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('sunset_falls', sunsetFallsPng, { frameWidth: 60, frameHeight: 54 });
+    this.load.spritesheet('tabicons', tabIconsPng, { frameWidth: 16, frameHeight: 16 });
     this.load.atlas('shadowfx', shadowFxPng, shadowFxAtlas as unknown as string);
     for (const [png, json, anim] of GIF_IDLES) this.load.atlas(anim.texture, png, json as string);
     for (const [path, url] of Object.entries(CUTINS)) this.load.image(`cutin_${path.split('/').pop()!.replace('.png', '')}`, url);

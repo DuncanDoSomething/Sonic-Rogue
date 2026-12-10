@@ -4,7 +4,7 @@ import { ELITE_TRAITS, EMERALD_EXP_BONUS, EXP_SHARE_STEPS, FIGHTERS, HEROES, MAX
 import { EFFECTS, FIRST_RIVAL_WAVE, MAIN_BOSS_BOOST, RIVAL_CHANCE, SHADOW_BOSS_CHANCE, ZONE_BOSS_HEAL, ZONES } from '../data/zones';
 import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT } from '../data/items';
 import { TIER_COLOR, TIER_NAME, TIERS } from '../data/rewards';
-import { HUD, sonicPanel } from './hud';
+import { KIT, bold, bottomBar, slab, slant, text, titleBanner } from './uiKit';
 import { richLine } from './richText';
 
 const W = 480;
@@ -244,8 +244,10 @@ export function categories(): Category[] {
     {
       name: 'PASSIVES',
       pages: [
-        passivePage('PASSIVES 1/2', HEROES.slice(0, 3)),
-        passivePage('PASSIVES 2/2', HEROES.slice(3), ['', 'Press I to see everything a', 'character can do.']),
+        // twee per pagina, anders staan de regels te krap op elkaar
+        passivePage('PASSIVES 1/3', HEROES.slice(0, 2)),
+        passivePage('PASSIVES 2/3', HEROES.slice(2, 4)),
+        passivePage('PASSIVES 3/3', HEROES.slice(4), ['', 'Press I to see everything a', 'character can do.']),
       ],
     },
     {
@@ -424,24 +426,46 @@ export class HelpScene extends Phaser.Scene {
   private get isTutorial() { return this.tutorial && this.cat === 0; }
   private get category(): Category | undefined { return this.cats[this.cat - (this.tutorial ? 1 : 0)]; }
 
+  /** elk onderwerp zijn eigen kleur (boven, onder), zoals de tabjes in Sonic Heroes */
+  private static readonly COLORS: Array<[number, number]> = [
+    [KIT.red, KIT.redDark], [0x3a9aff, 0x0a3a8a], [KIT.gold, 0xb07000], [KIT.green, KIT.greenDark],
+    [KIT.pink, KIT.pinkDark], [KIT.orange, KIT.orangeDark], [0x9a5aff, 0x3a1a8a], [0x2ac8b8, 0x0a5a50], [0x8a94b4, 0x2a3048],
+  ];
+  private tabs: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; col: [number, number] }> = [];
+
+  /** kleur van het onderwerp (de tutorial is altijd groen) */
+  private colorOf(i: number): [number, number] {
+    if (this.tutorial && i === 0) return [KIT.green, KIT.greenDark];
+    return HelpScene.COLORS[i % HelpScene.COLORS.length];
+  }
+
+  /**
+   * Sonic Heroes-stijl: grote kop linksboven, links de onderwerpen als gekleurde schuine tabjes (gekozen = wit
+   * randje en een stukje naar rechts, met de ring ervoor), rechts de pagina op een donker vlak met een kopbalk in
+   * de kleur van het onderwerp. De pagina blijft donker zodat de gekleurde woorden (getallen, stats) leesbaar zijn.
+   */
   create() {
     this.cats = categories();
-    this.add.rectangle(0, 0, W, H, 0x05060c, 0.75).setOrigin(0).setInteractive();
-    const bx = 14, by = 12, bw = W - 28, bh = H - 24;
-    const g = sonicPanel(this.add.graphics(), bx, by, bw, bh, 'blue', 0.97);
-    g.fillStyle(HUD.outline).fillRect(160, by + 8, 1, bh - 30);
-    this.add.text(26, by + 12, 'HOW TO PLAY', { fontFamily: FONT, fontSize: '8px', color: HUD.label });
+    this.tabs = [];
+    this.add.rectangle(0, 0, W, H, 0x05061a, 0.82).setOrigin(0).setInteractive();
+    titleBanner(this, 'HOW TO PLAY', KIT.blue, KIT.blueDark, -16, 8).t.setFontSize(16).setY(16);
 
+    const n = this.entries.length;
+    const step = Math.min(22, Math.floor(190 / n));
     this.entries.forEach((name, i) => {
-      const t = this.add.text(40, by + 34 + i * 17, name, { fontFamily: FONT, fontSize: '8px', color: '#ffffff' })
-        .setInteractive({ useHandCursor: true });
-      t.on('pointerdown', () => { if (this.cat === i && this.isTutorial) this.startTutorial(); else this.select(i); });
+      const c = this.add.container(10 - Math.round(i * 1.5), 50 + i * step);
+      const g = this.add.graphics();
+      const t = text(this, 22, Math.round((step - 4) / 2) - 4, name, KIT.text, 8, '#000000', 3);
+      const hit = this.add.zone(0, 0, 150, step - 2).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => { if (this.cat === i && this.isTutorial) this.startTutorial(); else this.select(i); });
+      c.add([g, t, hit]);
+      this.tabs.push({ c, g, col: this.colorOf(i) });
       this.listTexts.push(t);
     });
-    this.cursor = this.add.sprite(26, 0, 'ui', 'ring_0').setOrigin(0, 0).setScale(0.5).play('ring_spin');
+    this.cursor = this.add.sprite(0, 0, 'ui', 'ring_0').play('ring_spin');
     this.layer = this.add.container(0, 0);
 
-    this.add.text(26, by + bh - 16, 'Up/Down topic  Left/Right page  X close', { fontFamily: FONT, fontSize: '8px', color: HUD.muted });
+    bottomBar(this, 'UP/DOWN TOPIC   LEFT/RIGHT PAGE', 'X CLOSE', 248);
 
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -453,6 +477,12 @@ export class HelpScene extends Phaser.Scene {
       else if (['x', 'escape', 'backspace', 'h'].includes(k)) this.close();
     });
     this.draw();
+    // openen: tabjes schuiven er kort na elkaar in
+    this.tabs.forEach((tb, i) => {
+      const x = tb.c.x;
+      tb.c.x = x - 170;
+      this.tweens.add({ targets: tb.c, x, duration: 180, delay: i * 25, ease: 'Cubic.easeOut' });
+    });
   }
 
   private select(i: number) {
@@ -472,10 +502,29 @@ export class HelpScene extends Phaser.Scene {
   }
 
   private draw() {
-    this.listTexts.forEach((t, i) => t.setColor(i === this.cat ? HUD.label : this.tutorial && i === 0 ? '#7cf07c' : '#ffffff'));
-    this.cursor.setY(this.listTexts[this.cat].y);
+    const n = this.entries.length;
+    const step = Math.min(22, Math.floor(190 / n));
+    this.tabs.forEach((tb, i) => {
+      const sel = i === this.cat;
+      tb.g.clear();
+      slant(tb.g, -2, -2, 140, step + 0, 6, sel ? KIT.paper : KIT.ink);
+      slant(tb.g, 0, 0, 136, step - 4, 6, tb.col[0], tb.col[1]);
+      tb.g.fillStyle(0xffffff, 0.3).fillRect(7, 1, 130, 1);
+      this.listTexts[i].setX(22 + (sel ? 16 : 0));
+      tb.g.setX(sel ? 10 : 0);
+    });
+    const tc = this.tabs[this.cat].c;
+    this.cursor.setPosition(tc.x + 23, tc.y + (step - 4) / 2);
     this.layer.removeAll(true);
-    const x0 = 174, y0 = 24;
+    const [c1, c2] = this.colorOf(this.cat);
+    // de pagina: donker vlak met een kopbalk in de kleur van het onderwerp
+    const PX = 164, PY = 48, PW = 300, PH = 194;
+    const pg = this.add.graphics();
+    bold(pg, PX, PY, PW, PH, 0x16206a, 0x080c30, 10);
+    slant(pg, PX + 1, PY, PW - 2, 20, 4, c1, c2);
+    pg.fillStyle(KIT.ink).fillRect(PX + 6, PY + 20, PW + 2, 2);
+    this.layer.add(pg);
+    const x0 = PX + 16, y0 = PY + 6;
     const txt = (x: number, y: number, s: string, color = '#ffffff') => {
       const t = this.add.text(x, y, s, { fontFamily: FONT, fontSize: '8px', color });
       this.layer.add(t);
@@ -483,13 +532,14 @@ export class HelpScene extends Phaser.Scene {
     };
     if (this.isTutorial) {
       // Tails stelt zich voor
-      this.layer.add(this.add.image(x0 + 4, y0 + 22, 'guide_tails').setOrigin(0, 0));
-      txt(x0, y0, 'PRACTICE WITH TAILS', HUD.label);
+      this.layer.add(text(this, x0, y0, 'PRACTICE WITH TAILS', KIT.text, 8, '#000000', 3));
+      this.layer.add(this.add.image(x0, y0 + 30, 'guide_tails').setOrigin(0, 0));
       wrap('Hey! I\'m Tails. Let\'s practice a fight together: attacking, Boost, items, switching and rewards. It takes about two minutes and nothing is saved.', 26)
-        .forEach((l, i) => txt(x0 + 74, y0 + 22 + i * 13, l));
-      const btn = this.add.container(x0 + 140, y0 + 176);
-      const bg = sonicPanel(this.add.graphics(), -60, -11, 120, 22, 'cream');
-      const label = this.add.text(0, 0, 'Z: START', { fontFamily: FONT, fontSize: '8px', color: HUD.ink }).setOrigin(0.5);
+        .forEach((l, i) => txt(x0 + 74, y0 + 30 + i * 13, l));
+      const btn = this.add.container(x0 + 150, y0 + 166);
+      const bg = this.add.graphics();
+      slab(bg, -60, -10, 116, 20, true);
+      const label = text(this, 2, -4, 'Z: START', KIT.textInk).setOrigin(0.5, 0);
       btn.add([bg, label]).setSize(120, 22).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => this.startTutorial());
       this.tweens.add({ targets: btn, scale: 1.05, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -498,23 +548,25 @@ export class HelpScene extends Phaser.Scene {
     }
     const cat = this.category!;
     const p = cat.pages[this.page];
-    txt(x0, y0, p.title, HUD.label);
+    this.layer.add(text(this, x0, y0, p.title, KIT.text, 8, '#000000', 3));
     if (cat.pages.length > 1) {
       // bladeren: < 1/3 >, ook klikbaar
-      const right = W - 26;
-      const next = txt(right, y0, '>', HUD.muted).setOrigin(1, 0).setInteractive({ useHandCursor: true });
-      const count = txt(right - 14, y0, `${this.page + 1}/${cat.pages.length}`, HUD.muted).setOrigin(1, 0);
-      const prev = txt(count.x - count.width - 8, y0, '<', HUD.muted).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+      const right = PX + PW - 4;
+      const next = text(this, right, y0, '>', KIT.text, 8, '#000000', 3).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+      const count = text(this, right - 14, y0, `${this.page + 1}/${cat.pages.length}`, KIT.text, 8, '#000000', 3).setOrigin(1, 0);
+      const prev = text(this, count.x - count.width - 8, y0, '<', KIT.text, 8, '#000000', 3).setOrigin(1, 0).setInteractive({ useHandCursor: true });
       next.on('pointerdown', () => this.turn(1));
       prev.on('pointerdown', () => this.turn(-1));
+      this.layer.add([next, count, prev]);
     }
-    const step = Math.min(14, Math.floor(184 / Math.max(1, p.lines.length)));
+    const top = PY + 30;
+    const lineStep = Math.min(14, Math.floor((PY + PH - 8 - top) / Math.max(1, p.lines.length)));
     // getallen, stats en effecten in kleur, zodat het geen muur van tekst is
-    p.lines.forEach((line, i) => richLine(this, x0, y0 + 20 + i * step, line, '#ffffff', this.layer));
+    p.lines.forEach((line, i) => richLine(this, x0, top + i * lineStep, line, '#ffffff', this.layer));
     for (const ic of p.icons ?? []) {
-      const y = y0 + 24 + ic.row * step;
+      const y = top + 4 + ic.row * lineStep;
       if (ic.color !== undefined) {
-        const r = this.add.rectangle(x0 + 6, y, 10, 8, ic.color).setStrokeStyle(1, HUD.outline);
+        const r = this.add.rectangle(x0 + 6, y, 10, 8, ic.color).setStrokeStyle(1, KIT.ink);
         this.layer.add(r);
         continue;
       }
