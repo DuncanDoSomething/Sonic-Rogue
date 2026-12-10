@@ -613,7 +613,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.enemy?.shocked > 0) out.push({ key: 'shocked', icon: 'monitor_thunder', name: 'Shocked', desc: `The foe takes ${Math.round((SHOCK_BONUS - 1) * 100)}% more damage. ${n(this.enemy.shocked, 'turn')} left.`, count: this.enemy.shocked });
     if (this.enemy?.pierced > 0) out.push({ key: 'pierced', icon: 'shadowfx:sh_rune_pink_0', name: 'Pierced', desc: `The foe takes ${Math.round((PIERCE_BONUS - 1) * 100)}% more damage. ${n(this.enemy.pierced, 'turn')} left.`, count: this.enemy.pierced });
     if (b.blessTurns) out.push({ key: 'blessing', icon: 'sbmoves:sbfx_cheese_fly_0', name: 'Chao Blessing', desc: `Your team does ${Math.round(BLESS_BONUS * 100)}% more damage for ${n(b.blessTurns, 'more turn')}.`, count: b.blessTurns });
-    if (this.foeBless) out.push({ key: 'foeBless', icon: 'sbmoves:sbfx_cheese_fly_0', name: 'Chao Blessing (foe)', desc: `The foe does ${Math.round(BLESS_BONUS * 100)}% more damage for ${n(this.foeBless, 'more turn')}.`, count: this.foeBless });
+    if (this.foeBless) out.push({ key: 'foeBless', icon: 'sbmoves:sbfx_cheese_fly_0', name: 'Chao Blessing', desc: `The foe does ${Math.round(BLESS_BONUS * 100)}% more damage for ${n(this.foeBless, 'more turn')}.`, count: this.foeBless });
     if (this.fieldCleared && zoneForWave(this.wave, this.zoneOrder).effect) out.push({ key: 'bless', icon: 'head_cream', name: 'Chao Blessing', desc: 'The zone effect is gone until the zone boss.' });
     // badnik-effecten op jou
     if (p?.poison > 0 && !p.fainted) out.push({ key: 'poison', icon: 'badniks:bee_idle_0', tint: 0xc07aff, name: 'Poisoned', desc: `${p.name} loses ${poisonDamage(p)} HP at the end of every turn. ${n(p.poison, 'turn')} left.`, count: p.poison });
@@ -650,7 +650,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       return o;
     };
     if (!items.length) {
-      y += text(8, `Empty. Buy items in the shop after a wave (max ${BAG_SIZE}).`).height + 4;
+      y += text(8, `Empty. Buy items in the shop after a wave.`).height + 4;
     }
     for (const id of new Set(items)) {
       const icon = this.shopIcon(id, false)[0] as Phaser.GameObjects.Image;
@@ -1515,7 +1515,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.cursor = this.tossReturn.cursor;
     this.rewardRow = this.tossReturn.row;
     this.refreshCursor();
-    if (tossed) this.msg.setText(`Tossed the ${ITEMS[tossed].name}.\n(${bagCount(this.bag)}/${BAG_SIZE} in bag)`);
+    if (tossed) this.msg.setText(`Tossed the ${ITEMS[tossed].name}.`);
   }
 
   private async tossItem() {
@@ -1554,7 +1554,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     } else {
       this.menu = 'reward';
       this.refreshCursor();
-      if (id) this.msg.setText(`Tossed the ${ITEMS[id].name}.\n(${bagCount(this.bag)}/${BAG_SIZE} in bag)`);
+      if (id) this.msg.setText(`Tossed the ${ITEMS[id].name}.`);
     }
   }
 
@@ -3536,7 +3536,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         await this.say(`${tgt.name} was frozen solid!`, 450);
       }
       if (guard) await this.say(guard, 350);
-      if (hungOn) await this.say(`${this.who(tgt)} hung on with 1 HP! (${ironWilled ? 'Iron Will' : tgt.def.passive?.name ?? 'Iron Fists'})`, 500);
+      if (hungOn) await this.say(`${this.who(tgt)} hung on with 1 HP!`, 500);
       // Iron Fists (Knuckles): kans dat het doelwit zijn beurt verliest
       if (att.def.passive?.id === 'flinch' && !tgt.fainted && Math.random() < FLINCH_CHANCE) this.flinched.add(tgt);
       // verdoven (Glove Punch één keer per gevecht, Thunder Shoot altijd)
@@ -3561,7 +3561,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (move.refundOnKo && tgt.fainted && isPlayer && !isBossWave(this.wave) && !this.rival && (move.cost ?? 0) > 0) {
         att.gainBoost(move.cost ?? 0);
         this.setBox(this.pBox, att, false);
-        await this.say(`${move.name} was free! (KO)`, 350);
+        await this.say(`${move.name} was free!`, 350);
       }
       // Chaos Spear: het doelwit krijgt een paar beurten meer schade
       if (move.pierce && !tgt.fainted) {
@@ -3582,10 +3582,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // Super Barrage: Shadow blijft een paar beurten super (ook als hij mist)
     // Super-kracht: telt vanaf de eerste ultimate; een ketting erachteraan verlengt hem niet
     if (move.superTurns && !att.fainted && att.superTurns > 0) {
-      await this.say(`Super power: ${att.superTurns === 1 ? 'this is the last turn' : `${att.superTurns} turns left (no refresh)`}.`, 350);
+      await this.say(`Super power: ${att.superTurns === 1 ? 'this is the last turn' : `${att.superTurns} turns left`}.`, 350);
     } else if (move.superTurns && !att.fainted) {
       att.superTurns = move.superTurns;
-      await this.say(`${att.name} has Super power! 100% crit, but he takes double damage for ${move.superTurns} turns (this one included).`, 450);
+      await this.say(`${att.name} has Super power! 100% crit, but he takes double damage for ${move.superTurns} turns.`, 450);
     }
     await this.shadowAfter(att, tgt, move, isPlayer);
     // Guardian (Knuckles): geraakt (of geblokt) = +1 ATK voor deze wave, en meteen terugslaan
@@ -4388,13 +4388,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (back) await this.say(`Got your ${this.enemy.stolen} rings back, plus a bonus!`, 400);
     this.say(fled ? `It got away, so no EXP this time.` : `${this.player.name} got ${exp} EXP and ${gained} rings!`, 0);
     await this.animateExp(before.level, before.exp);
-    if (ups) await this.say(`${this.player.name} grew to Lv.${this.player.level}!`, 500);
+    if (ups) await this.heroCard(this.player, 'LEVEL UP!', [this.player.name.toUpperCase(), `Lv ${before.level} > ${this.player.level}`]);
     await this.teamExp(exp);
     const ult = this.player.def.ultimate;
     if (ult && before.level < ULTIMATE_LEVEL && this.player.level >= ULTIMATE_LEVEL) {
-      audio.sfx('confirm2');
-      this.cameras.main.flash(300, 255, 230, 120);
-      await this.say(`${this.player.name} learned the ultimate ${MOVES[ult].name}! It uses a full Boost meter.`, 1100);
+      await this.ultimateCard(this.player, MOVES[ult]);
     }
     else await this.realWait(300);
 
@@ -4420,8 +4418,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (share > this.expShare) {
       this.expShare = share;
       audio.sfx('confirm2');
-      await this.say(`Got the Exp. Share! Your team on the bench now gets ${Math.round(benchExpRate(share, this.emeralds) * 100)}% EXP` +
-        `${this.emeralds ? ' (with the Chaos Emeralds)' : ''}.`, 900);
+      await this.say(`Got the Exp. Share! Your team on the bench now gets ${Math.round(benchExpRate(share, this.emeralds) * 100)}% EXP.`, 900);
     }
     // zelf KO gegaan bij het winnen (Tornado Hammer)? Dan eerst iemand anders erin, of game over
     if (this.player.fainted) {
@@ -4569,8 +4566,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     slot.clearTint().setAlpha(1).play(`emerald_${color}`);
     this.burst(slot.x, slot.y, 0xffffff, 8);
     audio.sfx('ringchime');
-    const rate = Math.round(benchExpRate(this.expShare, this.emeralds) * 100);
-    await this.say(`The Chaos Emerald shares its power: bench EXP +${Math.round(EMERALD_EXP_BONUS * 100)}% (now ${rate}%)!`, 450);
+    await this.say(`The Chaos Emerald shares its power: bench EXP +${Math.round(EMERALD_EXP_BONUS * 100)}%!`, 450);
     if (this.emeralds === EMERALDS.length) await this.say('All 7 Chaos Emeralds collected!', 600);
   }
 
@@ -4790,7 +4786,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async healFromShop(it: ItemDef) {
     if (!this.party.some(f => !f.fainted && f.hp < f.maxHp)) {
       this.bag[it.id] = (this.bag[it.id] ?? 0) + 1;
-      this.msg.setText(`Everyone is at full HP, so the ${it.name}\nwent to your bag. (${bagCount(this.bag)}/${BAG_SIZE})`);
+      this.msg.setText(`Everyone is at full HP, so the ${it.name}\nwent to your bag.`);
       return;
     }
     const full = bagCount(this.bag) >= BAG_SIZE;
@@ -4805,7 +4801,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.msg.setText(text);
     } else {
       this.bag[it.id] = (this.bag[it.id] ?? 0) + 1;
-      this.msg.setText(`The ${it.name} went to your bag.\n(${bagCount(this.bag)}/${BAG_SIZE} in bag)`);
+      this.msg.setText(`The ${it.name} went to your bag.`);
     }
   }
 
@@ -4813,7 +4809,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async reviveFromShop(it: ItemDef) {
     if (!this.party.some(f => f.fainted)) {
       this.bag[it.id] = (this.bag[it.id] ?? 0) + 1;
-      this.msg.setText(`Nobody is down, so the Revive went\nto your bag. (${bagCount(this.bag)}/${BAG_SIZE})`);
+      this.msg.setText(`Nobody is down, so the Revive went\nto your bag.`);
       return;
     }
     const full = bagCount(this.bag) >= BAG_SIZE;
@@ -4827,7 +4823,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.msg.setText(text);
     } else {
       this.bag[it.id] = (this.bag[it.id] ?? 0) + 1;
-      this.msg.setText(`The Revive went to your bag.\n(${bagCount(this.bag)}/${BAG_SIZE} in bag)`);
+      this.msg.setText(`The Revive went to your bag.`);
     }
   }
 
@@ -4890,7 +4886,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async switchInBattle() {
     if (this.party.length < 2) { this.flash(`${this.player.name} is your only teammate... for now.`); return; }
     if (!this.party.some(f => !f.fainted && f !== this.player)) { this.flash('Nobody else can fight right now!'); return; }
-    const i = await this.pickTeammate('Switch to who?\n(the foe gets a free turn)', true);
+    const i = await this.pickTeammate('Switch to who?', true);
     if (i < 0) { this.openCommand(1); return; }
     await this.switchTo(this.party[i]);
     this.tut?.event('switched');
@@ -4921,27 +4917,76 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     return true;
   }
 
-  /** EXP voor wie op de bank zit (Exp Share). KO-teamleden krijgen niks. */
+  /**
+   * EXP voor de rest van het team: wie deze wave meevocht de volle EXP, de bank een deel (Exp. Share). KO-teamleden
+   * krijgen niks. Alleen een level-up meldt zich, met een kaartje rechts (levelCard), zoals in PokeRogue.
+   */
   private async teamExp(exp: number) {
-    // wie deze wave ook heeft meegevochten (en nog staat) krijgt de volle EXP; de bank een deel (Exp. Share)
     const fought = this.party.filter(f => f !== this.player && !f.fainted && this.waveFighters.has(f));
     const bench = this.party.filter(f => f !== this.player && !f.fainted && !this.waveFighters.has(f));
     // Exp. Share plus 5% per Chaos Emerald
     const rate = benchExpRate(this.expShare, this.emeralds);
     const share = Math.max(1, Math.floor(exp * rate));
-    if (fought.length) await this.say(`${fought.map(f => f.name).join(' and ')} also got ${exp} EXP for fighting!`, 300);
-    if (bench.length && rate > 0) await this.say(`The bench got ${share} EXP (Exp. Share${this.emeralds ? ' and Chaos Emeralds' : ''})!`, 300);
     const gains: Array<[Fighter, number]> = [...fought.map(f => [f, exp] as [Fighter, number]), ...(rate > 0 ? bench.map(f => [f, share] as [Fighter, number]) : [])];
     if (!gains.length) return;
     for (const [f, amount] of gains) {
       const before = f.level;
-      if (f.gainExp(amount)) await this.say(`${f.name} grew to Lv.${f.level}!`, 350);
-      const ult = f.def.ultimate;
-      if (ult && before < ULTIMATE_LEVEL && f.level >= ULTIMATE_LEVEL) {
-        await this.say(`${f.name} learned the ultimate ${MOVES[ult].name}!`, 700);
-      }
+      if (f.gainExp(amount)) await this.levelCard(f, before);
     }
     this.refreshPartyHeads();
+  }
+
+  /**
+   * Level-up: een kaartje rechts met het oude en nieuwe level. Gaat hij daarmee over ULTIMATE_LEVEL, dan volgt het
+   * ultimate-kaartje. `sound` uit voor je actieve fighter: zijn EXP-balk speelt het level-up-geluid al.
+   */
+  private async levelCard(f: Fighter, from: number, sound = true) {
+    await this.heroCard(f, 'LEVEL UP!', [f.name.toUpperCase(), `Lv ${from} > ${f.level}`], { sound: sound ? 'levelup' : undefined });
+    const ult = f.def.ultimate;
+    if (ult && from < ULTIMATE_LEVEL && f.level >= ULTIMATE_LEVEL) await this.ultimateCard(f, MOVES[ult]);
+  }
+
+  /** Ultimate vrijgespeeld (op ULTIMATE_LEVEL): gouden rand, flits en langer in beeld. */
+  private ultimateCard(f: Fighter, move: MoveDef) {
+    this.cameras.main.flash(300, 255, 230, 120);
+    return this.heroCard(f, 'NEW ULTIMATE!', [f.name.toUpperCase(), move.name], { gold: true, wide: true, sound: 'confirm2', hold: 1700 });
+  }
+
+  /** Iedereen die sinds `before` een level omhoog ging (Chaos Drive, Emerald Shard): een kaartje per character, na elkaar. */
+  private async levelCards(before: Map<Fighter, number>) {
+    for (const f of this.party) {
+      const from = before.get(f);
+      if (from !== undefined && f.level > from) await this.levelCard(f, from);
+    }
+  }
+
+  /**
+   * Heroes-kaartje in de kleur van het character: schuift rechts in beeld (waar de vijand stond), met zijn hoofdje
+   * in een medaillon, een zwarte balk met de kop en twee regels tekst, en schuift weer weg. Er staat er altijd maar
+   * één in beeld: wie dit aanroept wacht tot hij weg is, dus meerdere kaartjes komen vanzelf na elkaar.
+   * gold = gouden rand en gouden tweede regel, wide = breder (lange move-naam of kop).
+   */
+  private async heroCard(f: Fighter, title: string, lines: [string, string],
+    o: { gold?: boolean; wide?: boolean; sound?: Parameters<typeof audio.sfx>[0]; hold?: number } = {}) {
+    const [top, bottom] = HERO_COLORS[f.def.id] ?? [KIT.blue, KIT.blueDark];
+    const x = o.wide ? 296 : 318, w = o.wide ? 192 : 170, y = 90, slide = W - x + 16;
+    const barW = o.wide ? 112 : 90;
+    const c = markHud(this.add.container(slide, 0).setDepth(40));
+    const g = this.add.graphics();
+    bold(g, x, y, w, 50, top, bottom, 12, o.gold ? KIT.gold : KIT.ink);
+    medallion(g, x + 30, y + 25, 17, false);
+    g.fillStyle(KIT.ink).fillRect(x + 56, y + 6, barW, 14);
+    const icon = TAB_ICONS.indexOf(f.def.id);
+    const head = icon >= 0 ? this.add.image(x + 30, y + 25, 'tabicons', icon).setScale(1.25) : this.add.image(x + 30, y + 25, 'ui', `head_${f.def.id}`);
+    c.add([g, head,
+      text(this, x + 56 + barW / 2, y + 9, title, KIT.textGold, 8).setOrigin(0.5, 0),
+      text(this, x + 58, y + 25, lines[0], KIT.text, 8, '#000000', 3),
+      text(this, x + 58, y + 34, lines[1], o.gold ? KIT.textGold : KIT.text, 8, '#000000', 3)]);
+    if (o.sound) audio.sfx(o.sound, { volume: 0.8 });
+    await this.tween({ targets: c, x: 0, duration: 260, ease: 'Back.easeOut' });
+    await this.realWait(o.hold ?? 1000);
+    await this.tween({ targets: c, x: slide, duration: 200, ease: 'Cubic.easeIn' });
+    c.destroy();
   }
 
   /** Na een gewonnen rival-gevecht: wil hij bij je team? Bij een vol team kies je wie er weggaat. */
@@ -4969,7 +5014,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     }
     this.refreshPartyHeads();
     audio.voice(`call_${id}` as Parameters<typeof audio.voice>[0], 0.8);
-    await this.say(`${name} joined the team!`, 500);
+    await this.heroCard(newbie, 'NEW TEAMMATE!', [name.toUpperCase(), `Lv ${newbie.level}`], { wide: true, sound: 'confirm2' });
   }
 
   /**
@@ -5247,7 +5292,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     att.gainBoost(n);
     if (att === this.player) this.setBox(this.pBox, att, false);
     const got = att.boost - before;
-    await this.say(got < n ? `${this.who(att)} gained ${got} Boost! (full)` : `${this.who(att)} gained ${n} Boost!`, 450);
+    await this.say(`${this.who(att)} gained ${Math.min(got, n)} Boost!`, 450);
   }
 
   private async doCharge(att: Fighter) {
@@ -5387,23 +5432,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     c.destroy();
   }
 
-  /** Nieuw character vrijgespeeld: hoofdje + tekst + "Alright!" van het character. */
+  /** Nieuw character vrijgespeeld: een gouden kaartje, glinsters en "Alright!" van het character. */
   private async unlockBanner(id: string, name: string) {
-    const c = this.add.container(W / 2, 100).setDepth(46).setScale(0);
-    const g = sonicPanel(this.add.graphics(), -120, -34, 240, 68, 'blue', 0.96);
-    const head = this.add.image(-92, 0, 'ui', `head_${id}`).setScale(3);
-    const t1 = this.add.text(-62, -14, name.toUpperCase(), { fontFamily: FONT, fontSize: '8px', color: '#ffd23a' }).setScale(2);
-    const t2 = this.add.text(-62, 12, 'is now playable!', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' });
-    c.add([g, head, t1, t2]);
-    audio.sfx('confirm2', { volume: 0.8 });
-    await this.tween({ targets: c, scale: 1, duration: 350, ease: 'Back.easeOut' });
-    this.burst(W / 2, 100, 0xf2c230, 16);
-    audio.sfx('ringchime');
     const lines: Record<string, string> = { sonic: 'sonicalright', tails: 'tailsalright', knuckles: 'knucklesalright', cream: 'creamalright', amy: 'amywohoo', shadow: 'shadowhuh' };
     if (lines[id]) this.time.delayedCall(250, () => audio.voice(lines[id] as Parameters<typeof audio.voice>[0]));
-    await this.say(`${name} is now unlocked!`, 900);
-    await this.tween({ targets: c, scale: 0, duration: 250, ease: 'Back.easeIn' });
-    c.destroy();
+    this.time.delayedCall(260, () => { this.burst(W - 90, 115, 0xf2c230, 16); audio.sfx('ringchime'); });
+    await this.heroCard(this.enemy.def.id === id ? this.enemy : new Fighter(id, 1), 'UNLOCKED!', [name.toUpperCase(), 'Now playable!'],
+      { gold: true, wide: true, sound: 'confirm2', hold: 1700 });
   }
 
   /** Wereldkaart (MapScene): het gevecht pauzeert, het hoofdje van je character loopt naar de volgende zone. */
@@ -5784,6 +5819,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.menu = 'busy';
       target = this.party[pick];
     }
+    const levels = new Map(this.party.map(f => [f, f.level] as [Fighter, number]));
     const text = r.apply(this.rewardCtx(), target);
     this.tut?.event('reward-picked');
     this.minTier = 'common';
@@ -5809,7 +5845,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.tweens.add({ targets: [this.pBox.root, this.fieldText], alpha: 1, duration: 200 });
     this.refreshPartyHeads();
     this.setBox(this.pBox, this.player, true);
-    await this.say(text, 600);
+    // Chaos Drive: het kaartje zegt alles al; Emerald Shard: eerst de tekst, dan de kaartjes
+    if (r.id !== 'chaosDrive') await this.say(text, 600);
+    await this.levelCards(levels);
     if (this.tutorialMode) { await this.finishTutorial(); return; }
     this.wave++;
     this.startWave();

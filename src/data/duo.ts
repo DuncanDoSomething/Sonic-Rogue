@@ -73,7 +73,7 @@ export const TEAM_MOVES: TeamMoveDef[] = [
   { id: 'flightFormation', name: 'Flight Formation', pair: ['tails', 'cream'], kind: 'support', power: 0, targetStages: { acc: -1 }, both: true, heal: 0.15, desc: "Both foes' ACC -1, and both teammates heal 15%." },
   { id: 'thunderSpear', name: 'Thunder Spear', pair: ['tails', 'shadow'], kind: 'finisher', power: 130, shock: 3, desc: 'A chaos spear charged with lightning. Shocks the foe.' },
   { id: 'powerSmash', name: 'Power Smash', pair: ['knuckles', 'amy'], kind: 'finisher', power: 170, recoil: 0.15, desc: 'Fist and hammer at once. Both lose 15% HP.' },
-  { id: 'guardianCheer', name: 'Guardian Cheer', pair: ['knuckles', 'cream'], kind: 'support', power: 0, shield: true, buff: { who: 'knuckles', stages: { atk: 2 } }, desc: 'Shields the team (next hit half damage) and Knuckles ATK +2.' },
+  { id: 'guardianCheer', name: 'Guardian Cheer', pair: ['knuckles', 'cream'], kind: 'support', power: 0, shield: true, buff: { who: 'knuckles', stages: { atk: 2 } }, desc: 'Shields the team: the next hit deals 50% less damage. Knuckles ATK +2.' },
   { id: 'chaosMeteor', name: 'Chaos Meteor', pair: ['knuckles', 'shadow'], kind: 'blast', power: 75, both: true, skipTurn: true, desc: 'Knuckles slams, Shadow stops time: both foes skip a turn (once per fight).' },
   { id: 'friendshipHeart', name: 'Friendship Heart', pair: ['amy', 'cream'], kind: 'support', power: 0, heal: 0.3, bless: 3, desc: 'Heals both 30%, and your team does 25% more damage for 3 turns.' },
   { id: 'roseBarrage', name: 'Rose Barrage', pair: ['amy', 'shadow'], kind: 'finisher', power: 150, critDouble: true, desc: 'Shadow holds the foe still, Amy swings. Doubles once her crits are guaranteed.' },
