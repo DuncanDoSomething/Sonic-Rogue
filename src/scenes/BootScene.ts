@@ -3,6 +3,13 @@ import sonicPng from '../assets/sonic.png';
 import sonicAtlas from '../assets/sonic.json';
 import sonicAnims from '../assets/sonic_anims.json';
 import tailsPng from '../assets/tails.png';
+// extra Sonic- en Tails-frames voor de team-move cutscenes (tools/build_team_frames.py)
+import teamSonicPng from '../assets/teamsonic.png';
+import teamSonicAtlas from '../assets/teamsonic.json';
+import teamSonicAnims from '../assets/teamsonic_anims.json';
+import teamTailsPng from '../assets/teamtails.png';
+import teamTailsAtlas from '../assets/teamtails.json';
+import teamTailsAnims from '../assets/teamtails_anims.json';
 import tailsAtlas from '../assets/tails.json';
 import tailsAnims from '../assets/tails_anims.json';
 import knucklesPng from '../assets/knuckles.png';
@@ -96,6 +103,8 @@ const BG_IMAGES = {
 } as Record<string, string>;
 // grote artworks voor de ultimate cut-in (key = cutin_<id>)
 const CUTINS = import.meta.glob('../assets/cutin/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+// SA3-duo-art voor de team-move cut-in (key = duo_<a>_<b>, zie tools/build_duo_art.py)
+const DUOS = import.meta.glob('../assets/duo/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 type AnimFrame = string | { frame: string; duration: number };
 interface CharAnim { key: string; frames: AnimFrame[]; frameRate: number; repeat: number; }
@@ -112,6 +121,8 @@ const CHARACTERS: Array<[string, string, unknown, Record<string, CharAnim>]> = [
   ['eggrobo', eggroboPng, eggroboAtlas, eggroboAnims as Record<string, CharAnim>],
   // Sonic Battle-moves van het team en hun effecten ('knuckles_windmill', 'sbfx_kboom', ...; tools/build_sb_moves.py)
   ['sbmoves', sbMovesPng, sbMovesAtlas, sbMovesAnims as Record<string, CharAnim>],
+  ['teamsonic', teamSonicPng, teamSonicAtlas, teamSonicAnims as Record<string, CharAnim>],
+  ['teamtails', teamTailsPng, teamTailsAtlas, teamTailsAnims as Record<string, CharAnim>],
 ];
 
 export class BootScene extends Phaser.Scene {
@@ -130,6 +141,7 @@ export class BootScene extends Phaser.Scene {
     this.load.atlas('shadowfx', shadowFxPng, shadowFxAtlas as unknown as string);
     for (const [png, json, anim] of GIF_IDLES) this.load.atlas(anim.texture, png, json as string);
     for (const [path, url] of Object.entries(CUTINS)) this.load.image(`cutin_${path.split('/').pop()!.replace('.png', '')}`, url);
+    for (const [path, url] of Object.entries(DUOS)) this.load.image(`duo_${path.split('/').pop()!.replace('.png', '')}`, url);
     preloadSounds(this);
     for (const [path, url] of Object.entries(BG_IMAGES)) {
       const key = path.split('/').pop()!.replace('.png', '');

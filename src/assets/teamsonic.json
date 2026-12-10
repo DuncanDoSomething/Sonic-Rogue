@@ -1,0 +1,513 @@
+{
+ "frames": {
+  "teamsonic_25_21": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_6_8": {
+   "frame": {
+    "x": 58,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_6_9": {
+   "frame": {
+    "x": 116,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_6_10": {
+   "frame": {
+    "x": 174,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_6_11": {
+   "frame": {
+    "x": 232,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_6_12": {
+   "frame": {
+    "x": 290,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_6_13": {
+   "frame": {
+    "x": 0,
+    "y": 49,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_7_17": {
+   "frame": {
+    "x": 58,
+    "y": 49,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_12_2": {
+   "frame": {
+    "x": 116,
+    "y": 49,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_11_22": {
+   "frame": {
+    "x": 174,
+    "y": 49,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_17_2": {
+   "frame": {
+    "x": 232,
+    "y": 49,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_17_3": {
+   "frame": {
+    "x": 290,
+    "y": 49,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_17_4": {
+   "frame": {
+    "x": 0,
+    "y": 98,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_17_5": {
+   "frame": {
+    "x": 58,
+    "y": 98,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_17_6": {
+   "frame": {
+    "x": 116,
+    "y": 98,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_17_7": {
+   "frame": {
+    "x": 174,
+    "y": 98,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_17_8": {
+   "frame": {
+    "x": 232,
+    "y": 98,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_18_17": {
+   "frame": {
+    "x": 290,
+    "y": 98,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_18_18": {
+   "frame": {
+    "x": 0,
+    "y": 147,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_9_17": {
+   "frame": {
+    "x": 58,
+    "y": 147,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_9_18": {
+   "frame": {
+    "x": 116,
+    "y": 147,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_9_19": {
+   "frame": {
+    "x": 174,
+    "y": 147,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_10_0": {
+   "frame": {
+    "x": 232,
+    "y": 147,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_10_1": {
+   "frame": {
+    "x": 290,
+    "y": 147,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  },
+  "teamsonic_10_2": {
+   "frame": {
+    "x": 0,
+    "y": 196,
+    "w": 58,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 58,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 58,
+    "h": 49
+   }
+  }
+ },
+ "meta": {
+  "image": "teamsonic.png",
+  "size": {
+   "w": 348,
+   "h": 245
+  },
+  "scale": "1",
+  "credits": "Sonic Advance 3 sprites by Sega/Sonic Team, ripped by Ren \"Foxx\" Ramos"
+ }
+}

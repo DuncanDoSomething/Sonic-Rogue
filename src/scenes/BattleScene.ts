@@ -24,6 +24,7 @@ import { bigText, chaoBlessing, cutIn, fxOnce, hearts, playUltimate, shockwave, 
 import { chaosBoost, chaosControl, chaosSpear, superShadow } from './shadowMoves';
 import { TEST_KEYS, TEST_MODE } from '../data/testMode';
 import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../data/duo';
+import { spinCross, tailRally, teamCutIn, type TeamCombo } from './teamMoves';
 import { BattleCamera, markField, markHud } from './battleCamera';
 import { HERO_COLORS, KIT, bold, checker, darkGlass, glass, plate, bottomBar, boldBar, medallion, slab, slant, text, titleBanner } from './uiKit';
 import { startAmbience } from './ambience';
@@ -227,6 +228,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private heroHome = { x: PLAYER_POS.x, y: PLAYER_POS.y };
   /** veld-camera (zoomt mee) + stilstaande HUD-camera */
   private cam!: BattleCamera;
+  /** tijdens een team-move-cutscene: say() doet niks (het tekstvak is dan toch weg) */
+  private quietSay = false;
   // ---- duo battles
   /** Deze wave is een duo battle (2 tegen 2). */
   private duo = false;
@@ -1659,6 +1662,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   private async say(text: string, hold = 650) {
+    // tijdens een team-move-cutscene is de HUD weg: geen berichten die de combo laten stilstaan
+    if (this.quietSay) return;
     this.cmdLayer.setVisible(false);
     this.fightLayer.setVisible(false);
     this.bagLayer.setVisible(false);
@@ -2883,26 +2888,34 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const mate = heroes.find(h => h !== lead)!;
     this.teamGauge = 0;
     this.updateGauge();
-    this.cameras.main.flash(200, 255, 230, 120);
-    audio.sfx('confirm2');
-    void bigText(this, W / 2, 70, `${tm.name.toUpperCase()}!`, '#ffd23a');
-    await Promise.all([lead, mate].map(h => this.tween({ targets: h.spr, y: h.home.y - 26, duration: 180, yoyo: true, ease: 'Quad.easeOut' })));
-    await this.say(`${lead.f.name} and ${mate.f.name}: ${tm.name}!`, 350);
-    const move: MoveDef = { id: tm.id, name: tm.name, power: tm.power, accuracy: 100, priority: 0, anim: 'spin', cost: MAX_BOOST, team: true,
+    this.msg.setText('');
+    await teamCutIn(this, lead.f.def.id, mate.f.def.id, `${tm.name.toUpperCase()}!`);
+    void this.say(`${lead.f.name} and ${mate.f.name}: ${tm.name}!`, 0);
+    const move: MoveDef = { id: tm.id, name: tm.name, power: tm.power, accuracy: 100, priority: 0, anim: 'spin', cost: MAX_BOOST, team: true, sure: true,
       alwaysCrit: tm.alwaysCrit, critDouble: tm.critDouble, ignoreDefBoost: tm.ignoreDefBoost, desc: tm.desc };
     const targets = tm.both ? this.aliveFoeSlots() : [this.foeSlots[targetIdx]].filter(sl => sl && !sl.gone && !sl.f.fainted);
-    for (const t of targets) {
+    const combo = this.teamCombo(tm, [lead, mate]);
+    // cutscene: de HUD (boxen, tekstvak, menu's) even weg
+    if (combo) { this.tweens.add({ targets: this.cam.hud, alpha: 0, duration: 250 }); this.quietSay = true; }
+    const struck: Phaser.GameObjects.Sprite[] = [];
+    for (const [i, t] of targets.entries()) {
       if (t.f.fainted) continue;
       this.focus(lead, t);
       this.critBonus = 0; this.chargedHit = false;
       this.dmgBonus = this.teamBless > 0 ? 1 + TEAM_BLESS_BONUS : 1;
-      if (tm.power > 0) await this.doAttack(lead.f, t.f, move);
+      if (tm.power > 0) {
+        // eigen combo (Tornado Toss): geen "used ...!" per doelwit, de combo speelt de aanloop en de klap
+        if (combo) await this.doAttack(lead.f, t.f, move, undefined, 'multi', strike => combo.hit(i, t.spr, strike));
+        else await this.doAttack(lead.f, t.f, move);
+        struck.push(t.spr);
+      }
       if (t.f.fainted) continue;
       for (const [k, v] of Object.entries(tm.targetStages ?? {})) await this.changeStage(t.f, k as StageKey, v);
       if (tm.stunChance && Math.random() < tm.stunChance) { t.f.stun = Math.max(t.f.stun, 1); await this.say(`${this.who(t.f)} is stunned!`, 350); }
       if (tm.shock) { t.f.shocked = tm.shock; t.f.freshTurns.add('shocked'); await this.say(`${this.who(t.f)} is shocked! It takes ${Math.round((SHOCK_BONUS - 1) * 100)}% more damage for ${tm.shock} turns.`, 400); }
     }
     this.dmgBonus = 1;
+    if (combo) { await combo.finish(struck); this.quietSay = false; this.tweens.add({ targets: this.cam.hud, alpha: 1, duration: 250 }); }
     await this.duoFoesDown();
     if (tm.skipTurn && !this.skipUsed && this.aliveFoeSlots().length) {
       this.skipUsed = true;
@@ -2934,6 +2947,23 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (!this.aliveFoeSlots().length) { await this.duoWin(); return; }
     if (!(await this.duoFaints())) return;
     this.openCommand(0);
+  }
+
+  /** Team-moves met een eigen combo (de rest doet na de cut-in de gewone aanval). */
+  private teamCombo(tm: TeamMoveDef, heroes: Slot[]): TeamCombo | undefined {
+    const body = (id: string) => {
+      const h = heroes.find(x => x.f.def.id === id);
+      return h && { spr: h.spr, home: h.home, idle: h.f.anim('idle') };
+    };
+    if (tm.id === 'tornadoToss') {
+      const sonic = body('sonic'), tails = body('tails');
+      const foes = this.aliveFoeSlots().map(f => f.spr);
+      // prototype naast de echte opnemen (tools/record_team_move.mjs ... cross)
+      const variant = (window as unknown as { __teamVariant?: string }).__teamVariant ?? '';
+      if (sonic && tails && variant === 'cross') return spinCross(this, sonic, tails, this.cam, foes);
+      if (sonic && tails) return tailRally(this, sonic, tails, this.cam, foes);
+    }
+    return undefined;
   }
 
   /** Duo gewonnen: de partner stapt opzij, het veld wordt weer gewoon, en dan de beloning (tweede vijand: een deel). */
@@ -3088,7 +3118,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       void this.startWave();
     };
     switch (k) {
-      case '1': this.party.forEach(f => { f.boost = MAX_BOOST; }); done('full Boost.'); break;
+      case '1': this.party.forEach(f => { f.boost = MAX_BOOST; }); this.teamGauge = TEAM_GAUGE_MAX; this.updateGauge(); done('full Boost and team gauge.'); break;
       case '2':
         // +10 levels (zo kun je snel genoeg levelen voor een latere wave, bijv. de eindbaas op 90)
         this.party.forEach(f => { const before = f.maxHp; f.level += 10; f.exp = 0; if (!f.fainted) f.hp = Math.min(f.maxHp, f.hp + f.maxHp - before); });
@@ -3281,7 +3311,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.openCommand();
   }
 
-  private async doAttack(att: Fighter, tgt: Fighter, move: MoveDef, ally?: Fighter, again: boolean | 'lucky' | 'counter' | 'multi' = false) {
+  private async doAttack(att: Fighter, tgt: Fighter, move: MoveDef, ally?: Fighter, again: boolean | 'lucky' | 'counter' | 'multi' = false,
+    anim?: (strike: () => void) => Promise<void>) {
     const isPlayer = att === this.player;
     // tijdens moves staat de camera stil op het hele veld (terug van de duo-keuze)
     this.cam.reset();
@@ -3400,7 +3431,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.setActionSpeed(isPlayer ? this.hero : this.foe);
     // Super Barrage die gratis is na een KO: geen cut-in, hij is nog super en gaat meteen door
     if (move.id === att.def.ultimate && (isPlayer || this.charFoe) && !(this.freeUse && move.resets)) await cutIn(this, att.def.id, move.name);
-    if (isPlayer) await this.charAttack(this.hero, this.player, this.foe, this.heroHome, 1, move, strike, hit.missed);
+    if (anim) await anim(strike);
+    else if (isPlayer) await this.charAttack(this.hero, this.player, this.foe, this.heroHome, 1, move, strike, hit.missed);
     else if (this.charFoe) await this.charAttack(this.foe, this.enemy, this.hero, this.foeHome, -1, move, strike, hit.missed);
     else await this.foeAttack(move, strike, hit.missed);
 

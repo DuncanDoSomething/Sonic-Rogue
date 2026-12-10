@@ -1,0 +1,127 @@
+{
+ "carry": {
+  "key": "teamtails_carry",
+  "frames": [
+   "teamtails_19_24",
+   "teamtails_19_25",
+   "teamtails_19_26"
+  ],
+  "frameRate": 14,
+  "repeat": -1
+ },
+ "whirl": {
+  "key": "teamtails_whirl",
+  "frames": [
+   "teamtails_32_15",
+   "teamtails_32_16",
+   "teamtails_32_17",
+   "teamtails_32_18",
+   "teamtails_32_19",
+   "teamtails_32_20",
+   "teamtails_32_21",
+   "teamtails_32_22"
+  ],
+  "frameRate": 20,
+  "repeat": -1
+ },
+ "throw": {
+  "key": "teamtails_throw",
+  "frames": [
+   "teamtails_2_1",
+   "teamtails_2_2",
+   "teamtails_2_3"
+  ],
+  "frameRate": 14,
+  "repeat": 0
+ },
+ "flip": {
+  "key": "teamtails_flip",
+  "frames": [
+   "teamtails_16_0",
+   "teamtails_16_1",
+   "teamtails_16_2",
+   "teamtails_16_3",
+   "teamtails_16_4",
+   "teamtails_16_5",
+   "teamtails_16_6",
+   "teamtails_16_7",
+   "teamtails_16_8"
+  ],
+  "frameRate": 18,
+  "repeat": -1
+ },
+ "cheer": {
+  "key": "teamtails_cheer",
+  "frames": [
+   "teamtails_23_3",
+   "teamtails_23_4",
+   "teamtails_23_5"
+  ],
+  "frameRate": 10,
+  "repeat": 0
+ },
+ "rev": {
+  "key": "teamtails_rev",
+  "frames": [
+   "teamtails_3_8",
+   "teamtails_3_9",
+   "teamtails_3_10",
+   "teamtails_3_11",
+   "teamtails_3_12",
+   "teamtails_3_13",
+   "teamtails_3_14"
+  ],
+  "frameRate": 20,
+  "repeat": -1
+ },
+ "ball": {
+  "key": "teamtails_ball",
+  "frames": [
+   "teamtails_32_0",
+   "teamtails_32_1",
+   "teamtails_32_2",
+   "teamtails_32_3",
+   "teamtails_32_4",
+   "teamtails_32_5",
+   "teamtails_32_6",
+   "teamtails_32_7"
+  ],
+  "frameRate": 24,
+  "repeat": -1
+ },
+ "swing": {
+  "key": "teamtails_swing",
+  "frames": [
+   {
+    "frame": "teamtails_3_0",
+    "duration": 89
+   },
+   {
+    "frame": "teamtails_3_1",
+    "duration": 59
+   },
+   {
+    "frame": "teamtails_3_2",
+    "duration": 69
+   },
+   {
+    "frame": "teamtails_3_3",
+    "duration": 79
+   },
+   {
+    "frame": "teamtails_3_5",
+    "duration": 89
+   },
+   {
+    "frame": "teamtails_3_6",
+    "duration": 109
+   },
+   {
+    "frame": "teamtails_3_7",
+    "duration": 199
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ }
+}
