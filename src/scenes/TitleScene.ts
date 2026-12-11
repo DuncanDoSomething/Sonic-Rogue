@@ -454,7 +454,7 @@ export class TitleScene extends Phaser.Scene {
   private onKey(k: string) {
     if (this.phase === 'leaving') return;
     if (this.phase === 'continue') {
-      if (['arrowup', 'w', 'arrowdown', 's'].includes(k)) { this.contChoice = 1 - this.contChoice; audio.sfx('cursormove'); this.refreshContinue(); }
+      if (['arrowup', 'w', 'arrowdown', 's', 'arrowleft', 'a', 'arrowright', 'd'].includes(k)) { this.contChoice = 1 - this.contChoice; audio.sfx('cursormove'); this.refreshContinue(); }
       else if (['z', 'enter', ' '].includes(k)) this.pickContinue(this.contChoice);
       else if (['x', 'escape', 'backspace'].includes(k)) this.closeContinue();
       return;

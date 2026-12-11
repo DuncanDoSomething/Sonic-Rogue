@@ -298,7 +298,7 @@ export class Battle {
       if (to !== this.player && !to.fainted) this.switchTo(to);
     }
     this.duo = false; this.partner = undefined; this.foes = []; this.teamBless = 0; this.skipUsed = false;
-    if (!boss && !this.rival && !this.elite && !Battle.opts.noDuo && this.party.filter(f => !f.fainted).length >= 2 && this.rng() < duoChance(this.wave) * (Battle.opts.duoMult ?? 1)) {
+    if (!boss && !ruby && !this.rival && !this.elite && !Battle.opts.noDuo && this.party.filter(f => !f.fainted).length >= 2 && this.rng() < duoChance(this.wave) * (Battle.opts.duoMult ?? 1)) {
       this.startDuo(zone.enemies);
     }
     this.chaoCare();

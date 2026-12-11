@@ -103,14 +103,16 @@ export class RingCounter {
 }
 
 /** Klein uitlegvakje (hover over een buff of item). `alignRight`: x is de rechterkant (vakje links van iets). */
-export function tooltip(scene: Phaser.Scene, x: number, y: number, title: string, body: string, maxW = 200, alignRight = false) {
+/** `sub`: een extra regel onder de titel in een eigen kleur (bv. "Amy exclusive" in roze). */
+export function tooltip(scene: Phaser.Scene, x: number, y: number, title: string, body: string, maxW = 200, alignRight = false, sub?: [string, string]) {
   const FONT = '"Press Start 2P", monospace';
   const c = scene.add.container(x, y).setDepth(48);
   const t1 = scene.add.text(8, 7, title, { fontFamily: FONT, fontSize: '8px', color: HUD.label });
-  const t2 = scene.add.text(8, 20, body, { fontFamily: FONT, fontSize: '8px', color: '#ffffff', lineSpacing: 3, wordWrap: { width: maxW - 16 } });
-  const w = Math.min(maxW, Math.max(t1.width, t2.width) + 16), h = 26 + t2.height;
+  const ts = sub ? scene.add.text(8, 19, sub[0], { fontFamily: FONT, fontSize: '8px', color: sub[1] }) : undefined;
+  const t2 = scene.add.text(8, sub ? 32 : 20, body, { fontFamily: FONT, fontSize: '8px', color: '#ffffff', lineSpacing: 3, wordWrap: { width: maxW - 16 } });
+  const w = Math.min(maxW, Math.max(t1.width, t2.width, ts?.width ?? 0) + 16), h = (sub ? 38 : 26) + t2.height;
   const g = sonicPanel(scene.add.graphics(), 0, 0, w, h, 'blue', 0.97);
-  c.add([g, t1, t2]);
+  c.add([g, t1, ...(ts ? [ts] : []), t2]);
   if (alignRight) c.x = x - w;
   // binnen beeld houden
   const cam = scene.cameras.main;

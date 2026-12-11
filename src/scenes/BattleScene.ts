@@ -689,9 +689,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     return this.textures.exists(key) ? this.add.image(0, 0, key) : this.add.image(0, 0, 'ui', key);
   }
 
-  private showHudTip(x: number, y: number, title: string, body: string, right = false) {
+  private showHudTip(x: number, y: number, title: string, body: string, right = false, sub?: [string, string]) {
     this.hudTip?.destroy();
-    this.hudTip = tooltip(this, x, y, title, body, 190, right);
+    this.hudTip = tooltip(this, x, y, title, body, 190, right, sub);
+  }
+  /** Character-relic: "Amy exclusive" in de kleur van het character. */
+  private relicSub(r: RelicDef): [string, string] | undefined {
+    if (!r.hero) return undefined;
+    const col = Phaser.Display.Color.ValueToColor((HERO_COLORS[r.hero] ?? [KIT.blue])[0]).lighten(15).rgba;
+    return [`${FIGHTERS[r.hero]?.name ?? r.hero} exclusive`, col];
   }
   /** Tas-uitleg: een regel per item met het icoon, het aantal en wat het doet. `rx` = rechterkant. */
   private showBagTip(rx: number, ty: number, items: string[], used: boolean) {
@@ -1227,6 +1233,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         return [k.toUpperCase(), v > 0 ? `+${v}` : v < 0 ? `${v}` : '-', v > 0 ? '#7cf07c' : v < 0 ? '#ff6a5a' : '#c0c8e8'];
       });
       rows.push(['EVA', eva ? `${eva}%` : '-', eva ? '#6ad8ff' : '#c0c8e8']);
+      // DMG (alleen je team): wat al je relics samen aan schade geven
+      if (!foe) { const dm = Math.round((this.relicDmgBonus(f) - 1) * 100); rows.push(['DMG', dm ? `${dm > 0 ? '+' : ''}${dm}%` : '-', dm > 0 ? '#ffd23a' : dm < 0 ? '#ff6a5a' : '#c0c8e8']); }
       rows.forEach(([k, v, col], i) => {
         const cx = x + 16 + (i % 3) * Math.round((cw - 30) / 3), cy = y + 22 + Math.floor(i / 3) * 13;
         this.statsLayer.add([text(this, cx, cy, k, KIT.text, 8, '#000000', 3), text(this, cx + 30, cy, v, col, 8, '#000000', 3)]);
@@ -2323,7 +2331,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
     // duo battle: een tweede vijand uit de zone (niet bij bosses, rivals, elites of in de tutorial)
     this.duo = false;
-    const canDuo = !boss && !this.rival && !elite && !this.tutorialMode && this.party.filter(f => !f.fainted).length >= 2;
+    // (geen duo als er een extra zone-boss komt: Phantom Ruby / Eggman Alarm; bosses zijn in een duo te zwak)
+    const canDuo = !boss && !ruby && !this.rival && !elite && !this.tutorialMode && this.party.filter(f => !f.fainted).length >= 2;
     const duoNow = canDuo && (this.forceDuo || this.duoRoll() < duoChance(this.wave));
     this.forceDuo = false;
     let duoSecond: Fighter | undefined;
@@ -2388,8 +2397,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (id === 'shadow' && boss) audio.voice('shadowlaugh');
     else if (id === 'eggman') audio.voice('eggmanlaugh');
     const rt = this.rival && this.enemy.rivalTrait ? RIVAL_TRAITS[this.enemy.def.id] : undefined;
-    await this.say(this.rival ? `Rival ${this.enemy.name} wants to battle!`
-      : id === 'shadow' && boss ? 'Shadow blocks the way! "Show me what you\'ve got."'
+    // (rivals: de Heroes-kaarten en het gesprekje zeggen het al, geen extra "wants to battle"-melding)
+    if (!this.rival) await this.say(id === 'shadow' && boss ? 'Shadow blocks the way! "Show me what you\'ve got."'
       : id === 'eggrobo' ? 'Super Egg Robo Z, Dr. Eggman\'s ultimate weapon, attacks!'
       : id === 'eggman' ? `Dr. Eggman appeared in a ${this.enemy.type.toUpperCase()} type Egg Mobile! "Hohoho! You won't get past me!"`
       : boss ? `Watch out! ${this.enemy.name} appeared!` : elite ? `A strong ${this.enemy.name} appeared!` : `A wild ${this.enemy.name} appeared!`, 500);
@@ -5876,8 +5885,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const live = !!p && !!e;
     let label = '', crit = false;
     const l = live ? luckyInfo(p!) : null;
+    // (Long Hammer: de extra aanval is 50% in plaats van 30%)
+    const extra = l && l.extra > 0 && this.party.includes(p!) && this.hasRelic('longHammer') ? Math.max(l.extra, 0.5) : l?.extra ?? 0;
     if (l && l.crit >= 1) {   // pas vanaf ATK +2 (altijd crit)
-      label = l.mult > 1.5 ? `CRIT ${l.mult}x${l.extra ? ` +${Math.round(l.extra * 100)}%` : ''}` : `CRIT ${Math.round(l.crit * 100)}%`;
+      label = l.mult > 1.5 ? `CRIT ${l.mult}x${extra ? ` +${Math.round(extra * 100)}%` : ''}` : `CRIT ${Math.round(l.crit * 100)}%`;
       crit = true;
     } else if (live && p!.def.passive?.id === 'speedster') {
       const bonus = Math.round((speedBonus(p!, e!) - 1) * 100);
@@ -6056,6 +6067,23 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.hasRelic('darkGaiaShard')) m *= 1.3;
     return m;
   }
+  /**
+   * Hoeveel extra schade je relics nu geven voor elke aanval van `att` (voor de DMG op de statkaart). Alleen wat altijd
+   * geldt: geen dingen die van de move of het doelwit afhangen (Jet Anklet, Thunder Shield, Fly Set 5).
+   */
+  private relicDmgBonus(att: Fighter) {
+    let m = 1;
+    if (this.hasRelic('phantomRuby')) m *= 1.35;
+    if (this.hasRelic('emeraldRadar')) m *= 1 + 0.04 * this.emeraldPower();
+    if (this.hasRelic('emeraldReplica')) m *= 1 + 0.03 * this.emeraldPower();
+    if (this.hasRelic('inhibitorRings') && this.duo && att.def.id === 'shadow') m *= 1.5;
+    if (this.hasRelic('ringEnergy')) m *= 1 + Math.min(0.5, Math.floor(this.rings / 25) * 0.01);
+    if (this.hasRelic('masterShard')) m *= this.emeraldPower() === 0 ? 0.85 : 1 + 0.08 * this.emeraldPower();
+    if (this.hasRelic('flameShield') && this.wave > 10) m *= 1.25;
+    if (this.hasRelic('animalCapsule')) m *= 1 + 0.03 * Math.floor((this.relicState.capsule ?? 0) / 10);
+    if (this.hasRelic('darkGaiaShard')) m *= 1.3;
+    return m;
+  }
   /** Lucky Swing, met Long Hammer 50% in plaats van 30% */
   private luckyChance(att: Fighter, move: MoveDef) {
     const c = luckyExtraChance(att, move);
@@ -6218,7 +6246,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       g.lineStyle(1, top, 1).strokeRect(x + 0.5, y + 0.5, 15, 15);
       const img = this.relicIcon(r, x + 8, y + 8, 12).setName(`relic_${id}`);
       const hit = this.add.zone(x, y, 16, 16).setOrigin(0).setInteractive();
-      this.hoverTip(hit, x, y + 20, r.name.toUpperCase(), () => (r.catch ? `${r.desc}\nCatch: ${r.catch}` : r.desc));
+      const body = r.catch ? `${r.desc}\nSide effect: ${r.catch}` : r.desc;
+      hit.on('pointerover', () => this.showHudTip(x, y + 20, r.name.toUpperCase(), body, false, this.relicSub(r)));
+      hit.on('pointerout', () => this.hideHudTip());
+      hit.on('pointerdown', () => { if (this.hudTip) this.hideHudTip(); else this.showHudTip(x, y + 20, r.name.toUpperCase(), body, false, this.relicSub(r)); });
       c.add([g, img, hit]);
     });
     this.relicRow = c;
@@ -6309,7 +6340,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       dIcon = this.relicIcon(r, dx + 19, dy + dh / 2, 18);
       L.add(dIcon);
       dName.setText(r.name.toUpperCase());
-      dType.setText(r.type === 'neutral' || r.type === 'eggman' ? TIER_LABEL[r.tier] : `${r.type.toUpperCase()}  ${TIER_LABEL[r.tier]}`).setColor(Phaser.Display.Color.ValueToColor(RELIC_COLOR[r.type][0]).lighten(25).rgba);
+      const hs = this.relicSub(r);
+      if (hs) dType.setText(hs[0].toUpperCase()).setColor(hs[1]);
+      else dType.setText(r.type === 'neutral' || r.type === 'eggman' ? TIER_LABEL[r.tier] : `${r.type.toUpperCase()}  ${TIER_LABEL[r.tier]}`).setColor(Phaser.Display.Color.ValueToColor(RELIC_COLOR[r.type][0]).lighten(25).rgba);
       dDesc.setText(r.desc);
       dCatch.setText(r.catch ? `Catch: ${r.catch}` : '').setY(dDesc.y + dDesc.height + 1);
     };
