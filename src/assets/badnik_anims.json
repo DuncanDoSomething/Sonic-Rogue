@@ -154,6 +154,292 @@
   "mirror_attack_1",
   "mirror_attack_2"
  ],
+ "catcopter_idle": [
+  "catcopter_idle_0",
+  "catcopter_idle_1",
+  "catcopter_idle_2"
+ ],
+ "catcopter_attack": [
+  "catcopter_attack_0",
+  "catcopter_attack_1",
+  "catcopter_attack_2"
+ ],
+ "purplejet_idle": [
+  "purplejet_idle_0",
+  "purplejet_idle_1",
+  "purplejet_idle_2"
+ ],
+ "purplejet_attack": [
+  "purplejet_attack_0",
+  "purplejet_attack_1",
+  "purplejet_attack_2"
+ ],
+ "toycar_idle": [
+  "toycar_idle_0",
+  "toycar_idle_1",
+  "toycar_idle_2",
+  "toycar_idle_3",
+  "toycar_idle_4",
+  "toycar_idle_5"
+ ],
+ "toycar_attack": [
+  "toycar_attack_0"
+ ],
+ "treetank_idle": [
+  "treetank_idle_0",
+  "treetank_idle_1"
+ ],
+ "treetank_attack": [
+  "treetank_attack_0"
+ ],
+ "seaweed_idle": [
+  "seaweed_idle_0",
+  "seaweed_idle_1",
+  "seaweed_idle_2",
+  "seaweed_idle_3"
+ ],
+ "clam_idle": [
+  "clam_idle_0",
+  "clam_idle_1"
+ ],
+ "clam_attack": [
+  "clam_attack_0",
+  "clam_attack_1",
+  "clam_attack_2",
+  "clam_attack_3"
+ ],
+ "crane_idle": [
+  "crane_idle_0"
+ ],
+ "crane_attack": [
+  "crane_attack_0",
+  "crane_attack_1",
+  "crane_attack_2"
+ ],
+ "mantis_idle": [
+  "mantis_idle_0",
+  "mantis_idle_1",
+  "mantis_idle_2"
+ ],
+ "mantis_attack": [
+  "mantis_attack_0",
+  "mantis_attack_1",
+  "mantis_attack_2",
+  "mantis_attack_3"
+ ],
+ "fireball_idle": [
+  "fireball_idle_0",
+  "fireball_idle_1",
+  "fireball_idle_2",
+  "fireball_idle_3"
+ ],
+ "domecannon_idle": [
+  "domecannon_idle_0"
+ ],
+ "domecannon_attack": [
+  "domecannon_attack_0",
+  "domecannon_attack_1"
+ ],
+ "jelly_idle": [
+  "jelly_idle_0",
+  "jelly_idle_1"
+ ],
+ "jelly_attack": [
+  "jelly_attack_0"
+ ],
+ "bell_idle": [
+  "bell_idle_0",
+  "bell_idle_1",
+  "bell_idle_2",
+  "bell_idle_3"
+ ],
+ "bell_attack": [
+  "bell_attack_0",
+  "bell_attack_1",
+  "bell_attack_2",
+  "bell_attack_3",
+  "bell_attack_4",
+  "bell_attack_5",
+  "bell_attack_6",
+  "bell_attack_7",
+  "bell_attack_8"
+ ],
+ "rabbit_idle": [
+  "rabbit_idle_0",
+  "rabbit_idle_1"
+ ],
+ "rabbit_attack": [
+  "rabbit_attack_0",
+  "rabbit_attack_1"
+ ],
+ "mole_idle": [
+  "mole_idle_0",
+  "mole_idle_1"
+ ],
+ "mole_attack": [
+  "mole_attack_0",
+  "mole_attack_1",
+  "mole_attack_2"
+ ],
+ "mouse_idle": [
+  "mouse_idle_0",
+  "mouse_idle_1",
+  "mouse_idle_2"
+ ],
+ "mouse_attack": [
+  "mouse_attack_0",
+  "mouse_attack_1"
+ ],
+ "redwalker_idle": [
+  "redwalker_idle_0",
+  "redwalker_idle_1",
+  "redwalker_idle_2",
+  "redwalker_idle_3",
+  "redwalker_idle_4"
+ ],
+ "redwalker_attack": [
+  "redwalker_attack_0",
+  "redwalker_attack_1",
+  "redwalker_attack_2",
+  "redwalker_attack_3"
+ ],
+ "hammerhead_idle": [
+  "hammerhead_idle_0",
+  "hammerhead_idle_1",
+  "hammerhead_idle_2"
+ ],
+ "seal_idle": [
+  "seal_idle_0"
+ ],
+ "seal_attack": [
+  "seal_attack_0",
+  "seal_attack_1",
+  "seal_attack_2"
+ ],
+ "star_idle": [
+  "star_idle_0",
+  "star_idle_1",
+  "star_idle_2",
+  "star_idle_3"
+ ],
+ "star_attack": [
+  "star_attack_0",
+  "star_attack_1",
+  "star_attack_2",
+  "star_attack_3"
+ ],
+ "greybat_idle": [
+  "greybat_idle_0",
+  "greybat_idle_1",
+  "greybat_idle_2"
+ ],
+ "greybat_attack": [
+  "greybat_attack_0",
+  "greybat_attack_1",
+  "greybat_attack_2"
+ ],
+ "spikeorb_idle": [
+  "spikeorb_idle_0",
+  "spikeorb_idle_1",
+  "spikeorb_idle_2",
+  "spikeorb_idle_3"
+ ],
+ "shellwheel_idle": [
+  "shellwheel_idle_0",
+  "shellwheel_idle_1",
+  "shellwheel_idle_2"
+ ],
+ "shellwheel_attack": [
+  "shellwheel_attack_0",
+  "shellwheel_attack_1",
+  "shellwheel_attack_2",
+  "shellwheel_attack_3",
+  "shellwheel_attack_4"
+ ],
+ "mosquito_idle": [
+  "mosquito_idle_0",
+  "mosquito_idle_1",
+  "mosquito_idle_2"
+ ],
+ "gamigami_idle": [
+  "gamigami_idle_0",
+  "gamigami_idle_1",
+  "gamigami_idle_2",
+  "gamigami_idle_3"
+ ],
+ "gamigami_attack": [
+  "gamigami_attack_0",
+  "gamigami_attack_1"
+ ],
+ "rhinotank_idle": [
+  "rhinotank_idle_0",
+  "rhinotank_idle_1"
+ ],
+ "rhinotank_attack": [
+  "rhinotank_attack_0",
+  "rhinotank_attack_1",
+  "rhinotank_attack_2"
+ ],
+ "tentou_idle": [
+  "tentou_idle_0",
+  "tentou_idle_1"
+ ],
+ "tentou_attack": [
+  "tentou_attack_0",
+  "tentou_attack_1"
+ ],
+ "hanabii_idle": [
+  "hanabii_idle_0",
+  "hanabii_idle_1"
+ ],
+ "hanabii_attack": [
+  "hanabii_attack_0",
+  "hanabii_attack_1",
+  "hanabii_attack_2"
+ ],
+ "pierrot_idle": [
+  "pierrot_idle_0",
+  "pierrot_idle_1",
+  "pierrot_idle_2",
+  "pierrot_idle_3"
+ ],
+ "kuraa_idle": [
+  "kuraa_idle_0",
+  "kuraa_idle_1",
+  "kuraa_idle_2"
+ ],
+ "kuraa_attack": [
+  "kuraa_attack_0",
+  "kuraa_attack_1"
+ ],
+ "senbon_idle": [
+  "senbon_idle_0",
+  "senbon_idle_1"
+ ],
+ "senbon_attack": [
+  "senbon_attack_0",
+  "senbon_attack_1"
+ ],
+ "leon_idle": [
+  "leon_idle_0",
+  "leon_idle_1",
+  "leon_idle_2",
+  "leon_idle_3"
+ ],
+ "leon_attack": [
+  "leon_attack_0",
+  "leon_attack_1",
+  "leon_attack_2",
+  "leon_attack_3",
+  "leon_attack_4"
+ ],
+ "mogu_idle": [
+  "mogu_idle_0",
+  "mogu_idle_1"
+ ],
+ "mogu_attack": [
+  "mogu_attack_0"
+ ],
  "explosion_idle": [
   "explosion_idle_0",
   "explosion_idle_1",

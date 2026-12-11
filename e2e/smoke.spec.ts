@@ -981,9 +981,9 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await foeState(page)).toMatchObject({ frozen: true, stun: 1 });
     await turn(page, `s.pickEnemyMove = () => ({ ...window.MOVES.snowball, accuracy: 0 }); s.runTurn(${HIT});`);
     expect(await foeState(page)).toMatchObject({ frozen: false, stun: 0 });
-    // Shell Tank: een schild breekt -> schelp + opgeladen Tank Slam (pas de beurt erna)
+    // Shell Up (Shell Tank als boss): een schild breekt -> schelp + opgeladen Tank Slam (pas de beurt erna)
     await meet(page, 'turtle');
-    await turn(page, `s.enemy.segments = 4; s.enemy.hp = s.enemy.maxHp; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.shellCannon, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 900, priority: 5 });`);
+    await turn(page, `s.enemy.def = { ...s.enemy.def, trait: 'shellUp' }; s.enemy.segments = 4; s.enemy.hp = s.enemy.maxHp; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.shellCannon, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 900, priority: 5 });`);
     expect(await foeState(page)).toMatchObject({ shell: true, charged: true });
     expect(await page.evaluate(() => { const b = (window as any).game.scene.getScene('Battle'); delete b.pickEnemyMove; return b.pickEnemyMove().id; })).toBe('tankSlam');
     expect(errors).toEqual([]);

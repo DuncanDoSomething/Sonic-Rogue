@@ -1,0 +1,153 @@
+{
+ "idle": {
+  "key": "rouge_idle",
+  "frames": [
+   "rouge_0_0",
+   "rouge_0_1",
+   "rouge_0_2",
+   "rouge_0_3",
+   "rouge_0_4",
+   "rouge_0_5"
+  ],
+  "frameRate": 8,
+  "repeat": -1
+ },
+ "run": {
+  "key": "rouge_run",
+  "frames": [
+   "rouge_2_2",
+   "rouge_2_3",
+   "rouge_2_4",
+   "rouge_2_5",
+   "rouge_2_6",
+   "rouge_2_7",
+   "rouge_2_8",
+   "rouge_2_9",
+   "rouge_2_10"
+  ],
+  "frameRate": 18,
+  "repeat": -1
+ },
+ "spin": {
+  "key": "rouge_spin",
+  "frames": [
+   "rouge_27_0",
+   "rouge_27_1",
+   "rouge_27_2",
+   "rouge_27_3",
+   "rouge_27_4",
+   "rouge_27_5",
+   "rouge_27_6"
+  ],
+  "frameRate": 18,
+  "repeat": -1
+ },
+ "punch": {
+  "key": "rouge_punch",
+  "frames": [
+   "rouge_12_0",
+   "rouge_12_1",
+   "rouge_12_2",
+   "rouge_12_3",
+   "rouge_12_4",
+   "rouge_12_5",
+   "rouge_12_6",
+   "rouge_12_7"
+  ],
+  "frameRate": 18,
+  "repeat": 0
+ },
+ "fly": {
+  "key": "rouge_fly",
+  "frames": [
+   "rouge_7_0",
+   "rouge_7_1",
+   "rouge_7_2",
+   "rouge_7_3",
+   "rouge_7_4",
+   "rouge_7_5"
+  ],
+  "frameRate": 12,
+  "repeat": -1
+ },
+ "hurt": {
+  "key": "rouge_hurt",
+  "frames": [
+   "rouge_28_0",
+   "rouge_28_1",
+   "rouge_28_2"
+  ],
+  "frameRate": 8,
+  "repeat": 0
+ },
+ "ko": {
+  "key": "rouge_ko",
+  "frames": [
+   {
+    "frame": "rouge_28_0",
+    "duration": 119
+   },
+   {
+    "frame": "rouge_28_1",
+    "duration": 119
+   },
+   {
+    "frame": "rouge_28_2",
+    "duration": 139
+   },
+   {
+    "frame": "rouge_33_0",
+    "duration": 109
+   },
+   {
+    "frame": "rouge_33_1",
+    "duration": 109
+   },
+   {
+    "frame": "rouge_33_2",
+    "duration": 109
+   },
+   {
+    "frame": "rouge_33_3",
+    "duration": 109
+   },
+   {
+    "frame": "rouge_33_4",
+    "duration": 119
+   },
+   {
+    "frame": "rouge_33_5",
+    "duration": 799
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ },
+ "victory": {
+  "key": "rouge_victory",
+  "frames": [
+   {
+    "frame": "rouge_20_0",
+    "duration": 119
+   },
+   {
+    "frame": "rouge_20_1",
+    "duration": 119
+   },
+   {
+    "frame": "rouge_20_2",
+    "duration": 119
+   },
+   {
+    "frame": "rouge_20_3",
+    "duration": 119
+   },
+   {
+    "frame": "rouge_20_4",
+    "duration": 899
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ }
+}

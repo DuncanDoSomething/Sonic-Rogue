@@ -1,0 +1,156 @@
+{
+ "idle": {
+  "key": "gamma_idle",
+  "frames": [
+   "gamma_0_0",
+   "gamma_0_1",
+   "gamma_0_2",
+   "gamma_0_3",
+   "gamma_0_4",
+   "gamma_0_5",
+   "gamma_0_6",
+   "gamma_0_7"
+  ],
+  "frameRate": 8,
+  "repeat": -1
+ },
+ "attack": {
+  "key": "gamma_attack",
+  "frames": [
+   "gamma_12_0",
+   "gamma_12_1",
+   "gamma_12_2",
+   "gamma_12_3",
+   "gamma_12_4",
+   "gamma_12_5",
+   "gamma_12_6",
+   "gamma_12_7",
+   "gamma_12_8"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "shot": {
+  "key": "gamma_shot",
+  "frames": [
+   "gamma_23_0",
+   "gamma_23_1",
+   "gamma_23_2",
+   "gamma_23_3",
+   "gamma_23_4",
+   "gamma_23_5",
+   "gamma_23_6"
+  ],
+  "frameRate": 14,
+  "repeat": 0
+ },
+ "dash": {
+  "key": "gamma_dash",
+  "frames": [
+   "gamma_19_0",
+   "gamma_19_1",
+   "gamma_19_2",
+   "gamma_19_3",
+   "gamma_19_4",
+   "gamma_19_5",
+   "gamma_19_6",
+   "gamma_19_7",
+   "gamma_19_8",
+   "gamma_19_9"
+  ],
+  "frameRate": 18,
+  "repeat": 0
+ },
+ "charge": {
+  "key": "gamma_charge",
+  "frames": [
+   "gamma_25_0",
+   "gamma_25_1",
+   "gamma_25_2",
+   "gamma_25_3",
+   "gamma_25_4"
+  ],
+  "frameRate": 12,
+  "repeat": -1
+ },
+ "guard": {
+  "key": "gamma_guard",
+  "frames": [
+   "gamma_10_0",
+   "gamma_10_1",
+   "gamma_10_2",
+   "gamma_10_3",
+   "gamma_10_4"
+  ],
+  "frameRate": 12,
+  "repeat": 0
+ },
+ "hurt": {
+  "key": "gamma_hurt",
+  "frames": [
+   "gamma_49_0",
+   "gamma_49_1",
+   "gamma_49_2"
+  ],
+  "frameRate": 10,
+  "repeat": 0
+ },
+ "ko": {
+  "key": "gamma_ko",
+  "frames": [
+   {
+    "frame": "gamma_49_0",
+    "duration": 109
+   },
+   {
+    "frame": "gamma_49_1",
+    "duration": 109
+   },
+   {
+    "frame": "gamma_49_2",
+    "duration": 139
+   },
+   {
+    "frame": "gamma_55_0",
+    "duration": 109
+   },
+   {
+    "frame": "gamma_55_1",
+    "duration": 109
+   },
+   {
+    "frame": "gamma_55_2",
+    "duration": 109
+   },
+   {
+    "frame": "gamma_55_3",
+    "duration": 109
+   },
+   {
+    "frame": "gamma_55_4",
+    "duration": 109
+   },
+   {
+    "frame": "gamma_55_5",
+    "duration": 799
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ },
+ "walk": {
+  "key": "gamma_walk",
+  "frames": [
+   "gamma_2_2",
+   "gamma_2_3",
+   "gamma_2_4",
+   "gamma_2_5",
+   "gamma_2_6",
+   "gamma_2_7",
+   "gamma_2_8",
+   "gamma_2_9"
+  ],
+  "frameRate": 14,
+  "repeat": -1
+ }
+}

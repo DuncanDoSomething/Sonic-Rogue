@@ -29,6 +29,8 @@ export interface RunSave {
   buffs?: Partial<RunBuffs>;
   /** zone-ids in de volgorde van deze run (oude saves: de vaste volgorde) */
   zoneOrder?: string[];
+  /** zone bosses van deze run (wave 10, 30, 50, 70) */
+  zoneBosses?: string[];
   /** speeltijd van de run in ms (voor de run summary) */
   timeMs?: number;
   /** index in `party` van wie er vecht */

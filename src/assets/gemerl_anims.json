@@ -1,0 +1,160 @@
+{
+ "idle": {
+  "key": "gemerl_idle",
+  "frames": [
+   "gemerl_2_1",
+   "gemerl_2_2",
+   "gemerl_2_3",
+   "gemerl_2_4",
+   "gemerl_2_5",
+   "gemerl_2_6"
+  ],
+  "frameRate": 8,
+  "repeat": -1
+ },
+ "intro": {
+  "key": "gemerl_intro",
+  "frames": [
+   {
+    "frame": "gemerl_1_0",
+    "duration": 199
+   },
+   {
+    "frame": "gemerl_1_1",
+    "duration": 139
+   },
+   {
+    "frame": "gemerl_1_2",
+    "duration": 139
+   },
+   {
+    "frame": "gemerl_1_3",
+    "duration": 139
+   },
+   {
+    "frame": "gemerl_1_4",
+    "duration": 139
+   },
+   {
+    "frame": "gemerl_1_5",
+    "duration": 139
+   },
+   {
+    "frame": "gemerl_1_6",
+    "duration": 179
+   },
+   {
+    "frame": "gemerl_1_7",
+    "duration": 119
+   },
+   {
+    "frame": "gemerl_1_8",
+    "duration": 119
+   },
+   {
+    "frame": "gemerl_1_9",
+    "duration": 399
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ },
+ "attack": {
+  "key": "gemerl_attack",
+  "frames": [
+   "gemerl_2_7",
+   "gemerl_2_8",
+   "gemerl_2_9",
+   "gemerl_2_10",
+   "gemerl_2_11",
+   "gemerl_2_12",
+   "gemerl_2_13",
+   "gemerl_2_14"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "shot": {
+  "key": "gemerl_shot",
+  "frames": [
+   "gemerl_3_1",
+   "gemerl_3_2",
+   "gemerl_3_3",
+   "gemerl_3_4"
+  ],
+  "frameRate": 12,
+  "repeat": 0
+ },
+ "hurt": {
+  "key": "gemerl_hurt",
+  "frames": [
+   "gemerl_6_0",
+   "gemerl_6_1"
+  ],
+  "frameRate": 8,
+  "repeat": 0
+ },
+ "ko": {
+  "key": "gemerl_ko",
+  "frames": [
+   {
+    "frame": "gemerl_6_0",
+    "duration": 119
+   },
+   {
+    "frame": "gemerl_6_1",
+    "duration": 119
+   },
+   {
+    "frame": "gemerl_6_2",
+    "duration": 119
+   },
+   {
+    "frame": "gemerl_6_3",
+    "duration": 119
+   },
+   {
+    "frame": "gemerl_6_4",
+    "duration": 119
+   },
+   {
+    "frame": "gemerl_6_5",
+    "duration": 119
+   },
+   {
+    "frame": "gemerl_6_6",
+    "duration": 699
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ },
+ "warpout": {
+  "key": "gemerl_warpout",
+  "frames": [
+   "gemerl_5_3",
+   "gemerl_5_4",
+   "gemerl_5_5",
+   "gemerl_5_6",
+   "gemerl_5_7",
+   "gemerl_5_8",
+   "gemerl_5_9",
+   "gemerl_5_10"
+  ],
+  "frameRate": 18,
+  "repeat": 0
+ },
+ "warpin": {
+  "key": "gemerl_warpin",
+  "frames": [
+   "gemerl_5_11",
+   "gemerl_5_12",
+   "gemerl_5_13",
+   "gemerl_5_14",
+   "gemerl_5_15",
+   "gemerl_5_16"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ }
+}

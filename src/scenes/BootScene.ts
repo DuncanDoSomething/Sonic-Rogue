@@ -24,6 +24,18 @@ import amyAnims from '../assets/amy_anims.json';
 import shadowPng from '../assets/shadow.png';
 import shadowAtlas from '../assets/shadow.json';
 import shadowAnims from '../assets/shadow_anims.json';
+import chaos0Png from '../assets/chaos0.png';
+import chaos0Atlas from '../assets/chaos0.json';
+import chaos0Anims from '../assets/chaos0_anims.json';
+import gammaPng from '../assets/gamma.png';
+import gammaAtlas from '../assets/gamma.json';
+import gammaAnims from '../assets/gamma_anims.json';
+import gemerlPng from '../assets/gemerl.png';
+import gemerlAtlas from '../assets/gemerl.json';
+import gemerlAnims from '../assets/gemerl_anims.json';
+import rougePng from '../assets/rouge.png';
+import rougeAtlas from '../assets/rouge.json';
+import rougeAnims from '../assets/rouge_anims.json';
 import eggmanPng from '../assets/eggman.png';
 import eggmanAtlas from '../assets/eggman.json';
 import eggmanAnims from '../assets/eggman_anims.json';
@@ -119,6 +131,11 @@ const CHARACTERS: Array<[string, string, unknown, Record<string, CharAnim>]> = [
   // Eggman (main boss): zelfde opzet als de characters
   ['eggman', eggmanPng, eggmanAtlas, eggmanAnims as Record<string, CharAnim>],
   ['eggrobo', eggroboPng, eggroboAtlas, eggroboAnims as Record<string, CharAnim>],
+  // zone bosses (wave 10 / 30 / 50 / 70) en Rouge (rival): tools/build_sb_char.py + tools/specs/*.json
+  ['chaos0', chaos0Png, chaos0Atlas, chaos0Anims as Record<string, CharAnim>],
+  ['gamma', gammaPng, gammaAtlas, gammaAnims as Record<string, CharAnim>],
+  ['gemerl', gemerlPng, gemerlAtlas, gemerlAnims as Record<string, CharAnim>],
+  ['rouge', rougePng, rougeAtlas, rougeAnims as Record<string, CharAnim>],
   // Sonic Battle-moves van het team en hun effecten ('knuckles_windmill', 'sbfx_kboom', ...; tools/build_sb_moves.py)
   ['sbmoves', sbMovesPng, sbMovesAtlas, sbMovesAnims as Record<string, CharAnim>],
   ['teamsonic', teamSonicPng, teamSonicAtlas, teamSonicAnims as Record<string, CharAnim>],

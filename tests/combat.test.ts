@@ -675,7 +675,9 @@ describe('badnik-eigenschappen (enemy-variatie)', () => {
   });
 
   it('Shell Up: na het opladen slaat Shell Tank met Tank Slam (x1,5)', () => {
+    // Shell Tank is nu een gewone badnik (Hard Shell); Shell Up blijft bestaan voor bosses
     const t = new Fighter('turtle', 20);
+    (t as { def: typeof t.def }).def = { ...t.def, trait: 'shellUp' };
     t.charged = true;
     expect(traitMove(t, () => MOVES.shellCannon).id).toBe('tankSlam');
     expect(chargeMult(t)).toBe(1.5);

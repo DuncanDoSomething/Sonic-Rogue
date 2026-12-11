@@ -10,7 +10,40 @@ als frames gepakt. Frames krijgen per vijand dezelfde celgrootte, onderaan gecen
 import json, os, sys
 import numpy as np
 from PIL import Image
-from scipy import ndimage
+try:
+    from scipy import ndimage
+except ImportError:  # geen scipy (Python 3.7 hier): een kleine vervanger met dezelfde 4-buren-labels
+    class ndimage:  # noqa: N801
+        @staticmethod
+        def label(mask):
+            h, w = mask.shape
+            lab = np.zeros((h, w), np.int32)
+            n = 0
+            for y0, x0 in zip(*np.nonzero(mask)):
+                if lab[y0, x0]:
+                    continue
+                n += 1
+                lab[y0, x0] = n
+                stack = [(y0, x0)]
+                while stack:
+                    y, x = stack.pop()
+                    for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                        if 0 <= yy < h and 0 <= xx < w and mask[yy, xx] and not lab[yy, xx]:
+                            lab[yy, xx] = n
+                            stack.append((yy, xx))
+            return lab, n
+
+        @staticmethod
+        def find_objects(lab):
+            out = []
+            for i in range(1, lab.max() + 1):
+                ys, xs = np.nonzero(lab == i)
+                out.append((slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1)) if len(ys) else None)
+            return out
+
+        @staticmethod
+        def sum(mask, lab, index):
+            return [int(mask[lab == i].sum()) for i in index]
 
 adv3_path, adv2_path, adv1_path, out_dir = sys.argv[1:5]
 SHEETS = {'adv3': np.array(Image.open(adv3_path).convert('RGBA')),
@@ -48,15 +81,78 @@ ENEMIES = {
                  'attack': ('adv1', [(192, 496, 240, 536), (242, 496, 290, 536), (292, 496, 340, 536)], None)},
     'mirror':   {'idle':   ('adv1', [(32, 1088, 64, 1120), (66, 1088, 98, 1120), (100, 1088, 132, 1120)], None),
                  'attack': ('adv1', [(144, 1088, 184, 1120), (186, 1088, 226, 1120), (228, 1088, 268, 1120)], None)},
+    # ---- extra badniks (dec 2026): bijna alle Advance-badniks, elk in (of zo dicht mogelijk bij) hun eigen zone
+    # Sonic Advance 3
+    'catcopter': {'idle':  ('adv3', (5, 124, 245, 158), [0, 1, 2]),
+                  'attack': ('adv3', (5, 124, 245, 158), [3, 4, 5])},
+    # vaste vakjes: de vlammetjes onder de jet mogen hem niet op en neer laten springen
+    'purplejet': {'idle':  ('adv3', [(16, 164, 64, 197), (66, 164, 112, 197), (116, 164, 162, 197)], None, 'fixed'),
+                  'attack': ('adv3', [(60, 232, 104, 268), (110, 232, 154, 268), (160, 232, 206, 268)], None, 'fixed')},
+    'toycar':    {'idle':  ('adv3', (300, 292, 515, 322), [0, 1, 2, 3, 4, 5]),
+                  'attack': ('adv3', (300, 292, 515, 322), [6])},
+    'treetank':  {'idle':  ('adv3', (618, 116, 772, 152), [0, 1]),
+                  'attack': ('adv3', (618, 116, 772, 152), [2])},
+    'seaweed':   {'idle':  ('adv3', (245, 70, 437, 93), None)},
+    'clam':      {'idle':  ('adv3', (618, 226, 807, 262), [0, 1]),
+                  'attack': ('adv3', (618, 226, 807, 262), [2, 3, 4, 5])},
+    'crane':     {'idle':  ('adv3', (618, 268, 742, 317), [0]),
+                  'attack': ('adv3', (618, 268, 742, 317), [1, 2, 3])},
+    'mantis':    {'idle':  ('adv3', (628, 350, 902, 386), [0, 1, 2]),
+                  'attack': ('adv3', (628, 350, 902, 386), [3, 4, 5, 6])},
+    # Sonic Advance 2
+    'fireball':  {'idle':  ('adv2', (10, 178, 122, 209), [0, 1, 2, 3])},
+    'domecannon': {'idle': ('adv2', (128, 180, 227, 206), [0]),
+                   'attack': ('adv2', (128, 180, 227, 206), [1, 2])},
+    'jelly':     {'idle':  ('adv2', (228, 183, 395, 211), [0, 1]),
+                  'attack': ('adv2', (228, 183, 395, 211), [2])},
+    'bell':      {'idle':  ('adv2', (410, 218, 752, 255), [0, 1, 11, 12]),
+                  'attack': ('adv2', (410, 218, 752, 255), [2, 3, 4, 5, 6, 7, 8, 9, 10])},
+    'rabbit':    {'idle':  ('adv2', (410, 260, 527, 306), [0, 1]),
+                  'attack': ('adv2', (410, 260, 527, 306), [2, 3])},
+    'mole':      {'idle':  ('adv2', (563, 325, 732, 357), [0, 1]),
+                  'attack': ('adv2', (563, 325, 732, 357), [2, 3, 4])},
+    'mouse':     {'idle':  ('adv2', (408, 133, 590, 157), [0, 1, 2]),
+                  'attack': ('adv2', (408, 133, 590, 157), [3, 4])},
+    'redwalker': {'idle':  ('adv2', (3, 333, 312, 375), [0, 1, 2, 3, 4]),
+                  'attack': ('adv2', (3, 333, 312, 375), [5, 6, 7, 8])},
+    'hammerhead': {'idle': ('adv2', (3, 373, 145, 420), None)},
+    'seal':      {'idle':  ('adv2', (45, 420, 222, 450), [0]),
+                  'attack': ('adv2', (45, 420, 222, 450), [1, 2, 3])},
+    'star':      {'idle':  ('adv2', (628, 56, 927, 100), [0, 1, 2, 3]),
+                  'attack': ('adv2', (628, 56, 927, 100), [4, 5, 6, 7])},
+    'greybat':   {'idle':  ('adv2', (628, 103, 892, 137), [0, 1, 2]),
+                  'attack': ('adv2', (628, 103, 892, 137), [3, 4, 5])},
+    'spikeorb':  {'idle':  ('adv2', (800, 145, 922, 175), None)},
+    'shellwheel': {'idle': ('adv2', (318, 375, 577, 407), [0, 1, 2]),
+                   'attack': ('adv2', (318, 375, 577, 407), [3, 4, 5, 6, 7])},
+    'mosquito':  {'idle':  ('adv2', (575, 375, 662, 407), None)},
+    # Sonic Advance 1: per vakje een frame
+    'gamigami':  {'idle':  ('adv1', [(32, 96, 80, 136), (82, 96, 130, 136), (132, 96, 180, 136), (182, 96, 230, 136)], None),
+                  'attack': ('adv1', [(240, 96, 288, 136), (290, 96, 338, 136)], None)},
+    'rhinotank': {'idle':  ('adv1', [(32, 160, 72, 192), (74, 160, 114, 192)], None),
+                  'attack': ('adv1', [(116, 160, 156, 192), (168, 160, 208, 192), (210, 160, 250, 192)], None)},
+    'tentou':    {'idle':  ('adv1', [(32, 352, 64, 384), (160, 352, 192, 384)], None),
+                  'attack': ('adv1', [(80, 352, 112, 384), (114, 352, 146, 384)], None)},
+    'hanabii':   {'idle':  ('adv1', [(32, 400, 64, 464), (66, 400, 98, 464)], None),
+                  'attack': ('adv1', [(112, 400, 144, 464), (146, 400, 178, 464), (180, 400, 212, 464)], None)},
+    'pierrot':   {'idle':  ('adv1', [(32, 560, 80, 608), (82, 560, 130, 608), (132, 560, 180, 608), (182, 560, 230, 608)], None)},
+    'kuraa':     {'idle':  ('adv1', [(32, 848, 64, 888), (66, 848, 98, 888), (100, 848, 132, 888)], None),
+                  'attack': ('adv1', [(194, 848, 242, 888), (244, 848, 292, 888)], None)},
+    'senbon':    {'idle':  ('adv1', [(32, 912, 64, 944), (66, 912, 98, 944)], None),
+                  'attack': ('adv1', [(112, 912, 144, 944), (146, 912, 178, 944)], None)},
+    'leon':      {'idle':  ('adv1', [(32, 976, 80, 1000), (82, 976, 130, 1000), (132, 976, 180, 1000), (182, 976, 230, 1000)], None),
+                  'attack': ('adv1', [(240, 976, 304, 1000), (306, 976, 370, 1000), (372, 976, 436, 1000), (438, 976, 502, 1000), (504, 976, 568, 1000)], None)},
+    'mogu':      {'idle':  ('adv1', [(99, 1216, 131, 1248), (133, 1216, 165, 1248)], None),
+                  'attack': ('adv1', [(176, 1216, 208, 1248)], None)},
     # losse rechthoeken: deze frames staan te dicht op elkaar om automatisch te splitsen
     'explosion': {'idle':  ('adv3', [(310, 440, 342, 482), (342, 440, 374, 482), (375, 440, 408, 482),
                                      (409, 440, 441, 482), (443, 440, 474, 482)], None)},
 }
 
 
-def strip_frames(sheet, rect):
+def strip_frames(sheet, rect, fixed=False):
     if isinstance(rect, list):  # lijst van losse frame-rechthoeken
-        return [f for r in rect for f in strip_frames(sheet, r)[:1]]
+        return [f for r in rect for f in strip_frames(sheet, r, fixed)[:1]]
     x0, y0, x1, y1 = rect
     a = SHEETS[sheet][y0:y1, x0:x1].copy()
     rgb = a[:, :, :3]
@@ -95,7 +191,9 @@ def strip_frames(sheet, rect):
             part = fg[:, start:x]
             if part.sum() >= 60 and x - start >= 8:
                 ys = np.nonzero(part.any(axis=1))[0]
-                frames.append((start, Image.fromarray(a[ys.min():ys.max() + 1, start:x])))
+                # fixed: de hele hoogte van het vakje houden (anders springt een sprite met vlammetjes eronder op en neer)
+                y0f, y1f = (0, a.shape[0]) if fixed else (ys.min(), ys.max() + 1)
+                frames.append((start, Image.fromarray(a[y0f:y1f, start:x])))
             start = None
     frames.sort(key=lambda f: f[0])
     return [f[1] for f in frames]
@@ -104,8 +202,9 @@ def strip_frames(sheet, rect):
 os.makedirs(out_dir, exist_ok=True)
 images, anims, sizes = [], {}, {}
 for eid, an in ENEMIES.items():
-    for name, (sheet, rect, keep) in an.items():
-        fr = strip_frames(sheet, rect)
+    for name, spec in an.items():
+        sheet, rect, keep = spec[:3]
+        fr = strip_frames(sheet, rect, len(spec) > 3 and spec[3] == 'fixed')
         if keep is not None:
             fr = [fr[i] for i in keep]
         anims[f'{eid}_{name}'] = []

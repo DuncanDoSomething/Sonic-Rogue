@@ -339,8 +339,8 @@ export function categories(): Category[] {
           ['soldier', 'Can lower your ACC.'],
           ['penguin', 'Always first, gets faster.'],
           ['snowman', 'Can freeze you for a turn.'],
-          ['turtle', 'Boss. Every broken shield:'],
-        ], ['    shell up + a charged Tank Slam.', 'Hover the label under a foe\'s', 'HP bar to see what it does.']),
+          ['turtle', 'Shell: 1st hit does half.'],
+        ], ['Hover the label under a foe\'s', 'HP bar to see what it does.']),
         {
           title: 'ELITES',
           lines: [

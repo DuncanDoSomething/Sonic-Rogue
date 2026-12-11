@@ -8,13 +8,14 @@
 // ---------------------------------------------------------------------------
 import {
   BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, FIGHTER_TYPES, FLINCH_CHANCE,
-  Fighter, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
+  Fighter, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
   benchExpRate, calcHit, emptyStages, expShareAfter, shieldCap, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase,
   CHARGE_MULT, chargeMult, luckyExtraChance, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, ELITE_IDS, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, type EliteId, PIGGY_MAX_DEF, regenTick, applyElite, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS,
 } from '../src/data/fighters';
 import {
   EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZoneEffect,
   enemyScaling, BADNIK_HP_MULT, BADNIK_ATK_MULT, START_RINGS, isBossWave, isEliteWave, isMainBossWave, mainBossFor, rivalChance, rivalLevelBonus, rollZoneOrder, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK,
+  rollZoneBosses, zoneBossFor,
 } from '../src/data/zones';
 import { BOSS_TIER_ODDS, HAMMER_CRIT, MAGNET_BONUS, RewardCtx, RewardDef, RunBuffs, SHIELD_FACTOR, TIER_ODDS, Tier, emptyBuffs, rollRewards } from '../src/data/rewards';
 import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../src/data/duo';
@@ -101,6 +102,7 @@ export class Battle {
   emeralds = 0;
   expShare = 0;
   zoneOrder: string[];
+  zoneBosses: string[];
   fieldCleared = false;
   fieldEffect?: ZoneEffect;
   rivalsMet: string[] = [];
@@ -143,6 +145,7 @@ export class Battle {
     this.party = partyIds.map(id => new Fighter(id, 5));
     this.player = this.party[0];
     this.zoneOrder = rollZoneOrder(this.rng);
+    this.zoneBosses = rollZoneBosses(this.rng);
     this.log = {
       party: partyIds, reached: 0, lostTo: '', lostKind: 'none', per: {}, fights: {}, bosses: [], rivals: [], levels: [], picks: {}, bought: {}, itemsUsed: 0,
       duo: { waves: 0, won: 0, teamMoves: {}, gaugeAtEnd: 0 },
@@ -201,9 +204,9 @@ export class Battle {
     this.rival = !!rivalId;
     this.elite = (isEliteWave(this.wave) || this.alarmWave) && !this.rival && !boss;
     const mainBoss = boss && isMainBossWave(this.wave);
-    const id = rivalId ?? (finalBoss ? 'eggrobo' : mainBoss ? mainBossFor(this.wave, this.party.map(f => f.def.id), this.rng) : boss ? zone.boss : pick(this.rng, zone.enemies));
+    const id = rivalId ?? (finalBoss ? 'eggrobo' : mainBoss ? mainBossFor(this.wave, this.party.map(f => f.def.id), this.rng) : boss ? zoneBossFor(this.wave, this.zoneBosses) : pick(this.rng, zone.enemies));
     this.enemy = new Fighter(id, 4 + Math.floor(0.65 * (this.wave - 1)) + (boss || this.elite ? 2 : 0) + (rivalId && !Battle.opts.noRivalLevel ? rivalLevelBonus(this.wave) : 0));
-    this.charFoe = HEROES.includes(id);
+    this.charFoe = isCharFoe(id);
     if (!this.charFoe) {
       this.enemy.statMult = enemyScaling(this.wave);
       if (!boss) { this.enemy.hpMult = Battle.opts.badnikHp ?? BADNIK_HP_MULT; this.enemy.atkMult = Battle.opts.badnikAtk ?? BADNIK_ATK_MULT; }
@@ -492,7 +495,7 @@ export class Battle {
         this.stat(att).dmg += before - tgt.hp;
         if (tgt.fainted) this.stat(att).kos++;
       } else {
-        if (!move.drainBoost) this.player.gainBoost(BOOST_ON_HIT);
+        if (!drainOf(att, move)) this.player.gainBoost(BOOST_ON_HIT);
         if (tgt.fainted) this.stat(tgt).downs++;
       }
     }
@@ -517,7 +520,7 @@ export class Battle {
       if (!move.targetChance || this.rng() < move.targetChance) {
         for (const [k, v] of Object.entries(move.targetStages ?? {})) if (!tgt.fainted) tgt.raise(k as StageKey, v);
       }
-      if (move.drainBoost && !tgt.fainted && this.party.includes(tgt)) tgt.boost = Math.max(0, tgt.boost - move.drainBoost);
+      if (drainOf(att, move) && !tgt.fainted && this.party.includes(tgt)) tgt.boost = Math.max(0, tgt.boost - drainOf(att, move));
       if (move.poison && !tgt.fainted) tgt.poison = move.poison;
       if (move.freezeChance && !tgt.fainted && !this.stunUsed.has('e:freeze') && this.rng() < move.freezeChance) {
         this.stunUsed.add('e:freeze');

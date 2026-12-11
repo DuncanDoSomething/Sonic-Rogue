@@ -1,0 +1,135 @@
+{
+ "idle": {
+  "key": "chaos0_idle",
+  "frames": [
+   "chaos0_0_0",
+   "chaos0_0_1",
+   "chaos0_0_2",
+   "chaos0_0_3",
+   "chaos0_0_4",
+   "chaos0_0_5"
+  ],
+  "frameRate": 8,
+  "repeat": -1
+ },
+ "attack": {
+  "key": "chaos0_attack",
+  "frames": [
+   "chaos0_11_0",
+   "chaos0_11_1",
+   "chaos0_11_2",
+   "chaos0_11_3",
+   "chaos0_11_4",
+   "chaos0_11_5",
+   "chaos0_11_6"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "shot": {
+  "key": "chaos0_shot",
+  "frames": [
+   "chaos0_20_0",
+   "chaos0_20_1",
+   "chaos0_20_2",
+   "chaos0_20_3",
+   "chaos0_20_4",
+   "chaos0_20_5",
+   "chaos0_20_6",
+   "chaos0_20_7"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "dash": {
+  "key": "chaos0_dash",
+  "frames": [
+   "chaos0_17_0",
+   "chaos0_17_1",
+   "chaos0_17_2",
+   "chaos0_17_4",
+   "chaos0_17_5",
+   "chaos0_17_6"
+  ],
+  "frameRate": 14,
+  "repeat": 0
+ },
+ "guard": {
+  "key": "chaos0_guard",
+  "frames": [
+   "chaos0_9_0",
+   "chaos0_9_1",
+   "chaos0_9_2"
+  ],
+  "frameRate": 10,
+  "repeat": 0
+ },
+ "hurt": {
+  "key": "chaos0_hurt",
+  "frames": [
+   "chaos0_27_0",
+   "chaos0_27_1",
+   "chaos0_27_2"
+  ],
+  "frameRate": 10,
+  "repeat": 0
+ },
+ "ko": {
+  "key": "chaos0_ko",
+  "frames": [
+   {
+    "frame": "chaos0_27_0",
+    "duration": 109
+   },
+   {
+    "frame": "chaos0_27_1",
+    "duration": 109
+   },
+   {
+    "frame": "chaos0_27_2",
+    "duration": 139
+   },
+   {
+    "frame": "chaos0_32_0",
+    "duration": 109
+   },
+   {
+    "frame": "chaos0_32_1",
+    "duration": 109
+   },
+   {
+    "frame": "chaos0_32_2",
+    "duration": 109
+   },
+   {
+    "frame": "chaos0_32_3",
+    "duration": 109
+   },
+   {
+    "frame": "chaos0_32_4",
+    "duration": 109
+   },
+   {
+    "frame": "chaos0_32_5",
+    "duration": 799
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ },
+ "walk": {
+  "key": "chaos0_walk",
+  "frames": [
+   "chaos0_2_2",
+   "chaos0_2_3",
+   "chaos0_2_4",
+   "chaos0_2_5",
+   "chaos0_2_6",
+   "chaos0_2_7",
+   "chaos0_2_8",
+   "chaos0_2_9"
+  ],
+  "frameRate": 14,
+  "repeat": -1
+ }
+}

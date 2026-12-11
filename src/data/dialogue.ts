@@ -284,6 +284,69 @@ export const RIVAL_TALK: Record<string, Record<string, RivalTalk>> = {
       ],
     },
   },
+  // ------------------------------------------------------------- Rival Rouge (nog niet speelbaar: ze gaat er na afloop vandoor)
+  rouge: {
+    sonic: {
+      intro: [
+        [r('smug', "Well, if it isn't the fastest hedgehog alive. Got any Chaos Emeralds for me, handsome?"), a('smug', "Sorry, Rouge. They're not for sale!")],
+        [r('normal', "I'm on a treasure hunt, Sonic. Be a dear and stay out of my way."), a('happy', 'Treasure hunt? Sounds like fun. Catch me first!')],
+      ],
+      defeat: [
+        [r('angry', "Ugh, you're too fast to rob. Fine, keep your shiny rocks... for now."), a('smug', 'See you around, Rouge!')],
+        [r('smug', "Not bad, Blue. I'll let you win this one. Next time, the jewels are mine."), a('happy', "Next time, huh? I'll be waiting!")],
+      ],
+    },
+    tails: {
+      intro: [
+        [r('smug', "Oh, the little genius! Build me a jewel detector and I'll go easy on you."), a('angry', "No way! You'd just use it to steal stuff!")],
+        [r('normal', 'Those twin tails are cute, but can you keep up with a bat?'), a('normal', "I've flown faster than you, Rouge. Let's go!")],
+      ],
+      defeat: [
+        [r('angry', "Hmph. Outsmarted by a kid. Don't tell anyone, okay?"), a('happy', "Hehe, my lips are sealed... maybe.")],
+        [r('smug', "You've got skills, kiddo. Too bad you're not a thief."), a('normal', "I'll stick to building planes, thanks!")],
+      ],
+    },
+    knuckles: {
+      intro: [
+        [r('smug', "Hello, Knuckie. Left the Master Emerald all alone again?"), a('angry', "Don't call me that! And keep your hands off the Emerald!")],
+        [r('normal', "Every treasure has a guard. Too bad this one's all muscle."), a('angry', "Say that again and you'll see what these fists can do!")],
+      ],
+      defeat: [
+        [r('sad', "Ouch! You hit like a truck, Knuckles. A very rude truck."), a('smug', 'That should teach you to stay away from my Emerald!')],
+        [r('smug', "Fine, you win. I'll just have to steal it when you're napping."), a('angry', "I don't nap on guard duty! ...Much.")],
+      ],
+    },
+    amy: {
+      intro: [
+        [r('smug', "Chasing Sonic again, sweetie? Some treasures just can't be caught."), a('angry', "Mind your own business, Rouge! He'll come around!")],
+        [r('normal', "That hammer looks heavy. Want me to take it off your hands?"), a('angry', "Try it and you'll find out how heavy it is!")],
+      ],
+      defeat: [
+        [r('sad', "Okay, okay! Put the hammer down! You win!"), a('happy', "That's what you get for teasing me!")],
+        [r('smug', "Wow, you really pack a punch. Sonic doesn't know what he's missing."), a('happy', "Right?! Thank you, Rouge!")],
+      ],
+    },
+    cream: {
+      intro: [
+        [r('happy', "Aww, a little bunny and her Chao. You two out treasure hunting too?"), a('normal', "No, Miss Rouge. We're helping our friends! Isn't that right, Cheese?")],
+        [r('normal', "I'll go easy on you, sweetheart. Just hand over anything shiny."), a('sad', "Mother says taking things isn't nice, Miss Rouge...")],
+      ],
+      defeat: [
+        [r('happy', "You two are tougher than you look. And so polite, too!"), a('happy', 'Thank you, Miss Rouge! Please come play again sometime!')],
+        [r('sad', "Beaten by a bunny and a Chao. My reputation is ruined."), a('normal', "Don't be sad, Miss Rouge. You did your very best!")],
+      ],
+    },
+    shadow: {
+      intro: [
+        [r('smug', "Shadow, darling. Fighting your old partner? How cold of you."), a('normal', "You're in my way, Rouge. Step aside.")],
+        [r('normal', "Let's see if the Ultimate Lifeform can handle a girl with wings."), a('smug', "Hmph. Don't hold back, then.")],
+      ],
+      defeat: [
+        [r('smug', "Still as strong as ever. I'll catch up with you later, Shadow."), a('normal', "Don't get into trouble while I'm gone.")],
+        [r('sad', "You could at least pretend to struggle, you know."), a('smug', "I don't pretend.")],
+      ],
+    },
+  },
 };
 
 // ------------------------------------------------------- Wave 90: Dr. Eggman

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, PIERCE_BONUS, LIFEFORM_KO_BOOST, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, SHOCK_BONUS, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, ELITE_IDS, PIGGY_MAX_DEF, regenTick, ELITE_TRAITS, SHELL_FACTOR, applyElite, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase } from '../data/fighters';
-import { DEFAULT_ZONE_ORDER, EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZONES, mainBossFor, enemyScaling, BADNIK_HP_MULT, BADNIK_ATK_MULT, START_RINGS, isBossWave, isEliteWave, isMainBossWave, rivalChance, rivalLevelBonus, rollZoneOrder, waveInZone, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK } from '../data/zones';
+import { BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, PIERCE_BONUS, LIFEFORM_KO_BOOST, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, SHOCK_BONUS, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, ELITE_IDS, PIGGY_MAX_DEF, regenTick, ELITE_TRAITS, SHELL_FACTOR, applyElite, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase, isCharFoe, drainOf } from '../data/fighters';
+import { DEFAULT_ZONE_ORDER, EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZONES, mainBossFor, enemyScaling, BADNIK_HP_MULT, BADNIK_ATK_MULT, START_RINGS, isBossWave, isEliteWave, isMainBossWave, rivalChance, rivalLevelBonus, rollZoneOrder, waveInZone, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK, ZONE_BOSSES, rollZoneBosses, zoneBossFor } from '../data/zones';
 import { buildSummary } from '../data/summary';
 import { isUnlocked, unlock } from '../data/unlocks';
 import { clearRun, fighterFromSave, fighterToSave, saveRun, type RunSave } from '../data/save';
@@ -62,6 +62,13 @@ const BAG_UI = { tw: 104, th: 76, dx: 266, dy: 74 };
 
 const PLAYER_POS = { x: 118, y: 208 };
 /** Duo battles: je twee characters links (de leider iets naar achteren), de twee vijanden rechts, elk op één groot platform. */
+/** Vlakkleuren (boven, onder) van het tabje onder de vijand-box, per tekstkleur uit enemyBadge(). */
+const BADGE_FILL: Record<string, [number, number]> = {
+  '#ff7a2a': [KIT.orange, KIT.orangeDark],   // BOSS
+  '#ff4a5a': [KIT.red, KIT.redDark],         // RIVAL
+  '#c08aff': [0x9a5ad8, 0x4a1a7a],           // ELITE
+  trait: [0x1a9ab8, 0x0a3a5a],               // eigenschap / bijeffect (HARD SHELL, POISON, ...)
+};
 const DUO_HERO_POS = [{ x: 86, y: 198 }, { x: 174, y: 208 }];
 const DUO_FOE_POS = [{ x: 296, y: 114 }, { x: 380, y: 122 }];
 const DUO_PLATFORMS = [{ x: 130, y: 204, w: 236, h: 30 }, { x: 338, y: 120, w: 192, h: 24 }];
@@ -199,6 +206,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private minTier: Tier = 'common';
   private fieldEffect?: ZoneEffect;
   private fieldText!: Phaser.GameObjects.Text;
+  private fieldBg!: Phaser.GameObjects.Graphics;
   private fieldLayer?: Phaser.GameObjects.Container;
   private statsLayer!: Phaser.GameObjects.Container;
   private statsRows: Phaser.GameObjects.Text[] = [];
@@ -208,6 +216,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private emeralds = 0;
   /** zone-volgorde van deze run (Route 99, Leaf Forest, dan geschud per poule) */
   private zoneOrder: string[] = DEFAULT_ZONE_ORDER;
+  /** zone bosses van deze run (wave 10, 30, 50, 70), random en nooit twee keer dezelfde achter elkaar */
+  private zoneBosses: string[] = rollZoneBosses();
   private backdrop!: Backdrop;
   private platformGfx!: Phaser.GameObjects.Graphics;
   private emeraldSlots: Phaser.GameObjects.Sprite[] = [];
@@ -432,6 +442,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.alarmWave = false;
     this.statsRows = [];
     this.zoneOrder = rollZoneOrder();
+    this.zoneBosses = rollZoneBosses();
     const sv = this.saved;
     this.runStart = Date.now() - (sv?.timeMs ?? 0);
     this.defeatedBy = '';
@@ -450,6 +461,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // oude saves hebben nog geen zone-volgorde: dan de vaste
       const ok = sv.zoneOrder?.length && sv.zoneOrder.every(id => ZONES.some(z => z.id === id));
       this.zoneOrder = ok ? sv.zoneOrder! : DEFAULT_ZONE_ORDER;
+      this.zoneBosses = sv.zoneBosses?.length && sv.zoneBosses.every(id => ZONE_BOSSES.includes(id)) ? sv.zoneBosses : rollZoneBosses();
     }
     this.cam = new BattleCamera(this, W, H, PANEL_Y);
     this.cameras.main.fadeIn(250, 0, 0, 0);
@@ -784,7 +796,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (!isPlayer) {
       // net als in PokéRogue: BOSS-label naast het level, en de HP-balk in stukken
       box.badgeBg = this.add.graphics();
-      box.badge = this.add.text(w - 10, h + 2, '', { fontFamily: FONT, fontSize: '8px', color: '#ff7a2a' }).setOrigin(1, 0);
+      // Heroes-stijl: wit met zwarte rand op een gekleurd bold-vlak (BOSS oranje, RIVAL rood, eigenschap blauwgroen)
+      box.badge = text(this, w - 12, h + 3, '', KIT.text, 8, '#000000', 3).setOrigin(1, 0);
       box.segments = this.add.graphics();
       root.add([box.badgeBg, box.badge, box.segments]);
       // hover/tik op het label: wat deze vijand speciaal maakt
@@ -801,7 +814,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // Passive-tabje boven de box, links (rechts staat het zone-effect), alleen als het iets doet:
       // Sonic Speed (extra schade) en Lucky Swing (Amy's crits)
       box.speedTagBg = this.add.graphics();
-      box.speedTag = this.add.text(10, -11, '', { fontFamily: FONT, fontSize: '8px', color: '#6ad8ff' }).setOrigin(0, 0);
+      // Heroes-stijl: wit met zwarte rand op een gekleurd bold-vlak (zie updateSpeedTag)
+      box.speedTag = text(this, 17, -13, '', KIT.text, 8, '#000000', 3).setOrigin(0, 0);
       root.add([box.speedTagBg, box.speedTag]);
       box.speedTag.setInteractive({ useHandCursor: true });
       const showSpeed = () => {
@@ -842,8 +856,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.eBox = this.makeInfoBox(10, 26, 170, false);
     this.pBox = this.makeInfoBox(W - 186, 171, 178, true);
     // zone-effect rechts boven je box, zodat het nooit over de hoofdjes van je team valt
-    this.fieldText = this.add.text(W - 8, 160, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#281060', strokeThickness: 3 })
-      .setOrigin(1, 0).setDepth(20);
+    // zone-effect als bold-tabje rechtsboven de box (een rij hoger dan het passive-tabje, zodat ze elkaar niet raken)
+    this.fieldBg = markHud(this.add.graphics().setDepth(20));
+    this.fieldText = text(this, W - 16, 145, '', KIT.text, 8, '#000000', 3).setOrigin(1, 0).setDepth(20);
     markHud(this.fieldText);
     // je team als kleine hoofdjes boven het portret (donker = KO)
     this.partyHeads = this.party.map(() => markHud(this.add.image(0, 154, 'ui', 'head_sonic').setOrigin(0, 0).setDepth(20)));
@@ -1657,7 +1672,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       spr.once(Phaser.Animations.Events.ANIMATION_COMPLETE, finish);
       // vangnet: als iets anders de animatie onderbreekt, niet eeuwig blijven wachten
       const anim = this.anims.get(key);
-      this.time.delayedCall((anim.frames.length / anim.frameRate) * 1000 + 250, finish);
+      // frames met een eigen duur (intro, KO) tellen mee
+      const extra = anim.frames.reduce((n, f) => n + (f.duration || 0), 0);
+      this.time.delayedCall((anim.frames.length / anim.frameRate) * 1000 + extra + 250, finish);
     });
   }
 
@@ -1694,14 +1711,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     box.typeIcon.setTexture(`type_${f.type}`).setX(box.name.x + box.name.width + 4);
     if (box.badge) {
       const info = this.enemyBadge();
-      box.badge.setText(info.text).setColor(info.color);
-      // tabje onder de box, rechts uitgelijnd
+      box.badge.setText(info.text);
+      // tabje onder de box, rechts uitgelijnd, in dezelfde bold-stijl als het passive-tabje
       box.badgeBg!.clear();
       if (info.text) {
-        const bw = box.badge.width + 8;
-        box.badgeBg!.fillStyle(HUD.outline, 0.95).fillRoundedRect(box.badge.x - bw + 4, box.badge.y - 2, bw, 12, 3);
-        box.badgeBg!.fillStyle(HUD.blueBottom, 0.95).fillRect(box.badge.x - bw + 5, box.badge.y - 1, bw - 2, 10);
-        box.badgeBg!.lineStyle(1, Phaser.Display.Color.HexStringToColor(info.color).color).strokeRect(box.badge.x - bw + 5.5, box.badge.y - 0.5, bw - 3, 9);
+        const [top, bottom] = BADGE_FILL[info.color] ?? BADGE_FILL.trait;
+        bold(box.badgeBg!, box.badge.x - box.badge.width - 9, box.badge.y - 2, box.badge.width + 16, 13, top, bottom, 6);
       }
       // boss-balk in stukken: elk stuk is een schild (zie shieldCap)
       box.segments!.clear();
@@ -2037,7 +2052,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.tutorialMode) return; // oefenen telt niet
     saveRun({
       wave, rings: this.rings, emeralds: this.emeralds, expShare: this.expShare,
-      bag: { ...this.bag }, rivalsMet: [...this.rivalsMet], fieldCleared: this.fieldCleared, buffs: { ...this.buffs }, zoneOrder: [...this.zoneOrder], timeMs: Date.now() - this.runStart,
+      bag: { ...this.bag }, rivalsMet: [...this.rivalsMet], fieldCleared: this.fieldCleared, buffs: { ...this.buffs }, zoneOrder: [...this.zoneOrder], zoneBosses: [...this.zoneBosses], timeMs: Date.now() - this.runStart,
       active: Math.max(0, this.party.indexOf(this.player)), party: this.party.map(fighterToSave), teamGauge: this.teamGauge,
     });
   }
@@ -2099,10 +2114,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     }
     // main boss (wave 20, 40, ...): Eggman of Shadow; zone-boss: die van de zone
     const mainBoss = boss && isMainBossWave(this.wave) && !this.tutorialMode;
-    const id = this.forceFoe ?? (this.tutorialMode ? 'beetle' : undefined) ?? rivalId ?? (finalBoss ? 'eggrobo' : mainBoss ? mainBossFor(this.wave, this.party.map(f => f.def.id), this.mainBossRoll) : boss ? zone.boss : Phaser.Utils.Array.GetRandom(zone.enemies));
+    const id = this.forceFoe ?? (this.tutorialMode ? 'beetle' : undefined) ?? rivalId ?? (finalBoss ? 'eggrobo' : mainBoss ? mainBossFor(this.wave, this.party.map(f => f.def.id), this.mainBossRoll) : boss ? zoneBossFor(this.wave, this.zoneBosses) : Phaser.Utils.Array.GetRandom(zone.enemies));
     // vijanden stijgen ~0,65 level per wave; jij blijft dan net iets voor (bosses/elites +2, rivals op gelijk niveau)
     this.enemy = new Fighter(id, this.tutorialMode ? 3 : 4 + Math.floor(0.65 * (this.wave - 1)) + (boss || elite ? 2 : 0) + (rivalId ? rivalLevelBonus(this.wave) : 0));
-    this.charFoe = HEROES.includes(id);
+    this.charFoe = isCharFoe(id);
     // badniks en bosses worden per zone sterker (rivals en boss-Shadow hebben al character-stats)
     if (!this.charFoe && !this.tutorialMode) {
       this.enemy.statMult = enemyScaling(this.wave);
@@ -2179,6 +2194,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.hero.play(this.player.anim('idle'));
 
     await this.tween({ targets: this.foe, x: this.foeHome.x, duration: 700, ease: 'Cubic.easeOut' });
+    // zone bosses met een eigen opkomst (Gemerl start op): eerst die, dan pas de idle
+    if (boss && !this.charFoe && this.anims.exists(this.enemy.anim('intro'))) {
+      await this.playOnce(this.foe, this.enemy.anim('intro'));
+      this.foe.play(this.enemy.anim('idle'));
+    }
     this.startHover();
     this.tweens.add({ targets: this.eBox.root, alpha: 1, duration: 250 });
     if (boss) this.cameras.main.shake(300, 0.006);
@@ -2552,9 +2572,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (sl && !on && !h.f.fainted) h.spr.setTint(0xa8aec8); else if (!h.f.frozen || h.f.stun <= 0) h.spr.clearTint();
     }
     if (!sl) return;
+    // gouden rand om de box van wie er kiest; volgt de schuine glass-plaat (plate in makeCompactBox: 162 x 39,
+    // 8 px schuin, met een donker randje van 2 px eromheen)
     const r = sl.box.root;
     const g = markHud(this.add.graphics().setDepth(21));
-    g.lineStyle(2, 0xffd23a, 1).strokeRoundedRect(r.x - 1, r.y - 1, 172, 41, 5);
+    const L = 8, X = r.x - 3, Y = r.y - 3, BW = 162 + 6, BH = 39 + 6;
+    g.lineStyle(2, 0xffd23a, 1).strokePoints([
+      { x: X + L, y: Y }, { x: X + L + BW, y: Y }, { x: X + BW, y: Y + BH }, { x: X, y: Y + BH },
+    ], true, true);
     this.tweens.add({ targets: g, alpha: 0.4, duration: 420, yoyo: true, repeat: -1 });
     this.pickerOutline = g;
   }
@@ -3417,8 +3442,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         // een vijand crit jou: ook het crit-geluid
         if (hit.crit) audio.sfx('crit', { volume: 0.85 });
         else audio.sfx('hurtrings', { volume: 0.7 });
-        // Shark Jet's Drill Ram: geen Boost voor de klap (hij steelt er juist een, zie hieronder)
-        if (!move.drainBoost) this.player.gainBoost(BOOST_ON_HIT);
+        // Shark Jet's Drill Ram en Rouge (Treasure Hunter): geen Boost voor de klap (ze stelen er juist een, zie hieronder)
+        if (!drainOf(att, move)) this.player.gainBoost(BOOST_ON_HIT);
       }
       this.hitFlash(spr);
       if (shieldsBroken) this.shieldBreakFx(isPlayer ? this.eBox : this.pBox, tgt, shieldsBroken);
@@ -3543,9 +3568,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
           if (!tgt.fainted) await this.changeStage(tgt, k as StageKey, v);
         }
       }
-      // Shark Jet: steelt Boost
-      if (move.drainBoost && !tgt.fainted && tgt.boost > 0 && this.party.includes(tgt)) {
-        const n = Math.min(tgt.boost, move.drainBoost);
+      // Shark Jet en Rouge: stelen Boost
+      if (drainOf(att, move) && !tgt.fainted && tgt.boost > 0 && this.party.includes(tgt)) {
+        const n = Math.min(tgt.boost, drainOf(att, move));
         tgt.boost -= n;
         this.setBox(this.pBox, tgt, false);
         audio.sfx('statdown', { volume: 0.6 });
@@ -4167,7 +4192,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const e = this.enemy;
     this.foeHover?.stop();
     const heroC = this.center(this.hero);
-    const attackAnim = e.anim('attack');
+    // zone bosses hebben per move een eigen animatie (foeAnim), badniks hun ene 'attack'
+    const attackAnim = move.foeAnim ? `${e.def.animPrefix}_${move.foeAnim}` : e.anim('attack');
     await this.anticipate(b, e.def.scale); // ook badniks nemen even aanloop
 
     if (move.anim === 'robomissile') {
@@ -4202,6 +4228,18 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       strike();
       if (missed) await this.tween({ targets: this.hero, y: this.heroHome.y - 36, duration: 150, yoyo: true });
       await this.tween({ targets: b, x: this.foeHome.x, y: this.foeHome.y, duration: 380, ease: 'Quad.easeOut' });
+    } else if (move.anim === 'lash' && move.foeAnim) {
+      // zone bosses (Solid Knuckle, Stretch Chaos): naar de held toe lopen en hem echt raken
+      const walk = `${e.def.animPrefix}_walk`;
+      if (this.anims.exists(walk)) b.play(walk);
+      await this.tween({ targets: b, x: heroC.x + b.displayWidth * 0.3 + 18, y: this.heroHome.y, duration: 520, ease: 'Sine.easeInOut' });
+      await this.playOnce(b, attackAnim);
+      strike();
+      if (missed) await this.tween({ targets: this.hero, x: this.heroHome.x - 24, duration: 120, yoyo: true });
+      await this.wait(150);
+      if (this.anims.exists(walk)) b.play(walk);
+      await this.tween({ targets: b, x: this.foeHome.x, y: this.foeHome.y, duration: 420, ease: 'Sine.easeInOut' });
+      b.play(e.anim('idle'));
     } else if (move.anim === 'lash') {
       // dichterbij springen, tong uit, raak op het einde
       await this.tween({ targets: b, x: b.x - 90, y: b.y + 40, duration: 260, ease: 'Quad.easeOut' });
@@ -4211,6 +4249,29 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       await this.wait(150);
       b.play(e.anim('idle'));
       await this.tween({ targets: b, x: this.foeHome.x, y: this.foeHome.y, duration: 300, ease: 'Quad.easeOut' });
+    } else if (move.anim === 'warp') {
+      // Warp Blast (Gemerl): lost op in het licht, verschijnt naast de held en ontploft, dan terug naar huis
+      const out = `${e.def.animPrefix}_warpout`, back = `${e.def.animPrefix}_warpin`;
+      audio.sfx('dash', { volume: 0.5 });
+      await this.playOnce(b, out);
+      b.setVisible(false);
+      await this.wait(220);
+      b.setPosition(heroC.x + 44, this.heroHome.y).setVisible(true);
+      await this.playOnce(b, back);
+      const boom = this.add.sprite(heroC.x + 10, heroC.y + 24, 'badniks').setOrigin(0.5, 1).setScale(2.4).setDepth(16).play('explosion');
+      boom.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => boom.destroy());
+      shockwave(this, heroC.x + 10, heroC.y, 0xffffff, 80, 340);
+      this.burst(heroC.x + 10, heroC.y, 0x6ad8ff, 16);
+      audio.sfx('bigexplosion', { volume: 0.7 });
+      this.cameras.main.shake(240, 0.01);
+      strike();
+      if (missed) this.tween({ targets: this.hero, y: this.heroHome.y - 34, duration: 160, yoyo: true });
+      await this.wait(350);
+      await this.playOnce(b, out);
+      b.setVisible(false).setPosition(this.foeHome.x, this.foeHome.y);
+      await this.wait(150);
+      b.setVisible(true);
+      await this.playOnce(b, back);
     } else {
       // slam: opspringen en op de held landen
       this.playOnce(b, attackAnim);
@@ -4247,6 +4308,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.charFoe) return this.winRival();
     if (this.enemy.def.id === 'eggman') return this.winEggman();
     if (this.enemy.def.id === 'eggrobo') return this.winFinal();
+    // zone bosses met een KO-animatie (Gemerl valt op de grond) gaan eerst neer, dan pas de explosie
+    if (this.anims.exists(this.enemy.anim('ko'))) {
+      this.foe.setPosition(this.foeHome.x, this.foeHome.y);
+      await this.playOnce(this.foe, this.enemy.anim('ko'));
+      await this.wait(250);
+    }
     const c = this.center(this.foe);
     const boom = this.add.sprite(c.x, c.y + 10, 'badniks').setOrigin(0.5, 1).setScale(this.enemy.def.scale * 1.1).setDepth(16);
     boom.play('explosion');
@@ -4443,8 +4510,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     }
     if (isBossWave(this.wave) && this.emeralds < EMERALDS.length) await this.awardEmerald(c.x, c.y);
     // rival of boss-Shadow verslagen: vrijgespeeld, en hij wil meteen meedoen
-    const recruit = this.charFoe && !this.party.some(f => f.def.id === this.enemy.def.id);
-    if (this.charFoe && unlock(this.enemy.def.id)) await this.unlockBanner(this.enemy.def.id, this.enemy.name);
+    // (Rouge is nog niet speelbaar: zij doet niet mee en wordt niet vrijgespeeld)
+    const playable = HEROES.includes(this.enemy.def.id);
+    const recruit = this.charFoe && playable && !this.party.some(f => f.def.id === this.enemy.def.id);
+    if (this.charFoe && playable && unlock(this.enemy.def.id)) await this.unlockBanner(this.enemy.def.id, this.enemy.name);
     if (recruit) await this.offerRivalJoin(this.enemy.def.id, this.enemy.level);
     const share = expShareAfter(this.wave);
     if (share > this.expShare) {
@@ -5054,6 +5123,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
    * Hover of tik = uitleg.
    */
   enemyBadge(): { text: string; color: string; tipTitle: string; tip: string } {
+    // (color is ook de sleutel voor de vlakkleur in BADGE_FILL)
     const e = this.enemy;
     const rank = this.enemyRank();
     const colors: Record<string, string> = { BOSS: '#ff7a2a', ELITE: '#c08aff', RIVAL: '#ff4a5a' };
@@ -5142,7 +5212,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       for (const [k, v] of Object.entries(effect?.stages ?? {})) f.field[k as StageKey] = v;
     }
     this.fieldEffect = effect;
-    this.fieldText.setText(effect ? `${effect.name}  ${effect.short}` : '').setColor(effect?.color ?? '#ffffff');
+    this.fieldText.setText(effect ? `${effect.name} ${effect.short}` : '');
+    this.fieldBg.clear();
+    if (effect) {
+      const c = Phaser.Display.Color.HexStringToColor(effect.color);
+      bold(this.fieldBg, this.fieldText.x - this.fieldText.width - 9, this.fieldText.y - 2, this.fieldText.width + 16, 13, c.color, c.clone().darken(45).color, 6);
+    }
   }
 
   /** Na elke ronde (ook als de wave gewonnen is): de Super-kracht loopt een beurt af. */
@@ -5229,7 +5304,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private pickRival(): string | undefined {
     const others = RIVAL_HEROES.filter(h => !this.party.some(f => f.def.id === h) && FIGHTERS[h]);
     if (!others.length) return undefined;
-    return Phaser.Utils.Array.GetRandom(rivalOptions(others, this.rivalsMet, h => !isUnlocked(h)));
+    return Phaser.Utils.Array.GetRandom(rivalOptions(others, this.rivalsMet, h => HEROES.includes(h) && !isUnlocked(h)));
   }
 
   /** Vijand kiest een move. Een genees-move alleen als hij echt geraakt is. */
@@ -5378,25 +5453,23 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (!tag) return;
     const p = this.player, e = this.enemy;
     const live = !!p && !!e && !e.fainted && !!this.foe?.visible;
-    let text = '', color = 0x6ad8ff;
+    let label = '', crit = false;
     const l = live ? luckyInfo(p!) : null;
     if (l && l.crit >= 1) {   // pas vanaf ATK +2 (altijd crit)
-      text = l.mult > 1.5 ? `CRIT ${l.mult}x${l.extra ? ` +${Math.round(l.extra * 100)}%` : ''}` : `CRIT ${Math.round(l.crit * 100)}%`;
-      color = 0xff8ac8;
+      label = l.mult > 1.5 ? `CRIT ${l.mult}x${l.extra ? ` +${Math.round(l.extra * 100)}%` : ''}` : `CRIT ${Math.round(l.crit * 100)}%`;
+      crit = true;
     } else if (live && p!.def.passive?.id === 'speedster') {
       const bonus = Math.round((speedBonus(p!, e!) - 1) * 100);
-      if (bonus > 0) text = `SPEED +${bonus}%`;
+      if (bonus > 0) label = `SPEED +${bonus}%`;
     }
-    if (text === this.speedTagText) return;
-    this.speedTagText = text;
-    tag.setText(text).setColor(`#${color.toString(16)}`);
+    if (label === this.speedTagText) return;
+    this.speedTagText = label;
+    tag.setText(label);
     const g = this.pBox.speedTagBg!;
     g.clear();
-    if (!text) return;
-    const bw = tag.width + 8;
-    g.fillStyle(HUD.outline, 0.95).fillRoundedRect(tag.x - 4, tag.y - 2, bw, 12, 3);
-    g.fillStyle(HUD.blueBottom, 0.95).fillRect(tag.x - 3, tag.y - 1, bw - 2, 10);
-    g.lineStyle(1, color).strokeRect(tag.x - 2.5, tag.y - 0.5, bw - 3, 9);
+    if (!label) return;
+    // Heroes-stijl: gekleurd bold-vlak (blauw = Sonic Speed, roze = Lucky Swing), zoals de level-up-kaartjes
+    bold(g, tag.x - 9, tag.y - 2, tag.width + 16, 13, crit ? KIT.pink : KIT.blue, crit ? KIT.pinkDark : KIT.blueDark, 6);
   }
 
   /** "!" boven een opgeladen vijand, zodat je ziet dat er een dubbele klap aankomt. */
@@ -5543,7 +5616,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     layer.add(text(this, W / 2 + 3, 102, 'CHOOSE A REWARD', KIT.textGold).setOrigin(0.5, 0));
     this.rewardLayer = layer;
     // je info-box, het zone-label en de hoofdjes maken plaats voor het team-paneel
-    this.tweens.add({ targets: [this.pBox.root, this.fieldText, ...this.partyHeads], alpha: 0, duration: 200 });
+    this.tweens.add({ targets: [this.pBox.root, this.fieldText, this.fieldBg, ...this.partyHeads], alpha: 0, duration: 200 });
     this.showStatusPanel();
     this.buildShopRow();
     // tutorial: vaste, simpele rewards
@@ -5874,7 +5947,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.shopButtons = [];
     this.statusPanel?.destroy();
     this.statusPanel = undefined;
-    this.tweens.add({ targets: [this.pBox.root, this.fieldText], alpha: 1, duration: 200 });
+    this.tweens.add({ targets: [this.pBox.root, this.fieldText, this.fieldBg], alpha: 1, duration: 200 });
     this.refreshPartyHeads();
     this.setBox(this.pBox, this.player, true);
     // Chaos Drive: het kaartje zegt alles al; Emerald Shard: eerst de tekst, dan de kaartjes

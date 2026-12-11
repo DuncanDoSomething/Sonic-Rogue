@@ -32,24 +32,50 @@ export interface ZoneDef {
   name: string;
   backdrop: string;   // key in BACKDROPS (src/scenes/Backdrop.ts)
   enemies: string[];
-  boss: string;
   effect?: ZoneEffect;
 }
 
 /** Alle zones in hun vaste volgorde (oude saves zonder `zoneOrder` gebruiken die nog). */
+/**
+ * Badniks per zone: zo veel mogelijk uit hun eigen Advance-zone. Zit hun zone niet in de game, dan de zone die er het
+ * meest op lijkt (Ocean Base -> Ice Paradise, Casino Paradise -> Toy Kingdom, Cyber Track/Techno Base -> Music Plant,
+ * Chaos Angel/Egg Utopia/ruimte -> Sky Canyon, Neo Green Hill/Angel Island -> Leaf Forest).
+ */
 export const ZONES: ZoneDef[] = [
-  { id: 'route99', name: 'Route 99', backdrop: 'route99', enemies: ['beetle', 'sharkjet', 'octo'], boss: 'turtle' },
-  { id: 'leafforest', name: 'Leaf Forest', backdrop: 'leafforest', enemies: ['frog', 'bee', 'kiki'], boss: 'turtle' },
-  { id: 'sunset', name: 'Sunset Hill', backdrop: 'sunset', enemies: ['frog', 'slot', 'mirror'], boss: 'turtle' },
-  { id: 'hotcrater', name: 'Hot Crater', backdrop: 'hotcrater', enemies: ['mine', 'octo', 'kiki'], boss: 'turtle', effect: EFFECTS.heat },
-  { id: 'toy', name: 'Toy Kingdom', backdrop: 'toy', enemies: ['pig', 'soldier', 'slot'], boss: 'turtle', effect: EFFECTS.joy },
-  { id: 'musicplant', name: 'Music Plant', backdrop: 'musicplant', enemies: ['soldier', 'mirror', 'pig'], boss: 'turtle', effect: EFFECTS.joy },
-  { id: 'twinkle', name: 'Twinkle Snow', backdrop: 'twinkle', enemies: ['penguin', 'snowman', 'mine'], boss: 'turtle', effect: EFFECTS.freezing },
-  { id: 'iceparadise', name: 'Ice Paradise', backdrop: 'iceparadise', enemies: ['penguin', 'snowman', 'sharkjet'], boss: 'turtle', effect: EFFECTS.freezing },
-  { id: 'skycanyon', name: 'Sky Canyon', backdrop: 'skycanyon', enemies: ['sharkjet', 'slot', 'octo'], boss: 'turtle', effect: EFFECTS.clouds },
+  { id: 'route99', name: 'Route 99', backdrop: 'route99', enemies: ['beetle', 'catcopter', 'purplejet'] },
+  { id: 'leafforest', name: 'Leaf Forest', backdrop: 'leafforest', enemies: ['kiki', 'leon', 'tentou', 'gamigami', 'rhinotank'] },
+  { id: 'sunset', name: 'Sunset Hill', backdrop: 'sunset', enemies: ['frog', 'bee', 'mogu'] },
+  { id: 'hotcrater', name: 'Hot Crater', backdrop: 'hotcrater', enemies: ['turtle', 'fireball', 'domecannon', 'hanabii', 'jelly'], effect: EFFECTS.heat },
+  { id: 'toy', name: 'Toy Kingdom', backdrop: 'toy', enemies: ['pig', 'soldier', 'toycar', 'pierrot', 'slot'], effect: EFFECTS.joy },
+  { id: 'musicplant', name: 'Music Plant', backdrop: 'musicplant', enemies: ['bell', 'rabbit', 'mole', 'mouse', 'clam', 'crane', 'mantis'], effect: EFFECTS.joy },
+  { id: 'twinkle', name: 'Twinkle Snow', backdrop: 'twinkle', enemies: ['penguin', 'snowman', 'mine', 'treetank'], effect: EFFECTS.freezing },
+  { id: 'iceparadise', name: 'Ice Paradise', backdrop: 'iceparadise', enemies: ['hammerhead', 'seal', 'redwalker', 'kuraa', 'senbon', 'sharkjet', 'octo', 'seaweed'], effect: EFFECTS.freezing },
+  { id: 'skycanyon', name: 'Sky Canyon', backdrop: 'skycanyon', enemies: ['star', 'greybat', 'spikeorb', 'mirror', 'shellwheel', 'mosquito'], effect: EFFECTS.clouds },
 ];
 
 export const EMERALDS = ['red', 'blue', 'yellow', 'green', 'white', 'cyan', 'purple'] as const;
+
+/**
+ * Zone bosses (wave 10, 30, 50, 70): elke run in een random volgorde, en nooit twee keer dezelfde achter elkaar.
+ * (Shell Tank was vroeger de enige zone-boss; nu een gewone badnik in Hot Crater.)
+ */
+export const ZONE_BOSSES = ['chaos0', 'gamma', 'gemerl'];
+export const ZONE_BOSS_WAVES = 4;
+export function rollZoneBosses(rng: () => number = Math.random): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < ZONE_BOSS_WAVES; i++) {
+    // eerst alle bosses één keer (geschud), daarna weer random; nooit dezelfde als de vorige
+    const fresh = ZONE_BOSSES.filter(b => !out.includes(b) && b !== out[i - 1]);
+    const pool = fresh.length ? fresh : ZONE_BOSSES.filter(b => b !== out[i - 1]);
+    out.push(pool[Math.floor(rng() * pool.length)]);
+  }
+  return out;
+}
+/** De zone-boss van een boss-wave (10 -> 1e, 30 -> 2e, ...). */
+export function zoneBossFor(wave: number, bosses: string[]): string {
+  const i = Math.floor((wave - 1) / (WAVES_PER_ZONE * 2));
+  return bosses[i % bosses.length] ?? ZONE_BOSSES[0];
+}
 
 /**
  * Zone-volgorde per run: Route 99 en Leaf Forest staan altijd vooraan, daarna wordt er geschud
