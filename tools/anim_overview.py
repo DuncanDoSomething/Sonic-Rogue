@@ -132,7 +132,7 @@ def chars(names):
                 spr = spr.resize((spr.width * SC, spr.height * SC), Image.NEAREST)
                 return spr, f"{meta.get(name, {}).get('name', name)}", aname
             cells.append(cell)
-    render(cells, 8, max(cw, 130), ch, 4000, 'chars_overview', 'ZONE BOSSES + ROUGE: every animation (loops / replays)')
+    render(cells, 8, max(cw, 130), ch, 4000, 'chars_overview', 'CHARACTERS: every animation (loops / replays)')
 
 
 if __name__ == '__main__':

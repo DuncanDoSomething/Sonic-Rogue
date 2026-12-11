@@ -1,0 +1,147 @@
+{
+ "idle": {
+  "key": "emerl_amy_idle",
+  "frames": [
+   "emerl_amy_0_0",
+   "emerl_amy_0_1",
+   "emerl_amy_0_2",
+   "emerl_amy_0_3",
+   "emerl_amy_0_4",
+   "emerl_amy_0_5",
+   "emerl_amy_0_6",
+   "emerl_amy_0_7"
+  ],
+  "frameRate": 8,
+  "repeat": -1
+ },
+ "run": {
+  "key": "emerl_amy_run",
+  "frames": [
+   "emerl_amy_2_0",
+   "emerl_amy_2_1",
+   "emerl_amy_2_2",
+   "emerl_amy_2_3",
+   "emerl_amy_2_4",
+   "emerl_amy_2_5",
+   "emerl_amy_2_6",
+   "emerl_amy_2_7",
+   "emerl_amy_2_8"
+  ],
+  "frameRate": 14,
+  "repeat": -1
+ },
+ "spin": {
+  "key": "emerl_amy_spin",
+  "frames": [
+   "emerl_amy_19_0",
+   "emerl_amy_19_1",
+   "emerl_amy_19_2",
+   "emerl_amy_19_3",
+   "emerl_amy_19_4",
+   "emerl_amy_19_5",
+   "emerl_amy_19_6",
+   "emerl_amy_19_7",
+   "emerl_amy_19_8",
+   "emerl_amy_19_9",
+   "emerl_amy_19_10",
+   "emerl_amy_19_11",
+   "emerl_amy_19_12",
+   "emerl_amy_19_13"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "punch": {
+  "key": "emerl_amy_punch",
+  "frames": [
+   "emerl_amy_18_0",
+   "emerl_amy_18_1",
+   "emerl_amy_18_2",
+   "emerl_amy_18_3",
+   "emerl_amy_18_4",
+   "emerl_amy_18_5",
+   "emerl_amy_18_6",
+   "emerl_amy_18_7",
+   "emerl_amy_18_8",
+   "emerl_amy_18_9",
+   "emerl_amy_18_10",
+   "emerl_amy_18_11",
+   "emerl_amy_18_12"
+  ],
+  "frameRate": 18,
+  "repeat": 0
+ },
+ "special": {
+  "key": "emerl_amy_special",
+  "frames": [
+   "emerl_amy_15_1",
+   "emerl_amy_15_3",
+   "emerl_amy_15_4",
+   "emerl_amy_15_5",
+   "emerl_amy_15_6",
+   "emerl_amy_15_7",
+   "emerl_amy_15_8",
+   "emerl_amy_15_9",
+   "emerl_amy_15_10",
+   "emerl_amy_15_11",
+   "emerl_amy_15_12",
+   "emerl_amy_15_13",
+   "emerl_amy_15_14"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "hurt": {
+  "key": "emerl_amy_hurt",
+  "frames": [
+   "emerl_amy_3_0",
+   "emerl_amy_3_1",
+   "emerl_amy_3_2"
+  ],
+  "frameRate": 10,
+  "repeat": 0
+ },
+ "ko": {
+  "key": "emerl_amy_ko",
+  "frames": [
+   {
+    "frame": "emerl_amy_25_8",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_amy_25_7",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_amy_25_6",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_amy_25_5",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_amy_25_4",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_amy_25_3",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_amy_25_2",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_amy_25_1",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_amy_25_0",
+    "duration": 799
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ }
+}

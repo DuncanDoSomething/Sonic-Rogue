@@ -8,6 +8,7 @@ import { Fighter, isGuardian, MAX_BOOST, MOVES, MoveDef, ULTIMATE_LEVEL, calcHit
 import { isBossWave } from '../src/data/zones';
 import type { RewardDef } from '../src/data/rewards';
 import type { ItemDef } from '../src/data/items';
+import { RELICS, type RelicDef } from '../src/data/relics';
 import { Battle, type Action, type Policy } from './engine';
 
 /** rng-reeks voor calcHit: nooit missen, geen crit, gemiddelde roll */
@@ -148,7 +149,8 @@ export const goodPlayer: Policy = {
       if (m.selfHeal) v += Math.min(p.maxHp - p.hp, p.maxHp * m.selfHeal) * 0.5;
       if (m.priority > 0 && foeFirst && foeHit >= p.hp) v += best;
       v -= p.costOf(m) * boostValue;
-      v += p.gainOf(m) * boostValue;
+      // Boost boven de volle meter is niks waard
+      v += Math.max(0, Math.min(p.gainOf(m), MAX_BOOST - p.boost + p.costOf(m))) * boostValue;
       return v;
     };
     const choice = usable.filter(m => score(m) > -1e8).sort((a, c) => score(c) - score(a))[0] ?? MOVES.spinAttack;
@@ -172,6 +174,26 @@ export const goodPlayer: Policy = {
 
   next(b, alive) {
     return alive.sort((a, c) => matchup(b, c) - matchup(b, a))[0];
+  },
+
+  // relics: zeldzaamheid telt, en een set afmaken (3 of 5 van hetzelfde type) telt zwaar
+  relic(b, options, eggman) {
+    if (eggman) {
+      // Eggman-relics: deze volgorde (sterkste voordeel, minst pijnlijke nadeel eerst)
+      const order = ['phantomRuby', 'badnikBattery', 'emeraldReplica', 'eggEngine', 'deathEggBlueprint', 'eggMobileCore'];
+      return options.map((r, i) => [order.indexOf(r.id), i]).sort((x, y) => x[0] - y[0])[0][1];
+    }
+    const tier = { common: 1, uncommon: 2, rare: 3, eggman: 0, starter: 2, gizoid: 1 } as const;
+    const score = (r: RelicDef) => {
+      let sc = tier[r.tier];
+      if (r.type === 'speed' || r.type === 'fly' || r.type === 'power') {
+        const have = b.relics.filter(id => RELICS[id]?.type === r.type).length;
+        if (have === 2 || have === 4) sc += 3;
+        else sc += have * 0.5;
+      }
+      return sc;
+    };
+    return options.map((r, i) => [score(r), i]).sort((x, y) => y[0] - x[0])[0][1];
   },
 
   preWave(b) {

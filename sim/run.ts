@@ -6,6 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { HEROES } from '../src/data/fighters';
 import { Battle, RunLog } from './engine';
 import { goodPlayer } from './policy';
+import { RELICS } from '../src/data/relics';
 
 const args = process.argv.slice(2);
 const arg = (k: string, d: number) => { const i = args.indexOf(`--${k}`); return i >= 0 ? Number(args[i + 1]) : d; };
@@ -38,6 +39,14 @@ const EXPERIMENTS: Record<string, () => void> = {
   // Knuckles (Guardian): kans om een KO te overleven
   sash30: () => { Battle.opts.sashChance = 0.3; },
   b1: () => { Battle.opts.badnikHp = 1; Battle.opts.badnikAtk = 1; },
+  // zonder counter-traits (ter vergelijking)
+  noCounters: () => { Battle.opts.noCounters = true; },
+  // relics: helemaal geen, geen Eggman-relics, geen start-relic, of willekeurig kiezen
+  noRelics: () => { Battle.opts.noRelics = true; },
+  noCatch: () => { Battle.opts.noCatch = true; },
+  noEggman: () => { Battle.opts.noEggman = true; },
+  noStartRelic: () => { Battle.opts.noStartRelic = true; },
+  randomRelics: () => { Battle.opts.randomRelics = true; },
   // oneindig doorspelen na wave 90 (oude gedrag)
   endless: () => { Battle.opts.endless = true; },
   // Super Egg Robo Z tunen
@@ -135,8 +144,20 @@ const EXPERIMENTS: Record<string, () => void> = {
   // Tails harder: meer ATK
   tailsAtk: () => { Object.assign(FIGHTERS.tails.base, { atk: 12 }); Object.assign(FIGHTERS.tails.growth, { atk: 2.1 }); },
 };
+// moeilijkheid: standaard HARD, --normal (het oude profiel uit zones.ts) en/of --diff badnikHp=1.8,badnikSpd=1.3 (losse knoppen)
+// HARD is de standaard (ook in de sim); --normal speelt het oude NORMAL. (--hard mag nog, verandert niks.)
+import { DIFF, HARD, NORMAL } from '../src/data/zones';
+Object.assign(DIFF, args.includes('--normal') ? NORMAL : HARD);
+if (args.includes('--diff')) for (const kv of args[args.indexOf('--diff') + 1].split(',')) { const [k, v] = kv.split('='); (DIFF as unknown as Record<string, number>)[k] = Number(v); }
 const exps = args.includes('--exp') ? args[args.indexOf('--exp') + 1].split(',') : [];
-for (const e of exps) { if (!EXPERIMENTS[e]) throw new Error(`onbekend experiment ${e}`); EXPERIMENTS[e](); }
+for (const e of exps) {
+  // give=speedShoes+airShoes: begin elke run met deze relics (in plaats van de start-keuze)
+  if (e.startsWith('give=')) { Battle.opts.giveRelics = e.slice(5).split('+'); continue; }
+  // egg=phantomRuby: bij de eerste main boss altijd deze Eggman-relic (en verder geen)
+  if (e.startsWith('egg=')) { Battle.opts.eggPick = e.slice(4); continue; }
+  if (!EXPERIMENTS[e]) throw new Error(`onbekend experiment ${e}`);
+  EXPERIMENTS[e]();
+}
 void FIGHTERS; void MOVES;
 
 const SIZE = arg('size', 3);
@@ -274,6 +295,15 @@ const duo = {
   lostInDuoPct: pct(logs.filter(l => l.lostKind === 'duo').length, logs.length),
 };
 
+// relics: hoeveel per run, welke sets, en hoe vaak elke relic gekozen werd
+const relicCount: Record<string, number> = {};
+for (const l of logs) for (const id of l.relics) relicCount[id] = (relicCount[id] ?? 0) + 1;
+const setOf = (l: RunLog, t: string) => { const n = l.relics.filter(id => RELICS[id]?.type === t).length; return n >= 5 ? 5 : n >= 3 ? 3 : 0; };
+const relics = {
+  perRun: Math.round(mean(logs.map(l => l.relics.length)) * 10) / 10,
+  sets: Object.fromEntries(['speed', 'fly', 'power'].map(t => [t, { set3: pct(logs.filter(l => setOf(l, t) >= 3).length, logs.length), set5: pct(logs.filter(l => setOf(l, t) >= 5).length, logs.length) }])),
+  picked: Object.fromEntries(Object.entries(relicCount).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, Math.round((n / logs.length) * 100) / 100])),
+};
 const result = {
   meta: { experiments: exps, runs: logs.length, perTeam: RUNS, teams: teams.length, maxWave: MAX_WAVE, seconds: secs, date: new Date().toISOString() },
   overall: {
@@ -282,7 +312,8 @@ const result = {
     capped: pct(logs.filter(l => l.reached > MAX_WAVE).length, logs.length),
     won: pct(logs.filter(l => l.won).length, logs.length),
   },
-  survival, moveUse, economy, eggmanByHero, teams: teamRows, heroes: heroRows, deathBuckets, deathKinds, deathFoes, bosses: bossRows, rivals: rivalRows, fights: fightRows, levels: levelRows, duo,
+  survival, moveUse, economy, eggmanByHero, teams: teamRows, heroes: heroRows, deathBuckets, deathKinds, deathFoes, bosses: bossRows, rivals: rivalRows, fights: fightRows, levels: levelRows, duo, relics,
+  runs: logs.map(l => ({ p: l.party, r: l.reached, w: !!l.won, rel: l.relics })),
 };
 writeFileSync(OUT, JSON.stringify(result, null, 1));
 
@@ -299,3 +330,4 @@ console.log('economie', economy);
 console.log('dood per wave-blok', deathBuckets);
 console.log('dood door', deathKinds, deathFoes);
 console.log('duo', duo);
+console.log('relics', relics);

@@ -121,22 +121,54 @@ export function chaoCareBench(rng: () => number) {
 }
 export const BASE_CRIT = 0.0625;
 
+// ---------------------------------------------------------------- counter-traits
+/**
+ * Counter-traits: eigenschappen die één soort build afstraffen (docs/design/difficulty.md). Badniks krijgen alleen de
+ * mildere (lockOn, hardening, steady, quick); zone bosses twee vaste; rivals één, tegen een random character uit je team.
+ */
+export type CounterId = 'lockOn' | 'hardening' | 'steady' | 'quick' | 'critArmor' | 'nullField' | 'boostJammer' | 'antiHeal' | 'enrage';
+export interface CounterDef { id: CounterId; name: string; desc: string; /** zo kort mogelijk, voor de tooltip */ short: string; }
+export const COUNTERS: Record<CounterId, CounterDef> = {
+  lockOn:      { id: 'lockOn', name: 'Lock-On', desc: 'Its attacks never miss and can\'t be dodged.', short: "Can't miss or be dodged." },
+  hardening:   { id: 'hardening', name: 'Hardening', desc: 'Every hit on it raises its DEF by 1.', short: 'Each hit on it: DEF +1.' },
+  steady:      { id: 'steady', name: 'Steady', desc: 'It can\'t be stunned or frozen.', short: "Can't be stunned or frozen." },
+  quick:       { id: 'quick', name: 'Quick', desc: 'It always goes first.', short: 'Always goes first.' },
+  critArmor:   { id: 'critArmor', name: 'Crit Armor', desc: 'It can\'t be hit critically.', short: "Can't take crits." },
+  nullField:   { id: 'nullField', name: 'Null Field', desc: 'Every turn, each raised stat of your fighter goes down by 1.', short: 'Your raised stats drop 1 each turn.' },
+  boostJammer: { id: 'boostJammer', name: 'Boost Jammer', desc: 'While it\'s up, your moves cost 1 Boost more (not the basic Attack or ultimates).', short: 'Your moves cost +1 Boost.' },
+  antiHeal:    { id: 'antiHeal', name: 'Anti-Heal', desc: 'While it\'s up, healing on your team is halved.', short: 'Your healing is halved.' },
+  enrage:      { id: 'enrage', name: 'Enrage', desc: 'Below half HP its ATK goes up by 2.', short: 'Below half HP: ATK +2.' },
+};
+/** Rivals: de counter-trait die een character uit jouw team afstraft. */
+export const COUNTER_FOR_HERO: Record<string, CounterId> = {
+  sonic: 'lockOn', tails: 'steady', knuckles: 'hardening', amy: 'critArmor', cream: 'antiHeal', shadow: 'boostJammer',
+};
+/** Kies de counter-trait voor een rival: tegen een random character uit je team, nooit dezelfde als bij de vorige rival. */
+export function rivalCounter(party: string[], last: CounterId | undefined, rng: () => number = Math.random): CounterId | undefined {
+  const opts = [...new Set(party.map(h => COUNTER_FOR_HERO[h]).filter(Boolean))];
+  const fresh = opts.filter(c => c !== last);
+  const pool = fresh.length ? fresh : (Object.keys(COUNTERS) as CounterId[]).filter(c => c !== last && c !== 'enrage');
+  return pool[Math.floor(rng() * pool.length)];
+}
+/** Kan dit doelwit verdoofd of bevroren worden? (Steady niet) */
+export const canStun = (f: Fighter) => !f.counters.includes('steady');
+
 // ---------------------------------------------------------------- badnik-eigenschappen
 /**
  * Elke badnik speelt anders: een vaste eigenschap (trait) per soort. Moves met een bijeffect
  * (gif, bevriezen, Boost stelen) staan bij de moves zelf.
  */
 export type TraitId = 'hardShell' | 'charger' | 'spikes' | 'piggyBank' | 'shellUp' | 'bomber' | 'mirror' | 'thief';
-export interface TraitDef { id: TraitId; name: string; desc: string; }
+export interface TraitDef { id: TraitId; name: string; desc: string; /** zo kort mogelijk, voor de tooltip */ short: string; }
 export const TRAITS: Record<TraitId, TraitDef> = {
-  hardShell: { id: 'hardShell', name: 'Hard Shell', desc: 'The first hit on it only does half damage.' },
-  charger:   { id: 'charger', name: 'Charge', desc: 'Every few turns it charges up. Its next attack does double damage.' },
-  spikes:    { id: 'spikes', name: 'Spikes', desc: 'Hitting it hurts: you take 1/8 of the damage you deal. It never KOs you.' },
-  piggyBank: { id: 'piggyBank', name: 'Piggy Bank', desc: 'Its DEF rises every turn (up to +2), so hit it hard and fast. Drops double rings.' },
-  shellUp:   { id: 'shellUp', name: 'Shell Up', desc: 'When a shield breaks it hides in its shell: the next hit deals 50% less damage. It also charges up a Tank Slam that does 1.5x damage.' },
-  bomber:    { id: 'bomber', name: 'Bomb Toss', desc: 'It lights a bomb that goes off after 3 of its turns, for 35% of your fighter\'s max HP. Beat it first, switch, or Guard the blast.' },
-  mirror:    { id: 'mirror', name: 'Mirror Shine', desc: 'Every other turn it shines: hits on it that turn bounce half of the damage back at you. Wait it out, switch, or hit it anyway.' },
-  thief:     { id: 'thief', name: 'Ring Thief', desc: 'Every turn it steals some of your rings, and after 3 turns it flies off with them. Beat it in time to get them back with a bonus.' },
+  hardShell: { id: 'hardShell', name: 'Hard Shell', desc: 'The first hit on it only does half damage.', short: 'First hit on it: half damage.' },
+  charger:   { id: 'charger', name: 'Charge', desc: 'Every few turns it charges up. Its next attack does double damage.', short: 'Charges up, then hits 2x.' },
+  spikes:    { id: 'spikes', name: 'Spikes', desc: 'Hitting it hurts: you take 1/8 of the damage you deal. It never KOs you.', short: 'Hitting it hurts you a bit.' },
+  piggyBank: { id: 'piggyBank', name: 'Piggy Bank', desc: 'Its DEF rises every turn (up to +2), so hit it hard and fast. Drops double rings.', short: 'DEF +1 each turn (max +2). 2x rings.' },
+  shellUp:   { id: 'shellUp', name: 'Shell Up', desc: 'When a shield breaks it hides in its shell: the next hit deals 50% less damage. It also charges up a Tank Slam that does 1.5x damage.', short: 'Shield breaks: hides, then Tank Slam.' },
+  bomber:    { id: 'bomber', name: 'Bomb Toss', desc: 'It lights a bomb that goes off after 3 of its turns, for 35% of your fighter\'s max HP. Beat it first, switch, or Guard the blast.', short: 'Bomb: 35% HP after 3 turns.' },
+  mirror:    { id: 'mirror', name: 'Mirror Shine', desc: 'Every other turn it shines: hits on it that turn bounce half of the damage back at you. Wait it out, switch, or hit it anyway.', short: 'Every other turn: reflects half.' },
+  thief:     { id: 'thief', name: 'Ring Thief', desc: 'Every turn it steals some of your rings, and after 3 turns it flies off with them. Beat it in time to get them back with a bonus.', short: 'Steals rings, flees after 3 turns.' },
 };
 /** Bomb Toss (Kiki): na zoveel beurten van de vijand ontploft de bom, voor dit deel van de max-HP van je character. */
 export const BOMB_FUSE = 3;
@@ -245,7 +277,7 @@ export function speedBonus(attacker: Fighter, target: Fighter) {
 export const DODGE_PER_RATIO = 0.15;
 export const DODGE_CAP = 0.35;
 export function dodgeChance(target: Fighter, attacker: Fighter) {
-  if (target.def.passive?.id !== 'speedster') return 0;
+  if (target.def.passive?.id !== 'speedster' || attacker.has('lockOn')) return 0;
   const ratio = target.spd / Math.max(1, attacker.spd);
   return Math.min(DODGE_CAP, Math.max(0, DODGE_PER_RATIO * (ratio - 1)));
 }
@@ -263,7 +295,8 @@ export const LUCKY_EXTRA_CHANCE = 0.3;
 export const CRIT_MULT = 1.5;
 const lucky = (f: Fighter) => f.def.passive?.id === 'luckySwing';
 export function critMult(attacker: Fighter) {
-  return lucky(attacker) && attacker.stage('atk') >= LUCKY_DOUBLE_STAGE ? LUCKY_MAX_CRIT : CRIT_MULT;
+  // (Hammer Gloves: +0,25)
+  return (lucky(attacker) && attacker.stage('atk') >= LUCKY_DOUBLE_STAGE ? LUCKY_MAX_CRIT : CRIT_MULT) + attacker.critPlus;
 }
 /** Critical-kans: 1/16, plus Lucky Swing (Amy). */
 export function critChance(attacker: Fighter) {
@@ -299,6 +332,8 @@ export interface MoveDef {
   priority: number; // hoger = gaat eerst, ongeacht speed
   anim: MoveAnim;
   desc: string;
+  /** korte uitleg voor het Fight-menu (C), zonder power, acc of Boost: die staan rechts */
+  info?: string;
   /** Kleur van het projectiel bij 'shoot'. */
   tint?: number;
   /** Geneest de gebruiker met dit deel van zijn max-HP in plaats van aan te vallen. */
@@ -403,37 +438,37 @@ export interface MoveDef {
 
 export const MOVES: Record<string, MoveDef> = {
   // --- team
-  spinAttack:   { id: 'spinAttack', name: 'Attack', power: 40, accuracy: 95, priority: 0, anim: 'spin', boostGain: 1, desc: 'A quick basic attack. Free, and builds Boost.' },
-  homingAttack: { id: 'homingAttack', name: 'Homing Attack', power: 50, scaling: 'speed', speedTable: [[4, 80], [3, 70], [2, 60], [1, 50], [0, 40]], accuracy: 100, priority: 1, anim: 'homing', cost: 1, selfStages: { spd: 1 }, extraHit: 0.5, desc: 'Locks on and strikes first. Raises SPD by 1. Hits harder the faster Sonic is (40-80). 50% chance to home in for a second hit.' },
-  spinDash:     { id: 'spinDash', name: 'Light Speed Combo', power: 70, scaling: 'speed', accuracy: 100, priority: 0, anim: 'dash', cost: 2, ignoreDefBoost: true, desc: 'A flurry of punches and kicks too fast to see. The faster Sonic is than the foe, the harder it hits (50-150). Ignores the foe\'s DEF boosts.' },
-  glovePunch:   { id: 'glovePunch', name: 'Glove Punch', power: 70, accuracy: 100, priority: 0, anim: 'punch', cost: 3, stun: [2, 2], stunOnce: true, pivot: true, desc: 'Lets a boxing glove fly on its chain and stuns the foe for 2 turns (once per fight). Then Tails swaps out for a teammate of your choice.' },
+  spinAttack:   { id: 'spinAttack', info: 'A quick basic attack that builds Boost.', name: 'Attack', power: 40, accuracy: 95, priority: 0, anim: 'spin', boostGain: 1, desc: 'A quick basic attack. Free, and builds Boost.' },
+  homingAttack: { id: 'homingAttack', info: 'Strikes first and raises SPD by 1. Hits harder the faster Sonic is. 50%: a second hit.', name: 'Homing Attack', power: 50, scaling: 'speed', speedTable: [[4, 80], [3, 70], [2, 60], [1, 50], [0, 40]], accuracy: 100, priority: 1, anim: 'homing', cost: 1, selfStages: { spd: 1 }, extraHit: 0.5, desc: 'Locks on and strikes first. Raises SPD by 1. Hits harder the faster Sonic is (40-80). 50% chance to home in for a second hit.' },
+  spinDash:     { id: 'spinDash', info: "Hits harder the faster Sonic is than the foe. Ignores the foe's DEF boosts.", name: 'Light Speed Combo', power: 70, scaling: 'speed', accuracy: 100, priority: 0, anim: 'dash', cost: 2, ignoreDefBoost: true, desc: 'A flurry of punches and kicks too fast to see. The faster Sonic is than the foe, the harder it hits (50-150). Ignores the foe\'s DEF boosts.' },
+  glovePunch:   { id: 'glovePunch', info: 'Stuns the foe for 2 turns (once per fight), then Tails swaps out.', name: 'Glove Punch', power: 70, accuracy: 100, priority: 0, anim: 'punch', cost: 3, stun: [2, 2], stunOnce: true, pivot: true, desc: 'Lets a boxing glove fly on its chain and stuns the foe for 2 turns (once per fight). Then Tails swaps out for a teammate of your choice.' },
   glovePunchClassic: { id: 'glovePunchClassic', name: 'Glove Punch', power: 70, accuracy: 100, priority: 0, anim: 'punch', cost: 3, stun: [2, 2], stunOnce: true, desc: 'Pulls a boxing glove out of thin air, swings it on its chain and lets it fly. Stuns the foe for 2 turns (once per fight).' },
   glideAttack:  { id: 'glideAttack', name: 'Glide Attack', power: 45, accuracy: 100, priority: 0, anim: 'glide', cost: 1, selfStages: { atk: 1, def: -1 }, desc: 'Glides in fists first. Raises ATK by 1, lowers DEF by 1.' },
-  drillPunch:   { id: 'drillPunch', name: 'Knuckle Punch', power: 20, accuracy: 100, priority: 1, anim: 'punch', cost: 3, multiHit: true, desc: 'Rushes in with a flurry of burning punches: hits 2-5 times. Always strikes first.' },
+  drillPunch:   { id: 'drillPunch', info: 'Strikes first with 2-5 burning punches.', name: 'Knuckle Punch', power: 20, accuracy: 100, priority: 1, anim: 'punch', cost: 3, multiHit: true, desc: 'Rushes in with a flurry of burning punches: hits 2-5 times. Always strikes first.' },
   drillPunchClassic: { id: 'drillPunchClassic', name: 'Knuckle Punch', power: 80, accuracy: 100, priority: 1, anim: 'punch', cost: 3, desc: 'Rushes in and throws a burning Megaton Hook, the strongest fist on Angel Island. Always strikes first.' },
-  cheeseAttack: { id: 'cheeseAttack', name: 'Chao Attack', power: 45, accuracy: 100, priority: 0, anim: 'chao', cost: 1, targetStages: { atk: -1 }, desc: 'Cream sends Cheese flying into the foe as a ball of energy. Lowers the foe\'s ATK by 1.' },
-  chaoCheer:    { id: 'chaoCheer', name: 'Chao Cheer', power: 0, accuracy: 100, priority: 0, anim: 'heal', heal: 0.3, allyBoost: 1, ally: true, cost: 2, desc: 'Heals 30% max HP and gives 1 Boost. Use it on Cream or on a teammate.' },
-  hammerSmash:  { id: 'hammerSmash', name: 'Piko Hammer', power: 60, accuracy: 100, priority: 0, anim: 'hammer', cost: 1, selfStages: { atk: 1 }, desc: 'Swings her Piko Piko Hammer down on the foe. Raises ATK by 1.' },
-  hammerTwirl:  { id: 'hammerTwirl', name: 'Hammer Twirl', power: 80, accuracy: 100, priority: 0, anim: 'twirl', cost: 2, selfHeal: 0.25, desc: 'Spins around with her hammer out and heals 25% of her max HP.' },
-  chaosBoost:   { id: 'chaosBoost', name: 'Chaos Boost', power: 0, accuracy: 100, priority: 0, anim: 'chaos', boostRange: [3, 6], desc: 'Draws power from the Chaos Emeralds: gains 3-6 Boost. Costs nothing.' },
+  cheeseAttack: { id: 'cheeseAttack', info: 'Cheese slams into the foe. Lowers its ATK by 1.', name: 'Chao Attack', power: 45, accuracy: 100, priority: 0, anim: 'chao', cost: 1, targetStages: { atk: -1 }, desc: 'Cream sends Cheese flying into the foe as a ball of energy. Lowers the foe\'s ATK by 1.' },
+  chaoCheer:    { id: 'chaoCheer', info: 'Heals 30% HP and gives 1 Boost, to Cream or a teammate.', name: 'Chao Cheer', power: 0, accuracy: 100, priority: 0, anim: 'heal', heal: 0.3, allyBoost: 1, ally: true, cost: 2, desc: 'Heals 30% max HP and gives 1 Boost. Use it on Cream or on a teammate.' },
+  hammerSmash:  { id: 'hammerSmash', info: 'A big hammer swing. Raises ATK by 1.', name: 'Piko Hammer', power: 60, accuracy: 100, priority: 0, anim: 'hammer', cost: 1, selfStages: { atk: 1 }, desc: 'Swings her Piko Piko Hammer down on the foe. Raises ATK by 1.' },
+  hammerTwirl:  { id: 'hammerTwirl', info: 'Spins with her hammer and heals 25% HP.', name: 'Hammer Twirl', power: 80, accuracy: 100, priority: 0, anim: 'twirl', cost: 2, selfHeal: 0.25, desc: 'Spins around with her hammer out and heals 25% of her max HP.' },
+  chaosBoost:   { id: 'chaosBoost', info: 'Gains 3-6 Boost from the Chaos Emeralds.', name: 'Chaos Boost', power: 0, accuracy: 100, priority: 0, anim: 'chaos', boostRange: [3, 6], desc: 'Draws power from the Chaos Emeralds: gains 3-6 Boost. Costs nothing.' },
   chaosSpear:   { id: 'chaosSpear', name: 'Chaos Spear', power: 50, accuracy: 100, priority: 0, anim: 'spear', cost: 2, pierce: 3, desc: 'Chaos spears hit and mark the foe: it takes 50% more damage from your team for 3 turns.' },
-  chaosControl: { id: 'chaosControl', name: 'Chaos Control', power: 100, accuracy: 100, priority: 0, anim: 'chaos', cost: 4, resets: 'anyKo', selfStages: { atk: 1, spd: 1 }, desc: 'Stops time and strikes freely. Raises ATK and SPD by 1. Becomes free once after every KO Shadow lands.' },
-  copterDive:   { id: 'copterDive', name: 'Copter Dive', power: 50, accuracy: 100, priority: 1, anim: 'fly', cost: 1, debuffDouble: true, desc: 'Drills down on the foe and always strikes first. Does 2x damage if the foe has a lowered stat or another debuff.' },
+  chaosControl: { id: 'chaosControl', info: 'Stops time: ATK and SPD +1. Free again after every KO.', name: 'Chaos Control', power: 100, accuracy: 100, priority: 0, anim: 'chaos', cost: 4, resets: 'anyKo', selfStages: { atk: 1, spd: 1 }, desc: 'Stops time and strikes freely. Raises ATK and SPD by 1. Becomes free once after every KO Shadow lands.' },
+  copterDive:   { id: 'copterDive', info: 'Strikes first. 2x damage if the foe has a lowered stat or a debuff.', name: 'Copter Dive', power: 50, accuracy: 100, priority: 1, anim: 'fly', cost: 1, debuffDouble: true, desc: 'Drills down on the foe and always strikes first. Does 2x damage if the foe has a lowered stat or another debuff.' },
   copterDiveClassic: { id: 'copterDiveClassic', name: 'Copter Dive', power: 50, accuracy: 100, priority: 1, anim: 'fly', cost: 1, targetStages: { spd: -1 }, desc: 'Drills down on the foe and always strikes first. Lowers its SPD by 1.' },
   // --- ultimates (kosten de hele Boost-meter, geleerd op ULTIMATE_LEVEL)
-  lightSpeed:   { id: 'lightSpeed', name: 'Super Combo', power: 150, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, spread: true, evade: 2, selfStages: { spd: 3 }, desc: 'Goes Super and strikes faster than light. Raises SPD by 3, and the foe misses its next 2 attacks on Sonic.' },
-  thunderShoot: { id: 'thunderShoot', name: 'Thunder Shoot', power: 80, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, spread: true, shock: 3, desc: 'Fires himself like a lightning bolt. Foe above half HP: it is shocked and takes 50% more damage for 3 turns. Below half HP: 2x damage.' },
+  lightSpeed:   { id: 'lightSpeed', info: 'Goes Super: SPD +3, and the foe misses its next 2 attacks on Sonic.', name: 'Super Combo', power: 150, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, spread: true, evade: 2, selfStages: { spd: 3 }, desc: 'Goes Super and strikes faster than light. Raises SPD by 3, and the foe misses its next 2 attacks on Sonic.' },
+  thunderShoot: { id: 'thunderShoot', info: 'Foe above half HP: shocked, takes +50% damage for 3 turns. Below half: 2x damage.', name: 'Thunder Shoot', power: 80, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, spread: true, shock: 3, desc: 'Fires himself like a lightning bolt. Foe above half HP: it is shocked and takes 50% more damage for 3 turns. Below half HP: 2x damage.' },
   thunderShootClassic: { id: 'thunderShootClassic', name: 'Thunder Shoot', power: 80, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, stun: [3, 3], desc: 'Fires himself like a lightning bolt and stuns the foe for 3 turns.' },
-  maximumHeat:  { id: 'maximumHeat', name: 'Maximum Heat', power: 100, scaling: 'atk', accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, windup: 'heatDive', desc: 'Powers up for a turn, then meteor-dives the next turn: +25 power for every ATK stage. His ATK goes back to 0.' },
+  maximumHeat:  { id: 'maximumHeat', info: 'Charges for a turn, then dives: stronger per ATK stage. Resets his ATK.', name: 'Maximum Heat', power: 100, scaling: 'atk', accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, windup: 'heatDive', desc: 'Powers up for a turn, then meteor-dives the next turn: +25 power for every ATK stage. His ATK goes back to 0.' },
   heatDive:     { id: 'heatDive', name: 'Maximum Heat', power: 100, scaling: 'atk', accuracy: 100, priority: 0, anim: 'ultimate', sure: true, spendAtk: true, desc: '' },
   maximumHeatClassic: { id: 'maximumHeatClassic', name: 'Maximum Heat', power: 100, scaling: 'stages', accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, spendStages: true, desc: 'A meteor dive. +25 power for every stat stage Knuckles has, up or down; uses them all up.' },
-  guard:        { id: 'guard', name: 'Guard', power: 0, accuracy: 100, priority: 3, anim: 'glide', cost: 2, guard: true, desc: 'Always goes first. Blocks the next hit this turn completely and counters it with a strong punch. Can\'t be used twice in a row.' },
+  guard:        { id: 'guard', info: 'Goes first. Blocks the next hit and counters hard. Not twice in a row.', name: 'Guard', power: 0, accuracy: 100, priority: 3, anim: 'glide', cost: 2, guard: true, desc: 'Always goes first. Blocks the next hit this turn completely and counters it with a strong punch. Can\'t be used twice in a row.' },
   counterPunch: { id: 'counterPunch', name: 'Counter', power: 20, accuracy: 100, priority: 0, anim: 'punch', counter: true, desc: '' },
   guardCounter: { id: 'guardCounter', name: 'Counter', power: 70, accuracy: 100, priority: 0, anim: 'punch', counter: true, desc: '' },
-  chaoAttack:   { id: 'chaoAttack', name: 'Chao Blessing', power: 0, accuracy: 100, priority: 1, anim: 'heal', teamHeal: 1, revive: BLESS_REVIVE, blessing: true, clearField: true, cost: MAX_BOOST,
+  chaoAttack:   { id: 'chaoAttack', info: 'Heals the team, revives fallen teammates and clears the zone effect. Team +50% damage for 5 turns.', name: 'Chao Blessing', power: 0, accuracy: 100, priority: 1, anim: 'heal', teamHeal: 1, revive: BLESS_REVIVE, blessing: true, clearField: true, cost: MAX_BOOST,
     desc: 'Cheese and friends heal the team to full HP, revive fallen teammates with 50% HP and clear the zone effect. Your team then does 50% more damage for 5 turns.' },
-  tornadoHammer:{ id: 'tornadoHammer', name: 'Tornado Hammer', power: 120, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, alwaysCrit: true, critDouble: true, recoil: 0.5, desc: 'A hammer storm. Always crits; doubles once her crits are guaranteed (ATK +2). Costs Amy 50% max HP (KO if below half).' },
-  superBarrage: { id: 'superBarrage', name: 'Super Barrage', power: 50, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, boostAll: { base: 50, per: 25, min: 2 }, alwaysCrit: true, superTurns: 2, desc: 'Goes Super and unloads a barrage with all his Boost (at least 2): 50 power +25 per Boost. Always crits. For 2 turns: 100% crit, but he takes double damage (not refreshed while Super).' },
+  tornadoHammer:{ id: 'tornadoHammer', info: 'Always crits, 2x at ATK +2. Costs Amy 50% of her max HP.', name: 'Tornado Hammer', power: 120, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, alwaysCrit: true, critDouble: true, recoil: 0.5, desc: 'A hammer storm. Always crits; doubles once her crits are guaranteed (ATK +2). Costs Amy 50% max HP (KO if below half).' },
+  superBarrage: { id: 'superBarrage', info: 'Spends all Boost, always crits. Then 2 turns Super: 100% crit, but 2x damage taken.', name: 'Super Barrage', power: 50, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, boostAll: { base: 50, per: 25, min: 2 }, alwaysCrit: true, superTurns: 2, desc: 'Goes Super and unloads a barrage with all his Boost (at least 2): 50 power +25 per Boost. Always crits. For 2 turns: 100% crit, but he takes double damage (not refreshed while Super).' },
   superBarrageClassic: { id: 'superBarrageClassic', name: 'Super Barrage', power: 100, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, alwaysCrit: true, superTurns: 3, desc: 'Goes Super and unloads a barrage. Always crits. For 3 turns: 100% crit, but he takes double damage.' },
   // --- Eggman (main boss)
   eggMissile: { id: 'eggMissile', name: 'Egg Missile', power: 40, accuracy: 95, priority: 0, anim: 'missile', desc: '' },
@@ -523,8 +558,12 @@ export interface FighterDef {
    * één daarvan. 'chargeUp' in het ritme = opladen (de "!"), de klap erna doet dubbel. Zonder patroon: random uit `moves`.
    */
   pattern?: Array<string | string[]>;
+  /** vaste counter-traits (zie COUNTERS) */
+  counters?: CounterId[];
   /** andere moves/passive als hij een vijand is (rival, of Shadow als boss) */
   rivalKit?: Partial<Pick<FighterDef, 'moves' | 'passive' | 'ultimate'>>;
+  /** animaties die deze vijand niet heeft, naar een die hij wel heeft (Emerl: idle/run/spin/punch/special) */
+  animMap?: Record<string, string>;
 }
 
 export const FIGHTERS: Record<string, FighterDef> = {
@@ -620,7 +659,7 @@ export const FIGHTERS: Record<string, FighterDef> = {
   purplejet:  { type: 'speed', id: 'purplejet', name: 'Raven Jet', atlas: 'badniks', animPrefix: 'purplejet', scale: 1.3, hover: 26,
     base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['laserShot', 'diveBomb'], pattern: ['laserShot', 'laserShot', 'diveBomb'], expYield: 8 },
   leon:       { type: 'speed', id: 'leon', name: 'Leon', atlas: 'badniks', animPrefix: 'leon', scale: 1.2,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['tongueLash', 'bodyCheck'], pattern: ['tongueLash', 'bodyCheck', 'bodyCheck'], expYield: 9 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['tongueLash', 'bodyCheck'], pattern: ['tongueLash', 'bodyCheck', 'bodyCheck'], expYield: 9, counters: ['quick'] },
   tentou:     { type: 'fly', id: 'tentou', name: 'Tentou', atlas: 'badniks', animPrefix: 'tentou', scale: 2.1, hover: 18,
     base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['fireShot', 'revUp'], pattern: ['fireShot', 'revUp', 'fireShot'], expYield: 9 },
   gamigami:   { type: 'power', id: 'gamigami', name: 'Gamigami', atlas: 'badniks', animPrefix: 'gamigami', scale: 1.2,
@@ -628,21 +667,21 @@ export const FIGHTERS: Record<string, FighterDef> = {
   rhinotank:  { type: 'power', id: 'rhinotank', name: 'Rhinotank', atlas: 'badniks', animPrefix: 'rhinotank', scale: 1.3,
     base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['drillRam'], pattern: ['drillRam', 'chargeUp', 'drillRam'], expYield: 10, trait: 'charger' },
   mogu:       { type: 'speed', id: 'mogu', name: 'Mogu', atlas: 'badniks', animPrefix: 'mogu', scale: 1.6,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck', 'harden'], pattern: ['bodyCheck', 'harden', 'bodyCheck'], expYield: 9 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck', 'harden'], pattern: ['bodyCheck', 'harden', 'bodyCheck'], expYield: 9, counters: ['hardening'] },
   fireball:   { type: 'speed', id: 'fireball', name: 'Fire Wisp', atlas: 'badniks', animPrefix: 'fireball', scale: 1.8, hover: 16,
     base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['fireShot', 'revUp'], pattern: ['fireShot', 'fireShot', 'revUp'], expYield: 9 },
   domecannon: { type: 'power', id: 'domecannon', name: 'Dome Turret', atlas: 'badniks', animPrefix: 'domecannon', scale: 2.2, facesRight: true,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['cannonShot', 'harden'], pattern: ['harden', 'cannonShot', 'cannonShot'], expYield: 10 },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['cannonShot', 'harden'], pattern: ['harden', 'cannonShot', 'cannonShot'], expYield: 10, counters: ['lockOn'] },
   hanabii:    { type: 'power', id: 'hanabii', name: 'Hanabii', atlas: 'badniks', animPrefix: 'hanabii', scale: 1.2,
     base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['fireShot'], expYield: 10, trait: 'bomber' },
   jelly:      { type: 'fly', id: 'jelly', name: 'Lava Jelly', atlas: 'badniks', animPrefix: 'jelly', scale: 1.5, hover: 18,
     base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['zapShot', 'bodyCheck'], pattern: ['zapShot', 'bodyCheck', 'bodyCheck'], expYield: 10 },
   toycar:     { type: 'speed', id: 'toycar', name: 'Toy Racer', atlas: 'badniks', animPrefix: 'toycar', scale: 1.6, facesRight: true,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['rollOut', 'revUp'], pattern: ['rollOut', 'revUp', 'rollOut'], expYield: 10 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['rollOut', 'revUp'], pattern: ['rollOut', 'revUp', 'rollOut'], expYield: 10, counters: ['quick'] },
   pierrot:    { type: 'power', id: 'pierrot', name: 'Pierrot', atlas: 'badniks', animPrefix: 'pierrot', scale: 1.2,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck', 'revUp'], pattern: ['bodyCheck', ['bodyCheck', 'revUp']], expYield: 10 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck', 'revUp'], pattern: ['bodyCheck', ['bodyCheck', 'revUp']], expYield: 10, counters: ['steady'] },
   bell:       { type: 'fly', id: 'bell', name: 'Bell Bot', atlas: 'badniks', animPrefix: 'bell', scale: 1.4, hover: 20,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bellToll', 'bodyCheck'], pattern: ['bellToll', 'bodyCheck', 'bodyCheck'], expYield: 10 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bellToll', 'bodyCheck'], pattern: ['bellToll', 'bodyCheck', 'bodyCheck'], expYield: 10, counters: ['steady'] },
   rabbit:     { type: 'speed', id: 'rabbit', name: 'Bun-Bun', atlas: 'badniks', animPrefix: 'rabbit', scale: 1.2,
     base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['bunnyHop', 'revUp'], pattern: ['bunnyHop', 'bunnyHop', 'revUp'], expYield: 10 },
   mole:       { type: 'power', id: 'mole', name: 'Hermit Mole', atlas: 'badniks', animPrefix: 'mole', scale: 1.7,
@@ -650,21 +689,21 @@ export const FIGHTERS: Record<string, FighterDef> = {
   mouse:      { type: 'speed', id: 'mouse', name: 'Robo Rat', atlas: 'badniks', animPrefix: 'mouse', scale: 2.1,
     base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['bodyCheck', 'revUp'], pattern: ['bodyCheck', 'bodyCheck', 'revUp'], expYield: 10 },
   clam:       { type: 'power', id: 'clam', name: 'Clam Cannon', atlas: 'badniks', animPrefix: 'clam', scale: 1.6,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['laserShot', 'harden'], pattern: ['laserShot', 'harden', 'laserShot'], expYield: 10, trait: 'hardShell' },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['laserShot', 'harden'], pattern: ['laserShot', 'harden', 'laserShot'], expYield: 10, counters: ['lockOn'], trait: 'hardShell' },
   crane:      { type: 'fly', id: 'crane', name: 'Crane Claw', atlas: 'badniks', animPrefix: 'crane', scale: 1.2, hover: 24,
     base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['clawPinch', 'revUp'], pattern: ['clawPinch', 'clawPinch', 'revUp'], expYield: 10 },
   mantis:     { type: 'speed', id: 'mantis', name: 'Mantis', atlas: 'badniks', animPrefix: 'mantis', scale: 1.3,
-    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['clawPinch', 'revUp'], pattern: ['clawPinch', 'revUp', 'clawPinch'], expYield: 11 },
+    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['clawPinch', 'revUp'], pattern: ['clawPinch', 'revUp', 'clawPinch'], expYield: 11, counters: ['quick'] },
   treetank:   { type: 'power', id: 'treetank', name: 'Pine Tank', atlas: 'badniks', animPrefix: 'treetank', scale: 1.4, facesRight: true,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['cannonShot'], pattern: ['cannonShot', 'chargeUp', 'cannonShot'], expYield: 11, trait: 'charger' },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['cannonShot'], pattern: ['cannonShot', 'chargeUp', 'cannonShot'], expYield: 11, counters: ['hardening'], trait: 'charger' },
   hammerhead: { type: 'speed', id: 'hammerhead', name: 'Hammerhead', atlas: 'badniks', animPrefix: 'hammerhead', scale: 1.2, hover: 18,
-    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['drillRam', 'revUp'], pattern: ['drillRam', 'revUp', 'drillRam'], expYield: 11 },
+    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['drillRam', 'revUp'], pattern: ['drillRam', 'revUp', 'drillRam'], expYield: 11, counters: ['quick'] },
   seal:       { type: 'speed', id: 'seal', name: 'Slider Seal', atlas: 'badniks', animPrefix: 'seal', scale: 1.6,
     base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['bellySlide', 'bodyCheck'], pattern: ['bellySlide', 'bodyCheck', 'bellySlide'], expYield: 11 },
   redwalker:  { type: 'fly', id: 'redwalker', name: 'Dome Diver', atlas: 'badniks', animPrefix: 'redwalker', scale: 1.2, hover: 14,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck', 'harden'], pattern: ['bodyCheck', 'harden', 'bodyCheck'], expYield: 11 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck', 'harden'], pattern: ['bodyCheck', 'harden', 'bodyCheck'], expYield: 11, counters: ['hardening'] },
   kuraa:      { type: 'fly', id: 'kuraa', name: 'Kuraa', atlas: 'badniks', animPrefix: 'kuraa', scale: 1.2, hover: 18,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['zapShot', 'bodyCheck'], pattern: ['zapShot', 'bodyCheck'], expYield: 11 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['zapShot', 'bodyCheck'], pattern: ['zapShot', 'bodyCheck'], expYield: 11, counters: ['lockOn'] },
   senbon:     { type: 'power', id: 'senbon', name: 'Senbon', atlas: 'badniks', animPrefix: 'senbon', scale: 1.6, hover: 14,
     base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['spikeBurst', 'harden'], pattern: ['spikeBurst', 'harden'], expYield: 11, trait: 'spikes' },
   seaweed:    { type: 'speed', id: 'seaweed', name: 'Kelp Jet', atlas: 'badniks', animPrefix: 'seaweed', scale: 1.8, hover: 26,
@@ -672,30 +711,30 @@ export const FIGHTERS: Record<string, FighterDef> = {
   star:       { type: 'fly', id: 'star', name: 'Star Bot', atlas: 'badniks', animPrefix: 'star', scale: 1.2, hover: 22,
     base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['spikeBurst', 'revUp'], pattern: ['spikeBurst', 'revUp', 'spikeBurst'], expYield: 12, trait: 'spikes' },
   greybat:    { type: 'fly', id: 'greybat', name: 'Stealth Bat', atlas: 'badniks', animPrefix: 'greybat', scale: 1.5, hover: 26,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['diveBomb', 'revUp'], pattern: ['diveBomb', 'diveBomb', 'revUp'], expYield: 12 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['diveBomb', 'revUp'], pattern: ['diveBomb', 'diveBomb', 'revUp'], expYield: 12, counters: ['quick'] },
   spikeorb:   { type: 'power', id: 'spikeorb', name: 'Spike Orb', atlas: 'badniks', animPrefix: 'spikeorb', scale: 1.6, hover: 18,
     base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['spikeBurst', 'harden'], pattern: ['spikeBurst', 'harden'], expYield: 12, trait: 'spikes' },
   shellwheel: { type: 'power', id: 'shellwheel', name: 'Roller Shell', atlas: 'badniks', animPrefix: 'shellwheel', scale: 1.5,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['rollOut', 'harden'], pattern: ['rollOut', 'harden', 'rollOut'], expYield: 12, trait: 'hardShell' },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['rollOut', 'harden'], pattern: ['rollOut', 'harden', 'rollOut'], expYield: 12, counters: ['steady'], trait: 'hardShell' },
   mosquito:   { type: 'fly', id: 'mosquito', name: 'Mosqui', atlas: 'badniks', animPrefix: 'mosquito', scale: 2.2, hover: 22,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['tailSting', 'diveBomb'], pattern: ['tailSting', 'diveBomb', 'diveBomb'], expYield: 12 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['tailSting', 'diveBomb'], pattern: ['tailSting', 'diveBomb', 'diveBomb'], expYield: 12, counters: ['lockOn'] },
   // ------------------------------------------------------------- boss
   // ------------------------------------------------------------- main bosses (wave 20, 40, 60, 80)
   eggman:   { type: 'power', id: 'eggman', name: 'Dr. Eggman', atlas: 'eggman', animPrefix: 'eggman', scale: 2, facesRight: true, hover: 26,
-    base: { hp: 40, atk: 10, def: 10, spd: 6 }, growth: { hp: 5.0, atk: 1.7, def: 1.4, spd: 0.9 }, moves: ['eggMissile', 'eggBomb', 'eggLaugh'], expYield: 40 },
+    base: { hp: 40, atk: 10, def: 10, spd: 6 }, growth: { hp: 5.0, atk: 1.7, def: 1.4, spd: 0.9 }, moves: ['eggMissile', 'eggBomb', 'eggLaugh'], expYield: 40, counters: ['enrage'] },
   // de eindbaas (wave 90): 3 fases, elke fase een ander type
   eggrobo:  { type: 'power', id: 'eggrobo', name: 'Super Egg Robo Z', boxName: 'Egg Robo Z', atlas: 'eggrobo', animPrefix: 'eggrobo', scale: 1,
     base: { hp: 60, atk: 11, def: 11, spd: 7 }, growth: { hp: 6.0, atk: 1.8, def: 1.5, spd: 1.0 }, moves: ['roboMissile', 'roboPunch', 'roboBarrage'], expYield: 60 },
   // ------------------------------------------------------------- zone bosses (wave 10 / 30 / 50 / 70), random volgorde
   chaos0:   { type: 'speed', id: 'chaos0', name: 'Chaos 0', atlas: 'chaos0', animPrefix: 'chaos0', scale: 2,
-    base: { hp: 28, atk: 9, def: 7, spd: 10 }, growth: { hp: 3.9, atk: 1.6, def: 1.1, spd: 1.3 }, moves: ['stretchChaos', 'chaosShot', 'chaosDolphin'], pattern: ['chaosShot', 'stretchChaos', 'chaosDolphin'], expYield: 25 },
+    base: { hp: 28, atk: 9, def: 7, spd: 10 }, growth: { hp: 3.9, atk: 1.6, def: 1.1, spd: 1.3 }, moves: ['stretchChaos', 'chaosShot', 'chaosDolphin'], pattern: ['chaosShot', 'stretchChaos', 'chaosDolphin'], expYield: 25, counters: ['critArmor', 'steady'] },
   gamma:    { type: 'power', id: 'gamma', name: 'Chaos Gamma', atlas: 'gamma', animPrefix: 'gamma', scale: 2,
-    base: { hp: 32, atk: 10, def: 10, spd: 5 }, growth: { hp: 4.4, atk: 1.7, def: 1.4, spd: 0.8 }, moves: ['solidKnuckle', 'devastator', 'busterDrill'], pattern: ['solidKnuckle', 'chargeUp', 'devastator', 'busterDrill'], expYield: 25, trait: 'charger' },
+    base: { hp: 32, atk: 10, def: 10, spd: 5 }, growth: { hp: 4.4, atk: 1.7, def: 1.4, spd: 0.8 }, moves: ['solidKnuckle', 'devastator', 'busterDrill'], pattern: ['solidKnuckle', 'chargeUp', 'devastator', 'busterDrill'], expYield: 25, counters: ['lockOn', 'hardening'], trait: 'charger' },
   gemerl:   { type: 'fly', id: 'gemerl', name: 'Gemerl', atlas: 'gemerl', animPrefix: 'gemerl', scale: 2,
-    base: { hp: 30, atk: 10, def: 8, spd: 8 }, growth: { hp: 4.2, atk: 1.7, def: 1.2, spd: 1.2 }, moves: ['gemerlPunch', 'gemerlBlast', 'gemerlWarp'], pattern: ['gemerlPunch', 'gemerlBlast', 'gemerlWarp'], expYield: 25 },
+    base: { hp: 30, atk: 10, def: 8, spd: 8 }, growth: { hp: 4.2, atk: 1.7, def: 1.2, spd: 1.2 }, moves: ['gemerlPunch', 'gemerlBlast', 'gemerlWarp'], pattern: ['gemerlPunch', 'gemerlBlast', 'gemerlWarp'], expYield: 25, counters: ['nullField', 'boostJammer'] },
   // Shell Tank: vroeger de zone-boss, nu een gewone (taaie) badnik in Hot Crater
   turtle:   { type: 'power', id: 'turtle', name: 'Shell Tank', atlas: 'badniks', animPrefix: 'turtle', scale: 1.8,
-    base: { hp: 20, atk: 8, def: 9, spd: 6 }, growth: { hp: 3.0, atk: 1.4, def: 1.3, spd: 0.9 }, moves: ['shellCannon', 'tankSlam', 'harden'], pattern: ['shellCannon', 'harden', 'tankSlam'], expYield: 12, trait: 'hardShell' },
+    base: { hp: 20, atk: 8, def: 9, spd: 6 }, growth: { hp: 3.0, atk: 1.4, def: 1.3, spd: 0.9 }, moves: ['shellCannon', 'tankSlam', 'harden'], pattern: ['shellCannon', 'harden', 'tankSlam'], expYield: 12, counters: ['steady'], trait: 'hardShell' },
   // ------------------------------------------------------------- Rouge: alleen als rival (nog niet speelbaar)
   rouge:    { type: 'fly', id: 'rouge', name: 'Rouge', atlas: 'rouge', animPrefix: 'rouge', scale: 2,
     base: { hp: 22, atk: 13, def: 8, spd: 16 }, growth: { hp: 2.8, atk: 2.0, def: 1.2, spd: 2.1 }, moves: ['spinAttack', 'beautyShock', 'secretKick'], expYield: 20 },
@@ -709,7 +748,28 @@ export const BOSS_HEROES = ['shadow'];
 export const RIVAL_ONLY = ['rouge'];
 export const RIVAL_HEROES = [...HEROES.filter(h => !BOSS_HEROES.includes(h)), ...RIVAL_ONLY];
 /** Een character als vijand (rival of boss-Shadow): speelbaar of rival-only. */
-export const isCharFoe = (id: string) => HEROES.includes(id) || RIVAL_ONLY.includes(id);
+export const isCharFoe = (id: string) => HEROES.includes(id) || RIVAL_ONLY.includes(id) || id === EMERL;
+
+// ---------------------------------------------------------------- Emerl
+/** Emerl (Gizoid): de vaste rival op wave 5 (en later een rematch). Hij kopieert een character uit je team. */
+export const EMERL = 'emerl';
+/** De animaties die elke Emerl-stijl heeft (zie tools/specs/emerl_*.json); Sonic-stijl ook heavy en dashattack. */
+export const EMERL_ANIMS = ['idle', 'run', 'spin', 'punch', 'special', 'hurt', 'ko', 'heavy', 'dashattack'];
+/** Hoeveel moves Emerl van je kan leren (Copycat). */
+export const EMERL_COPY_MAX = 2;
+/** Emerl als kopie van `hero`: diens type, stats en moves (zonder ultimate en passive), in Emerl's eigen sprites. */
+export function emerlDef(hero: string): FighterDef {
+  const h = FIGHTERS[hero];
+  return {
+    ...h, id: EMERL, name: 'Emerl', boxName: undefined, atlas: `emerl_${hero}`, animPrefix: `emerl_${hero}`, scale: 2,
+    ultimate: undefined, passive: undefined, rivalKit: undefined, spinGain: undefined, expYield: 25,
+    animMap: { victory: 'idle', heal: 'idle', charge: 'idle', guard: 'idle', homing: 'spin', twirl: 'spin', fly: 'spin',
+      dash: hero === 'sonic' ? 'dashattack' : 'punch', glide: 'punch', hammer: 'special', chao: 'special', spear: 'special',
+      chaos: 'special', ultimate: 'special', shoot: 'special' },
+  };
+}
+/** (een standaard-Emerl, zodat FIGHTERS.emerl altijd bestaat; de battle zet hem per gevecht op een kopie) */
+FIGHTERS[EMERL] = emerlDef('sonic');
 /** Hoeveel Boost een klap steelt: Shark Jet's Drill Ram, en elke klap van Rouge (Treasure Hunter). */
 export const drainOf = (att: Fighter, move: MoveDef) => move.drainBoost ?? (att.rivalTrait === 'treasureHunter' && move.power > 0 ? 1 : 0);
 
@@ -794,7 +854,21 @@ export class Fighter {
     this.shell = this.def.trait === 'hardShell';
     if (this.def.trait === 'bomber') this.fuse = BOMB_FUSE;
     if (this.def.trait === 'thief') this.thiefTurns = THIEF_TURNS;
+    this.counters = [...(this.def.counters ?? [])];
   }
+  /** counter-traits van deze vijand (rivals krijgen er een bij de start van de wave) */
+  counters: CounterId[] = [];
+  has(c: CounterId) { return this.counters.includes(c); }
+  /** Enrage: al boos geworden dit gevecht */
+  enraged = false;
+  /** Boost Jammer (+1) en Rhythm Badge (-1): zoveel Boost extra voor moves die Boost kosten (zet de battle) */
+  costPlus = 0;
+  /** relics (zet de battle voor je team): Crystal Ring, Hammer Gloves, Badnik Battery */
+  ultMinus = 0;
+  critPlus = 0;
+  basicGainPlus = 0;
+  /** Power Gloves: Basic Attack +10 power */
+  basicPlus = 0;
   get trait(): TraitDef | undefined { return this.def.trait ? TRAITS[this.def.trait] : undefined; }
 
   get name() { return this.def.name; }
@@ -803,16 +877,21 @@ export class Fighter {
     if (name === 'idle' && this.def.id === 'eggrobo' && this.phase >= 3) name = 'broken';
     // Mirror Shine: zolang hij glimt staat hij open (zijn 'attack'-frames)
     if (name === 'idle' && this.shining) name = 'attack';
+    // Emerl: alles wat hij niet heeft wordt een van zijn eigen animaties
+    const map = this.def.animMap;
+    if (map) name = map[name] ?? (EMERL_ANIMS.includes(name) ? name : 'punch');
     return `${this.def.animPrefix}_${name}`;
   }
   /** Vijanden worden per zone sterker (HP, ATK, DEF; niet SPD), zie enemyScaling in zones.ts. */
   statMult = 1;
   stat(k: keyof Stats) {
     const v = this.def.base[k] + this.def.growth[k] * (this.level - 1);
-    return Math.floor(k === 'spd' ? v : v * this.statMult * (k === 'atk' ? this.atkMult : 1));
+    return Math.floor(k === 'spd' ? v * this.spdMult : v * this.statMult * (k === 'atk' ? this.atkMult : 1));
   }
-  /** Badniks: extra ATK (zie BADNIK_ATK_MULT in zones.ts). */
+  /** Badniks: extra ATK (zie foeMods in zones.ts). */
   atkMult = 1;
+  /** Badniks: extra SPD (zie foeMods in zones.ts). */
+  spdMult = 1;
   /** Boss-versie van een character (Shadow): meer HP. */
   hpMult = 1;
   get maxHp() { return Math.floor(this.stat('hp') * this.hpMult); }
@@ -832,16 +911,27 @@ export class Fighter {
   get type() { return this.typeOverride ?? this.def.type; }
   /** Moves die je nu kunt kiezen: de vaste 3, plus de ultimate vanaf ULTIMATE_LEVEL. */
   get moves(): string[] {
-    return this.def.ultimate && this.level >= ULTIMATE_LEVEL ? [...this.def.moves, this.def.ultimate] : this.def.moves;
+    const base = [...this.def.moves, ...this.extraMoves];
+    return this.def.ultimate && this.level >= ULTIMATE_LEVEL ? [...base, this.def.ultimate] : base;
   }
+  /** Copycat (Emerl): moves die hij tijdens het gevecht van jou leerde */
+  extraMoves: string[] = [];
   /** Is deze move nu gratis (Chaos Control na een KO, Super Shadow na een KO met de ultimate)? */
   isFree(m: MoveDef) {
     return (m.id === 'chaosControl' && this.chaosFree) || (m.id === this.def.ultimate && this.ultFree);
   }
   /** Wat de move nu kost (0 als hij gratis is). */
-  costOf(m: MoveDef) { return this.isFree(m) ? 0 : m.boostAll ? Math.max(m.boostAll.min, this.boost) : m.cost ?? 0; }
+  costOf(m: MoveDef) {
+    if (this.isFree(m)) return 0;
+    if (m.boostAll) return Math.max(m.boostAll.min, this.boost);
+    const c = m.cost ?? 0;
+    // Crystal Ring: de ultimate 1 goedkoper
+    if (c >= MAX_BOOST) return c - this.ultMinus;
+    // Boost Jammer / Rhythm Badge: moves die Boost kosten 1 duurder / goedkoper (niet de basis-Attack en niet de ultimate)
+    return c > 0 ? Math.max(0, Math.min(MAX_BOOST, c + this.costPlus)) : c;
+  }
   /** Boost die de move oplevert (Shadow's Spin Attack: +2). */
-  gainOf(m: MoveDef) { return m.id === 'spinAttack' && this.def.spinGain ? this.def.spinGain : m.boostGain ?? 0; }
+  gainOf(m: MoveDef) { return (m.id === 'spinAttack' && this.def.spinGain ? this.def.spinGain : m.boostGain ?? 0) + (m.id === 'spinAttack' ? this.basicGainPlus : 0); }
   canUse(m: MoveDef) { return this.costOf(m) <= this.boost && !(m.guard && this.lastMove === m.id); }
   spendBoost(m: MoveDef) {
     const cost = this.costOf(m);
@@ -911,7 +1001,7 @@ export function movePower(m: MoveDef, user: Fighter, target?: Fighter) {
   if (m.scaling === 'speed' && target) return speedPower(user.spd, target.spd, m.speedTable);
   if (m.scaling === 'stages') return stagesPower(m.power, user);
   if (m.scaling === 'atk') return Math.min(STAGES_POWER_MAX, m.power + STAGES_POWER_STEP * Math.max(0, user.stage('atk')));
-  if (m.id === 'spinAttack' && user.spinChip) return m.power + MOVE_CHIP_POWER;
+  if (m.id === 'spinAttack') return m.power + (user.spinChip ? MOVE_CHIP_POWER : 0) + user.basicPlus;
   // Super Barrage: 50 + 25 per betaalde Boost
   if (m.boostAll) return m.boostAll.base + m.boostAll.per * (user.ultSpent || Math.max(m.boostAll.min, Math.min(MAX_BOOST, user.boost)));
   // Copter Dive: dubbel tegen een gedebuffde vijand; Thunder Shoot: dubbel onder de helft
@@ -929,9 +1019,10 @@ export function calcHit(attacker: Fighter, target: Fighter, move: MoveDef, rng: 
   // ultimates (hele Boost-meter) raken altijd, ook met een ACC-verlaging; andere moves niet
   const ultimate = (move.cost ?? 0) >= MAX_BOOST;
   const accuracy = move.accuracy * stageMultiplier(attacker.stage('acc'));
-  if (!ultimate && rng() * 100 >= accuracy) return { damage: 0, crit: false, missed: true, effect };
+  if (!ultimate && !attacker.has('lockOn') && rng() * 100 >= accuracy) return { damage: 0, crit: false, missed: true, effect };
   const chance = Math.min(1, critChance(attacker) + bonusCrit);
-  const crit = rng() < chance || !!move.alwaysCrit;
+  // Crit Armor: nooit een crit (ook niet met moves die altijd critten)
+  const crit = (rng() < chance || !!move.alwaysCrit) && !target.has('critArmor');
   // een crit negeert een type-nadeel (zoals in Dokkan): nooit "not very effective"
   if (crit && effect < 1) effect = 1;
   // Tornado Hammer: crit-kans al op 100%? Dan dubbele power
@@ -1010,7 +1101,7 @@ export function koMove(e: Fighter, target: Fighter, rng: () => number = Math.ran
 }
 
 export function rivalMove(e: Fighter, target: Fighter, rng: () => number = Math.random): MoveDef {
-  const moves = e.def.moves.map(m => MOVES[m]).filter(m => !m.windup || !e.def.ultimate);
+  const moves = [...e.def.moves, ...e.extraMoves].map(m => MOVES[m]).filter(m => !m.windup || !e.def.ultimate);
   // verwachte schade (Knuckle Punch raakt gemiddeld ~3 keer)
   const dmg = (m: MoveDef) => (m.power > 0 ? calcHit(e, target, { ...m, accuracy: 100 }, () => 0.5).damage * (m.multiHit ? 3 : 1) : 0);
   const attacks = moves.filter(m => m.power > 0 || m.scaling).sort((a, b) => dmg(b) - dmg(a));
@@ -1052,15 +1143,16 @@ export function poisonDamage(f: Fighter) { return Math.max(1, Math.floor(f.maxHp
 // ---------------------------------------------------------------- rivals
 /** Rivals zijn de uitdaging naast de bosses: 2 schilden en elk een eigen truc. */
 export const RIVAL_SHIELDS = 2;
-export type RivalTraitId = 'headStart' | 'ambush' | 'ironWill' | 'chaoRevival' | 'warmedUp' | 'treasureHunter';
-export interface RivalTraitDef { id: RivalTraitId; name: string; desc: string; }
+export type RivalTraitId = 'headStart' | 'ambush' | 'ironWill' | 'chaoRevival' | 'warmedUp' | 'treasureHunter' | 'copycat';
+export interface RivalTraitDef { id: RivalTraitId; name: string; desc: string; /** zo kort mogelijk, voor de tooltip */ short: string; }
 export const RIVAL_TRAITS: Record<string, RivalTraitDef> = {
-  sonic:    { id: 'headStart', name: 'Head Start', desc: 'Too fast: gets a free attack on you before the fight starts.' },
-  tails:    { id: 'ambush', name: 'Ambush', desc: 'Your fighter starts the fight stunned for 1 turn.' },
-  knuckles: { id: 'ironWill', name: 'Iron Will', desc: 'Survives one KO hit with 1 HP, no matter how much HP he had.' },
-  cream:    { id: 'chaoRevival', name: 'Chao Revival', desc: 'Revives once with Chao Blessing (50% HP). Your team gets ATK -2 when she does.' },
-  amy:      { id: 'warmedUp', name: 'Warmed Up', desc: 'Starts the fight with ATK +1.' },
-  rouge:    { id: 'treasureHunter', name: 'Treasure Hunter', desc: 'Every hit she lands steals 1 Boost.' },
+  sonic:    { id: 'headStart', name: 'Head Start', desc: 'Too fast: gets a free attack on you before the fight starts.', short: 'Free attack before the fight.' },
+  tails:    { id: 'ambush', name: 'Ambush', desc: 'Your fighter starts the fight stunned for 1 turn.', short: 'You start stunned for 1 turn.' },
+  knuckles: { id: 'ironWill', name: 'Iron Will', desc: 'Survives one KO hit with 1 HP, no matter how much HP he had.', short: 'Survives one KO with 1 HP.' },
+  cream:    { id: 'chaoRevival', name: 'Chao Revival', desc: 'Revives once with Chao Blessing (50% HP). Your team gets ATK -2 when she does.', short: 'Revives once; your ATK -2.' },
+  amy:      { id: 'warmedUp', name: 'Warmed Up', desc: 'Starts the fight with ATK +1.', short: 'Starts with ATK +1.' },
+  emerl:    { id: 'copycat', name: 'Copycat', desc: 'Copies your leader, and learns every move you use on it (up to 2).', short: 'Learns the moves you use.' },
+  rouge:    { id: 'treasureHunter', name: 'Treasure Hunter', desc: 'Every hit she lands steals 1 Boost.', short: 'Each hit steals 1 Boost.' },
 };
 export const RIVAL_REVIVE_HP = 0.5;
 export const RIVAL_REVIVE_ATK = -2;

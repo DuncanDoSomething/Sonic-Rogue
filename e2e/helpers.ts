@@ -33,6 +33,8 @@ export function trackErrors(page: Page) {
 /** Fast text and battle speed, so the tests don't wait on animations. */
 export async function openGame(page: Page, path = '/') {
   await page.addInitScript(() => {
+    // het startscherm met de relic-keuze overslaan (de tests beginnen meteen met een gevecht)
+    (window as unknown as { __skipStartRelic?: boolean }).__skipStartRelic = true;
     localStorage.setItem('sonic-rogue-settings', JSON.stringify({ textSpeed: 3, battleSpeed: 2, musicVolume: 0, sfxVolume: 0, battleStyle: 0, tips: 1, talk: 1 }));
   });
   await page.goto(path);

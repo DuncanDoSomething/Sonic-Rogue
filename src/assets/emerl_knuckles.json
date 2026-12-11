@@ -1,0 +1,1193 @@
+{
+ "frames": {
+  "emerl_knuckles_0_0": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_0_1": {
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_0_2": {
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_0_3": {
+   "frame": {
+    "x": 180,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_0_4": {
+   "frame": {
+    "x": 240,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_0_5": {
+   "frame": {
+    "x": 300,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_0_6": {
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_0_7": {
+   "frame": {
+    "x": 420,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_2_0": {
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_2_1": {
+   "frame": {
+    "x": 540,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_2_2": {
+   "frame": {
+    "x": 600,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_2_3": {
+   "frame": {
+    "x": 660,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_2_4": {
+   "frame": {
+    "x": 720,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_2_5": {
+   "frame": {
+    "x": 780,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_2_6": {
+   "frame": {
+    "x": 840,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_2_7": {
+   "frame": {
+    "x": 900,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_2_8": {
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_6_0": {
+   "frame": {
+    "x": 1020,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_6_1": {
+   "frame": {
+    "x": 1080,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_6_2": {
+   "frame": {
+    "x": 1140,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_6_3": {
+   "frame": {
+    "x": 1200,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_6_4": {
+   "frame": {
+    "x": 1260,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_6_5": {
+   "frame": {
+    "x": 1320,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_6_6": {
+   "frame": {
+    "x": 1380,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_6_7": {
+   "frame": {
+    "x": 1440,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_6_8": {
+   "frame": {
+    "x": 1500,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_6_9": {
+   "frame": {
+    "x": 1560,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_12_0": {
+   "frame": {
+    "x": 1620,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_12_1": {
+   "frame": {
+    "x": 1680,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_12_2": {
+   "frame": {
+    "x": 1740,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_12_3": {
+   "frame": {
+    "x": 1800,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_12_4": {
+   "frame": {
+    "x": 1860,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_12_6": {
+   "frame": {
+    "x": 1920,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_1": {
+   "frame": {
+    "x": 1980,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_3": {
+   "frame": {
+    "x": 0,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_4": {
+   "frame": {
+    "x": 60,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_5": {
+   "frame": {
+    "x": 120,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_6": {
+   "frame": {
+    "x": 180,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_7": {
+   "frame": {
+    "x": 240,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_8": {
+   "frame": {
+    "x": 300,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_9": {
+   "frame": {
+    "x": 360,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_10": {
+   "frame": {
+    "x": 420,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_11": {
+   "frame": {
+    "x": 480,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_12": {
+   "frame": {
+    "x": 540,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_13": {
+   "frame": {
+    "x": 600,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_15_14": {
+   "frame": {
+    "x": 660,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_3_0": {
+   "frame": {
+    "x": 720,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_3_1": {
+   "frame": {
+    "x": 780,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_3_2": {
+   "frame": {
+    "x": 840,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_36_9": {
+   "frame": {
+    "x": 900,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_36_8": {
+   "frame": {
+    "x": 960,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_36_7": {
+   "frame": {
+    "x": 1020,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_36_6": {
+   "frame": {
+    "x": 1080,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_36_5": {
+   "frame": {
+    "x": 1140,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_36_4": {
+   "frame": {
+    "x": 1200,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_36_3": {
+   "frame": {
+    "x": 1260,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_36_2": {
+   "frame": {
+    "x": 1320,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_36_1": {
+   "frame": {
+    "x": 1380,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  },
+  "emerl_knuckles_36_0": {
+   "frame": {
+    "x": 1440,
+    "y": 46,
+    "w": 60,
+    "h": 46
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 60,
+    "h": 46
+   },
+   "sourceSize": {
+    "w": 60,
+    "h": 46
+   }
+  }
+ },
+ "meta": {
+  "image": "emerl_knuckles.png",
+  "size": {
+   "w": 2040,
+   "h": 92
+  },
+  "scale": "1",
+  "credits": "Emerl from Sonic Battle, ripped by Mr. C and Dinoshi 64"
+ }
+}

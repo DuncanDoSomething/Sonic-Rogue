@@ -1,7 +1,8 @@
 // Neemt vijand-moves en KO's op in een echt gevecht (voor previews), met een label per stukje.
 // Gebruik (dev server aan): node tools/record_foe_moves.mjs <naam> <foe:wave:move,move,...[:ko]> ...
 //   bijv. node tools/record_foe_moves.mjs gemerl gemerl:10:gemerlPunch,gemerlBlast,gemerlWarp:ko
-//   '@3' als move = 3 beurten waarin de vijand zelf kiest (zijn ritme)
+//   '@3' als move = 3 beurten waarin de vijand zelf kiest (zijn ritme); '!move' = jij raakt met die move
+//   PARTY=tails,sonic,amy = wie er begint
 //   -> .dashtmp/rec/<naam>.mp4 en .gif
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
@@ -23,7 +24,7 @@ const menu = () => page.evaluate(() => window.game.scene.getScene('Battle')?.men
 const toCommand = async () => { for (let i = 0; i < 300; i++) { const m = await menu(); if (m === 'command') return true;
   if (m === 'choice') { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(120); await page.keyboard.press('z'); await page.waitForTimeout(300); }
   else { await page.waitForTimeout(100); if (i % 10 === 9) await page.keyboard.press('z'); } } return false; };
-await page.evaluate(() => window.game.scene.getScene('Title').scene.start('Battle', { party: ['sonic', 'tails', 'amy'] }));
+await page.evaluate(p => window.game.scene.getScene('Title').scene.start('Battle', { party: p }), (process.env.PARTY ?? 'sonic,tails,amy').split(','));
 await toCommand();
 const segs = [];
 for (const j of jobs) {
@@ -33,6 +34,20 @@ for (const j of jobs) {
   await toCommand();
   await page.waitForTimeout(300);
   for (const mv of j.moves) {
+    // '!glovePunch' = jij raakt met die move (de vijand kiest zelf); '!glovePunch+atk2' = eerst ATK +2 voor jezelf
+    if (mv.startsWith('!')) {
+      const [pm, buff] = mv.slice(1).split('+');
+      const t0 = Date.now();
+      const name = await page.evaluate(([pm, buff]) => { const s = window.game.scene.getScene('Battle');
+        delete s.pickEnemyMove; s.enemy.hp = s.enemy.maxHp; s.player.hp = 9999; s.player.boost = 6; s.dodgeRoll = () => 1;
+        if (buff) { const [k, n] = [buff.slice(0, 3), +buff.slice(3)]; s.player.stages[k] = n; s.setBox(s.pBox, s.player, false); }
+        const m = s.pickEnemyMove(); s.pickEnemyMove = () => ({ ...m, accuracy: 1000 });
+        s.runTurn({ ...window.MOVES[pm], accuracy: 1000 }); return window.MOVES[pm].name; }, [pm, buff]);
+      await page.waitForTimeout(4200);
+      segs.push({ t0, t1: Date.now(), label: `${j.foe}: jij gebruikt ${name}` });
+      await toCommand();
+      continue;
+    }
     // '@3' = 3 gewone beurten: de vijand kiest zelf (zijn ritme), jij doet een zwakke aanval
     if (mv.startsWith('@')) {
       for (let k = 0; k < +mv.slice(1); k++) {

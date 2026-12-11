@@ -1,0 +1,139 @@
+{
+ "idle": {
+  "key": "emerl_shadow_idle",
+  "frames": [
+   "emerl_shadow_0_0",
+   "emerl_shadow_0_1",
+   "emerl_shadow_0_2",
+   "emerl_shadow_0_3",
+   "emerl_shadow_0_4",
+   "emerl_shadow_0_5"
+  ],
+  "frameRate": 8,
+  "repeat": -1
+ },
+ "run": {
+  "key": "emerl_shadow_run",
+  "frames": [
+   "emerl_shadow_2_0",
+   "emerl_shadow_2_1",
+   "emerl_shadow_2_2",
+   "emerl_shadow_2_3",
+   "emerl_shadow_2_4",
+   "emerl_shadow_2_5",
+   "emerl_shadow_2_6",
+   "emerl_shadow_2_7",
+   "emerl_shadow_2_8",
+   "emerl_shadow_2_9",
+   "emerl_shadow_2_10",
+   "emerl_shadow_2_11",
+   "emerl_shadow_2_12",
+   "emerl_shadow_2_13"
+  ],
+  "frameRate": 14,
+  "repeat": -1
+ },
+ "spin": {
+  "key": "emerl_shadow_spin",
+  "frames": [
+   "emerl_shadow_5_0",
+   "emerl_shadow_5_1",
+   "emerl_shadow_5_2",
+   "emerl_shadow_5_3",
+   "emerl_shadow_5_4",
+   "emerl_shadow_5_5",
+   "emerl_shadow_5_6",
+   "emerl_shadow_5_7"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "punch": {
+  "key": "emerl_shadow_punch",
+  "frames": [
+   "emerl_shadow_13_0",
+   "emerl_shadow_13_1",
+   "emerl_shadow_13_2",
+   "emerl_shadow_13_3",
+   "emerl_shadow_13_4",
+   "emerl_shadow_13_6"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "special": {
+  "key": "emerl_shadow_special",
+  "frames": [
+   "emerl_shadow_21_0",
+   "emerl_shadow_21_1",
+   "emerl_shadow_21_2",
+   "emerl_shadow_21_3",
+   "emerl_shadow_21_4",
+   "emerl_shadow_21_5",
+   "emerl_shadow_21_6",
+   "emerl_shadow_21_7",
+   "emerl_shadow_21_8",
+   "emerl_shadow_21_9",
+   "emerl_shadow_21_10"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "hurt": {
+  "key": "emerl_shadow_hurt",
+  "frames": [
+   "emerl_shadow_3_0",
+   "emerl_shadow_3_1",
+   "emerl_shadow_3_2"
+  ],
+  "frameRate": 10,
+  "repeat": 0
+ },
+ "ko": {
+  "key": "emerl_shadow_ko",
+  "frames": [
+   {
+    "frame": "emerl_shadow_31_9",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_shadow_31_8",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_shadow_31_7",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_shadow_31_6",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_shadow_31_5",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_shadow_31_4",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_shadow_31_3",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_shadow_31_2",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_shadow_31_1",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_shadow_31_0",
+    "duration": 799
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ }
+}

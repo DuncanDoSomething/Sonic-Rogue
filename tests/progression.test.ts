@@ -90,8 +90,8 @@ describe('zones en rivals', () => {
     expect(isMainBossWave(25)).toBe(false);
   });
 
-  it('rivals alleen op 15, 25, 35, ...', () => {
-    expect([5, 14, 15, 20, 25, 35].map(canHaveRival)).toEqual([false, false, true, false, true, true]);
+  it('rivals op 5, 15, 25, 35, ...', () => {
+    expect([5, 14, 15, 20, 25, 35].map(canHaveRival)).toEqual([true, false, true, false, true, true]);
   });
 });
 

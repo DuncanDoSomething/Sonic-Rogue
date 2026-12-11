@@ -1,0 +1,140 @@
+{
+ "idle": {
+  "key": "emerl_knuckles_idle",
+  "frames": [
+   "emerl_knuckles_0_0",
+   "emerl_knuckles_0_1",
+   "emerl_knuckles_0_2",
+   "emerl_knuckles_0_3",
+   "emerl_knuckles_0_4",
+   "emerl_knuckles_0_5",
+   "emerl_knuckles_0_6",
+   "emerl_knuckles_0_7"
+  ],
+  "frameRate": 8,
+  "repeat": -1
+ },
+ "run": {
+  "key": "emerl_knuckles_run",
+  "frames": [
+   "emerl_knuckles_2_0",
+   "emerl_knuckles_2_1",
+   "emerl_knuckles_2_2",
+   "emerl_knuckles_2_3",
+   "emerl_knuckles_2_4",
+   "emerl_knuckles_2_5",
+   "emerl_knuckles_2_6",
+   "emerl_knuckles_2_7",
+   "emerl_knuckles_2_8"
+  ],
+  "frameRate": 14,
+  "repeat": -1
+ },
+ "spin": {
+  "key": "emerl_knuckles_spin",
+  "frames": [
+   "emerl_knuckles_6_0",
+   "emerl_knuckles_6_1",
+   "emerl_knuckles_6_2",
+   "emerl_knuckles_6_3",
+   "emerl_knuckles_6_4",
+   "emerl_knuckles_6_5",
+   "emerl_knuckles_6_6",
+   "emerl_knuckles_6_7",
+   "emerl_knuckles_6_8",
+   "emerl_knuckles_6_9"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "punch": {
+  "key": "emerl_knuckles_punch",
+  "frames": [
+   "emerl_knuckles_12_0",
+   "emerl_knuckles_12_1",
+   "emerl_knuckles_12_2",
+   "emerl_knuckles_12_3",
+   "emerl_knuckles_12_4",
+   "emerl_knuckles_12_6"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "special": {
+  "key": "emerl_knuckles_special",
+  "frames": [
+   "emerl_knuckles_15_1",
+   "emerl_knuckles_15_3",
+   "emerl_knuckles_15_4",
+   "emerl_knuckles_15_5",
+   "emerl_knuckles_15_6",
+   "emerl_knuckles_15_7",
+   "emerl_knuckles_15_8",
+   "emerl_knuckles_15_9",
+   "emerl_knuckles_15_10",
+   "emerl_knuckles_15_11",
+   "emerl_knuckles_15_12",
+   "emerl_knuckles_15_13",
+   "emerl_knuckles_15_14"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "hurt": {
+  "key": "emerl_knuckles_hurt",
+  "frames": [
+   "emerl_knuckles_3_0",
+   "emerl_knuckles_3_1",
+   "emerl_knuckles_3_2"
+  ],
+  "frameRate": 10,
+  "repeat": 0
+ },
+ "ko": {
+  "key": "emerl_knuckles_ko",
+  "frames": [
+   {
+    "frame": "emerl_knuckles_36_9",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_knuckles_36_8",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_knuckles_36_7",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_knuckles_36_6",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_knuckles_36_5",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_knuckles_36_4",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_knuckles_36_3",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_knuckles_36_2",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_knuckles_36_1",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_knuckles_36_0",
+    "duration": 799
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ }
+}

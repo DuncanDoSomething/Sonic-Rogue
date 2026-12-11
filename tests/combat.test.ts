@@ -5,7 +5,7 @@ import {
   speedBonus, critChance, BASE_CRIT, stagesPower, STAGES_POWER_MAX, WEAK_SPOT_BONUS, FIGHTERS,
   PIERCE_BONUS, SUPER_VULNERABLE, HEROES, RIVAL_HEROES, ULT_CHAIN_MAX, LIFEFORM_KO_BOOST, dodgeChance, DODGE_CAP, DODGE_PER_RATIO, shieldCap, benchExpRate, BLESS_BONUS, CHAO_CARE_HEAL, chaoCareBench, isGuardian, GUARDIAN_SURVIVE_CHANCE, critMult, luckyExtraChance, luckyInfo, applyRival, RIVAL_SHIELDS, RIVAL_TRAITS, rivalOptions, ironWill, chaoRevival,
   sabotageStat, isDebuffed, SHOCK_BONUS, multiHitCount, MULTI_HIT_ODDS, applyFoeKit,
-  shellHit, traitMove, patternMove, rivalMove, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
+  shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
 import { mainBossFor, MAIN_BOSS_SHIELDS, SHADOW_BOSS_CHANCE, enemyScaling, rivalChance, rivalLevelBonus } from '../src/data/zones';
 
@@ -543,8 +543,8 @@ describe('balans: zones, rivals en EXP', () => {
     expect(b.maxHp).toBeGreaterThan(a.maxHp);
     expect(b.spd).toBe(a.spd);
   });
-  it('rivals: 75% op waves die op 5 eindigen, nooit op gewone waves of een boss, op jouw level', () => {
-    expect([10, 14, 15, 16, 25, 31, 35, 40].map(rivalChance)).toEqual([0, 0, 0.75, 0, 0.75, 0, 0.75, 0]);
+  it('rivals: altijd op waves die op 5 eindigen (ook wave 5: Emerl), nooit op gewone waves of een boss, op jouw level', () => {
+    expect([5, 10, 14, 15, 16, 25, 31, 35, 40].map(rivalChance)).toEqual([1, 0, 0, 1, 0, 1, 0, 1, 0]);
     expect([15, 30, 49, 50].map(rivalLevelBonus)).toEqual([0, 0, 0, 0]);
   });
   it('Ultimate Lifeform geeft 1 Boost per KO', () => {
@@ -801,5 +801,45 @@ describe('rivals', () => {
     expect(chaoRevival(c)).toBe(false);
     const normal = new Fighter('cream', 20); normal.hp = 0;
     expect(chaoRevival(normal)).toBe(false);   // alleen als rival
+  });
+});
+
+describe('counter-traits', () => {
+  it('Lock-On mist nooit en kan niet ontweken worden', () => {
+    const g = new Fighter('gamma', 30), sonic = new Fighter('sonic', 30);
+    sonic.stages.spd = 6;
+    expect(dodgeCT(sonic, g)).toBe(0);
+    expect(calcHitCT(g, sonic, { ...MOVES.devastator, accuracy: 1 }, () => 0.99).missed).toBe(false);
+  });
+
+  it('Crit Armor: nooit een crit, ook niet met moves die altijd critten', () => {
+    const c = new Fighter('chaos0', 30), amy = new Fighter('amy', 30);
+    expect(calcHitCT(amy, c, MOVES.tornadoHammer, () => 0).crit).toBe(false);
+  });
+
+  it('Steady: kan niet verdoofd worden', () => {
+    expect(canStun(new Fighter('chaos0', 10))).toBe(false);
+    expect(canStun(new Fighter('beetle', 10))).toBe(true);
+  });
+
+  it('Boost Jammer: moves die Boost kosten worden 1 duurder, Attack en ultimates niet', () => {
+    const amy = new Fighter('amy', 30);
+    amy.costPlus = 1;
+    expect(amy.costOf(MOVES.hammerSmash)).toBe((MOVES.hammerSmash.cost ?? 0) + 1);
+    expect(amy.costOf(MOVES.spinAttack)).toBe(0);
+    expect(amy.costOf(MOVES.tornadoHammer)).toBe(MOVES.tornadoHammer.cost);
+  });
+
+  it('rival-counter: tegen een character uit je team, nooit twee keer dezelfde achter elkaar', () => {
+    const party = ['sonic', 'amy'];
+    let last: ReturnType<typeof rivalCounter>;
+    for (let i = 0; i < 30; i++) {
+      const c = rivalCounter(party, last, () => (i * 0.37) % 1)!;
+      expect([COUNTER_FOR_HERO.sonic, COUNTER_FOR_HERO.amy]).toContain(c);
+      expect(c).not.toBe(last);
+      last = c;
+    }
+    // maar één character: dan een andere counter dan de vorige
+    expect(rivalCounter(['sonic'], 'lockOn', () => 0)).not.toBe('lockOn');
   });
 });

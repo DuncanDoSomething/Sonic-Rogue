@@ -23,6 +23,12 @@ export interface RunSave {
   expShare: number;
   bag: Record<string, number>;
   rivalsMet: string[];
+  /** relics van deze run (ids, zie relics.ts) */
+  relics?: string[];
+  /** relic-tellers: Life Belt deze zone gebruikt, Chao Egg waves, Phantom Ruby vorige wave */
+  relicState?: { lifeBelt?: boolean; chaoEgg?: number; rubyLast?: boolean; timeAttack?: number; capsule?: number; lastBoss?: string; emerlShare?: boolean; emerlMove?: string };
+  /** counter-trait van de vorige rival */
+  lastRivalCounter?: string;
   /** Chao Blessing heeft het zone-effect weggehaald (tot de zone-boss) */
   fieldCleared?: boolean;
   /** tijdelijke effecten van rewards (Shield, Magnet, ...) */

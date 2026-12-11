@@ -115,16 +115,16 @@ export const REWARDS: RewardDef[] = [
       c.party.filter(f => !f.fainted).forEach(f => { f.hp = Math.max(1, f.hp - Math.ceil(f.maxHp * EGGMAN_DAMAGE)); });
       return `Eggman's trap! The team lost a quarter of their HP, but you grabbed ${n} rings.`;
     } },
-  { id: 'chaosDrive', name: 'Chaos Drive', tier: 'uncommon', icon: 'chaosdrive', desc: () => '+1 level for\na teammate', target: 'pick',
+  { id: 'chaosDrive', name: 'Chaos Drive', tier: 'rare', icon: 'chaosdrive', desc: () => '+1 level for\na teammate', target: 'pick',
     apply: (_c, t) => { levelUp(t!); return `${t!.name} grew to Lv.${t!.level}!`; } },
   // ---- rare
   { id: 'heal50', name: '1-Up', tier: 'rare', icon: 'oneup_{hero}', desc: () => 'Heal 60 HP\nor 50%', target: 'pick',
     available: c => c.party.some(hurt), canTarget: hurt,
     apply: (_c, t) => `1-Up! ${t!.name} healed ${heal(t!, 60, 0.5)} HP!` },
-  { id: 'alarm', name: 'Eggman Alarm', tier: 'rare', icon: 'mon_alert', desc: () => 'Elite foe,\nbetter loot',
+  { id: 'alarm', name: 'Eggman Alarm', tier: 'ultraRare', icon: 'mon_alert', desc: () => 'Zone boss\nfight next',
     available: c => !c.buffs.eliteNext && !c.nextIsBoss,
-    apply: c => { c.buffs.eliteNext = true; return 'An elite badnik is coming! Beat it for uncommon or better rewards.'; } },
-  { id: 'shard', name: 'Emerald Shard', tier: 'rare', icon: 'shard', desc: () => 'Whole team\n+1 level',
+    apply: c => { c.buffs.eliteNext = true; return 'Eggman sounded the alarm! A zone boss is coming. Beat it for boss loot.'; } },
+  { id: 'shard', name: 'Emerald Shard', tier: 'superRare', icon: 'shard', desc: () => 'Whole team\n+1 level',
     apply: c => { c.party.forEach(levelUp); return 'A shard of the Master Emerald! The whole team grew a level.'; } },
   // ---- super rare
   { id: 'shield2', name: 'Shield', plus: true, tier: 'superRare', icon: 'monitor_shield', desc: () => 'Next wave:\nhalf damage',

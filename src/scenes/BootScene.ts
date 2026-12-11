@@ -36,6 +36,24 @@ import gemerlAnims from '../assets/gemerl_anims.json';
 import rougePng from '../assets/rouge.png';
 import rougeAtlas from '../assets/rouge.json';
 import rougeAnims from '../assets/rouge_anims.json';
+import emerlSonicPng from '../assets/emerl_sonic.png';
+import emerlSonicAtlas from '../assets/emerl_sonic.json';
+import emerlSonicAnims from '../assets/emerl_sonic_anims.json';
+import emerlTailsPng from '../assets/emerl_tails.png';
+import emerlTailsAtlas from '../assets/emerl_tails.json';
+import emerlTailsAnims from '../assets/emerl_tails_anims.json';
+import emerlKnucklesPng from '../assets/emerl_knuckles.png';
+import emerlKnucklesAtlas from '../assets/emerl_knuckles.json';
+import emerlKnucklesAnims from '../assets/emerl_knuckles_anims.json';
+import emerlAmyPng from '../assets/emerl_amy.png';
+import emerlAmyAtlas from '../assets/emerl_amy.json';
+import emerlAmyAnims from '../assets/emerl_amy_anims.json';
+import emerlCreamPng from '../assets/emerl_cream.png';
+import emerlCreamAtlas from '../assets/emerl_cream.json';
+import emerlCreamAnims from '../assets/emerl_cream_anims.json';
+import emerlShadowPng from '../assets/emerl_shadow.png';
+import emerlShadowAtlas from '../assets/emerl_shadow.json';
+import emerlShadowAnims from '../assets/emerl_shadow_anims.json';
 import eggmanPng from '../assets/eggman.png';
 import eggmanAtlas from '../assets/eggman.json';
 import eggmanAnims from '../assets/eggman_anims.json';
@@ -136,6 +154,13 @@ const CHARACTERS: Array<[string, string, unknown, Record<string, CharAnim>]> = [
   ['gamma', gammaPng, gammaAtlas, gammaAnims as Record<string, CharAnim>],
   ['gemerl', gemerlPng, gemerlAtlas, gemerlAnims as Record<string, CharAnim>],
   ['rouge', rougePng, rougeAtlas, rougeAnims as Record<string, CharAnim>],
+  // Emerl (wave 5): een atlas per character dat hij kopieert (tools/specs/emerl_*.json)
+  ['emerl_sonic', emerlSonicPng, emerlSonicAtlas, emerlSonicAnims as Record<string, CharAnim>],
+  ['emerl_tails', emerlTailsPng, emerlTailsAtlas, emerlTailsAnims as Record<string, CharAnim>],
+  ['emerl_knuckles', emerlKnucklesPng, emerlKnucklesAtlas, emerlKnucklesAnims as Record<string, CharAnim>],
+  ['emerl_amy', emerlAmyPng, emerlAmyAtlas, emerlAmyAnims as Record<string, CharAnim>],
+  ['emerl_cream', emerlCreamPng, emerlCreamAtlas, emerlCreamAnims as Record<string, CharAnim>],
+  ['emerl_shadow', emerlShadowPng, emerlShadowAtlas, emerlShadowAnims as Record<string, CharAnim>],
   // Sonic Battle-moves van het team en hun effecten ('knuckles_windmill', 'sbfx_kboom', ...; tools/build_sb_moves.py)
   ['sbmoves', sbMovesPng, sbMovesAtlas, sbMovesAnims as Record<string, CharAnim>],
   ['teamsonic', teamSonicPng, teamSonicAtlas, teamSonicAnims as Record<string, CharAnim>],

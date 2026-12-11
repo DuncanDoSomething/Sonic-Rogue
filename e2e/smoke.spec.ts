@@ -186,13 +186,13 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('C shows your stats, I shows the kits of your team', async ({ page }) => {
+  test('holding C shows the stat cards, letting go hides them', async ({ page }) => {
     await openGame(page);
     await startRun(page);
-    await press(page, 'c');
-    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').statsLayer.visible)).toBe(true);
-    await press(page, 'c');
-    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').statsLayer.visible)).toBe(false);
+    await page.keyboard.down('c');
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('Battle').statsLayer.visible)).toBe(true);
+    await page.keyboard.up('c');
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('Battle').statsLayer.visible)).toBe(false);
   });
 
   test('Chao Cheer heals the teammate you pick', async ({ page }) => {
@@ -285,6 +285,9 @@ test.describe('Sonic Rogue smoke tests', () => {
     await waitForMenu(page, 'command');
     await setup(page, 's.party[1].hp = 0; s.party[0].boost = 2; s.wave = 20; s.enemy.hp = 1;');
     await press(page, 'z', 'ArrowRight', 'z');
+    // na een main boss eerst een Eggman-relic (niet over te slaan)
+    await waitForMenu(page, 'relic');
+    await press(page, 'z');
     await waitForMenu(page, 'reward');
     t = await team();
     expect(t.map(f => f.hp)).toEqual(t.map(f => f.max));
@@ -466,7 +469,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect([s.bag, s.used]).toEqual([1, 1]);
   });
 
-  test('Eggman Alarm: the next foe is an elite and shows the ELITE label', async ({ page }) => {
+  test('Eggman Alarm: the next foe is a zone boss and shows the BOSS label', async ({ page }) => {
     await openGame(page);
     await startRun(page);
     await setup(page, 's.enemy.hp = 1;');
@@ -475,8 +478,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     await setup(page, "s.rewardChoices[s.cursor] = window.REWARDS.find(r => r.id === 'alarm');");
     await press(page, 'z');
     await waitForMenu(page, 'choice');          // switch question of wave 2
-    const b = await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { elite: s.elite, rank: s.enemyRank(), lv: s.enemy.level }; });
-    expect(b).toEqual({ elite: true, rank: 'ELITE', lv: 6 });
+    const b = await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { elite: s.elite, rank: s.enemyRank(), boss: ['chaos0', 'gamma', 'gemerl'].includes(s.enemy.def.id), shields: s.enemy.segments }; });
+    expect(b).toEqual({ elite: false, rank: 'BOSS', boss: true, shields: 4 });
   });
 
   test('a lost run deletes the save and shows the run summary, then the title screen', async ({ page }) => {

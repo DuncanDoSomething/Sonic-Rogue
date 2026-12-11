@@ -98,3 +98,39 @@ describe('rewards', () => {
     expect(R('moveChip').available!(c)).toBe(false);
   });
 });
+
+import { RELICS, RELIC_LIST, rollRelics, rollEggman, startChoices, setLevel } from '../src/data/relics';
+describe('relics', () => {
+  it('elke relic heeft een naam, beschrijving en icoon; Eggman-relics hebben een nadeel', () => {
+    for (const r of RELIC_LIST) {
+      expect(r.name && r.desc && r.icon[0], r.id).toBeTruthy();
+      if (r.type === 'eggman') expect(r.catch, r.id).toBeTruthy();
+    }
+  });
+  it('rival-keuze: 2 verschillende, geen Eggman-relics, niks dat je al hebt, character-relics alleen met dat character', () => {
+    for (let i = 0; i < 200; i++) {
+      const owned = ['spring', 'airShoes'];
+      const r = rollRelics(2, owned, ['sonic', 'tails']);
+      expect(r).toHaveLength(2);
+      expect(r[0].id).not.toBe(r[1].id);
+      for (const x of r) {
+        expect(x.type).not.toBe('eggman');
+        expect(owned).not.toContain(x.id);
+        if (x.hero) expect(['sonic', 'tails']).toContain(x.hero);
+      }
+    }
+  });
+  it('startkeuze: Speed, Fly, Power en Eggman; Eggman-keuze: 3 verschillende', () => {
+    const s = startChoices(['sonic']);
+    expect(s.map(r => r.type)).toEqual(['speed', 'fly', 'power', 'eggman']);
+    const e = rollEggman(3, []);
+    expect(new Set(e.map(r => r.id)).size).toBe(3);
+    expect(e.every(r => r.type === 'eggman')).toBe(true);
+  });
+  it('set-niveau: 3 en 5 relics van een type', () => {
+    expect(setLevel(['spring', 'bounceBracelet'], 'speed')).toBe(0);
+    expect(setLevel(['spring', 'bounceBracelet', 'airShoes'], 'speed')).toBe(3);
+    expect(setLevel(['spring', 'bounceBracelet', 'airShoes', 'speedShoes', 'timeStone'], 'speed')).toBe(5);
+    expect(RELICS.spring.type).toBe('speed');
+  });
+});

@@ -90,6 +90,8 @@ export function bold(g: Phaser.GameObjects.Graphics, x: number, y: number, w: nu
   g.fillStyle(0xffffff, 0.08);
   for (let i = -h; i < w; i += 10) {
     const x0 = x + lean + i;
+    // (streepjes die links buiten de vorm beginnen niet tekenen: bij hoge kaarten gaf dat een lichtbundel naast de kaart)
+    if (x0 + 5 <= x + lean) continue;
     g.fillTriangle(Math.max(x + lean, x0), y, Math.min(x + lean + w, x0 + 5), y, x0 + 5 - lean, y + h);
   }
   g.fillStyle(0xffffff, 0.3).fillRect(x + lean + 1, y + 1, w - 4, 1);

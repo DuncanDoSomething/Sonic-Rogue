@@ -205,6 +205,14 @@ Foes that punish one-sided builds. **Mainly for rivals and bosses.** Badniks onl
 
 The existing traits (Hard Shell, Spikes, Mirror Shine, Ring Thief, Bomb Toss, Charge, Piggy Bank) stay. The old elite buffs (Armored, Enraged, Regenerating, Swift) are removed; counter traits replace them. Elite waves still exist for now (+2 levels, better loot) until the rival wall replaces them.
 
+**Built (not committed yet).** All nine counter traits work in the game and the sim (`COUNTERS` in `fighters.ts`).
+
+- Badniks with a counter trait: Lock-On (Dome Turret, Clam Cannon, Kuraa, Mosqui), Hardening (Mogu, Pine Tank, Dome Diver), Steady (Shell Tank, Pierrot, Bell Bot, Roller Shell), Quick (Leon, Toy Racer, Mantis, Hammerhead, Stealth Bat). Zone 1 has none.
+- Zone bosses: Chaos 0 (Crit Armor + Steady), Chaos Gamma (Lock-On + Hardening), Gemerl (Null Field + Boost Jammer). Eggman: Enrage (ATK +2 below half HP; acting twice comes later).
+- Rivals: one counter trait against a random character in your team (Sonic → Lock-On, Tails → Steady, Knuckles → Hardening, Amy → Crit Armor, Cream → Anti-Heal, Shadow → Boost Jammer), never the same as the previous rival.
+- On screen: purple bold tags under the enemy HP box, one per row under BOSS / RIVAL; hovering shows what they do. Bosses and rivals also announce them when they appear.
+- Sim, NORMAL difficulty: with counter traits runs end at wave 54 on average (63 without) and 5.5% win (11% without).
+
 ## 4. Stats and scaling
 
 - Badniks get more HP, ATK and above all **SPD**, so a normal foe goes first more often. Sonic's speed should feel like an advantage, not a guarantee.
@@ -217,6 +225,34 @@ The existing traits (Hard Shell, Spikes, Mirror Shine, Ring Thief, Bomb Toss, Ch
 | Badnik ATK | x1.5 | x1.6 - x1.9 |
 | Badnik SPD | x1 | x1.2 - x1.4 |
 | Zone scaling | +8% per zone from zone 3 | +10-12% per zone from zone 2 |
+
+**Built (not committed yet): the HARD profile.** All knobs live in `src/data/zones.ts` (`NORMAL`, `HARD`, `foeMods`). The live game stays on NORMAL; HARD is on with `?hard` in the URL (e.g. `?test&hard`) and goes live together with the relics. Waves 1-9 always use NORMAL; HARD starts with the zone boss on wave 10.
+
+| Knob | NORMAL (live) | HARD |
+|---|---|---|
+| Badnik HP / ATK / SPD | x1.3 / x1.5 / x1 | x2.3 / x1.1 / x1.25 |
+| Zone scaling | +8% per zone from zone 3 | +1.5% per zone from zone 2 |
+| Zone + main bosses HP / ATK | x1 / x1 | x1.8 / x1.3 |
+| Rivals HP / ATK | x1 / x1 | x1.2 / x1 |
+
+Sim results (4000 runs each, no relics):
+
+| | NORMAL | HARD | Goal |
+|---|---|---|---|
+| Runs that end in zone 1 | 0.1% | 1.9% (the wave-10 boss) | 0-5% |
+| ... in zone 2-4 | 20% | 41% | ~40% |
+| ... in zone 5-8 | 59% | 42% | ~35% |
+| ... in zone 9 / final boss | 9% | 4% | ~10% |
+| Win | 12% | 12% | ~10% |
+| Turns: normal / rival / zone boss / main boss | 3.1 / 4.7 / 5.8 / 7.5 | 3.7 / 5.6 / 8.1 / 9.9 | 4-6 / 6-10 / 8-12 / 10-15 |
+
+What the sim showed:
+
+- Raising badnik ATK mostly made runs shorter, not tenser: HP was the better knob. Steep zone scaling killed everyone in the middle, so HARD grows only a little per zone and puts the walls at bosses instead.
+- Normal fights are still short (3.7 turns): the heroes kill badniks fast. Counter traits (next step) are the tool to make normal fights longer without making them deadlier.
+- Zone bosses still lose 93-99% of the time; most runs end at main bosses and rivals. Counter traits on zone bosses should shift that.
+- Boss Shadow (the rare main boss) only loses ~25-30% of the time on HARD: his boss HP (x2) stacks with the boss knob. Worth a look later.
+- Rival Rouge is too easy (lost 99%); Amy is the hardest rival (75%).
 
 ## 5. The walls
 
@@ -244,6 +280,116 @@ The sim (`sim/`) has to learn the new badniks, bosses, patterns and counter trai
 - run experiments for the numbers in section 4, until the table under "Goal" is reached;
 - measure per run: turns and HP per fight type, and **where runs end** (normal wave, rival, zone boss, main boss);
 - once relics exist, add a policy that picks relics, to find broken combos.
+
+### Sim with relics (2026-12-11)
+
+The sim now plays relics and set bonuses too: a start relic (1 of 4), 1 of 2 after rivals and elites, 1 of 3 Eggman relics after main bosses. The sim player picks by rarity and goes for sets. Experiments: `noRelics`, `noEggman`, `noStartRelic`, `randomRelics`, `give=a+b`, `egg=<id>`. 4000 runs each (200 per team):
+
+| Variant | Mean wave | Win | Deaths zone 1 / 2-4 / 5-8 / 9 | Relics per run |
+|---|---|---|---|---|
+| NORMAL, no relics | 53.6 | 4.3% | 0.6 / 31 / 59.4 / 4.8 | 0 |
+| NORMAL, relics | 67 | 28.7% | 0.3 / 20.1 / 39.6 / 11.4 | 10.4 |
+| HARD, no relics | 38 | 3.4% | 12.2 / 52.7 / 30.1 / 1.6 | 0 |
+| HARD, relics | 46 | 15.4% | 8.8 / 45.2 / 27.3 / 3.2 | 7.2 |
+| HARD, relics without Eggman | 53.6 | 31.2% | 8.8 / 37.3 / 21 / 1.7 | 6.4 |
+| HARD, random relic picks | 43.8 | 13.5% | 9.4 / 47.7 / 26.5 / 2.9 | 6.9 |
+
+Each Eggman relic on HARD, taken at wave 20 (baseline without Eggman relics: 31.2% win):
+
+| Eggman relic | Mean wave | Win |
+|---|---|---|
+| Egg Mobile Core | 56.9 | 39.8% |
+| Chaos Emerald Replica | 55.5 | 38% |
+| Death Egg Blueprint | 53.6 | 31.1% |
+| Phantom Ruby | 46.6 | 21.1% |
+| Badnik Battery | 48.5 | 20.8% |
+| Egg Engine | 43.5 | 11.5% |
+
+What this says:
+- Relics are worth a lot: about +13 waves and 4x to 7x the win rate.
+- Egg Engine (all healing halved), Phantom Ruby and Badnik Battery cost more than they give; Egg Mobile Core and the Replica are clearly good. The Eggman relics need tuning.
+- Zone 1 on HARD: 9-12% of runs die at the wave-10 zone boss (its two counter traits). That breaks "zone 1 can't be lost".
+- Sets: on NORMAL 26-44% of runs reach a 3-set, only 1-2.5% a 5-set.
+
+### HARD with NORMAL's badnik ATK (2026-12-11)
+
+Decided: on HARD badniks are tanky *and* hit hard. They keep HARD's HP (2.3) and speed (1.25) but use NORMAL's ATK (1.5, +8% per zone from zone 3; `badnikAtkScaling` in zones.ts). 4000 runs each:
+
+| Variant | Mean wave | Win | Deaths zone 1 / 2-4 / 5-8 / 9 |
+|---|---|---|---|
+| HARD, no relics | 33.3 | 1% | 12.2 / 62.1 / 24 / 0.7 |
+| HARD, relics | 42.9 | 10.1% | 8.8 / 49.1 / 29 / 3 |
+| HARD, relics without Eggman | 49 | 19.3% | 8.8 / 41.3 / 28.6 / 2 |
+
+Each Eggman relic (taken at wave 20) vs. 19.3% without: Egg Mobile Core 29.4%, Replica 27.3%, Blueprint 17.5%, Phantom Ruby 15.5%, Badnik Battery 10.7%, Egg Engine 4.3%.
+
+### Eggman relics, round 1 (2026-12-11)
+
+Changes: Phantom Ruby +35% damage and 20% zone-boss chance; Egg Engine healing -25% (was -50%); Badnik Battery gets Boost from every second hit; Death Egg Blueprint 60% one / 20% two Eggman Monitors; Eggman relics can't be skipped.
+
+The sim player also got smarter: it no longer counts Boost above a full meter (it used to spam Basic Attack with Badnik Battery). That alone lifts HARD with relics to 25.4% wins, so compare only within this table. HARD, 4000 runs each, Eggman relic taken at wave 20:
+
+| Eggman relic | Mean wave | Win | vs none (23.9%) |
+|---|---|---|---|
+| Egg Mobile Core | 57.4 | 33.6% | +9.7 |
+| Chaos Emerald Replica | 55.3 | 32.3% | +8.4 |
+| Phantom Ruby | 51.8 | 25.1% | +1.2 |
+| Death Egg Blueprint | 52.7 | 23.2% | -0.7 |
+| Badnik Battery | 51.7 | 21.7% | -2.2 |
+| Egg Engine | 49.5 | 16.4% | -7.5 |
+
+Badnik Battery without its catch scores 24% (+0.1): its bonus is worth almost nothing. Egg Engine without its catch scores ~22-25%: the bonus is small and -25% healing still costs a lot.
+
+### Eggman relics, round 2 (2026-12-11)
+
+Reworked: Badnik Battery = Basic Attack +1 extra Boost and all moves (not ultimates) 1 Boost cheaper, but getting hit gives no Boost. Egg Engine = every 2 waves a 50% chance your Boost meter starts full, all healing 25% weaker. HARD, 4000 runs, vs 23.9% without Eggman relic:
+
+| Eggman relic | Mean wave | Win | vs none |
+|---|---|---|---|
+| Badnik Battery | 58.1 | 33.7% | +9.8 |
+| Egg Engine | 48.9 | 15.8% | -8.1 |
+
+Overall with all relics (sim player as of round 1): NORMAL 76.3 mean / 61.3% win, HARD 55.5 / 32.9%, HARD without relics 37 / 1.8%. Far too easy with relics: the next balance pass has to be tuned with relics on.
+
+### HARD tuned with relics (2026-12-11)
+
+Target: the sim player wins 5-10% on HARD with relics.
+- Zone 1 is NORMAL including the wave-10 boss (Chaos Gamma there took 17.5 turns and won 22% of the time on HARD). Deaths in zone 1: 8.8% -> 0.3%.
+- HARD: HP/DEF (and boss ATK) grow 12% per zone from zone 4 (`zoneScaling 0.12, scalingFrom 4`; was 1.5% from zone 2).
+
+| Variant (HARD, relics, 4000 runs) | Mean wave | Win | Deaths zone 2-4 / 5-8 / 9 |
+|---|---|---|---|
+| Before (zone 1 fixed) | 59.4 | 36.9% | 37.6 / 23.1 / 2.1 |
+| zoneScaling 0.07 from zone 2 | 44.3 | 7.4% | 52.5 / 37.5 / 2.3 |
+| 0.08 from zone 3 | 48.5 | 10.6% | 44.8 / 41.5 / 2.8 |
+| 0.09 from zone 3, badnik HP 2.0 | 48.4 | 9% | 45.1 / 42.2 / 3.4 |
+| **0.12 from zone 4 (chosen)** | 49.6 | 8% | 39 / 49 / 3.6 |
+| 0.10 from zone 3 | 45.1 | 4.7% | 49.1 / 43.3 / 2.6 |
+
+With the chosen profile, deaths come from normal badniks 36%, main bosses 23%, rivals 20%, zone bosses 10%. Fights take 3.5 / 4.4 / 7.1 / 8.2 turns (normal / rival / zone boss / main boss).
+
+**Decision (2026-12-11): HARD is the default.** The game must not get easy; `?normal` (game) / `--normal` (sim) still plays the old NORMAL. HARD uses +8% per zone from zone 3 for now (10.6% win, deaths zone 2-4 45% / zone 5-8 42%). Re-check once the remaining relics are in: they will make runs easier.
+
+High and low rolls (HARD, 4000 runs) are something to keep watching:
+- By start relic (the placeholder start choices): from 8.8% win (Bounce Bracelet) to 13.9% (Mystic Melody).
+- A character relic in your first 3 relics: 9.7% vs 10.8% without, so no big effect on average. Long Hammer (Amy) early: 12.9% win and 8 waves further.
+- To measure this better later, the sim should log the wave each relic was picked up.
+
+### Rivals instead of elites (2026-12-11)
+
+- Elites are gone. Wave 5, 15, 25, ... is always a rival (`FIRST_RIVAL_WAVE 5`, `RIVAL_CHANCE 1`).
+- Eggman Alarm (now super rare) makes the next normal wave a zone-boss fight with boss loot; on a rival or boss wave it waits a wave.
+- An extra zone boss (Alarm or Phantom Ruby) is never the same as the last zone boss you saw, nor the one still waiting at the end of the zone. It gets the Chaos Angel backdrop, boss music and the BOSS tag.
+- Sim (HARD, relics, random start pick): 15% win (was 11.3%, one more relic per run from the zone-1 rival). Zone 1 deaths went from 0.3% to 3.3%: the wave-5 rival can now end a run, which goes against "zone 1 can't be lost". Decided: a softer zone-1 rival. It gets no counter trait and is 2 levels lower (`FIRST_RIVAL_LEVEL_DOWN`), but keeps its shields and its own trick. Tested variants (deaths on wave 5): as is 2.65%, no counter 1.45%, + 1 shield 0.72%, + no trick 0.78%, + 2 levels lower 0.23% (chosen), no counter + 1 shield + no trick 0.2%. Result: zone 1 deaths 0.4%, HARD win 14.7% (mean wave 51.3).
+
+### Emerl, the intro rival (2026-12-11)
+
+- Wave 5 is always Emerl. He copies your leader (type, stats, moves, no ultimate or passive) in his own Sonic Battle sprites (`emerl_<hero>` atlases, `tools/specs/emerl_*.json`). His trick is Copycat: he learns up to 2 moves you use on him.
+- He can't end a run: if he would KO your last teammate, it stays at 1 HP and Emerl shuts down (no drop).
+- Beat him: he drops the Exp. Share (30% for the bench) instead of a relic. Lose it that way and the Exp. Share comes after wave 10 as before. Wave 20 still raises it to 50%.
+- Gemerl (zone boss) remembers the move Emerl used most and uses it every 3rd turn.
+- Sim: HARD with relics 11.3% win (was 14.7%: no relic on wave 5), deaths on wave 5 0.1%.
+- Wave 85: Emerl rematch. He copies a random teammate (not your leader if possible), still knows the move from wave 5, and is a full rival (counter trait, shields, Copycat). He drops the Gizoid Core: pick Speed, Fly or Power; it counts as a relic of that type (`gizoidSpeed/Fly/Power`, tier GIZOID). Can't be skipped. Sim: 11.2% win, Emerl at 85 won 99.8%.
 
 ## Order of work
 

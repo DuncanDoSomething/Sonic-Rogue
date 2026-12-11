@@ -24,8 +24,10 @@ export interface ItemDef {
  * Geneest een vast aantal HP of een deel van de max-HP, wat het meeste is (zoals potions in PokéRogue).
  * Zo zijn heals vroeg in de run ook de moeite waard.
  */
+/** Anti-Heal (counter-trait): de battle zet dit op 0,5 zolang zo'n vijand staat. */
+export const HEAL_FACTOR = { value: 1 };
 export function heal(f: Fighter, flat: number, part: number) {
-  const h = Math.min(f.maxHp - f.hp, Math.max(flat, Math.ceil(f.maxHp * part)));
+  const h = Math.min(f.maxHp - f.hp, Math.ceil(Math.max(flat, Math.ceil(f.maxHp * part)) * HEAL_FACTOR.value));
   f.hp += h;
   return h;
 }

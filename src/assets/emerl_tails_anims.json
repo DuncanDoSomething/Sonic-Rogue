@@ -1,0 +1,128 @@
+{
+ "idle": {
+  "key": "emerl_tails_idle",
+  "frames": [
+   "emerl_tails_0_0",
+   "emerl_tails_0_1",
+   "emerl_tails_0_2",
+   "emerl_tails_0_3",
+   "emerl_tails_0_4",
+   "emerl_tails_0_5",
+   "emerl_tails_0_6",
+   "emerl_tails_0_7"
+  ],
+  "frameRate": 8,
+  "repeat": -1
+ },
+ "run": {
+  "key": "emerl_tails_run",
+  "frames": [
+   "emerl_tails_2_0",
+   "emerl_tails_2_1",
+   "emerl_tails_2_2",
+   "emerl_tails_2_3",
+   "emerl_tails_2_4",
+   "emerl_tails_2_5",
+   "emerl_tails_2_6",
+   "emerl_tails_2_7",
+   "emerl_tails_2_8"
+  ],
+  "frameRate": 14,
+  "repeat": -1
+ },
+ "spin": {
+  "key": "emerl_tails_spin",
+  "frames": [
+   "emerl_tails_6_0",
+   "emerl_tails_6_1",
+   "emerl_tails_6_2",
+   "emerl_tails_6_3",
+   "emerl_tails_6_4",
+   "emerl_tails_6_5",
+   "emerl_tails_6_6",
+   "emerl_tails_6_7",
+   "emerl_tails_6_8",
+   "emerl_tails_6_9"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "punch": {
+  "key": "emerl_tails_punch",
+  "frames": [
+   "emerl_tails_12_0",
+   "emerl_tails_12_1",
+   "emerl_tails_12_2",
+   "emerl_tails_12_3",
+   "emerl_tails_12_4",
+   "emerl_tails_12_6"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "special": {
+  "key": "emerl_tails_special",
+  "frames": [
+   "emerl_tails_15_1",
+   "emerl_tails_15_2",
+   "emerl_tails_15_3",
+   "emerl_tails_15_4",
+   "emerl_tails_15_5",
+   "emerl_tails_15_6",
+   "emerl_tails_15_7",
+   "emerl_tails_15_8",
+   "emerl_tails_15_9",
+   "emerl_tails_15_10",
+   "emerl_tails_15_11",
+   "emerl_tails_15_12",
+   "emerl_tails_15_13",
+   "emerl_tails_15_14",
+   "emerl_tails_15_15",
+   "emerl_tails_15_16",
+   "emerl_tails_15_17",
+   "emerl_tails_15_18",
+   "emerl_tails_15_19",
+   "emerl_tails_15_20",
+   "emerl_tails_15_21",
+   "emerl_tails_15_22",
+   "emerl_tails_15_23",
+   "emerl_tails_15_24",
+   "emerl_tails_15_25"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "hurt": {
+  "key": "emerl_tails_hurt",
+  "frames": [
+   "emerl_tails_38_0",
+   "emerl_tails_38_1",
+   "emerl_tails_38_2"
+  ],
+  "frameRate": 10,
+  "repeat": 0
+ },
+ "ko": {
+  "key": "emerl_tails_ko",
+  "frames": [
+   {
+    "frame": "emerl_tails_38_0",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_tails_38_1",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_tails_38_2",
+    "duration": 119
+   },
+   {
+    "frame": "emerl_tails_39_0",
+    "duration": 799
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ }
+}

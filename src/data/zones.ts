@@ -72,6 +72,16 @@ export function rollZoneBosses(rng: () => number = Math.random): string[] {
   return out;
 }
 /** De zone-boss van een boss-wave (10 -> 1e, 30 -> 2e, ...). */
+/**
+ * Een extra zone-boss op een gewone wave (Phantom Ruby, Eggman Alarm): nooit dezelfde als de vorige zone-boss
+ * en ook niet de zone-boss die nog aan het eind van deze zone wacht.
+ */
+export function extraZoneBoss(wave: number, bosses: string[], last: string | undefined, rng: () => number = Math.random): string {
+  const ahead = zoneBossFor(Math.ceil(wave / WAVES_PER_ZONE) * WAVES_PER_ZONE, bosses);
+  const pool = ZONE_BOSSES.filter(b => b !== last && b !== ahead);
+  const from = pool.length ? pool : ZONE_BOSSES.filter(b => b !== last);
+  return from[Math.floor(rng() * from.length)] ?? ZONE_BOSSES[0];
+}
 export function zoneBossFor(wave: number, bosses: string[]): string {
   const i = Math.floor((wave - 1) / (WAVES_PER_ZONE * 2));
   return bosses[i % bosses.length] ?? ZONE_BOSSES[0];
@@ -146,6 +156,51 @@ export const START_RINGS = 100;
  */
 export const BADNIK_HP_MULT = 1.3;
 export const BADNIK_ATK_MULT = 1.5;
+/**
+ * Moeilijkheid: hoe sterk vijanden zijn. NORMAL = de game zoals hij nu live staat. HARD = de nieuwe, zwaardere
+ * getallen (docs/design/difficulty.md), getuned met de sim; die komen pas live samen met de relics.
+ * In de game: ?hard achter de URL. Wave 1-9 is altijd NORMAL: daar leer je het spel; vanaf de zone-boss op wave 10 telt de moeilijkheid.
+ */
+export interface Difficulty {
+  /** badniks: HP, ATK en SPD keer dit */
+  badnikHp: number; badnikAtk: number; badnikSpd: number;
+  /** HP/ATK/DEF van badniks en bosses: +zoneScaling per zone, vanaf zone `scalingFrom` (1 = de eerste zone) */
+  zoneScaling: number; scalingFrom: number;
+  /** zone bosses en main bosses: HP en ATK keer dit */
+  bossHp: number; bossAtk: number;
+  /** rivals (characters): HP en ATK keer dit */
+  rivalHp: number; rivalAtk: number;
+  /** badnik-ATK met een eigen groei per zone (anders: zoneScaling) */
+  badnikAtkScaling?: number; badnikAtkFrom?: number;
+}
+export const NORMAL: Difficulty = { badnikHp: 1.3, badnikAtk: 1.5, badnikSpd: 1, zoneScaling: 0.08, scalingFrom: 3, bossHp: 1, bossAtk: 1, rivalHp: 1, rivalAtk: 1 };
+// getuned met de sim (dec 2026, 4000 runs, zonder relics): zone 1 ~2% dood (de boss op wave 10), zone 2-4 ~41%,
+// zone 5-8 ~41%, ~12% wint. Meer HP dan ATK (alleen ATK omhoog maakte runs korter, niet spannender);
+// zone bosses (~8 beurten) en main bosses (~10) zijn de muren, rivals iets minder dan eerst.
+// dec 2026: badniks slaan net zo hard als op NORMAL (ATK 1,5 en +8% per zone vanaf zone 3), maar met de HP van HARD.
+// Getuned MET relics (sim, 4000 runs): ~10% wint; dood in zone 2-4 ~45%, zone 5-8 ~42%. HP/DEF (en boss-ATK)
+// groeien 8% per zone vanaf zone 3. Opnieuw kijken als de rest van de relics erin zit (dan wordt het makkelijker).
+// HARD is de standaard; ?normal in de URL geeft het oude NORMAL (zone 1 is altijd NORMAL, zie foeMods).
+export const HARD: Difficulty = { badnikHp: 2.3, badnikAtk: 1.5, badnikSpd: 1.25, zoneScaling: 0.08, scalingFrom: 3, bossHp: 1.8, bossAtk: 1.3, rivalHp: 1.2, rivalAtk: 1,
+  badnikAtkScaling: 0.08, badnikAtkFrom: 3 };
+const normalFlag = () => { try { return new URLSearchParams(window.location.search).has('normal'); } catch { return false; } };
+/** de actieve moeilijkheid (de sim zet hier zijn experimenten in) */
+export const DIFF: Difficulty = { ...(typeof window !== 'undefined' && normalFlag() ? NORMAL : HARD) };
+export type FoeKind = 'badnik' | 'boss' | 'rival';
+/** Vermenigvuldigers voor een vijand op deze wave. */
+export function foeMods(wave: number, kind: FoeKind, d: Difficulty = DIFF) {
+  // zone 1 (ook de boss op wave 10) altijd NORMAL: zone 1 is niet te verliezen, HARD begint in zone 2
+  const dd = wave <= WAVES_PER_ZONE ? NORMAL : d;
+  const zone = Math.floor((wave - 1) / WAVES_PER_ZONE) + 1;
+  const stat = kind === 'rival' ? 1 : 1 + dd.zoneScaling * Math.max(0, zone - dd.scalingFrom + 1);
+  if (kind === 'badnik') {
+    // eigen ATK-groei: zo dat ATK (= stat x atk) groeit met badnikAtkScaling in plaats van zoneScaling
+    const atkGrow = dd.badnikAtkScaling === undefined ? stat : 1 + dd.badnikAtkScaling * Math.max(0, zone - (dd.badnikAtkFrom ?? dd.scalingFrom) + 1);
+    return { stat, hp: dd.badnikHp, atk: dd.badnikAtk * atkGrow / stat, spd: dd.badnikSpd };
+  }
+  if (kind === 'boss') return { stat, hp: dd.bossHp, atk: dd.bossAtk, spd: 1 };
+  return { stat, hp: dd.rivalHp, atk: dd.rivalAtk, spd: 1 };
+}
 export function enemyScaling(wave: number) {
   const zone = Math.floor((wave - 1) / WAVES_PER_ZONE);
   return 1 + ENEMY_ZONE_SCALING * Math.max(0, zone - 1);
@@ -166,12 +221,13 @@ export const ZONE_BOSS_HEAL = 0.5;
 export const MAIN_BOSS_BOOST = 3;
 
 /**
- * Rivals kunnen opduiken op wave 15, 25, 35, 45, 55 (elke wave die op 5 eindigt) in plaats van de elite,
- * met RIVAL_CHANCE. Sinds rivals schilden en een eigen truc hebben, komen ze niet meer op gewone waves
- * en staan ze niet meer boven je level (sim: anders zakte een gemiddelde run van wave 80 naar 57).
+ * Rivals: altijd op wave 5, 15, 25, 35, ... (de 5e wave van elke zone). Elites zijn uit de game (dec 2026):
+ * rivals zijn interessanter om tegen te vechten. Rivals staan niet boven je level.
  */
-export const FIRST_RIVAL_WAVE = 15;
-export const RIVAL_CHANCE = 0.75;
+export const FIRST_RIVAL_WAVE = 5;
+export const RIVAL_CHANCE = 1;
+/** De rival in zone 1 (wave 5) is zachter: geen counter-trait en zoveel levels lager (zone 1 is niet te verliezen). */
+export const FIRST_RIVAL_LEVEL_DOWN = 2;
 export function canHaveRival(wave: number) { return wave >= FIRST_RIVAL_WAVE && isEliteWave(wave); }
 export function rivalChance(wave: number) {
   if (isBossWave(wave) || wave < FIRST_RIVAL_WAVE) return 0;

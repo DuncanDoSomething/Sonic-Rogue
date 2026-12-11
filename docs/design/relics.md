@@ -104,12 +104,12 @@ Pick 1 of 3 or skip. Very strong, always with a catch.
 
 | Relic | Upside | Downside |
 |---|---|---|
-| Egg Engine | +1 Boost at the start of every wave | Heals from items, relics and rewards are 50% weaker |
-| Phantom Ruby | +30% damage for your team | 25% chance every wave is a zone-boss fight instead (never twice in a row). They drop zone-boss loot |
-| Death Egg Blueprint | 4 reward monitors instead of 3 | 80% chance one of them is an Eggman Monitor, 40% chance two are |
+| Egg Engine | Every 2 waves, 50% chance your Boost meter starts full | All healing is 25% weaker |
+| Phantom Ruby | +35% damage for your team | 20% chance every wave is a zone-boss fight instead (never twice in a row). They drop zone-boss loot |
+| Death Egg Blueprint | 4 reward monitors instead of 3 | 60% chance one of them is an Eggman Monitor, 20% chance two are |
 | Egg Mobile Core | Shop prices -50% | You no longer heal after bosses |
 | Chaos Emerald Replica | Counts as an extra Chaos Emerald, and +3% damage per Chaos Emerald | Bosses and rivals have 1 extra shield |
-| Badnik Battery | Basic Attack gives +2 Boost | Getting hit no longer gives Boost |
+| Badnik Battery | Basic Attack gives +1 extra Boost, and moves cost 1 Boost less (not ultimates) | Getting hit gives no Boost |
 
 ## The start of a run
 
@@ -122,9 +122,11 @@ A full screen of its own right after character select, like Neow in Slay the Spi
 
 Below the 4 options there is a **Random** button: if you don't like any of them, you get a random starter relic instead.
 
-### Starter relics (later)
+### Starter relics (built 2026-12-11)
 
-The Random button does nothing for now. Duncan wants dedicated starter relics eventually, like Neow's: a big effect on your run, either a strong start or a weak start that scales hard. Until there are enough, the 4 options above use the normal relic pools. The first set:
+The text under a starter relic on the start screen must sum up what it does as short as possible (one line where it can); the current placeholder options show too much text.
+
+Built: the start screen shows a random Speed, Fly and Power starter relic plus a random Eggman relic; RANDOM gives a random starter relic (any of the 12). Starter relics count for sets but only come at the start, never after rivals. Duncan wanted dedicated starter relics eventually, like Neow's: a big effect on your run, either a strong start or a weak start that scales hard. Until there are enough, the 4 options above use the normal relic pools. The first set:
 
 | Type | Relic | Effect |
 |---|---|---|
@@ -133,12 +135,12 @@ The Random button does nothing for now. Duncan wants dedicated starter relics ev
 | Speed | Ring Energy | +1% damage per 25 rings you hold (up to +50%) |
 | Speed | Training Weights | Until wave 30, start each wave at SPD -1 (doesn't lower SPD that is already raised, so Sonic and Shadow can work around it), but gain 50% more EXP. From wave 31, start each wave at SPD +1 (unless higher) |
 | Fly | Bubble Shield | Waves 1-10: 40% less damage. After that: 50% chance to get a Shield every wave |
-| Fly | Master Emerald Shard | -15% damage until your first Chaos Emerald, then +8% damage and +5% max HP per emerald |
+| Fly | Master Emerald Shard | -15% damage until your first Chaos Emerald, then +8% damage per emerald (the +5% max HP per emerald was removed) |
 | Fly | Tails' Toolbox | One extra bag slot right away, and one more after the first main boss. You can use 2 items per fight. Must not break the bag UI |
 | Fly | Mystery Chao Egg | After wave 25, choose 1 of 3 rare relics |
 | Power | Flame Shield | Waves 1-10: your first attack each wave does double damage. After wave 10: +25% |
 | Power | Animal Capsule | Every 10 badniks you defeat: +3% ATK for the team, permanently, no cap. May need a buff once events are in |
-| Power | Dark Gaia Shard | -25% max HP for the whole team, +30% damage |
+| Power | Dark Gaia Shard | -15% max HP for the whole team, +30% damage (was -25%) |
 | Power | Rival's Challenge | Rivals have an extra shield and can show up on random waves. Beating one always gives an uncommon or rare relic choice (1 of 3) |
 
 ## Difficulty (needed for relics)
@@ -191,3 +193,40 @@ This needs its own design doc before relics are built.
 
 1. Starting screen: cast image only, or a short Tails conversation first?
 2. Eggman Alarm: super rare or ultra rare?
+
+## Implementation status (2026-12-11)
+
+All relic effects are in the game (BattleScene: `hasRelic`, `relicDamage`, `applyRelicStats`, `relicWaveStart`, `relicWaveEnd`, `relicRewards`). Choices made while building:
+- Egg Engine's catch makes all healing 25% weaker (moves too), matching the card text.
+- Eggman relics can't be skipped: after a main boss you must take one.
+- Flame Ring never KOs (like Spikes); Time Stone skips the turn of the foe that hit you.
+- Phantom Ruby waves use the zone's own boss with zone-boss shields, level and loot odds, but they don't count as boss waves (no emerald, no recovery).
+- Treasure Scope and Death Egg Blueprint together still give 4 monitors.
+- Still open: relics in the sim; the relic row overflows past ~20 relics.
+
+### Starter relics in the sim (HARD, 4000 runs each, `give=<id>`)
+
+| Starter relic | Win | Mean wave |
+|---|---|---|
+| Master Emerald Shard | 38.7% | 61.4 |
+| Training Weights | 20.7% | 62.4 |
+| Rival's Challenge | 18.2% | 42.9 |
+| Flame Shield | 14.7% | 54.8 |
+| Ring Energy | 14% | 52.4 |
+| Time Attack | 12.3% | 50.2 |
+| Animal Capsule | 10.5% | 48.4 |
+| Bubble Shield | 10.2% | 48.4 |
+| Mystery Chao Egg | 8.9% | 46.8 |
+| Light Shield | 7.4% | 46.2 |
+| Tails' Toolbox | 6.8% | 44.7 |
+| (no start relic) | 5.3% | 43.7 |
+| Dark Gaia Shard | 3% | 40.9 |
+
+The normal start choice (the sim picks one of the 4) wins 13.3%. Master Emerald Shard is far too strong (+8% damage and +5% HP per emerald stacks to +56% / +35%); Dark Gaia Shard is worse than nothing (-25% HP hurts more than +30% damage helps). Rival's Challenge is high-risk: fewer waves on average but more wins.
+
+Choices made while building: Mystery Chao Egg disappears when it hatches (like the Chao Egg); Animal Capsule counts badniks only (not bosses or rivals; a duo counts 2); Time Attack counts fight turns (switching doesn't count); Rival's Challenge adds a 10% rival chance on every normal wave after zone 1.
+
+Round 2: Master Emerald Shard without the HP bonus: 21% win (was 38.7%), now about level with Training Weights. Dark Gaia Shard at -15% HP: 7.2% (was 3%), a bit better than no start relic.
+
+The sim now picks its start relic at random (it couldn't compare starters and always took the Speed one). With a random pick out of the 4, HARD wins 11.3% (mean wave 49.3; deaths zone 2-4 44%, zone 5-8 41%). Eggman relics as a *start* pick are weak (Egg Engine 3.7%, Death Egg Blueprint 4.1%, Replica 6.1%): their bonuses grow with emeralds and waves.
+

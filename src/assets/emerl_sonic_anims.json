@@ -1,0 +1,175 @@
+{
+ "idle": {
+  "key": "emerl_sonic_idle",
+  "frames": [
+   "emerl_sonic_1_0",
+   "emerl_sonic_1_1",
+   "emerl_sonic_1_2",
+   "emerl_sonic_1_3",
+   "emerl_sonic_1_4",
+   "emerl_sonic_1_5"
+  ],
+  "frameRate": 8,
+  "repeat": -1
+ },
+ "run": {
+  "key": "emerl_sonic_run",
+  "frames": [
+   "emerl_sonic_3_0",
+   "emerl_sonic_3_1",
+   "emerl_sonic_3_2",
+   "emerl_sonic_3_3",
+   "emerl_sonic_3_4",
+   "emerl_sonic_3_5",
+   "emerl_sonic_3_6",
+   "emerl_sonic_3_7",
+   "emerl_sonic_3_8"
+  ],
+  "frameRate": 14,
+  "repeat": -1
+ },
+ "spin": {
+  "key": "emerl_sonic_spin",
+  "frames": [
+   "emerl_sonic_11_0",
+   "emerl_sonic_11_1",
+   "emerl_sonic_11_2",
+   "emerl_sonic_11_3",
+   "emerl_sonic_11_4",
+   "emerl_sonic_11_5",
+   "emerl_sonic_11_6"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "punch": {
+  "key": "emerl_sonic_punch",
+  "frames": [
+   "emerl_sonic_13_0",
+   "emerl_sonic_13_1",
+   "emerl_sonic_13_2",
+   "emerl_sonic_13_3",
+   "emerl_sonic_13_4",
+   "emerl_sonic_13_5"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "special": {
+  "key": "emerl_sonic_special",
+  "frames": [
+   "emerl_sonic_26_0",
+   "emerl_sonic_26_1",
+   "emerl_sonic_26_2",
+   "emerl_sonic_26_3",
+   "emerl_sonic_26_4",
+   "emerl_sonic_26_5",
+   "emerl_sonic_26_6",
+   "emerl_sonic_26_7",
+   "emerl_sonic_26_8"
+  ],
+  "frameRate": 14,
+  "repeat": 0
+ },
+ "heavy": {
+  "key": "emerl_sonic_heavy",
+  "frames": [
+   "emerl_sonic_20_0",
+   "emerl_sonic_20_1",
+   "emerl_sonic_20_2",
+   "emerl_sonic_20_3",
+   "emerl_sonic_20_4",
+   "emerl_sonic_20_5",
+   "emerl_sonic_20_6",
+   "emerl_sonic_20_7",
+   "emerl_sonic_20_8",
+   "emerl_sonic_20_9",
+   "emerl_sonic_20_10",
+   "emerl_sonic_20_11",
+   "emerl_sonic_20_12",
+   "emerl_sonic_20_13",
+   "emerl_sonic_20_14",
+   "emerl_sonic_20_15"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "dashattack": {
+  "key": "emerl_sonic_dashattack",
+  "frames": [
+   "emerl_sonic_7_0",
+   "emerl_sonic_7_1",
+   "emerl_sonic_7_2",
+   "emerl_sonic_7_3",
+   "emerl_sonic_7_4",
+   "emerl_sonic_7_5",
+   "emerl_sonic_7_6",
+   "emerl_sonic_7_7",
+   "emerl_sonic_7_8",
+   "emerl_sonic_7_9"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "hurt": {
+  "key": "emerl_sonic_hurt",
+  "frames": [
+   "emerl_sonic_57_0",
+   "emerl_sonic_57_1",
+   "emerl_sonic_57_2"
+  ],
+  "frameRate": 10,
+  "repeat": 0
+ },
+ "ko": {
+  "key": "emerl_sonic_ko",
+  "frames": [
+   {
+    "frame": "emerl_sonic_59_0",
+    "duration": 89
+   },
+   {
+    "frame": "emerl_sonic_59_1",
+    "duration": 89
+   },
+   {
+    "frame": "emerl_sonic_59_2",
+    "duration": 89
+   },
+   {
+    "frame": "emerl_sonic_59_3",
+    "duration": 89
+   },
+   {
+    "frame": "emerl_sonic_59_4",
+    "duration": 89
+   },
+   {
+    "frame": "emerl_sonic_59_5",
+    "duration": 89
+   },
+   {
+    "frame": "emerl_sonic_59_6",
+    "duration": 89
+   },
+   {
+    "frame": "emerl_sonic_59_7",
+    "duration": 89
+   },
+   {
+    "frame": "emerl_sonic_62_2",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_sonic_62_3",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_sonic_62_4",
+    "duration": 799
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ }
+}

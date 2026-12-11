@@ -98,9 +98,11 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
     c.add(spr);
   }
   const nb = scene.add.graphics();
-  slant(nb, CX + 2, CY + 132, CW + 6, 18, 6, KIT.ink);
+  // naambalk: witte Heroes-plaat met de naam in de kleur van het character (geen zwarte balken)
+  bold(nb, CX + 2, CY + 132, CW + 6, 18, KIT.paper, KIT.paperDark, 6);
   c.add(nb);
-  c.add(text(scene, sx, CY + 137, locked ? '???' : def.name.toUpperCase(), locked ? '#e8443a' : KIT.text).setOrigin(0.5, 0));
+  const nameCol = locked ? '#e8443a' : Phaser.Display.Color.ValueToColor((HERO_COLORS[def.id] ?? [KIT.blue])[0]).darken(15).rgba;
+  c.add(text(scene, sx, CY + 137, locked ? '???' : def.name.toUpperCase(), nameCol, 8, '#ffffff', 3).setOrigin(0.5, 0));
   if (!locked) {
     c.add(text(scene, sx, CY + 156, `${f ? `LV ${f.level}  ` : ''}${def.type.toUpperCase()}`, KIT.textGold, 8, '#000000', 3).setOrigin(0.5, 0));
     // stats: echte waarden van je teamgenoot, of de basis (level 1) in character select

@@ -1,0 +1,136 @@
+{
+ "idle": {
+  "key": "emerl_cream_idle",
+  "frames": [
+   "emerl_cream_0_0",
+   "emerl_cream_0_1",
+   "emerl_cream_0_2",
+   "emerl_cream_0_3",
+   "emerl_cream_0_4",
+   "emerl_cream_0_5",
+   "emerl_cream_0_6",
+   "emerl_cream_0_7"
+  ],
+  "frameRate": 8,
+  "repeat": -1
+ },
+ "run": {
+  "key": "emerl_cream_run",
+  "frames": [
+   "emerl_cream_2_0",
+   "emerl_cream_2_1",
+   "emerl_cream_2_2",
+   "emerl_cream_2_3",
+   "emerl_cream_2_4",
+   "emerl_cream_2_5",
+   "emerl_cream_2_6",
+   "emerl_cream_2_7",
+   "emerl_cream_2_8"
+  ],
+  "frameRate": 14,
+  "repeat": -1
+ },
+ "spin": {
+  "key": "emerl_cream_spin",
+  "frames": [
+   "emerl_cream_21_0",
+   "emerl_cream_21_1",
+   "emerl_cream_21_2",
+   "emerl_cream_21_3",
+   "emerl_cream_21_4",
+   "emerl_cream_21_5",
+   "emerl_cream_21_6",
+   "emerl_cream_21_7"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "punch": {
+  "key": "emerl_cream_punch",
+  "frames": [
+   "emerl_cream_22_0",
+   "emerl_cream_22_1",
+   "emerl_cream_22_2",
+   "emerl_cream_22_3",
+   "emerl_cream_22_4",
+   "emerl_cream_22_5",
+   "emerl_cream_22_6"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "special": {
+  "key": "emerl_cream_special",
+  "frames": [
+   "emerl_cream_25_0",
+   "emerl_cream_25_1",
+   "emerl_cream_25_2",
+   "emerl_cream_25_3",
+   "emerl_cream_25_4",
+   "emerl_cream_25_5",
+   "emerl_cream_25_6",
+   "emerl_cream_25_7",
+   "emerl_cream_25_8",
+   "emerl_cream_25_9",
+   "emerl_cream_25_10",
+   "emerl_cream_25_11",
+   "emerl_cream_25_12",
+   "emerl_cream_25_13"
+  ],
+  "frameRate": 16,
+  "repeat": 0
+ },
+ "hurt": {
+  "key": "emerl_cream_hurt",
+  "frames": [
+   "emerl_cream_3_0",
+   "emerl_cream_3_1",
+   "emerl_cream_3_2"
+  ],
+  "frameRate": 10,
+  "repeat": 0
+ },
+ "ko": {
+  "key": "emerl_cream_ko",
+  "frames": [
+   {
+    "frame": "emerl_cream_37_8",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_cream_37_7",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_cream_37_6",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_cream_37_5",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_cream_37_4",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_cream_37_3",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_cream_37_2",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_cream_37_1",
+    "duration": 99
+   },
+   {
+    "frame": "emerl_cream_37_0",
+    "duration": 799
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ }
+}
