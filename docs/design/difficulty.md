@@ -80,6 +80,113 @@ Rivals and bosses get a real AI:
 - they heal when they are low;
 - they switch targets in duo battles.
 
+**Built (not committed yet).** Every badnik (except the ones whose trait already sets the rhythm: Kiki, Hanabii, Piggy Bank, Slot, Top Hat Pengu, Mirror) and every zone boss has a rhythm. Two new status moves make them readable: **Harden** (DEF +2) and **Rev Up** (ATK and SPD +1). Charge Up shows the "!" as before. Harden is skipped once its DEF is maxed.
+
+Zone bosses break their rhythm to finish you off when one of their attacks can KO you (after a Charge Up that counts double). Rivals (and boss Shadow) now pick with a small AI instead of at random: go for the KO when a move can finish you, use their stat moves early in the fight, heal when low (Cream), and otherwise prefer their strongest move. Rival ultimates are not in yet (their animations still need a foe-side version).
+
+<details><summary>All rhythms</summary>
+
+**Route 99**
+
+| Badnik | Rhythm (loops) |
+|---|---|
+| Buzz Beetle | Body Check → Body Check → Harden |
+| Kitty Copter | Spike Thrust → Rev Up → Spike Thrust |
+| Raven Jet | Laser Shot → Laser Shot → Dive Bomb |
+
+**Leaf Forest**
+
+| Badnik | Rhythm (loops) |
+|---|---|
+| Kiki | Bomb Toss every turn (its trait does the rest) |
+| Leon | Tongue Lash → Body Check → Body Check |
+| Tentou | Fire Shot → Rev Up → Fire Shot |
+| Gamigami | Claw Pinch → Harden → Claw Pinch |
+| Rhinotank | Drill Ram → Charge Up (!) → Drill Ram |
+
+**Sunset Hill**
+
+| Badnik | Rhythm (loops) |
+|---|---|
+| Ribbit Bot | Body Check → Tongue Lash → Body Check |
+| Buzz Cannon | Sting Shot → Body Check → Body Check |
+| Mogu | Body Check → Harden → Body Check |
+
+**Hot Crater**
+
+| Badnik | Rhythm (loops) |
+|---|---|
+| Shell Tank | Shell Cannon → Harden → Tank Slam |
+| Fire Wisp | Fire Shot → Fire Shot → Rev Up |
+| Dome Turret | Harden → Cannon Shot → Cannon Shot |
+| Hanabii | Fire Shot every turn (its trait does the rest) |
+| Lava Jelly | Zap → Body Check → Body Check |
+
+**Toy Kingdom**
+
+| Badnik | Rhythm (loops) |
+|---|---|
+| Piggy Bank | Body Check every turn (its trait does the rest) |
+| Toy Trooper | Trumpet Blast → Body Check → Body Check |
+| Toy Racer | Roll Out → Rev Up → Roll Out |
+| Pierrot | Body Check → Body Check or Rev Up |
+| Slot | Ring Snatch every turn (its trait does the rest) |
+
+**Music Plant**
+
+| Badnik | Rhythm (loops) |
+|---|---|
+| Bell Bot | Bell Toll → Body Check → Body Check |
+| Bun-Bun | Bunny Hop → Bunny Hop → Rev Up |
+| Hermit Mole | Harden → Body Check → Body Check |
+| Robo Rat | Body Check → Body Check → Rev Up |
+| Clam Cannon | Laser Shot → Harden → Laser Shot |
+| Crane Claw | Claw Pinch → Claw Pinch → Rev Up |
+| Mantis | Claw Pinch → Rev Up → Claw Pinch |
+
+**Twinkle Snow**
+
+| Badnik | Rhythm (loops) |
+|---|---|
+| Top Hat Pengu | Belly Slide every turn (its trait does the rest) |
+| Snow Bot | Snowball → Body Check → Snowball |
+| Spike Mine | Spike Burst → Harden |
+| Pine Tank | Cannon Shot → Charge Up (!) → Cannon Shot |
+
+**Ice Paradise**
+
+| Badnik | Rhythm (loops) |
+|---|---|
+| Hammerhead | Drill Ram → Rev Up → Drill Ram |
+| Slider Seal | Belly Slide → Body Check → Belly Slide |
+| Dome Diver | Body Check → Harden → Body Check |
+| Kuraa | Zap → Body Check |
+| Senbon | Spike Burst → Harden |
+| Shark Jet | Drill Ram → Body Check |
+| Copter Octo | Drill Ram → Charge Up (!) → Drill Ram |
+| Kelp Jet | Drill Ram → Drill Ram → Rev Up |
+
+**Sky Canyon**
+
+| Badnik | Rhythm (loops) |
+|---|---|
+| Star Bot | Spike Burst → Rev Up → Spike Burst |
+| Stealth Bat | Dive Bomb → Dive Bomb → Rev Up |
+| Spike Orb | Spike Burst → Harden |
+| Mirror | Prism Beam every turn (its trait does the rest) |
+| Roller Shell | Roll Out → Harden → Roll Out |
+| Mosqui | Tail Sting → Dive Bomb → Dive Bomb |
+
+**Zone bosses**
+
+| Boss | Rhythm (loops) |
+|---|---|
+| Chaos 0 | Chaos Shot → Stretch Chaos → Chaos Dolphin |
+| Chaos Gamma | Solid Knuckle → Charge Up (!) → Devastator → Buster Drill |
+| Gemerl | Copy Punch → Energy Blast → Warp Blast |
+
+</details>
+
 ## 3. Counter traits
 
 Foes that punish one-sided builds. **Mainly for rivals and bosses.** Badniks only get the milder ones (marked "badnik ok"). Each one is visible on the info box.
@@ -96,7 +203,7 @@ Foes that punish one-sided builds. **Mainly for rivals and bosses.** Badniks onl
 | Anti-Heal | Heals on your team are halved while it lives | Cream, heal items | |
 | Enrage | Below 50% HP: ATK +2 and it acts twice | "chip it down slowly" play | |
 
-The existing traits (Hard Shell, Spikes, Mirror Shine, Ring Thief, Bomb Toss, Charge, Piggy Bank) stay.
+The existing traits (Hard Shell, Spikes, Mirror Shine, Ring Thief, Bomb Toss, Charge, Piggy Bank) stay. The old elite buffs (Armored, Enraged, Regenerating, Swift) are removed; counter traits replace them. Elite waves still exist for now (+2 levels, better loot) until the rival wall replaces them.
 
 ## 4. Stats and scaling
 

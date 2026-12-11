@@ -212,22 +212,8 @@ export function chargeMult(f: Fighter) { return (f.def.trait && CHARGE_MULTS[f.d
 /** Gif (Sting Shot): elke beurt dit deel van je max-HP, zoveel beurten. */
 export const POISON_FRAC = 1 / 16;
 
-/** Elites krijgen een random extra eigenschap (staat op het label: "ARMORED ELITE"). */
-export type EliteId = 'armored' | 'enraged' | 'regen' | 'swift';
-export interface EliteDef { id: EliteId; name: string; desc: string; }
-export const ELITE_TRAITS: Record<EliteId, EliteDef> = {
-  armored: { id: 'armored', name: 'Armored', desc: 'Has 2 shields, like a boss.' },
-  enraged: { id: 'enraged', name: 'Enraged', desc: 'Its ATK rises every turn.' },
-  regen:   { id: 'regen', name: 'Regenerating', desc: 'Heals 8% of its HP every turn, up to half its HP in total.' },
-  swift:   { id: 'swift', name: 'Swift', desc: 'Starts with SPD +2.' },
-};
-export const ELITE_IDS = Object.keys(ELITE_TRAITS) as EliteId[];
-export const ELITE_REGEN = 0.08;
-/** Regenerating geneest per gevecht nooit meer dan dit deel van zijn HP (anders kan een zwak team vast komen te zitten). */
-export const ELITE_REGEN_TOTAL = 0.5;
 /** Piggy Bank: DEF stijgt elke beurt, tot deze stage. */
 export const PIGGY_MAX_DEF = 2;
-export const ELITE_ARMOR_SHIELDS = 2;
 
 // ---------------------------------------------------------------- Shadow
 /** Chaos Spear: het doelwit krijgt zoveel extra schade, een paar beurten lang. */
@@ -487,6 +473,9 @@ export const MOVES: Record<string, MoveDef> = {
   // --- Rouge (rival)
   beautyShock:  { id: 'beautyShock', name: 'Beauty Shock', power: 45, accuracy: 100, priority: 0, anim: 'fly', cost: 1, targetStages: { spd: -1 }, desc: 'Dives in with a sonic wave. Lowers the foe\'s SPD by 1.' },
   secretKick:   { id: 'secretKick', name: 'Secret Kick', power: 65, accuracy: 100, priority: 0, anim: 'punch', cost: 2, desc: 'Darts in for a hard kick.' },
+  // --- status-moves voor de ritmes van badniks
+  harden:     { id: 'harden', name: 'Harden', power: 0, accuracy: 100, priority: 0, anim: 'charge', selfStages: { def: 2 }, desc: 'Raises its DEF by 2.' },
+  revUp:      { id: 'revUp', name: 'Rev Up', power: 0, accuracy: 100, priority: 0, anim: 'charge', selfStages: { atk: 1, spd: 1 }, desc: 'Raises its ATK and SPD by 1.' },
   // --- extra badniks (dec 2026)
   spikeThrust:{ id: 'spikeThrust', name: 'Spike Thrust', power: 36, accuracy: 95, priority: 0, anim: 'tackle', desc: '' },
   laserShot:  { id: 'laserShot', name: 'Laser Shot', power: 36, accuracy: 95, priority: 0, anim: 'shoot', desc: '', tint: 0xff60ff },
@@ -529,6 +518,11 @@ export interface FighterDef {
   spinGain?: number;
   /** vaste eigenschap van een badnik (zie TRAITS) */
   trait?: TraitId;
+  /**
+   * Vijand: vast ritme van moves (zoals de monsters in Slay the Spire), loopt rond. Een array op een plek = random
+   * één daarvan. 'chargeUp' in het ritme = opladen (de "!"), de klap erna doet dubbel. Zonder patroon: random uit `moves`.
+   */
+  pattern?: Array<string | string[]>;
   /** andere moves/passive als hij een vijand is (rival, of Shadow als boss) */
   rivalKit?: Partial<Pick<FighterDef, 'moves' | 'passive' | 'ultimate'>>;
 }
@@ -594,25 +588,25 @@ export const FIGHTERS: Record<string, FighterDef> = {
   },
   // ------------------------------------------------------------- badniks
   beetle:   { type: 'fly', id: 'beetle', name: 'Buzz Beetle', atlas: 'badniks', animPrefix: 'beetle', scale: 1.6, facesRight: true, hover: 26,
-    base: { hp: 13, atk: 7, def: 5, spd: 11 }, growth: { hp: 2.4, atk: 1.3, def: 0.9, spd: 1.3 }, moves: ['bodyCheck'], expYield: 8, trait: 'hardShell' },
+    base: { hp: 13, atk: 7, def: 5, spd: 11 }, growth: { hp: 2.4, atk: 1.3, def: 0.9, spd: 1.3 }, moves: ['bodyCheck', 'harden'], pattern: ['bodyCheck', 'bodyCheck', 'harden'], expYield: 8, trait: 'hardShell' },
   sharkjet: { type: 'speed', id: 'sharkjet', name: 'Shark Jet', atlas: 'badniks', animPrefix: 'sharkjet', scale: 1.5, hover: 30,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['sharkRam'], expYield: 9 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['sharkRam', 'bodyCheck'], pattern: ['sharkRam', 'bodyCheck'], expYield: 9 },
   octo:     { type: 'power', id: 'octo', name: 'Copter Octo', atlas: 'badniks', animPrefix: 'octo', scale: 1.5, hover: 22,
-    base: { hp: 15, atk: 7, def: 6, spd: 7 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.0 }, moves: ['drillRam', 'bodyCheck'], expYield: 9, trait: 'charger' },
+    base: { hp: 15, atk: 7, def: 6, spd: 7 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.0 }, moves: ['drillRam', 'bodyCheck'], pattern: ['drillRam', 'chargeUp', 'drillRam'], expYield: 9, trait: 'charger' },
   frog:     { type: 'speed', id: 'frog', name: 'Ribbit Bot', atlas: 'badniks', animPrefix: 'frog', scale: 1.8,
-    base: { hp: 16, atk: 7, def: 7, spd: 6 }, growth: { hp: 2.8, atk: 1.3, def: 1.1, spd: 0.9 }, moves: ['tongueLash'], expYield: 9 },
+    base: { hp: 16, atk: 7, def: 7, spd: 6 }, growth: { hp: 2.8, atk: 1.3, def: 1.1, spd: 0.9 }, moves: ['tongueLash', 'bodyCheck'], pattern: ['bodyCheck', 'tongueLash', 'bodyCheck'], expYield: 9 },
   bee:      { type: 'fly', id: 'bee', name: 'Buzz Cannon', atlas: 'badniks', animPrefix: 'bee', scale: 1.5, hover: 18,
-    base: { hp: 13, atk: 8, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.4, def: 0.9, spd: 1.2 }, moves: ['stingShot'], expYield: 9 },
+    base: { hp: 13, atk: 8, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.4, def: 0.9, spd: 1.2 }, moves: ['stingShot', 'bodyCheck'], pattern: ['stingShot', 'bodyCheck', 'bodyCheck'], expYield: 9 },
   snowman:  { type: 'power', id: 'snowman', name: 'Snow Bot', atlas: 'badniks', animPrefix: 'snowman', scale: 1.7, facesRight: true,
-    base: { hp: 17, atk: 7, def: 6, spd: 5 }, growth: { hp: 2.8, atk: 1.3, def: 1.0, spd: 0.8 }, moves: ['snowball'], expYield: 9 },
+    base: { hp: 17, atk: 7, def: 6, spd: 5 }, growth: { hp: 2.8, atk: 1.3, def: 1.0, spd: 0.8 }, moves: ['snowball', 'bodyCheck'], pattern: ['snowball', 'bodyCheck', 'snowball'], expYield: 9 },
   pig:      { type: 'power', id: 'pig', name: 'Piggy Bank', atlas: 'badniks', animPrefix: 'pig', scale: 1.8, facesRight: true,
     base: { hp: 19, atk: 8, def: 7, spd: 6 }, growth: { hp: 3.0, atk: 1.4, def: 1.1, spd: 0.8 }, moves: ['bodyCheck'], expYield: 10, trait: 'piggyBank' },
   soldier:  { type: 'speed', id: 'soldier', name: 'Toy Trooper', atlas: 'badniks', animPrefix: 'soldier', scale: 1.7, facesRight: true,
-    base: { hp: 15, atk: 9, def: 6, spd: 9 }, growth: { hp: 2.6, atk: 1.5, def: 1.0, spd: 1.2 }, moves: ['trumpetBlast'], expYield: 10 },
+    base: { hp: 15, atk: 9, def: 6, spd: 9 }, growth: { hp: 2.6, atk: 1.5, def: 1.0, spd: 1.2 }, moves: ['trumpetBlast', 'bodyCheck'], pattern: ['trumpetBlast', 'bodyCheck', 'bodyCheck'], expYield: 10 },
   penguin:  { type: 'speed', id: 'penguin', name: 'Top Hat Pengu', atlas: 'badniks', animPrefix: 'penguin', scale: 1.7,
     base: { hp: 16, atk: 8, def: 6, spd: 9 }, growth: { hp: 2.7, atk: 1.4, def: 1.0, spd: 1.2 }, moves: ['bellySlide'], expYield: 10 },
   mine:     { type: 'power', id: 'mine', name: 'Spike Mine', atlas: 'badniks', animPrefix: 'mine', scale: 1.6, hover: 16,
-    base: { hp: 14, atk: 9, def: 8, spd: 4 }, growth: { hp: 2.4, atk: 1.5, def: 1.3, spd: 0.7 }, moves: ['spikeBurst'], expYield: 10, trait: 'spikes' },
+    base: { hp: 14, atk: 9, def: 8, spd: 4 }, growth: { hp: 2.4, atk: 1.5, def: 1.3, spd: 0.7 }, moves: ['spikeBurst', 'harden'], pattern: ['spikeBurst', 'harden'], expYield: 10, trait: 'spikes' },
   // Sonic Advance 1: badniks waar je op moet reageren
   kiki:     { type: 'speed', id: 'kiki', name: 'Kiki', atlas: 'badniks', animPrefix: 'kiki', scale: 1.7,
     base: { hp: 14, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.5, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bombToss'], expYield: 10, trait: 'bomber' },
@@ -622,69 +616,69 @@ export const FIGHTERS: Record<string, FighterDef> = {
     base: { hp: 13, atk: 6, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.1, def: 0.9, spd: 1.3 }, moves: ['ringSnatch'], expYield: 10, trait: 'thief' },
   // ---- extra badniks (dec 2026): bijna alle Advance-badniks, zo veel mogelijk in hun eigen zone (zie zones.ts)
   catcopter:  { type: 'fly', id: 'catcopter', name: 'Kitty Copter', atlas: 'badniks', animPrefix: 'catcopter', scale: 1.7, hover: 22,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['spikeThrust'], expYield: 8 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['spikeThrust', 'revUp'], pattern: ['spikeThrust', 'revUp', 'spikeThrust'], expYield: 8 },
   purplejet:  { type: 'speed', id: 'purplejet', name: 'Raven Jet', atlas: 'badniks', animPrefix: 'purplejet', scale: 1.3, hover: 26,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['laserShot'], expYield: 8 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['laserShot', 'diveBomb'], pattern: ['laserShot', 'laserShot', 'diveBomb'], expYield: 8 },
   leon:       { type: 'speed', id: 'leon', name: 'Leon', atlas: 'badniks', animPrefix: 'leon', scale: 1.2,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['tongueLash'], expYield: 9 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['tongueLash', 'bodyCheck'], pattern: ['tongueLash', 'bodyCheck', 'bodyCheck'], expYield: 9 },
   tentou:     { type: 'fly', id: 'tentou', name: 'Tentou', atlas: 'badniks', animPrefix: 'tentou', scale: 2.1, hover: 18,
-    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['fireShot'], expYield: 9 },
+    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['fireShot', 'revUp'], pattern: ['fireShot', 'revUp', 'fireShot'], expYield: 9 },
   gamigami:   { type: 'power', id: 'gamigami', name: 'Gamigami', atlas: 'badniks', animPrefix: 'gamigami', scale: 1.2,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['clawPinch'], expYield: 10, trait: 'hardShell' },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['clawPinch', 'harden'], pattern: ['clawPinch', 'harden', 'clawPinch'], expYield: 10, trait: 'hardShell' },
   rhinotank:  { type: 'power', id: 'rhinotank', name: 'Rhinotank', atlas: 'badniks', animPrefix: 'rhinotank', scale: 1.3,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['drillRam'], expYield: 10, trait: 'charger' },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['drillRam'], pattern: ['drillRam', 'chargeUp', 'drillRam'], expYield: 10, trait: 'charger' },
   mogu:       { type: 'speed', id: 'mogu', name: 'Mogu', atlas: 'badniks', animPrefix: 'mogu', scale: 1.6,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck'], expYield: 9 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck', 'harden'], pattern: ['bodyCheck', 'harden', 'bodyCheck'], expYield: 9 },
   fireball:   { type: 'speed', id: 'fireball', name: 'Fire Wisp', atlas: 'badniks', animPrefix: 'fireball', scale: 1.8, hover: 16,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['fireShot'], expYield: 9 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['fireShot', 'revUp'], pattern: ['fireShot', 'fireShot', 'revUp'], expYield: 9 },
   domecannon: { type: 'power', id: 'domecannon', name: 'Dome Turret', atlas: 'badniks', animPrefix: 'domecannon', scale: 2.2, facesRight: true,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['cannonShot'], expYield: 10 },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['cannonShot', 'harden'], pattern: ['harden', 'cannonShot', 'cannonShot'], expYield: 10 },
   hanabii:    { type: 'power', id: 'hanabii', name: 'Hanabii', atlas: 'badniks', animPrefix: 'hanabii', scale: 1.2,
     base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['fireShot'], expYield: 10, trait: 'bomber' },
   jelly:      { type: 'fly', id: 'jelly', name: 'Lava Jelly', atlas: 'badniks', animPrefix: 'jelly', scale: 1.5, hover: 18,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['zapShot'], expYield: 10 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['zapShot', 'bodyCheck'], pattern: ['zapShot', 'bodyCheck', 'bodyCheck'], expYield: 10 },
   toycar:     { type: 'speed', id: 'toycar', name: 'Toy Racer', atlas: 'badniks', animPrefix: 'toycar', scale: 1.6, facesRight: true,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['rollOut'], expYield: 10 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['rollOut', 'revUp'], pattern: ['rollOut', 'revUp', 'rollOut'], expYield: 10 },
   pierrot:    { type: 'power', id: 'pierrot', name: 'Pierrot', atlas: 'badniks', animPrefix: 'pierrot', scale: 1.2,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck'], expYield: 10 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck', 'revUp'], pattern: ['bodyCheck', ['bodyCheck', 'revUp']], expYield: 10 },
   bell:       { type: 'fly', id: 'bell', name: 'Bell Bot', atlas: 'badniks', animPrefix: 'bell', scale: 1.4, hover: 20,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bellToll'], expYield: 10 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bellToll', 'bodyCheck'], pattern: ['bellToll', 'bodyCheck', 'bodyCheck'], expYield: 10 },
   rabbit:     { type: 'speed', id: 'rabbit', name: 'Bun-Bun', atlas: 'badniks', animPrefix: 'rabbit', scale: 1.2,
-    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['bunnyHop'], expYield: 10 },
+    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['bunnyHop', 'revUp'], pattern: ['bunnyHop', 'bunnyHop', 'revUp'], expYield: 10 },
   mole:       { type: 'power', id: 'mole', name: 'Hermit Mole', atlas: 'badniks', animPrefix: 'mole', scale: 1.7,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['bodyCheck'], expYield: 10, trait: 'hardShell' },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['bodyCheck', 'harden'], pattern: ['harden', 'bodyCheck', 'bodyCheck'], expYield: 10, trait: 'hardShell' },
   mouse:      { type: 'speed', id: 'mouse', name: 'Robo Rat', atlas: 'badniks', animPrefix: 'mouse', scale: 2.1,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['bodyCheck'], expYield: 10 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['bodyCheck', 'revUp'], pattern: ['bodyCheck', 'bodyCheck', 'revUp'], expYield: 10 },
   clam:       { type: 'power', id: 'clam', name: 'Clam Cannon', atlas: 'badniks', animPrefix: 'clam', scale: 1.6,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['laserShot'], expYield: 10, trait: 'hardShell' },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['laserShot', 'harden'], pattern: ['laserShot', 'harden', 'laserShot'], expYield: 10, trait: 'hardShell' },
   crane:      { type: 'fly', id: 'crane', name: 'Crane Claw', atlas: 'badniks', animPrefix: 'crane', scale: 1.2, hover: 24,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['clawPinch'], expYield: 10 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['clawPinch', 'revUp'], pattern: ['clawPinch', 'clawPinch', 'revUp'], expYield: 10 },
   mantis:     { type: 'speed', id: 'mantis', name: 'Mantis', atlas: 'badniks', animPrefix: 'mantis', scale: 1.3,
-    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['clawPinch'], expYield: 11 },
+    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['clawPinch', 'revUp'], pattern: ['clawPinch', 'revUp', 'clawPinch'], expYield: 11 },
   treetank:   { type: 'power', id: 'treetank', name: 'Pine Tank', atlas: 'badniks', animPrefix: 'treetank', scale: 1.4, facesRight: true,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['cannonShot'], expYield: 11, trait: 'charger' },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['cannonShot'], pattern: ['cannonShot', 'chargeUp', 'cannonShot'], expYield: 11, trait: 'charger' },
   hammerhead: { type: 'speed', id: 'hammerhead', name: 'Hammerhead', atlas: 'badniks', animPrefix: 'hammerhead', scale: 1.2, hover: 18,
-    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['drillRam'], expYield: 11 },
+    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['drillRam', 'revUp'], pattern: ['drillRam', 'revUp', 'drillRam'], expYield: 11 },
   seal:       { type: 'speed', id: 'seal', name: 'Slider Seal', atlas: 'badniks', animPrefix: 'seal', scale: 1.6,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['bellySlide'], expYield: 11 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['bellySlide', 'bodyCheck'], pattern: ['bellySlide', 'bodyCheck', 'bellySlide'], expYield: 11 },
   redwalker:  { type: 'fly', id: 'redwalker', name: 'Dome Diver', atlas: 'badniks', animPrefix: 'redwalker', scale: 1.2, hover: 14,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck'], expYield: 11 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['bodyCheck', 'harden'], pattern: ['bodyCheck', 'harden', 'bodyCheck'], expYield: 11 },
   kuraa:      { type: 'fly', id: 'kuraa', name: 'Kuraa', atlas: 'badniks', animPrefix: 'kuraa', scale: 1.2, hover: 18,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['zapShot'], expYield: 11 },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['zapShot', 'bodyCheck'], pattern: ['zapShot', 'bodyCheck'], expYield: 11 },
   senbon:     { type: 'power', id: 'senbon', name: 'Senbon', atlas: 'badniks', animPrefix: 'senbon', scale: 1.6, hover: 14,
-    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['spikeBurst'], expYield: 11, trait: 'spikes' },
+    base: { hp: 15, atk: 7, def: 6, spd: 8 }, growth: { hp: 2.6, atk: 1.3, def: 1.0, spd: 1.1 }, moves: ['spikeBurst', 'harden'], pattern: ['spikeBurst', 'harden'], expYield: 11, trait: 'spikes' },
   seaweed:    { type: 'speed', id: 'seaweed', name: 'Kelp Jet', atlas: 'badniks', animPrefix: 'seaweed', scale: 1.8, hover: 26,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['sharkRam'], expYield: 11 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['sharkRam', 'revUp'], pattern: ['sharkRam', 'sharkRam', 'revUp'], expYield: 11 },
   star:       { type: 'fly', id: 'star', name: 'Star Bot', atlas: 'badniks', animPrefix: 'star', scale: 1.2, hover: 22,
-    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['spikeBurst'], expYield: 12, trait: 'spikes' },
+    base: { hp: 13, atk: 9, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.5, def: 0.9, spd: 1.2 }, moves: ['spikeBurst', 'revUp'], pattern: ['spikeBurst', 'revUp', 'spikeBurst'], expYield: 12, trait: 'spikes' },
   greybat:    { type: 'fly', id: 'greybat', name: 'Stealth Bat', atlas: 'badniks', animPrefix: 'greybat', scale: 1.5, hover: 26,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['diveBomb'], expYield: 12 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['diveBomb', 'revUp'], pattern: ['diveBomb', 'diveBomb', 'revUp'], expYield: 12 },
   spikeorb:   { type: 'power', id: 'spikeorb', name: 'Spike Orb', atlas: 'badniks', animPrefix: 'spikeorb', scale: 1.6, hover: 18,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['spikeBurst'], expYield: 12, trait: 'spikes' },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['spikeBurst', 'harden'], pattern: ['spikeBurst', 'harden'], expYield: 12, trait: 'spikes' },
   shellwheel: { type: 'power', id: 'shellwheel', name: 'Roller Shell', atlas: 'badniks', animPrefix: 'shellwheel', scale: 1.5,
-    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['rollOut'], expYield: 12, trait: 'hardShell' },
+    base: { hp: 18, atk: 8, def: 8, spd: 5 }, growth: { hp: 2.9, atk: 1.4, def: 1.2, spd: 0.8 }, moves: ['rollOut', 'harden'], pattern: ['rollOut', 'harden', 'rollOut'], expYield: 12, trait: 'hardShell' },
   mosquito:   { type: 'fly', id: 'mosquito', name: 'Mosqui', atlas: 'badniks', animPrefix: 'mosquito', scale: 2.2, hover: 22,
-    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['tailSting'], expYield: 12 },
+    base: { hp: 12, atk: 8, def: 5, spd: 13 }, growth: { hp: 2.3, atk: 1.4, def: 0.9, spd: 1.4 }, moves: ['tailSting', 'diveBomb'], pattern: ['tailSting', 'diveBomb', 'diveBomb'], expYield: 12 },
   // ------------------------------------------------------------- boss
   // ------------------------------------------------------------- main bosses (wave 20, 40, 60, 80)
   eggman:   { type: 'power', id: 'eggman', name: 'Dr. Eggman', atlas: 'eggman', animPrefix: 'eggman', scale: 2, facesRight: true, hover: 26,
@@ -694,14 +688,14 @@ export const FIGHTERS: Record<string, FighterDef> = {
     base: { hp: 60, atk: 11, def: 11, spd: 7 }, growth: { hp: 6.0, atk: 1.8, def: 1.5, spd: 1.0 }, moves: ['roboMissile', 'roboPunch', 'roboBarrage'], expYield: 60 },
   // ------------------------------------------------------------- zone bosses (wave 10 / 30 / 50 / 70), random volgorde
   chaos0:   { type: 'speed', id: 'chaos0', name: 'Chaos 0', atlas: 'chaos0', animPrefix: 'chaos0', scale: 2,
-    base: { hp: 28, atk: 9, def: 7, spd: 10 }, growth: { hp: 3.9, atk: 1.6, def: 1.1, spd: 1.3 }, moves: ['stretchChaos', 'chaosShot', 'chaosDolphin'], expYield: 25 },
+    base: { hp: 28, atk: 9, def: 7, spd: 10 }, growth: { hp: 3.9, atk: 1.6, def: 1.1, spd: 1.3 }, moves: ['stretchChaos', 'chaosShot', 'chaosDolphin'], pattern: ['chaosShot', 'stretchChaos', 'chaosDolphin'], expYield: 25 },
   gamma:    { type: 'power', id: 'gamma', name: 'Chaos Gamma', atlas: 'gamma', animPrefix: 'gamma', scale: 2,
-    base: { hp: 32, atk: 10, def: 10, spd: 5 }, growth: { hp: 4.4, atk: 1.7, def: 1.4, spd: 0.8 }, moves: ['solidKnuckle', 'devastator', 'busterDrill'], expYield: 25, trait: 'charger' },
+    base: { hp: 32, atk: 10, def: 10, spd: 5 }, growth: { hp: 4.4, atk: 1.7, def: 1.4, spd: 0.8 }, moves: ['solidKnuckle', 'devastator', 'busterDrill'], pattern: ['solidKnuckle', 'chargeUp', 'devastator', 'busterDrill'], expYield: 25, trait: 'charger' },
   gemerl:   { type: 'fly', id: 'gemerl', name: 'Gemerl', atlas: 'gemerl', animPrefix: 'gemerl', scale: 2,
-    base: { hp: 30, atk: 10, def: 8, spd: 8 }, growth: { hp: 4.2, atk: 1.7, def: 1.2, spd: 1.2 }, moves: ['gemerlPunch', 'gemerlBlast', 'gemerlWarp'], expYield: 25 },
+    base: { hp: 30, atk: 10, def: 8, spd: 8 }, growth: { hp: 4.2, atk: 1.7, def: 1.2, spd: 1.2 }, moves: ['gemerlPunch', 'gemerlBlast', 'gemerlWarp'], pattern: ['gemerlPunch', 'gemerlBlast', 'gemerlWarp'], expYield: 25 },
   // Shell Tank: vroeger de zone-boss, nu een gewone (taaie) badnik in Hot Crater
   turtle:   { type: 'power', id: 'turtle', name: 'Shell Tank', atlas: 'badniks', animPrefix: 'turtle', scale: 1.8,
-    base: { hp: 20, atk: 8, def: 9, spd: 6 }, growth: { hp: 3.0, atk: 1.4, def: 1.3, spd: 0.9 }, moves: ['shellCannon', 'tankSlam'], expYield: 12, trait: 'hardShell' },
+    base: { hp: 20, atk: 8, def: 9, spd: 6 }, growth: { hp: 3.0, atk: 1.4, def: 1.3, spd: 0.9 }, moves: ['shellCannon', 'tankSlam', 'harden'], pattern: ['shellCannon', 'harden', 'tankSlam'], expYield: 12, trait: 'hardShell' },
   // ------------------------------------------------------------- Rouge: alleen als rival (nog niet speelbaar)
   rouge:    { type: 'fly', id: 'rouge', name: 'Rouge', atlas: 'rouge', animPrefix: 'rouge', scale: 2,
     base: { hp: 22, atk: 13, def: 8, spd: 16 }, growth: { hp: 2.8, atk: 2.0, def: 1.2, spd: 2.1 }, moves: ['spinAttack', 'beautyShock', 'secretKick'], expYield: 20 },
@@ -783,14 +777,12 @@ export class Fighter {
   chargeReady = false;
   /** Hoeveel beurten deze vijand al gekozen heeft (voor het oplaad-ritme). */
   foeTurns = 0;
+  /** Waar de vijand in zijn ritme (pattern) is. */
+  patternStep = 0;
   /** Gif: nog zoveel beurten POISON_FRAC schade. */
   poison = 0;
   /** Bevroren (Snowball): is verdoofd, maar dan met ijs in plaats van sterretjes. */
   frozen = false;
-  /** Elite-eigenschap (alleen elites). */
-  elite?: EliteId;
-  /** Regenerating: hoeveel HP hij dit gevecht nog mag genezen. */
-  regenLeft = 0;
   /** Rival-eigenschap (alleen als rival), en of zijn eenmalige truc al gebruikt is. */
   rivalTrait?: RivalTraitId;
   rivalUsed = false;
@@ -982,12 +974,66 @@ export function shieldCap(target: Fighter, damage: number): { damage: number; br
 
 // ---------------------------------------------------------------- badnik-regels (BattleScene én sim gebruiken deze)
 /** Vijand kiest zijn move met het ritme van zijn eigenschap: Charge laadt op beurt 2, 5, 8 ... op; Shell Up slaat na het opladen met Tank Slam. */
+/**
+ * Volgende move uit het ritme van een vijand (undefined = hij heeft geen ritme).
+ * Opladen slaat hij over als hij al opgeladen is (dan eerst de klap).
+ */
+export function patternMove(e: Fighter, rng: () => number = Math.random): MoveDef | undefined {
+  const p = e.def.pattern;
+  if (!p?.length) return undefined;
+  for (let tries = 0; tries < p.length; tries++) {
+    const step = p[e.patternStep % p.length];
+    e.patternStep++;
+    const id = Array.isArray(step) ? step[Math.floor(rng() * step.length)] : step;
+    const m = MOVES[id];
+    if (m.charge && e.charged) continue;
+    // status-move die niks meer doet (DEF al op +6): door naar de volgende
+    if (m.power === 0 && m.selfStages && Object.entries(m.selfStages).every(([k, v]) => (v ?? 0) <= 0 || e.stages[k as StageKey] >= MAX_STAGE)) continue;
+    return m;
+  }
+  return MOVES[e.def.moves[0]];
+}
+
+/**
+ * Rival-AI (characters als vijand): gaat voor de KO als dat kan, zet eerst zijn stat-moves in,
+ * heelt als hij laag staat, en kiest verder vaker zijn sterkste move dan een zwakke.
+ */
+/**
+ * Kan een van zijn aanvallen je nu KO slaan? Dan die (de sterkste die het haalt). Voor rivals en zone bosses:
+ * die breken hun ritme om het af te maken. (Opladen telt mee: na Charge Up doet alles dubbel.)
+ */
+export function koMove(e: Fighter, target: Fighter, rng: () => number = Math.random, chance = 0.85): MoveDef | undefined {
+  const mult = e.charged ? chargeMult(e) : 1;
+  const dmg = (m: MoveDef) => (m.power > 0 ? calcHit(e, target, { ...m, accuracy: 100 }, () => 0.5).damage * (m.multiHit ? 3 : 1) * mult : 0);
+  const ko = e.def.moves.map(m => MOVES[m]).filter(m => dmg(m) >= target.hp).sort((a, b) => dmg(a) - dmg(b))[0];
+  return ko && rng() < chance ? ko : undefined;
+}
+
+export function rivalMove(e: Fighter, target: Fighter, rng: () => number = Math.random): MoveDef {
+  const moves = e.def.moves.map(m => MOVES[m]).filter(m => !m.windup || !e.def.ultimate);
+  // verwachte schade (Knuckle Punch raakt gemiddeld ~3 keer)
+  const dmg = (m: MoveDef) => (m.power > 0 ? calcHit(e, target, { ...m, accuracy: 100 }, () => 0.5).damage * (m.multiHit ? 3 : 1) : 0);
+  const attacks = moves.filter(m => m.power > 0 || m.scaling).sort((a, b) => dmg(b) - dmg(a));
+  const heal = moves.find(m => m.heal);
+  if (heal && e.hp < e.maxHp * 0.4 && rng() < 0.7) return heal;
+  const ko = koMove(e, target, rng);
+  if (ko) return ko;
+  // stat-moves (Glide Attack, Piko Hammer, Beauty Shock) vroeg in het gevecht, zolang ze nog iets doen
+  const setup = attacks.find(m => e.foeTurns <= 3 && (
+    Object.entries(m.selfStages ?? {}).some(([k, v]) => (v ?? 0) > 0 && e.stages[k as StageKey] < 2) ||
+    Object.entries(m.targetStages ?? {}).some(([k, v]) => (v ?? 0) < 0 && target.stages[k as StageKey] > -1)));
+  if (setup && rng() < 0.6) return setup;
+  const r = rng();
+  return attacks[r < 0.6 ? 0 : r < 0.85 ? Math.min(1, attacks.length - 1) : Math.floor(rng() * attacks.length)] ?? moves[0];
+}
+
 export function traitMove(e: Fighter, normal: () => MoveDef): MoveDef {
   e.foeTurns++;
   if (e.def.id === 'eggrobo') return finalBossMove(e);
   if (e.def.trait === 'bomber' && e.fuse <= 0) { e.fuse = BOMB_FUSE; return MOVES.bombBlast; }
   if (e.def.trait === 'shellUp' && e.charged) return MOVES.tankSlam;
-  if (e.def.trait === 'charger' && !e.charged && e.foeTurns % CHARGE_EVERY === 2) return MOVES.chargeUp;
+  // (met een eigen ritme zit het opladen al in het patroon)
+  if (e.def.trait === 'charger' && !e.def.pattern && !e.charged && e.foeTurns % CHARGE_EVERY === 2) return MOVES.chargeUp;
   return normal();
 }
 /** Hard Shell / Shell Up: de klap gaat voor de helft door de schelp, en de schelp is weer weg. */
@@ -1002,21 +1048,6 @@ export function spikeRecoil(target: Fighter, attacker: Fighter, dealt: number) {
   return Math.max(0, Math.min(attacker.hp - 1, Math.max(1, Math.floor(dealt * SPIKE_RECOIL))));
 }
 export function poisonDamage(f: Fighter) { return Math.max(1, Math.floor(f.maxHp * POISON_FRAC)); }
-/** Elite-eigenschap geven (bij de start van de wave). */
-export function applyElite(e: Fighter, id: EliteId) {
-  e.elite = id;
-  if (id === 'armored') e.segments = Math.max(e.segments, ELITE_ARMOR_SHIELDS);
-  if (id === 'swift') e.stages.spd = 2;
-  if (id === 'regen') e.regenLeft = Math.floor(e.maxHp * ELITE_REGEN_TOTAL);
-}
-/** Regenerating: wat hij deze beurt geneest (en dat gaat van zijn tegoed af). */
-export function regenTick(e: Fighter) {
-  if (e.elite !== 'regen' || e.fainted || e.hp >= e.maxHp) return 0;
-  const h = Math.min(e.maxHp - e.hp, Math.ceil(e.maxHp * ELITE_REGEN), e.regenLeft);
-  e.regenLeft -= h;
-  e.hp += h;
-  return h;
-}
 
 // ---------------------------------------------------------------- rivals
 /** Rivals zijn de uitdaging naast de bosses: 2 schilden en elk een eigen truc. */

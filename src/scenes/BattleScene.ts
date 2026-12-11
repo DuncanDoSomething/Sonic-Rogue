@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, PIERCE_BONUS, LIFEFORM_KO_BOOST, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, SHOCK_BONUS, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, ELITE_IDS, PIGGY_MAX_DEF, regenTick, ELITE_TRAITS, SHELL_FACTOR, applyElite, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase, isCharFoe, drainOf } from '../data/fighters';
+import { BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, PIERCE_BONUS, LIFEFORM_KO_BOOST, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, SHOCK_BONUS, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, PIGGY_MAX_DEF, SHELL_FACTOR, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase, isCharFoe, drainOf, patternMove, rivalMove, koMove } from '../data/fighters';
 import { DEFAULT_ZONE_ORDER, EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZONES, mainBossFor, enemyScaling, BADNIK_HP_MULT, BADNIK_ATK_MULT, START_RINGS, isBossWave, isEliteWave, isMainBossWave, rivalChance, rivalLevelBonus, rollZoneOrder, waveInZone, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK, ZONE_BOSSES, rollZoneBosses, zoneBossFor } from '../data/zones';
 import { buildSummary } from '../data/summary';
 import { isUnlocked, unlock } from '../data/unlocks';
@@ -797,7 +797,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // net als in PokéRogue: BOSS-label naast het level, en de HP-balk in stukken
       box.badgeBg = this.add.graphics();
       // Heroes-stijl: wit met zwarte rand op een gekleurd bold-vlak (BOSS oranje, RIVAL rood, eigenschap blauwgroen)
-      box.badge = text(this, w - 12, h + 3, '', KIT.text, 8, '#000000', 3).setOrigin(1, 0);
+      // rechterkant van het tabje in het verlengde van de schuine rechterrand van de box
+      box.badge = text(this, w - 22, h + 3, '', KIT.text, 8, '#000000', 3).setOrigin(1, 0);
       box.segments = this.add.graphics();
       root.add([box.badgeBg, box.badge, box.segments]);
       // hover/tik op het label: wat deze vijand speciaal maakt
@@ -2106,7 +2107,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const rivalId = !this.forceFoe && !finalBoss && (this.forceRival || (!this.tutorialMode && Math.random() < rivalChance(this.wave))) ? this.pickRival() : undefined;
     this.forceRival = false;
     this.rival = !!rivalId;
-    const elite = ((isEliteWave(this.wave) || this.alarmWave) && !this.rival && !boss) || !!this.forceElite;
+    const elite = (isEliteWave(this.wave) || this.alarmWave) && !this.rival && !boss;
     this.elite = elite;
     // een speciaal gevecht krijgt de klassieke titelkaart (een gewone wave niet, anders wordt het te veel)
     if (!this.tutorialMode && waveInZone(this.wave) !== 1 && (boss || this.rival || elite)) {
@@ -2132,9 +2133,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.charFoe && boss) { applyFoeKit(this.enemy); this.enemy.hpMult = SHADOW_BOSS_HP; this.enemy.hp = this.enemy.maxHp; }
     if (boss && !this.tutorialMode) this.enemy.segments = id === 'eggrobo' ? FINAL_BOSS_SHIELDS : mainBoss ? MAIN_BOSS_SHIELDS : ZONE_BOSS_SHIELDS;
     // elites krijgen een random extra eigenschap (Armored, Enraged, Regenerating, Swift)
-    if (elite) applyElite(this.enemy, this.forceElite ?? Phaser.Utils.Array.GetRandom(ELITE_IDS));
     this.forceFoe = undefined;
-    this.forceElite = undefined;
     if (rivalId) { this.rivalsMet.push(rivalId); applyRival(this.enemy); }
     // zone-bosses zijn type-neutraal zolang je maar 1 character hebt (anders is een boss voor sommigen onmogelijk)
     if (boss && BOSS_TYPE_NEUTRAL) this.enemy.typeOverride = this.player.type;
@@ -2212,7 +2211,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       : id === 'shadow' && boss ? 'Shadow blocks the way! "Show me what you\'ve got."'
       : id === 'eggrobo' ? 'Super Egg Robo Z, Dr. Eggman\'s ultimate weapon, attacks!'
       : id === 'eggman' ? `Dr. Eggman appeared in a ${this.enemy.type.toUpperCase()} type Egg Mobile! "Hohoho! You won't get past me!"`
-      : boss ? `Watch out! ${this.enemy.name} appeared!` : elite ? `A strong ${this.enemy.name} appeared! It's ${ELITE_TRAITS[this.enemy.elite!].name.toLowerCase()}!` : `A wild ${this.enemy.name} appeared!`, 500);
+      : boss ? `Watch out! ${this.enemy.name} appeared!` : elite ? `A strong ${this.enemy.name} appeared!` : `A wild ${this.enemy.name} appeared!`, 500);
     if (rt) await this.say(`${rt.name}! ${rt.desc}`, 600);
     // Battle Style "Switch": voor elke wave (behalve de eerste) gratis wisselen
     if (this.rival) await this.tip('rival');
@@ -3286,7 +3285,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private duoRoll = () => Math.random();
   /** Testmodus/tests: deze vijand (en elite-eigenschap) op de volgende wave. */
   private forceFoe?: string;
-  private forceElite?: typeof ELITE_IDS[number];
   /** Dobbelsteen voor bijeffecten van badnik-moves (bevriezen, Trumpet Blast). */
   private effectRoll = () => Math.random();
 
@@ -3392,7 +3390,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (hit.missed && dodged && !dodgeAnim) dodgeAnim = this.dodgeFx(dodgeSpr, tgt, isPlayer ? 1 : -1);
       if (hit.missed || struck) return;
       struck = true;
-      if (status) { this.hitFlash(isPlayer ? this.foe : this.hero); return; }
+      // (een move die alleen de gebruiker zelf sterker maakt, zoals Harden, laat het doelwit niet flitsen)
+      if (status) { if (!move.selfStages || move.targetStages) this.hitFlash(isPlayer ? this.foe : this.hero); return; }
       if (blocked) { this.blockFx(isPlayer ? this.foe : this.hero); return; }
       // Hard Shell / Shell Up: de schelp vangt de helft op
       const shell = shellHit(tgt, hit.damage);
@@ -4249,6 +4248,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       await this.wait(150);
       b.play(e.anim('idle'));
       await this.tween({ targets: b, x: this.foeHome.x, y: this.foeHome.y, duration: 300, ease: 'Quad.easeOut' });
+    } else if (move.anim === 'charge') {
+      // status-move uit een ritme (Harden, Rev Up): even oplichten op de plek
+      this.playOnce(b, attackAnim);
+      this.chargeFx(b);
+      await this.wait(520);
+      strike();
+      await this.wait(150);
     } else if (move.anim === 'warp') {
       // Warp Blast (Gemerl): lost op in het licht, verschijnt naast de held en ontploft, dan terug naar huis
       const out = `${e.def.animPrefix}_warpout`, back = `${e.def.animPrefix}_warpin`;
@@ -5129,9 +5135,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const colors: Record<string, string> = { BOSS: '#ff7a2a', ELITE: '#c08aff', RIVAL: '#ff4a5a' };
     if (!e) return { text: '', color: '#ffffff', tipTitle: '', tip: '' };
     const trait = e.trait;
-    const elite = e.elite ? ELITE_TRAITS[e.elite] : undefined;
     const lines: string[] = [];
-    if (elite) lines.push(`${elite.name} elite: ${elite.desc}`);
     if (trait) lines.push(`${trait.name}: ${trait.desc}`);
     const rt = this.rival && e.rivalTrait ? RIVAL_TRAITS[e.def.id] : undefined;
     if (rt) lines.push(`${rt.name}: ${rt.desc}`);
@@ -5139,7 +5143,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const special = e.def.moves.map(m => MOVES[m]).filter(m => m.desc && !this.charFoe && e.def.id !== 'eggman');
     for (const m of special) lines.push(`${m.name}: ${m.desc}`);
     const tip = lines.join('\n');
-    if (rank === 'ELITE' && elite) return { text: `${elite.name.toUpperCase()} ELITE`, color: colors.ELITE, tipTitle: e.name.toUpperCase(), tip };
     if (rank) return { text: rank, color: colors[rank], tipTitle: e.name.toUpperCase(), tip };
     if (trait) return { text: trait.name.toUpperCase(), color: '#8ad8ff', tipTitle: e.name.toUpperCase(), tip };
     const tag = special.find(m => m.tag)?.tag;
@@ -5270,19 +5273,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     await this.say(`${this.player.name} is hurt by the heat!`, 300);
   }
 
-  /** Einde van de beurt voor de vijand: Piggy Bank (DEF +1), Enraged (ATK +1), Regenerating (8% HP). */
+  /** Einde van de beurt voor de vijand: Piggy Bank (DEF +1). */
   private async foeEndOfTurn() {
     const e = this.enemy;
     if (!e || e.fainted) return;
     if (e.def.trait === 'piggyBank' && e.stages.def < PIGGY_MAX_DEF) await this.changeStage(e, 'def', 1, 'Piggy Bank! ');
-    if (e.elite === 'enraged' && e.stage('atk') < 6) await this.changeStage(e, 'atk', 1, 'Enraged! ');
-    const h = regenTick(e);
-    if (h > 0) {
-      hearts(this, this.foe.x, this.foe.y - this.bodyHeight(this.foe) * 0.6, 4, 0x7cf07c);
-      this.popNumber(this.foe.x, this.foe.y - this.bodyHeight(this.foe) - 4, `+${h}`, '#7cf07c');
-      await this.setBox(this.eBox, e, true);
-      await this.say(`${this.who(e)} regenerated ${h} HP!`, 300);
-    }
     // Kiki, Mirror, Slot
     const ev = traitEndOfTurn(e, this.rings);
     if (ev.fuse === 0) await this.say(`${this.who(e)}'s bomb is about to blow!`, 400);
@@ -5318,6 +5313,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // geen Chaos Spear als je al pierced bent; Eggman lacht alleen tot zijn ATK +2 is
     // badnik-ritme: Copter Octo laadt op, Shell Tank slaat na het opladen met Tank Slam
     return traitMove(e, () => {
+      // zone bosses breken hun ritme om je af te maken (net als rivals)
+      if (isBossWave(this.wave) && !this.charFoe && e.def.pattern) { const ko = koMove(e, this.player); if (ko) return ko; }
+      // badniks en zone bosses: hun vaste ritme (zie `pattern` in fighters.ts)
+      const pm = patternMove(e);
+      if (pm) return pm;
+      // rivals en boss-Shadow: slim kiezen (voor de KO gaan, eerst stat-moves, helen als hij laag staat)
+      if (this.charFoe) return rivalMove(e, this.player);
       const all = e.def.moves.map(m => MOVES[m]);
       const sensible = all.filter(m => !(m.pierce && this.player.pierced > 0) && !(m.id === 'eggLaugh' && e.stage('atk') >= 2));
       const moves = sensible.length ? sensible : all;

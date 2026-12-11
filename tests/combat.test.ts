@@ -5,7 +5,7 @@ import {
   speedBonus, critChance, BASE_CRIT, stagesPower, STAGES_POWER_MAX, WEAK_SPOT_BONUS, FIGHTERS,
   PIERCE_BONUS, SUPER_VULNERABLE, HEROES, RIVAL_HEROES, ULT_CHAIN_MAX, LIFEFORM_KO_BOOST, dodgeChance, DODGE_CAP, DODGE_PER_RATIO, shieldCap, benchExpRate, BLESS_BONUS, CHAO_CARE_HEAL, chaoCareBench, isGuardian, GUARDIAN_SURVIVE_CHANCE, critMult, luckyExtraChance, luckyInfo, applyRival, RIVAL_SHIELDS, RIVAL_TRAITS, rivalOptions, ironWill, chaoRevival,
   sabotageStat, isDebuffed, SHOCK_BONUS, multiHitCount, MULTI_HIT_ODDS, applyFoeKit,
-  shellHit, traitMove, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, applyElite, regenTick, ELITE_REGEN_TOTAL, ELITE_IDS, PIGGY_MAX_DEF,
+  shellHit, traitMove, patternMove, rivalMove, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
 import { mainBossFor, MAIN_BOSS_SHIELDS, SHADOW_BOSS_CHANCE, enemyScaling, rivalChance, rivalLevelBonus } from '../src/data/zones';
 
@@ -658,8 +658,10 @@ describe('badnik-eigenschappen (enemy-variatie)', () => {
     expect(new Fighter('frog', 10).shell).toBe(false);
   });
 
-  it('Charge: Copter Octo laadt op beurt 2, 5, 8 op en nooit twee keer achter elkaar', () => {
+  it('Charge zonder ritme: laadt op beurt 2, 5, 8 op en nooit twee keer achter elkaar', () => {
+    // een charger zonder eigen ritme (alle huidige chargers hebben er een; dit is de oude regel)
     const o = new Fighter('octo', 10);
+    (o as { def: typeof o.def }).def = { ...o.def, pattern: undefined };
     const normal = () => MOVES.bodyCheck;
     const picks: string[] = [];
     for (let t = 1; t <= 8; t++) {
@@ -669,9 +671,48 @@ describe('badnik-eigenschappen (enemy-variatie)', () => {
     }
     expect(picks).toEqual(['bodyCheck', 'chargeUp', 'bodyCheck', 'bodyCheck', 'chargeUp', 'bodyCheck', 'bodyCheck', 'chargeUp']);
     // al opgeladen (bijv. omdat hij verdoofd was): dan eerst gewoon aanvallen
-    const o2 = new Fighter('octo', 10); o2.foeTurns = 1; o2.charged = true;
+    const o2 = new Fighter('octo', 10); (o2 as { def: typeof o2.def }).def = { ...o2.def, pattern: undefined };
+    o2.foeTurns = 1; o2.charged = true;
     expect(traitMove(o2, normal).id).toBe('bodyCheck');
     expect(chargeMult(o)).toBe(CHARGE_MULT);
+  });
+
+  it('Ritme: Copter Octo slaat, laadt op en slaat dan dubbel, en dat loopt rond', () => {
+    const o = new Fighter('octo', 10);
+    const picks: string[] = [];
+    for (let t = 1; t <= 6; t++) {
+      const m = traitMove(o, () => patternMove(o)!);
+      picks.push(m.id);
+      o.charged = !!m.charge;
+    }
+    expect(picks).toEqual(['drillRam', 'chargeUp', 'drillRam', 'drillRam', 'chargeUp', 'drillRam']);
+    // al opgeladen: het opladen wordt overgeslagen
+    const o2 = new Fighter('octo', 10); o2.patternStep = 1; o2.charged = true;
+    expect(patternMove(o2)!.id).toBe('drillRam');
+  });
+
+  it('Ritme: Harden wordt overgeslagen als DEF al op +6 staat', () => {
+    const m = new Fighter('mine', 10);
+    m.stages.def = 6; m.patternStep = 1;
+    expect(patternMove(m)!.id).toBe('spikeBurst');
+  });
+
+  it('elke move in een ritme bestaat, en elke badnik met een ritme heeft die moves in zijn lijst', () => {
+    for (const [id, d] of Object.entries(FIGHTERS)) {
+      for (const step of d.pattern ?? []) {
+        for (const mv of Array.isArray(step) ? step : [step]) {
+          expect(MOVES[mv], `${id}: ${mv}`).toBeTruthy();
+          if (mv !== 'chargeUp') expect(d.moves, `${id}: ${mv}`).toContain(mv);
+        }
+      }
+    }
+  });
+
+  it('rival-AI gaat voor de KO als dat kan', () => {
+    const k = new Fighter('knuckles', 20), s = new Fighter('sonic', 20);
+    s.hp = 1;
+    const picks = new Set(Array.from({ length: 20 }, (_, i) => rivalMove(k, s, () => (i % 10) / 20).id));
+    for (const id of picks) expect(MOVES[id].power, id).toBeGreaterThan(0);
   });
 
   it('Shell Up: na het opladen slaat Shell Tank met Tank Slam (x1,5)', () => {
@@ -696,20 +737,6 @@ describe('badnik-eigenschappen (enemy-variatie)', () => {
     const s = new Fighter('knuckles', 20);
     expect(poisonDamage(s)).toBe(Math.floor(s.maxHp / 16));
     expect(MOVES.stingShot.poison).toBe(3);
-  });
-
-  it('elites: Armored 2 schilden, Swift SPD +2, Regenerating max de helft van zijn HP', () => {
-    const a = new Fighter('pig', 15); applyElite(a, 'armored');
-    expect(a.segments).toBe(2);
-    const s = new Fighter('pig', 15); applyElite(s, 'swift');
-    expect(s.stage('spd')).toBe(2);
-    const r = new Fighter('pig', 15); applyElite(r, 'regen');
-    r.hp = 1;
-    let healed = 0;
-    for (let i = 0; i < 20; i++) healed += regenTick(r);
-    expect(healed).toBe(Math.floor(r.maxHp * ELITE_REGEN_TOTAL));
-    expect(regenTick(new Fighter('pig', 15))).toBe(0);
-    expect(ELITE_IDS).toHaveLength(4);
   });
 
   it('Shark Jet steelt Boost, Top Hat Pengu gaat altijd eerst', () => {

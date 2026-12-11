@@ -8,9 +8,9 @@
 // ---------------------------------------------------------------------------
 import {
   BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, FIGHTER_TYPES, FLINCH_CHANCE,
-  Fighter, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
+  Fighter, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, patternMove, rivalMove, koMove, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
   benchExpRate, calcHit, emptyStages, expShareAfter, shieldCap, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase,
-  CHARGE_MULT, chargeMult, luckyExtraChance, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, ELITE_IDS, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, type EliteId, PIGGY_MAX_DEF, regenTick, applyElite, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS,
+  CHARGE_MULT, chargeMult, luckyExtraChance, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, PIGGY_MAX_DEF, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS,
 } from '../src/data/fighters';
 import {
   EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZoneEffect,
@@ -138,7 +138,7 @@ export class Battle {
   log: RunLog;
 
   /** Experimenten met regels die niet in src/data staan (zie run.ts --exp). */
-  static opts: { duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; noEliteTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalElite?: EliteId; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
+  static opts: { duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
 
   constructor(partyIds: string[], private policy: Policy, seed: number, private maxWave = 200) {
     this.rng = seeded(seed);
@@ -224,7 +224,6 @@ export class Battle {
       this.enemy.atkMult = Battle.opts.roboAtk ?? FINAL_BOSS_ATK;
       this.enemy.hp = this.enemy.maxHp;
     }
-    if (this.elite && !Battle.opts.noEliteTraits) applyElite(this.enemy, pick(this.rng, ELITE_IDS));
     if (Battle.opts.noTraits) { this.enemy.shell = false; }
     if (rivalId) {
       this.rivalsMet.push(rivalId);
@@ -234,7 +233,6 @@ export class Battle {
         if (Battle.opts.noRivalTraits) { this.enemy.rivalTrait = undefined; this.enemy.stages.atk = 0; this.enemy.sashUsed = false; }
         if (Battle.opts.onlyTrait && this.enemy.rivalTrait !== Battle.opts.onlyTrait) { this.enemy.rivalTrait = undefined; this.enemy.stages.atk = 0; this.enemy.sashUsed = false; }
       }
-      if (Battle.opts.rivalElite) applyElite(this.enemy, Battle.opts.rivalElite);
     }
     if (id === 'eggman' || (boss && !mainBoss && Battle.opts.bossRandomType)) this.enemy.typeOverride = pick(this.rng, FIGHTER_TYPES);
     if (id === 'eggman' && Battle.opts.eggmanLevel) { this.enemy.level += Battle.opts.eggmanLevel; this.enemy.hp = this.enemy.maxHp; }
@@ -368,6 +366,10 @@ export class Battle {
       return MOVES[e.def.ultimate];
     }
     const normal = () => {
+      if (this.isBoss && !this.charFoe && e.def.pattern) { const ko = koMove(e, this.player, this.rng); if (ko) return ko; }
+      const pm = patternMove(e, this.rng);
+      if (pm) return pm;
+      if (this.charFoe) return rivalMove(e, this.player, this.rng);
       const all = e.def.moves.map(m => MOVES[m]);
       const sensible = all.filter(m => !(m.pierce && this.player.pierced > 0) && !(m.id === 'eggLaugh' && e.stage('atk') >= 2));
       const moves = sensible.length ? sensible : all;
@@ -597,8 +599,6 @@ export class Battle {
     const e = this.enemy;
     if (e && !e.fainted) {
       if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) e.raise('def', 1);
-      if (e.elite === 'enraged') e.raise('atk', 1);
-      regenTick(e);
       if (!Battle.opts.noTraits) {
         const ev = traitEndOfTurn(e, this.rings);
         this.rings -= ev.stole;
@@ -845,8 +845,6 @@ export class Battle {
     if (this.teamBless > 0) this.teamBless--;
     for (const e of this.aliveFoes()) {
       if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) e.raise('def', 1);
-      if (e.elite === 'enraged') e.raise('atk', 1);
-      regenTick(e);
       if (!Battle.opts.noTraits) {
         const ev = traitEndOfTurn(e, this.rings);
         this.rings -= ev.stole;

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { audio } from '../audio';
-import { ELITE_TRAITS, EMERALD_EXP_BONUS, EXP_SHARE_STEPS, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MAX_STAGE, type PassiveDef, START_BOOST, TYPE_STRONG, TYPE_WEAK, ULTIMATE_LEVEL } from '../data/fighters';
+import { EMERALD_EXP_BONUS, EXP_SHARE_STEPS, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MAX_STAGE, type PassiveDef, START_BOOST, TYPE_STRONG, TYPE_WEAK, ULTIMATE_LEVEL } from '../data/fighters';
 import { EFFECTS, FIRST_RIVAL_WAVE, MAIN_BOSS_BOOST, RIVAL_CHANCE, ZONE_BOSS_HEAL, ZONES } from '../data/zones';
 import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT } from '../data/items';
 import { TIER_COLOR, TIER_NAME, TIERS } from '../data/rewards';
@@ -346,9 +346,8 @@ export function categories(): Category[] {
           lines: [
             'Elites (wave 5 of every zone, or',
             'after an Eggman Alarm) are 2',
-            'levels higher and get an extra:',
-            '',
-            ...Object.values(ELITE_TRAITS).flatMap(e => wrap(`${e.name.toUpperCase()}: ${e.desc}`)),
+            'levels higher and drop more',
+            'rings and better rewards.',
             '',
             'Stat drops, poison and ice from',
             'badniks only last one fight.',

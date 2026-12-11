@@ -1,6 +1,7 @@
 // Neemt vijand-moves en KO's op in een echt gevecht (voor previews), met een label per stukje.
 // Gebruik (dev server aan): node tools/record_foe_moves.mjs <naam> <foe:wave:move,move,...[:ko]> ...
-//   bijv. node tools/record_foe_moves.mjs gemerl gemerl:10:gemerlPunch,gemerlBlast,gemerlSpin:ko
+//   bijv. node tools/record_foe_moves.mjs gemerl gemerl:10:gemerlPunch,gemerlBlast,gemerlWarp:ko
+//   '@3' als move = 3 beurten waarin de vijand zelf kiest (zijn ritme)
 //   -> .dashtmp/rec/<naam>.mp4 en .gif
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
@@ -32,6 +33,20 @@ for (const j of jobs) {
   await toCommand();
   await page.waitForTimeout(300);
   for (const mv of j.moves) {
+    // '@3' = 3 gewone beurten: de vijand kiest zelf (zijn ritme), jij doet een zwakke aanval
+    if (mv.startsWith('@')) {
+      for (let k = 0; k < +mv.slice(1); k++) {
+        const t0 = Date.now();
+        const name = await page.evaluate(() => { const s = window.game.scene.getScene('Battle');
+          delete s.pickEnemyMove; s.enemy.hp = s.enemy.maxHp; s.player.hp = 9999; s.dodgeRoll = () => 1;
+          const m = s.pickEnemyMove(); s.pickEnemyMove = () => ({ ...m, accuracy: 1000 });
+          s.runTurn({ ...window.MOVES.spinAttack, accuracy: 0, priority: -5 }); return m.name; });
+        await page.waitForTimeout(2700);
+        segs.push({ t0, t1: Date.now(), label: `${j.foe} beurt ${k + 1}: ${name}` });
+        await toCommand();
+      }
+      continue;
+    }
     const t0 = Date.now();
     await page.evaluate(mv => { const s = window.game.scene.getScene('Battle');
       s.enemy.hp = s.enemy.maxHp; s.player.hp = 9999; s.dodgeRoll = () => 1;   // geen Sonic Speed-ontwijking in de opname

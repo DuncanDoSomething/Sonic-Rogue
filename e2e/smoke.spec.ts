@@ -845,10 +845,10 @@ test.describe('Sonic Rogue smoke tests', () => {
     const errors = trackErrors(page);
     await openGame(page);
     await startBattleWith(page, ['tails']);
-    // Copter Octo: laadt op beurt 2 op ("!" erboven), de klap erna is dubbel en de lading is op
+    // Copter Octo: zijn ritme is Drill Ram -> Charge Up ("!" erboven) -> Drill Ram; de klap erna is dubbel en de lading is op
     await meet(page, 'octo');
     expect((await foeState(page)).badge).toBe('CHARGE');
-    await turn(page, `s.enemy.hp = 9999; s.player.hp = 9999; s.enemy.foeTurns = 1; s.runTurn(${HIT});`);
+    await turn(page, `s.enemy.hp = 9999; s.player.hp = 9999; s.enemy.patternStep = 1; s.runTurn(${HIT});`);
     expect((await foeState(page)).charged).toBe(true);
     await turn(page, `s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, accuracy: 1000 }); s.runTurn(${HIT});`);
     expect((await foeState(page)).charged).toBe(false);
@@ -963,14 +963,11 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('badniks: elites, Shark Jet, Snow Bot and Shell Tank', async ({ page }) => {
+  test('badniks: Shark Jet, Snow Bot and Shell Tank', async ({ page }) => {
     test.setTimeout(120_000);
     const errors = trackErrors(page);
     await openGame(page);
     await startBattleWith(page, ['tails']);
-    // elite met een random eigenschap op het label
-    await meet(page, 'pig', "s.forceElite = 'armored';");
-    expect(await foeState(page)).toMatchObject({ badge: 'ARMORED ELITE', segments: 2 });
     // Shark Jet: geen Boost voor de klap en hij steelt er een (Spin Attack +1, dus netto gelijk)
     await meet(page, 'sharkjet');
     await turn(page, `s.enemy.hp = 9999; s.player.hp = 9999; s.player.boost = 3; s.pickEnemyMove = () => ({ ...window.MOVES.sharkRam, accuracy: 1000 }); s.runTurn(${HIT});`);

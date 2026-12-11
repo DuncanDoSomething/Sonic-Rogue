@@ -74,7 +74,7 @@ const EXPERIMENTS: Record<string, () => void> = {
   eggmanHp: () => { Object.assign(FIGHTERS.eggman.growth, { hp: 4.2 }); },
   // vergelijking: de badniks van vóór de enemy-variatie (geen traits, geen bijeffecten, geen elite-eigenschappen)
   oldFoes: () => {
-    Battle.opts.noTraits = true; Battle.opts.noEliteTraits = true;
+    Battle.opts.noTraits = true;
     Object.assign(MOVES.stingShot, { power: 38, poison: undefined });
     Object.assign(MOVES.snowball, { freezeChance: undefined });
     Object.assign(MOVES.tongueLash, { power: 36, targetStages: undefined });
@@ -98,15 +98,12 @@ const EXPERIMENTS: Record<string, () => void> = {
   // rivals zoals vóór de rival-update (geen schilden, geen trucs, wel opnieuw dezelfde)
   oldRivals: () => { Battle.opts.oldRivals = true; },
   // rivals krijgen ook een elite-eigenschap
-  rivalEnraged: () => { Battle.opts.rivalElite = 'enraged'; },
-  rivalSwift: () => { Battle.opts.rivalElite = 'swift'; },
   rivalNoShields: () => { Battle.opts.rivalShields = 0; },
   rivalNoTraits: () => { Battle.opts.noRivalTraits = true; },
   noRivalLevel: () => { Battle.opts.noRivalLevel = true; },
   lateRivalHalf: () => { Battle.opts.lateRivalMult = 0.5; },
   lateRivalNone: () => { Battle.opts.lateRivalMult = 0; },
   // alleen de elite-eigenschappen uit
-  noEliteTraits: () => { Battle.opts.noEliteTraits = true; },
   // --- duo battles: zonder (de game zoals hij nu live staat), en varianten
   noDuo: () => { Battle.opts.noDuo = true; },
   duoHp100: () => { Battle.opts.duoHp = 1; },
