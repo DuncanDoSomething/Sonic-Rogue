@@ -1020,11 +1020,17 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(r.picking).toBe(0);
     // beide vijanden flink geraakt, dan Sonic en Tails elk een aanval met een doelwit
     await setup(page, 's.foeSlots.forEach(x => { if (!x.gone) x.f.hp = 1; }); s.pickEnemyMove = () => window.MOVES.chargeUp;');
-    await press(page, 'z', 'z');                        // Sonic: Fight > Attack
-    if ((await st()).menu === 'target') await press(page, 'z');
-    await expect.poll(async () => (await st()).picking).toBe(1);
-    await press(page, 'z', 'z');                        // Tails: Fight > Attack
-    if ((await st()).menu === 'target') await press(page, 'z');
+    // (een aanval kan missen: dan nog een ronde, tot beide vijanden neer zijn)
+    for (let round = 0; round < 4; round++) {
+      await press(page, 'z', 'z');                      // eerste held: Fight > Attack
+      if ((await st()).menu === 'target') await press(page, 'z');
+      if ((await st()).menu === 'command' && (await st()).picking === 1) {
+        await press(page, 'z', 'z');                    // tweede held: Fight > Attack
+        if ((await st()).menu === 'target') await press(page, 'z');
+      }
+      await expect.poll(async () => (await st()).menu, { timeout: 30_000 }).toMatch(/^(reward|command)$/);
+      if ((await st()).menu === 'reward') break;
+    }
     await waitForMenu(page, 'reward');
     r = await st();
     expect(r.duo).toBe(false);
