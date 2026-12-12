@@ -15,7 +15,7 @@ import { BOSS_TIER_ODDS, HAMMER_CRIT, MAGNET_BONUS, REWARDS, SHIELD_FACTOR, TIER
 import { battleTimeScale, charDelay, holdFactor, settings } from '../data/settings';
 import { addHelpButton, addMenuButton } from './ui';
 import { HUD, RingCounter, checkerBand, sonicPanel, tooltip } from './hud';
-import { richText } from './richText';
+import { richText, RICH } from './richText';
 import { audio, MusicKey } from '../audio';
 import { basicAttack, chaoAttack, chaoCheer, chaoFriends, copterDive, glideAttack, glovePunch, hammerTwirl, hasBasicAttack, lightSpeedCombo, homingAttack, knucklePunch, pikoHammer, type HeroCtx } from './heroMoves';
 import { pickTalk, pickFinalTalk } from '../data/dialogue';
@@ -23,7 +23,7 @@ import { playTalk, type TalkHandle } from './talk';
 import { bigText, chaoBlessing, cutIn, fxOnce, hearts, playUltimate, shockwave, type UltCtx } from './ultimates';
 import { chaosBoost, chaosControl, chaosSpear, superShadow } from './shadowMoves';
 import { TEST_KEYS, TEST_MODE } from '../data/testMode';
-import { RELICS, RELIC_LIST, RELIC_COLOR, SET_TYPES, SET_NAMES, SET_BONUS, TIER_LABEL, setLevel, rollRelics, rollEggman, startChoices, randomStarter, type RelicDef } from '../data/relics';
+import { RELICS, RELIC_LIST, RELIC_COLOR, SET_TYPES, SET_NAMES, SET_BONUS, TIER_LABEL, setLevel, setCount, rollRelics, rollEggman, startChoices, randomStarter, type RelicDef } from '../data/relics';
 import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../data/duo';
 import { spinCross, tailRally, teamCutIn, type TeamCombo } from './teamMoves';
 import { BattleCamera, markField, markHud } from './battleCamera';
@@ -692,6 +692,38 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private showHudTip(x: number, y: number, title: string, body: string, right = false, sub?: [string, string]) {
     this.hudTip?.destroy();
     this.hudTip = tooltip(this, x, y, title, body, 190, right, sub);
+  }
+  /**
+   * Tooltip met kleur (zoals de kit-schermen): titel goud, per stuk een gekleurd kopje (SIDE EFFECT in oranje,
+   * 3 RELICS in de set-kleur) en de tekst met getallen goud, stats cyaan, wat goed is groen en nadelen oranje.
+   * `dim` = nog niet actief (grijs).
+   */
+  private richTip(x: number, y: number, title: string, parts: Array<{ label?: string; color?: string; text: string; dim?: boolean }>, right = false, sub?: [string, string]) {
+    this.hideHudTip();
+    const w = 196, cols = 22, lh = 11;
+    const c = markHud(this.add.container(x, y).setDepth(48));
+    const body = this.add.container(0, 0);
+    let ty = 7;
+    body.add(this.add.text(8, ty, title, { fontFamily: FONT, fontSize: '8px', color: HUD.label }));
+    ty += 12;
+    if (sub) { body.add(this.add.text(8, ty, sub[0], { fontFamily: FONT, fontSize: '8px', color: sub[1] })); ty += 12; }
+    for (const p of parts) {
+      ty += 3;
+      if (p.label) { body.add(this.add.text(8, ty, p.label, { fontFamily: FONT, fontSize: '8px', color: p.dim ? '#6a7090' : p.color ?? RICH.good })); ty += 12; }
+      if (p.dim) { const t = this.add.text(8, ty, p.text, { fontFamily: FONT, fontSize: '8px', color: '#8a92b8', lineSpacing: 3, wordWrap: { width: w - 16 } }); body.add(t); ty += t.height + 2; }
+      else ty += richText(this, 8, ty, p.text, cols, lh, '#ffffff', body) * lh;
+    }
+    const h = ty + 6;
+    c.add([sonicPanel(this.add.graphics(), 0, 0, w, h, 'blue', 0.97), body]);
+    if (right) c.x = x - w;
+    if (c.x + w > W - 2) c.x = W - 2 - w;
+    if (c.x < 2) c.x = 2;
+    if (c.y + h > H - 2) c.y = H - 2 - h;
+    this.hudTip = c;
+  }
+  /** De tooltip-delen van een relic: wat hij doet, en (Eggman) het nadeel. */
+  private relicTipParts(r: RelicDef) {
+    return [{ text: r.desc }, ...(r.catch ? [{ label: 'SIDE EFFECT', color: RICH.bad, text: r.catch }] : [])];
   }
   /** Character-relic: "Amy exclusive" in de kleur van het character. */
   private relicSub(r: RelicDef): [string, string] | undefined {
@@ -2391,7 +2423,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.startHover();
     this.tweens.add({ targets: this.eBox.root, alpha: 1, duration: 250 });
     if (boss) this.cameras.main.shake(300, 0.006);
-    if (this.rival) { await this.rivalBanner(); await this.rivalTalk('intro'); }
+    // (rivals: de Heroes-titelkaart RIVAL! staat er al; de oude rode banner niet meer)
+    if (this.rival) await this.rivalTalk('intro');
     else if (id === 'eggrobo') { await this.rivalBanner('FINAL BOSS!'); await this.finalTalk(); }
     else if (mainBoss) await this.rivalBanner('BOSS!');
     if (id === 'shadow' && boss) audio.voice('shadowlaugh');
@@ -2587,9 +2620,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const box: InfoBox = { root, name, level, bar, barW, shownHp: 0, typeIcon };
     if (isPlayer) {
       box.head = this.add.image(5, 6, 'ui', 'head_sonic').setOrigin(0, 0);
-      box.boostLabel = this.add.text(textX, 29, 'BOOST', { fontFamily: FONT, fontSize: '8px', color: '#6ad8ff' });
-      root.add(box.boostLabel);
-      box.boostPips = Array.from({ length: MAX_BOOST }, (_, i) => this.add.rectangle(68 + i * 7, 30, 6, 6, HUD.pipEmpty).setOrigin(0).setStrokeStyle(1, HUD.outline));
+      // geen BOOST-woord in een duo (dan past HP van drie cijfers ernaast); de blokjes zijn even groot als in een 1v1
+      box.boostPips = Array.from({ length: MAX_BOOST }, (_, i) => this.add.rectangle(textX + i * 9, 30, 7, 6, HUD.pipEmpty).setOrigin(0).setStrokeStyle(1, HUD.outline));
       // iets van de rechterrand af: de plaat loopt daar schuin
       box.hpText = this.add.text(w - 14, 29, '', { fontFamily: FONT, fontSize: '8px', color: '#cfd6ee' }).setOrigin(1, 0);
       root.add([box.head, ...box.boostPips, box.hpText]);
@@ -6246,10 +6278,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       g.lineStyle(1, top, 1).strokeRect(x + 0.5, y + 0.5, 15, 15);
       const img = this.relicIcon(r, x + 8, y + 8, 12).setName(`relic_${id}`);
       const hit = this.add.zone(x, y, 16, 16).setOrigin(0).setInteractive();
-      const body = r.catch ? `${r.desc}\nSide effect: ${r.catch}` : r.desc;
-      hit.on('pointerover', () => this.showHudTip(x, y + 20, r.name.toUpperCase(), body, false, this.relicSub(r)));
+      const show = () => this.richTip(x, y + 20, r.name.toUpperCase(), this.relicTipParts(r), false, this.relicSub(r));
+      hit.on('pointerover', show);
       hit.on('pointerout', () => this.hideHudTip());
-      hit.on('pointerdown', () => { if (this.hudTip) this.hideHudTip(); else this.showHudTip(x, y + 20, r.name.toUpperCase(), body, false, this.relicSub(r)); });
+      hit.on('pointerdown', () => { if (this.hudTip) this.hideHudTip(); else show(); });
       c.add([g, img, hit]);
     });
     this.relicRow = c;
@@ -6269,8 +6301,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       img.setScale(11 / Math.max(img.width, img.height));
       if (lv === 5) this.tweens.add({ targets: img, scale: img.scale * 1.25, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       const hit = this.add.zone(x - 9, 159, 20, 13).setOrigin(0).setInteractive();
-      this.hoverTip(hit, x - 120, 140, `${SET_NAMES[t].toUpperCase()} SET (${lv})`, () =>
-        `3 relics: ${SET_BONUS[t][0]}${lv === 5 ? `\n5 relics: ${SET_BONUS[t][1]}` : `\n(5 relics: ${SET_BONUS[t][1]})`}`);
+      // kleur-tooltip: welke bonus actief is (in de set-kleur) en welke nog niet (grijs)
+      const tcol = Phaser.Display.Color.ValueToColor(RELIC_COLOR[t][0]).lighten(25).rgba;
+      const showSet = () => this.richTip(x + 10, 154, `${SET_NAMES[t].toUpperCase()} SET`, [
+        { label: '3 RELICS  ACTIVE', color: tcol, text: SET_BONUS[t][0] },
+        { label: lv === 5 ? '5 RELICS  ACTIVE' : `5 RELICS  (${setCount(this.relics, t)}/5)`, color: tcol, text: SET_BONUS[t][1], dim: lv < 5 },
+      ], true);
+      hit.on('pointerover', showSet);
+      hit.on('pointerout', () => this.hideHudTip());
+      hit.on('pointerdown', () => { if (this.hudTip) this.hideHudTip(); else showSet(); });
       c.add([g, img, hit]);
       x -= 22;
     }
@@ -6325,7 +6364,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const dType = text(this, dx + dw - 14, dy + 5, '', KIT.text, 8).setOrigin(1, 0);
     const wrap = { fontFamily: FONT, fontSize: '8px', color: '#ffffff', wordWrap: { width: dw - 66 }, lineSpacing: 1, stroke: '#000000', strokeThickness: 3 };
     const dDesc = this.add.text(tx, dy + 17, '', wrap);
-    const dCatch = this.add.text(tx, dy + 17, '', { ...wrap, color: '#ff6a6a' });
+    // nadeel (Eggman): "Side effect: Hold C", C ingedrukt houden laat het zien
+    let catchOpen = false;
+    const dCatch = this.add.text(tx, dy + 17, '', { ...wrap, color: RICH.bad });
     L.add([dg, stripe, dName, dType, dDesc, dCatch]);
     let cur = 0;
     const show = (i: number) => {
@@ -6344,7 +6385,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (hs) dType.setText(hs[0].toUpperCase()).setColor(hs[1]);
       else dType.setText(r.type === 'neutral' || r.type === 'eggman' ? TIER_LABEL[r.tier] : `${r.type.toUpperCase()}  ${TIER_LABEL[r.tier]}`).setColor(Phaser.Display.Color.ValueToColor(RELIC_COLOR[r.type][0]).lighten(25).rgba);
       dDesc.setText(r.desc);
-      dCatch.setText(r.catch ? `Catch: ${r.catch}` : '').setY(dDesc.y + dDesc.height + 1);
+      dCatch.setText(r.catch ? (catchOpen ? `Side effect: ${r.catch}` : 'Side effect: Hold C') : '').setY(dDesc.y + dDesc.height + 1);
     };
     this.relics.forEach((id, i) => {
       const r = RELICS[id];
@@ -6375,7 +6416,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         else if (['arrowup', 'w'].includes(k)) show(cur - cols);
         else if (['arrowdown', 's'].includes(k)) show(Math.min(this.relics.length - 1, cur + cols));
         else if (['x', 'escape', 'backspace', 'z', 'enter', ' '].includes(k)) done();
+        else if (k === 'c' && !catchOpen) { catchOpen = true; show(cur); }
       },
+      keyUp: () => { catchOpen = false; show(cur); },
     };
   }
 
@@ -6786,21 +6829,25 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.rewardCards = this.rewardChoices.map((r, i) => {
       // 4 monitors (Treasure Scope / Death Egg Blueprint): dichter op elkaar en iets kleiner
       const four = this.rewardChoices.length > 3;
-      const c = this.add.container(W / 2 + (i - (this.rewardChoices.length - 1) / 2) * (four ? 114 : 132), CARD.y);
-      if (four) c.setScale(0.9);
+      // (4 monitors: smallere kaarten op ware grootte; niet schalen, dan wordt het pixelfont vlekkerig)
+      const cw = four ? 100 : CARD.w, cx = four ? -cw / 2 - 6 : CARD.x;
+      const c = this.add.container(W / 2 + (i - (this.rewardChoices.length - 1) / 2) * (four ? 116 : 132), CARD.y).setData('cw', cw);
       const col = TIER_COLOR[r.tier];
       // schuine kaart in de kleur van de tier (Sonic Heroes), gouden rand als hij gekozen is
       const sel = this.add.graphics().setVisible(false).setName('sel');
-      slant(sel, CARD.x - 5, -49, CARD.w + 10, 98, CARD.lean, KIT.gold);
+      slant(sel, cx - 5, -49, cw + 10, 98, CARD.lean, KIT.gold);
       const g = this.add.graphics();
-      bold(g, CARD.x, -44, CARD.w, 88, col, Phaser.Display.Color.ValueToColor(col).darken(45).color, CARD.lean);
+      bold(g, cx, -44, cw, 88, col, Phaser.Display.Color.ValueToColor(col).darken(45).color, CARD.lean);
       // icoon in een wit medaillon
       medallion(g, 2, -18, 17);
       const nb = this.add.graphics();
       // naambalk iets breder dan de kaart, zodat ook lange namen (INVINCIBILITY+) erin passen
-      const nbCol = this.barPlate(nb, CARD.x - 3, 2, CARD.w + 10, 15, 4, col);
-      const name = text(this, 4, 6, (r.name + (r.plus ? '+' : '')).toUpperCase(), nbCol.col, 8, nbCol.stroke, 3).setOrigin(0.5, 0);
-      const desc = this.add.text(0, 19, r.desc(this.rewardCtx()), { fontFamily: FONT, fontSize: '8px', color: '#ffffff', align: 'center', wordWrap: { width: 104 }, lineSpacing: 1, stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 0);
+      const name = text(this, 4, 6, (r.name + (r.plus ? '+' : '')).toUpperCase(), '#000000', 8, '#ffffff', 3).setOrigin(0.5, 0);
+      // de balk groeit mee met lange namen (EGGMAN MONITOR op een smalle kaart)
+      const nbw = Math.max(cw + 10, name.width + 12);
+      const nbCol = this.barPlate(nb, -nbw / 2 - 1, 2, nbw, 15, 4, col);
+      name.setColor(nbCol.col);
+      const desc = this.add.text(0, 19, r.desc(this.rewardCtx()), { fontFamily: FONT, fontSize: '8px', color: '#ffffff', align: 'center', wordWrap: { width: four ? cw : cw - 6 }, lineSpacing: 1, stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 0);
       const mon = this.rewardIcon(r, -18).setName('mon');
       mon.x = 2;
       // tier als schuin tabje bovenop de kaart, op volle grootte (kleiner wordt het pixelfont onleesbaar)
@@ -6812,7 +6859,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.tweens.add({ targets: mon, y: mon.y - 3, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: i * 180 });
       c.add([sel, g, nb, name, desc, mon, tab, tier]);
       if (r.plus) c.add(text(this, 16, -32, '+', KIT.textGold, 8, '#000000', 3));
-      c.setSize(116, 88).setInteractive({ useHandCursor: true });
+      c.setSize(cw + 6, 88).setInteractive({ useHandCursor: true });
       c.on('pointerover', () => { if (this.menu === 'reward') { this.rewardRow = 0; this.cursor = i; this.refreshCursor(); } });
       c.on('pointerdown', () => { if (this.menu === 'reward') this.pickReward(i); });
       this.rewardLayer!.add(c);
@@ -6825,7 +6872,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private flipIn(c: Phaser.GameObjects.Container, i: number, tier: Tier, col: number) {
     const sc = c.scaleY;
     const back = this.add.container(c.x, c.y).setScale(sc);
-    back.add(bold(this.add.graphics(), CARD.x, -44, CARD.w, 88, KIT.blue, KIT.blueDark, CARD.lean));
+    const bw = (c.getData('cw') as number | undefined) ?? CARD.w;
+    back.add(bold(this.add.graphics(), bw === CARD.w ? CARD.x : -bw / 2 - 6, -44, bw, 88, KIT.blue, KIT.blueDark, CARD.lean));
     back.add(this.add.sprite(0, 0, 'ui', 'ring_0').setScale(2).play('ring_spin'));
     this.rewardLayer!.add(back);
     c.setScale(0, sc);
@@ -6856,7 +6904,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const g = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
     c.addAt(g, 2);
     // masker op de binnenkant van de kaart; een masker volgt zijn container niet, dus elke frame mee naar de kaart
-    const maskG = slant(this.make.graphics({}, false), CARD.x + 1, -43, CARD.w - 2, 86, CARD.lean, 0xffffff);
+    const mw = (c.getData('cw') as number | undefined) ?? CARD.w;
+    const maskG = slant(this.make.graphics({}, false), (mw === CARD.w ? CARD.x : -mw / 2 - 6) + 1, -43, mw - 2, 86, CARD.lean, 0xffffff);
     g.setMask(maskG.createGeometryMask());
     c.once(Phaser.GameObjects.Events.DESTROY, () => maskG.destroy());
     const top = -43, bottom = 43, slope = 0.4;
