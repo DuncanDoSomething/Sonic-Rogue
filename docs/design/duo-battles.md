@@ -82,7 +82,7 @@ There are 15 pairs. Three kinds, so the pairs feel different:
 | Tails + Knuckles | Sky Drop | Finisher | Tails flies Knuckles up, Knuckles meteor-dives. 150 power. |
 | Tails + Amy | Copter Hammer | Blast | Amy rides along and hammers down from above. 70 each, 30% stun. |
 | Tails + Cream | Flight Formation | Support | Both foes ACC -1, and both teammates heal 15%. |
-| Tails + Shadow | Thunder Spear | Finisher | Tails charges a chaos spear with lightning. 130 power, shocks the foe. |
+| Tails + Shadow | Thunder Spear | Finisher | Tails charges a chaos spear with lightning. 130 power, lowers the foe's DEF by 1. |
 | Knuckles + Amy | Power Smash | Finisher | Fist and hammer at once. 170 power, recoil 15% for both. |
 | Knuckles + Cream | Guardian Cheer | Support | Shield on both (next hit half damage), Knuckles ATK +2. |
 | Knuckles + Shadow | Chaos Meteor | Blast | Knuckles slams, Shadow freezes time. 75 each, both foes skip 1 turn (once per fight). |

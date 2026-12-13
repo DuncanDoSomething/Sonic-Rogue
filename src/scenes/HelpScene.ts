@@ -338,7 +338,7 @@ export function categories(): Category[] {
           ['pig', 'DEF up every turn. 2x rings.'],
           ['soldier', 'Can lower your ACC.'],
           ['penguin', 'Always first, gets faster.'],
-          ['snowman', 'Can freeze you for a turn.'],
+          ['snowman', 'Freeze: SPD -3, -25% damage.'],
           ['turtle', 'Shell: 1st hit does half.'],
         ], ['Hover the label under a foe\'s', 'HP bar to see what it does.']),
         {
@@ -349,8 +349,11 @@ export function categories(): Category[] {
             'levels higher and drop more',
             'rings and better rewards.',
             '',
-            'Stat drops, poison and ice from',
-            'badniks only last one fight.',
+            'Stat drops, poison, stun and ice',
+            'stick to that character, also on',
+            'the bench and in the next wave.',
+            'A Cure Ring or beating the zone',
+            'boss clears them.',
           ],
         },
         {

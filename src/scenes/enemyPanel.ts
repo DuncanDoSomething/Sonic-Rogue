@@ -11,7 +11,7 @@ import { richText, RICH } from './richText';
 import { statusTag, STATUS_COL, type StatusCode } from './callouts';
 import { markHud } from './battleCamera';
 import {
-  MOVES, typeMultiplier, chargeMult, SHOCK_BONUS, PIERCE_BONUS, SHELL_FACTOR, BOMB_DAMAGE, type Fighter,
+  MOVES, typeMultiplier, chargeMult, SHELL_FACTOR, BOMB_DAMAGE, type Fighter,
 } from '../data/fighters';
 
 /** onderkant van het veld (daaronder begint het tekstvak) */
@@ -136,11 +136,9 @@ export class EnemyPanel {
       : { name: 'MIRROR', col: '#c0c8e8', desc: 'Shines every other turn: then hits bounce back.' });
     if (f.shell) now.push({ name: 'SHELL', col: '#8ad8ff', desc: `The next hit on it only does ${Math.round(SHELL_FACTOR * 100)}%.` });
     if (f.charged) now.push({ name: 'CHARGED', col: '#ff9a3a', desc: `Its next attack does ${chargeMult(f)}x damage.` });
-    if (f.shocked > 0) now.push({ name: `SHOCKED ${f.shocked}`, col: STATUS_COL.SHK, desc: `Takes ${pct(SHOCK_BONUS)} more damage.` });
-    if (f.pierced > 0) now.push({ name: `PIERCED ${f.pierced}`, col: STATUS_COL.PRC, desc: `Takes ${pct(PIERCE_BONUS)} more damage.` });
     const bless = this.host.foeBless();
     if (bless > 0) now.push({ name: `BLESSED ${bless}`, col: '#ffb8e0', desc: 'Does more damage for a few turns.' });
-    const status: [StatusCode, number] | undefined = f.stun > 0 ? [f.frozen ? 'FRZ' : 'STN', f.stun] : f.poison > 0 ? ['PSN', f.poison] : undefined;
+    const status: [StatusCode, number] | undefined = f.stun > 0 ? ['STN', f.stun] : f.frozen > 0 ? ['FRZ', f.frozen] : f.poison > 0 ? ['PSN', f.poison] : undefined;
     const stages = (['atk', 'def', 'spd', 'acc'] as const).map(k => [k, f.stage(k)] as [string, number]).filter(([, v]) => v);
     // bom, dief en spiegel staan al bij RIGHT NOW (met de teller): niet nog eens als trait
     const live = trait === 'bomber' || trait === 'thief' || trait === 'mirror';

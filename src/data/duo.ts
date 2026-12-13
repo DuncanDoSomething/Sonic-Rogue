@@ -43,8 +43,6 @@ export interface TeamMoveDef {
   stunChance?: number;
   /** beide vijanden slaan 1 beurt over (één keer per gevecht) */
   skipTurn?: boolean;
-  /** Shocked (zoals Thunder Shoot) op het doelwit, zoveel beurten */
-  shock?: number;
   /** beide teamgenoten verliezen dit deel van hun max-HP */
   recoil?: number;
   /** beide teamgenoten genezen dit deel van hun max-HP */
@@ -71,7 +69,7 @@ export const TEAM_MOVES: TeamMoveDef[] = [
   { id: 'skyDrop', name: 'Sky Drop', pair: ['tails', 'knuckles'], kind: 'finisher', power: 150, desc: 'Tails flies Knuckles up, and Knuckles meteor-dives.' },
   { id: 'copterHammer', name: 'Copter Hammer', pair: ['tails', 'amy'], kind: 'blast', power: 70, both: true, stunChance: 0.3, desc: 'Amy rides along and hammers down from above. 30% chance to stun.' },
   { id: 'flightFormation', name: 'Flight Formation', pair: ['tails', 'cream'], kind: 'support', power: 0, targetStages: { acc: -1 }, both: true, heal: 0.15, desc: "Both foes' ACC -1, and both teammates heal 15%." },
-  { id: 'thunderSpear', name: 'Thunder Spear', pair: ['tails', 'shadow'], kind: 'finisher', power: 130, shock: 3, desc: 'A chaos spear charged with lightning. Shocks the foe.' },
+  { id: 'thunderSpear', name: 'Thunder Spear', pair: ['tails', 'shadow'], kind: 'finisher', power: 130, targetStages: { def: -1 }, desc: 'A chaos spear charged with lightning. Lowers the foe\'s DEF by 1.' },
   { id: 'powerSmash', name: 'Power Smash', pair: ['knuckles', 'amy'], kind: 'finisher', power: 170, recoil: 0.15, desc: 'Fist and hammer at once. Both lose 15% HP.' },
   { id: 'guardianCheer', name: 'Guardian Cheer', pair: ['knuckles', 'cream'], kind: 'support', power: 0, shield: true, buff: { who: 'knuckles', stages: { atk: 2 } }, desc: 'Shields the team: the next hit deals 50% less damage. Knuckles ATK +2.' },
   { id: 'chaosMeteor', name: 'Chaos Meteor', pair: ['knuckles', 'shadow'], kind: 'blast', power: 75, both: true, skipTurn: true, desc: 'Knuckles slams, Shadow stops time: both foes skip a turn (once per fight).' },

@@ -19,7 +19,7 @@ export interface Settings { textSpeed: number; battleSpeed: number; musicVolume:
 
 const KEY = 'sonic-rogue-settings';
 // (volume: zacht beginnen; wie meer wil zet het hoger in de instellingen)
-const DEFAULTS: Settings = { textSpeed: 1, battleSpeed: 0, musicVolume: 3, sfxVolume: 3, battleStyle: 0, tips: 0, talk: 0, flashes: 0 };
+const DEFAULTS: Settings = { textSpeed: 1, battleSpeed: 0, musicVolume: 2, sfxVolume: 2, battleStyle: 0, tips: 0, talk: 0, flashes: 0 };
 
 function load(): Settings {
   try {

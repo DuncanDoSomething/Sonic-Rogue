@@ -23,8 +23,15 @@ describe('shop', () => {
   });
 
   it('de shop gebruikt de prijs van de huidige zone', () => {
-    const stock = shopStock(25);
-    expect(stock.find(i => i.id === 'healthRing')?.price).toBe(priceAt(ITEMS.healthRing, 25));
+    const stock = shopStock(15);
+    expect(stock.find(i => i.id === 'healthRing')?.price).toBe(priceAt(ITEMS.healthRing, 15));
+  });
+  it('de shop heeft altijd een Cure Ring en nooit meer dan 4 items', () => {
+    for (const w of [1, 11, 20, 21, 31, 60]) {
+      const stock = shopStock(w);
+      expect(stock.some(i => i.id === 'cureRing')).toBe(true);
+      expect(stock.length).toBeLessThanOrEqual(4);
+    }
   });
 
   it('healing gaat in procenten en de tas heeft maar 2 plekken', () => {

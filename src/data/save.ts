@@ -13,7 +13,9 @@ export interface SavedFighter { id: string; level: number; exp: number; hp: numb
   /** Shadow: Chaos Control / Super Barrage gratis, en de ketting */
   chaosFree?: boolean; ultFree?: boolean; ultChain?: number;
   /** run summary: schade, KO's, keren neergegaan */
-  dmg?: number; kos?: number; downs?: number; }
+  dmg?: number; kos?: number; downs?: number;
+  /** statussen blijven aan je character hangen (ook tussen waves), tot een Cure Ring of de zone-boss */
+  stun?: number; poison?: number; frozen?: number; }
 
 export interface RunSave {
   v: number;
@@ -25,8 +27,12 @@ export interface RunSave {
   rivalsMet: string[];
   /** relics van deze run (ids, zie relics.ts) */
   relics?: string[];
-  /** relic-tellers: Life Belt deze zone gebruikt, Chao Egg waves, Phantom Ruby vorige wave */
-  relicState?: { lifeBelt?: boolean; chaoEgg?: number; rubyLast?: boolean; timeAttack?: number; capsule?: number; lastBoss?: string; emerlShare?: boolean; emerlMove?: string };
+  /**
+   * relic-tellers: Life Belt (% schade deze zone), Chao Egg waves, Phantom Ruby vorige wave, Mystic Melody (keer gebruikt),
+   * Fly Set 5 (% schade voor de hele run), Speed Set 5 (extra beurten deze zone)
+   */
+  relicState?: { lifeBelt?: number | boolean; chaoEgg?: number; rubyLast?: boolean; timeAttack?: number; capsule?: number; lastBoss?: string; emerlShare?: boolean; emerlMove?: string;
+    melody?: number; flyDmg?: number; speedExtra?: number };
   /** counter-trait van de vorige rival */
   lastRivalCounter?: string;
   /** Chao Blessing heeft het zone-effect weggehaald (tot de zone-boss) */
@@ -51,7 +57,8 @@ export interface RunSave {
 export function fighterToSave(f: Fighter): SavedFighter {
   return { id: f.def.id, level: f.level, exp: f.exp, hp: f.hp, boost: f.boost, stages: { ...f.stages }, sash: f.sashUsed, chip: f.spinChip,
     chaosFree: f.chaosFree || undefined, ultFree: f.ultFree || undefined, ultChain: f.ultChain || undefined,
-    dmg: f.runDmg || undefined, kos: f.runKos || undefined, downs: f.runDowns || undefined };
+    dmg: f.runDmg || undefined, kos: f.runKos || undefined, downs: f.runDowns || undefined,
+    stun: f.stun || undefined, poison: f.poison || undefined, frozen: f.frozen || undefined };
 }
 
 export function fighterFromSave(s: SavedFighter): Fighter {
@@ -68,6 +75,9 @@ export function fighterFromSave(s: SavedFighter): Fighter {
   f.runDmg = s.dmg ?? 0;
   f.runKos = s.kos ?? 0;
   f.runDowns = s.downs ?? 0;
+  f.stun = s.stun ?? 0;
+  f.poison = s.poison ?? 0;
+  f.frozen = s.frozen ?? 0;
   return f;
 }
 

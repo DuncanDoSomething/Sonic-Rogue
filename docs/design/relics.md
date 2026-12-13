@@ -1,6 +1,6 @@
 # Relics and the starting choice
 
-Design for the roguelite update. Status: **design, nothing built**. Duncan's notes (document "Sonic rogue relics") are worked in. Relic names can still change if there is no good sprite for them.
+Design for the roguelite update. Status: **built** (see the implementation notes at the bottom). Duncan's notes (documents "Sonic rogue relics" and the updated "Sonic rogue rogelikelements") are worked in. Relic names can still change if there is no good sprite for them.
 
 ## Summary
 
@@ -30,9 +30,9 @@ Design for the roguelite update. Status: **design, nothing built**. Duncan's not
 
 | Set | 3 relics | 5 relics |
 |---|---|---|
-| Speed | Every wave, the team starts with SPD +1 | The whole team gets +20% chance to dodge attacks |
-| Fly | 20% chance per hit to lower a random foe stat by 1 | Foes with a lowered stat take +25% damage |
-| Power | Stat raises from moves are doubled | A critical hit gives an extra attack (once per turn; not on multi-hits like Knuckle Punch) |
+| Speed | The whole team gets +15% chance to dodge attacks | If you are faster than the foe: 10% chance of an extra turn (max 3 times per zone) |
+| Fly | When a character gets healed: +10% damage for 2 turns (doesn't stack) | Every turn a random stat of yours drops by 1. Every drop: +2% damage for the rest of the run |
+| Power | Every attack on your team has a 15% chance to do 30% less damage | Heal 5% of the damage you deal |
 
 - Only relics count, not the types of your party.
 - When a set activates, a Heroes card pops up: "SPEED SET ACTIVATED".
@@ -40,35 +40,37 @@ Design for the roguelite update. Status: **design, nothing built**. Duncan's not
 
 ## The relics
 
+Reworked 2026-12-13 from Duncan's updated document ("Sonic rogue rogelikelements"): mostly the type relics, plus a few neutral, character and Eggman relics. Zone-effect changes and character move upgrades come later.
+
 ### Speed
 
 | Tier | Relic | Effect |
 |---|---|---|
-| Common | Spring | Once per fight, switching doesn't give the foe a free turn |
+| Common | Spring | In rival and boss fights, the first attack that targets you has a 30% chance to miss |
 | Common | Bounce Bracelet | Every time you dodge, +1 Boost |
-| Uncommon | Air Shoes | The first attack that targets you each wave has a 50% chance to miss |
+| Uncommon | Air Shoes | +5% crit chance for every SPD raise |
 | Uncommon | Speed Shoes | Your first attack each wave goes first and gives +1 Boost |
-| Rare | Time Stone | Once per fight, when you fall below 30% HP, the foe loses its next turn |
+| Rare | Time Stone | Once per fight, when you fall below 30% HP, you get an extra turn |
 
 ### Fly
 
 | Tier | Relic | Effect |
 |---|---|---|
-| Common | Air Necklace | Your team can't be poisoned or frozen |
-| Common | Jet Anklet | Priority moves (always first) do +25% damage |
-| Uncommon | Mystic Melody | At the start of every wave, a random foe stat goes down by 1 |
-| Uncommon | Rhythm Badge | Every 3rd turn in a fight, your move costs 1 Boost less (not ultimates) |
-| Rare | Thunder Shield | Stuns last 1 turn longer, and stunned foes take +25% damage |
+| Common | Rhythm Badge | Your attacks have a 30% chance to lower a random foe stat by 1 |
+| Common | Jet Anklet | Healing on your team is 20% stronger |
+| Uncommon | Mystic Melody | Once per fight, switching doesn't give the foe a free turn. Works in 5 fights, then it is used up |
+| Uncommon | Air Necklace | Your chances ×1.5: crits, stat drops, stuns, extra attacks. Not dodge |
+| Rare | Thunder Shield | Your lowered stats jump to the foe on the next turn |
 
 ### Power
 
 | Tier | Relic | Effect |
 |---|---|---|
-| Common | Power Gloves | Basic Attack +10 power |
-| Common | Hammer Gloves | Crits do 1.75x instead of 1.5x |
-| Uncommon | Flame Ring | Foes take 10% of the damage they deal back |
+| Common | Power Gloves | The first time you take damage each wave, 25% of it is healed back |
+| Common | Hammer Gloves | Crits and multi-hits do +10% damage, but each costs 2% HP |
+| Uncommon | Flame Ring | +20% damage, but you lose 5% HP every time your attack does not KO |
 | Uncommon | Warrior Feather | Crits heal the attacker 10% of their max HP |
-| Rare | Life Belt | Once per zone, the first teammate who would go down survives with 1 HP |
+| Rare | Life Belt | Every HP change on your team (up or down): +1% damage, max +50%. Resets every zone |
 
 ### Neutral
 
@@ -76,12 +78,12 @@ Design for the roguelite update. Status: **design, nothing built**. Duncan's not
 |---|---|---|
 | Common | Shovel Claw | +20% rings from waves, and a 15% chance per wave to dig up a Health Ring |
 | Common | Magic Gloves | Your first reroll on every reward screen is free |
-| Uncommon | Treasure Scope | The reward screen shows 4 monitors instead of 3 |
-| Uncommon | Chao Egg | Hatches after 5 waves into a random rare relic |
+| Uncommon | EXP Scope | +1% EXP for every 10 rings you hold (max +50%). Replaces Treasure Scope; still needs balancing |
+| Uncommon | Chao Egg | Hatches after 10 waves into a random rare relic |
 | Uncommon | Sunglasses | Zone effects don't affect your team |
 | Rare | Crystal Ring | Ultimates cost 1 Boost less |
-| Rare | Ancient Light | After every KO, a random stat goes up by 1 |
-| Rare | Emerald Radar | Every Chaos Emerald you hold gives your team +4% damage |
+| Rare | Ancient Light | At the start of a rival or boss fight, pick a stance: Attack (ATK +3) or Defend (DEF +3) |
+| Rare | Healing Ring | Every heal on your team hits the foe for 2% of your rings (was 20%: far too strong). Replaces Emerald Radar |
 
 ### Character relics
 
@@ -89,10 +91,10 @@ Only offered while that character is in your party.
 
 | Character | Relic | Effect |
 |---|---|---|
-| Sonic | Chili Dog | Homing Attack's second hit: 50% → 100% chance |
+| Sonic | Chili Dog | When Sonic dodges, he counterattacks (80 power) |
 | Tails | Glove Spring | After Glove Punch, the next attack of the teammate who comes in does +30% damage |
-| Knuckles | Fighting Gloves | Counters hit harder: 20 → 35 power, after Guard 70 → 90 |
-| Amy | Long Hammer | The extra attack at ATK +6: 30% → 50%, and Piko Hammer raises ATK by 2 instead of 1 |
+| Knuckles | Fighting Gloves | Every hit on Knuckles raises his DEF by 1. Resets every wave |
+| Amy | Long Hammer | The extra attack at ATK +6: 30% → 50% (Piko Hammer ATK +2 moves to the move upgrades later) |
 | Cream | Chocola's Ribbon | When Chao Care heals the team, the active character also gets +1 Boost |
 | Shadow | Inhibitor Rings | In duo battles Shadow does +50% damage |
 
@@ -100,16 +102,22 @@ The shop item Chili Dog gets a new name (e.g. **Ultra Ring** or **Full Ring**), 
 
 ### Eggman relics (after main bosses)
 
-Pick 1 of 3 or skip. Very strong, always with a catch.
+Pick 1 of 3. Very strong, always with a catch.
 
 | Relic | Upside | Downside |
 |---|---|---|
 | Egg Engine | Every 2 waves, 50% chance your Boost meter starts full | All healing is 25% weaker |
-| Phantom Ruby | +35% damage for your team | 20% chance every wave is a zone-boss fight instead (never twice in a row). They drop zone-boss loot |
-| Death Egg Blueprint | 4 reward monitors instead of 3 | 60% chance one of them is an Eggman Monitor, 20% chance two are |
+| Phantom Ruby | +35% damage for your team | 20% chance every wave is a zone-boss fight instead (never twice in a row). They give zone-boss rewards |
+| Death Egg Blueprint | 4 reward monitors instead of 3 | 80% chance at least one is an Eggman Monitor, 30% chance two are |
 | Egg Mobile Core | Shop prices -50% | You no longer heal after bosses |
-| Chaos Emerald Replica | Counts as an extra Chaos Emerald, and +3% damage per Chaos Emerald | Bosses and rivals have 1 extra shield |
+| Chaos Emerald Replica | Counts as an extra Chaos Emerald, and +3% damage per Chaos Emerald | Bosses and rivals have 1 extra shield and 1 extra trait |
+| Mimic Chip (new, name open) | In rival and boss fights your team copies their traits | All allies permanently lose 50% max HP |
+| Egg Anchor (new, name open) | +10% damage for every SPD stage you are slower than the foe | Priority moves lower your SPD by 1 |
 | Badnik Battery | Basic Attack gives +1 extra Boost, and moves cost 1 Boost less (not ultimates) | Getting hit gives no Boost |
+
+### Statuses stick (2026-12-13)
+
+Statuses (stun, freeze, poison) are now bound to the character: they stay when you switch out, show on the bench (party screen tags) and carry over to the next wave. Stat stages (buffs and debuffs) still reset when you switch out (Amy keeps her ATK), but they no longer reset at the start of a wave. Both go away with a **Cure Ring** (shop item, always in stock) or when you beat the zone boss. Freeze is no longer a lost turn: 3 turns of SPD -3 and 25% less damage. Shocked and Pierced are gone. That makes Thunder Shield, Copter Dive and the Fly 5-set much stronger, and foe debuffs scarier.
 
 ## The start of a run
 
@@ -194,7 +202,23 @@ This needs its own design doc before relics are built.
 1. Starting screen: cast image only, or a short Tails conversation first?
 2. Eggman Alarm: super rare or ultra rare?
 
-## Implementation status (2026-12-11)
+## Implementation status (2026-12-13)
+
+The reworked relics and sets above are in the game and in the sim. Choices made while building:
+- **Air relics:** the table version (Air Shoes = crit per SPD raise, Air Necklace = chances ×1.5). There is no status-immunity relic any more.
+- **Mystic Melody:** one free switch per fight, in 5 fights, then used up. It stays in your row (and counts for the Fly set).
+- **Fly 5-set:** the +2% per drop lasts the whole run.
+- **Hammer Gloves:** that hit only (+10%, 2% HP), per crit or per hit of a multi-hit.
+- **Time Stone / Speed 5-set:** "an extra turn" = all foes skip their next action.
+- **Thunder Shield:** stat drops only (not stun, freeze or poison), at the start of every turn.
+- **Healing Ring, Flame Ring, Hammer Gloves:** never KO (like Spikes).
+- **Ancient Light:** the stance goes to the fighter(s) on the field at the start of the fight.
+- **Mimic Chip:** copies counter traits (Lock-On, Hardening, Steady, Quick, Crit Armor, Null Field, Enrage); Boost Jammer and Anti-Heal do nothing on your side.
+- **Egg Anchor:** compares SPD stages (yours vs the foe's), not raw SPD.
+- **EXP Scope:** +1% per 10 rings, max +50% (placeholder numbers).
+- Saves with Treasure Scope / Emerald Radar load as EXP Scope / Healing Ring.
+
+## Implementation status (2026-12-11, first version)
 
 All relic effects are in the game (BattleScene: `hasRelic`, `relicDamage`, `applyRelicStats`, `relicWaveStart`, `relicWaveEnd`, `relicRewards`). Choices made while building:
 - Egg Engine's catch makes all healing 25% weaker (moves too), matching the card text.

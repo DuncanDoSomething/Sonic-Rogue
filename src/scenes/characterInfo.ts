@@ -42,7 +42,7 @@ export function powerLabel(m: MoveDef) {
   if (m.heal) return `HEAL ${Math.round(m.heal * 100)}%`;
   if (m.boostAll) return `PWR ${m.boostAll.base + m.boostAll.per * m.boostAll.min}-${m.boostAll.base + m.boostAll.per * MAX_BOOST}`;
   if (m.multiHit) return `PWR ${m.power} x2-5`;
-  if (m.debuffDouble || m.shock) return `PWR ${m.power}/${m.power * 2}`;
+  if (m.debuffDouble || m.thunder) return `PWR ${m.power}/${m.power * 2}`;
   if (m.boostRange) return 'STATUS';
   if (m.power === 0) return 'STATUS';
   if (m.scaling === 'speed') { const t = m.speedTable ?? SPEED_POWER; return `PWR ${t[t.length - 1][1]}-${t[0][1]}`; }

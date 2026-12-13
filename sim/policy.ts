@@ -122,7 +122,7 @@ export const goodPlayer: Policy = {
       const safe = !ult!.recoil || p.hp > Math.ceil(p.maxHp * ult!.recoil) + foeHit;
       // Super Barrage (alle Boost): pas met een (bijna) volle meter
       const full = !ult!.boostAll || p.boost >= MAX_BOOST - 1;
-      if (safe && full && (hard(b) || turnsLeft > 2.5) && (p.isFree(ult!) || dmg.get(ult!)! > best * (ult!.windup ? 2.2 : 1.4) || ult!.stun || (ult!.shock && e.hp >= e.maxHp * 0.5 && hard(b)))) return { kind: 'move', move: ult! };
+      if (safe && full && (hard(b) || turnsLeft > 2.5) && (p.isFree(ult!) || dmg.get(ult!)! > best * (ult!.windup ? 2.2 : 1.4) || ult!.stun || (ult!.thunder && e.hp >= e.maxHp * 0.5 && hard(b)))) return { kind: 'move', move: ult! };
     }
     // 6. de rest: schade + wat de move later oplevert - wat de Boost waard is
     const spin = dmg.get(MOVES.spinAttack) ?? best * 0.5;
@@ -137,7 +137,6 @@ export const goodPlayer: Policy = {
       if (m.selfStages?.atk && p.stage('atk') < 4) v += best * 0.25 * (p.def.passive?.id === 'flinch' ? 2 : 1) * later;
       if (m.selfStages?.spd && p.def.id === 'sonic' && p.spd < e.spd * 4) v += best * 0.15 * later;
       if (m.selfStages?.def) v -= foeHit * 0.2 * later;
-      if (m.pierce && e.pierced === 0) v += best * 0.5 * Math.min(3, later);
       if (m.stun && e.stun === 0) v += (foeHit * 2 + (p.def.passive?.id === 'weakSpot' ? best * Math.min(2, later) : 0));
       if (m.targetStages?.atk) v += foeHit * 0.2 * later;
       // Chaos Boost: Boost erbij; met Super Barrage is elke Boost 25 power (crit) waard

@@ -64,14 +64,15 @@ export function statTag(s: Phaser.Scene, stat: string, by: number, note?: string
   const c = s.add.container(0, 0, [g, t, arrows]);
   // (gecentreerd rond 0, net als wordTag)
   c.list.forEach(o => { (o as unknown as Phaser.GameObjects.Components.Transform).x -= (w - 12) / 2; });
+  c.setData('w', w);
   return c;
 }
 
 // ---------------------------------------------------------------- vaste tags bij de HP-box
-export type StatusCode = 'STN' | 'FRZ' | 'PSN' | 'SHK' | 'PRC';
-export const STATUS_COL: Record<StatusCode, string> = { STN: '#ffe14a', FRZ: '#9ae8ff', PSN: '#c07aff', SHK: '#f8f070', PRC: '#ff9a5a' };
+export type StatusCode = 'STN' | 'FRZ' | 'PSN';
+export const STATUS_COL: Record<StatusCode, string> = { STN: '#ffe14a', FRZ: '#9ae8ff', PSN: '#c07aff' };
 /** het woord dat even boven de sprite plopt voordat hij naar zijn vaste plek vliegt */
-export const STATUS_WORD: Record<StatusCode, string> = { STN: 'STUNNED', FRZ: 'FROZEN', PSN: 'POISONED', SHK: 'SHOCKED', PRC: 'PIERCED' };
+export const STATUS_WORD: Record<StatusCode, string> = { STN: 'STUNNED', FRZ: 'FROZEN', PSN: 'POISONED' };
 
 /** Linksboven = (0,0) van de tekst; het vlak loopt van x-6 tot x-6+w. data: w, off (= -6), num (het getal). */
 export function statusTag(s: Phaser.Scene, code: StatusCode, turns: number) {
@@ -109,7 +110,11 @@ export function errorLabel(s: Phaser.Scene, msg: string) {
 
 // ---------------------------------------------------------------- gekleurde tekst voor het tekstvak
 /** {e}EXP{/} lichtblauw, {r}rings{/} goud, {g}groen{/}, {n}getal{/} goud, {s}stat{/} cyaan, {b}oranje{/}. */
-export const MARK: Record<string, string> = { e: RICH.stat, r: RICH.num, g: RICH.good, n: RICH.num, s: RICH.stat, b: RICH.bad };
+export const MARK: Record<string, string> = { e: RICH.stat, r: RICH.num, g: RICH.good, n: RICH.num, s: RICH.stat, b: RICH.bad,
+  // tiers (zelfde kleuren als de rewardkaarten)
+  c: '#b4bcd8', u: '#4ade5a', a: '#6ab8ff', p: '#d08aff', o: '#f2c230' };
+/** Markup-letter per tier-woord */
+export const TIER_MARK: Record<string, string> = { COMMON: 'c', UNCOMMON: 'u', RARE: 'a', 'SUPER RARE': 'p', 'ULTRA RARE': 'o' };
 export const hasMarkup = (t: string) => /\{[a-z]\}/.test(t);
 /** Markup weghalen (voor plekken die gewone tekst nodig hebben). */
 export const plain = (t: string) => t.replace(/\{[a-z/]\}/g, '');

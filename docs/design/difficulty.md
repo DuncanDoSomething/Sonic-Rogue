@@ -193,11 +193,11 @@ Foes that punish one-sided builds. **Mainly for rivals and bosses.** Badniks onl
 
 | Counter trait | Effect | Counters | Badnik ok |
 |---|---|---|---|
-| Lock-On | Can't be dodged; its attacks never miss | Sonic, Speed set, Air Shoes | yes |
+| Lock-On | Can't be dodged; its attacks never miss | Sonic, Speed set, Spring | yes |
 | Hardening | Every hit on it gives it DEF +1 | Knuckle Punch, Homing Attack's double hit, multi-hit | yes |
-| Steady | Can't be stunned or frozen | Tails (Glove Punch), Thunder Shield | yes |
+| Steady | Can't be stunned or frozen | Tails (Glove Punch), Air Necklace stun chances | yes |
 | Quick | Always goes first | Speed advantage | yes |
-| Crit Armor | Immune to crits | Amy, Hammer Gloves, Power set | |
+| Crit Armor | Immune to crits | Amy, Air Shoes, Hammer Gloves | |
 | Null Field | At the start of its turn, every raised stat of yours goes down by 1 | Knuckles (Guardian), Amy (Lucky Swing), stage stacking | |
 | Boost Jammer | While it lives, your moves cost 1 Boost more (not the basic Attack) | Boost-heavy turns | |
 | Anti-Heal | Heals on your team are halved while it lives | Cream, heal items | |

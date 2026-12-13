@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, PIERCE_BONUS, LIFEFORM_KO_BOOST, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, SHOCK_BONUS, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, PIGGY_MAX_DEF, SHELL_FACTOR, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, COUNTERS, rivalCounter, canStun, isDebuffed, type CounterId } from '../data/fighters';
+import { BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, LIFEFORM_KO_BOOST, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, THUNDER_SPLIT, FREEZE_TURNS, FREEZE_DMG, FREEZE_SPD, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, PIGGY_MAX_DEF, SHELL_FACTOR, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, COUNTERS, rivalCounter, canStun, isDebuffed, type CounterId } from '../data/fighters';
 import { DEFAULT_ZONE_ORDER, EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZONES, mainBossFor, foeMods, START_RINGS, isBossWave, isEliteWave, isMainBossWave, rivalChance, rivalLevelBonus, foeLevelFor, levelCap, rollZoneOrder, waveInZone, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK, ZONE_BOSSES, rollZoneBosses, zoneBossFor, extraZoneBoss, FIRST_RIVAL_LEVEL_DOWN } from '../data/zones';
 import { buildSummary } from '../data/summary';
 import { isUnlocked, unlock } from '../data/unlocks';
@@ -25,8 +25,10 @@ import { pickTalk, pickFinalTalk } from '../data/dialogue';
 import { playTalk, type TalkHandle } from './talk';
 import { bigText, chaoBlessing, cutIn, fxOnce, hearts, playUltimate, shockwave, type UltCtx } from './ultimates';
 import { chaosBoost, chaosControl, chaosSpear, superShadow } from './shadowMoves';
-import { TEST_KEYS, TEST_MODE } from '../data/testMode';
-import { RELICS, RELIC_LIST, RELIC_COLOR, SET_TYPES, SET_NAMES, SET_BONUS, TIER_LABEL, setLevel, setCount, rollRelics, rollEggman, startChoices, randomStarter, type RelicDef } from '../data/relics';
+import { TEST_MODE } from '../data/testMode';
+import { stanceCards, mimicCutIn } from './relicFx';
+import { TestMenu, type Luck, type WaveCfg } from './testMenu';
+import { RELICS, RELIC_RENAMED, RELIC_LIST, RELIC_COLOR, SET_TYPES, SET_NAMES, SET_BONUS, TIER_LABEL, setLevel, setCount, rollRelics, rollEggman, startChoices, randomStarter, type RelicDef } from '../data/relics';
 import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../data/duo';
 import { spinCross, tailRally, teamCutIn, type TeamCombo } from './teamMoves';
 import { BattleCamera, markField, markHud } from './battleCamera';
@@ -35,7 +37,7 @@ import { startAmbience } from './ambience';
 import { heroesReveal, waveCard, zoneIntro } from './waveCards';
 import { TutorialCoach, tailsTip, type TutorialHost } from './tutorial';
 import { SERIOUS_TIPS, TIPS, markTip, tipDue, type TipId } from '../data/tips';
-import { CALLOUT, STATUS_COL, STATUS_WORD, calloutWord, errorLabel, hasMarkup, plain, plainTag, richMsg, statTag, statusTag, wordTag, type StatusCode } from './callouts';
+import { CALLOUT, STATUS_COL, STATUS_WORD, TIER_MARK, calloutWord, errorLabel, hasMarkup, plain, plainTag, richMsg, statTag, statusTag, wordTag, type StatusCode } from './callouts';
 
 const W = 480;
 const H = 270;
@@ -264,14 +266,16 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** relics van deze run (ids, zie relics.ts) */
   private relics: string[] = [];
   /** relic-tellers die in de save meegaan */
-  private relicState: { lifeBelt?: boolean; chaoEgg?: number; rubyLast?: boolean; timeAttack?: number; capsule?: number; lastBoss?: string; emerlShare?: boolean; emerlMove?: string } = {};
+  private relicState: { lifeBelt?: number | boolean; chaoEgg?: number; rubyLast?: boolean; timeAttack?: number; capsule?: number; lastBoss?: string; emerlShare?: boolean; emerlMove?: string;
+    melody?: number; flyDmg?: number; speedExtra?: number } = {};
   /** Emerl (wave 5): hoe vaak hij elke move gebruikte, en of hij zijn energie verloor (dan geen drop) */
   private emerlUses: Record<string, number> = {};
   private emerlDrained = false;
   private emerlCopy?: Fighter;
   /** relic-vlaggen per wave/gevecht */
-  private rv = { airShoes: false, speedShoes: false, spring: false, timeStone: false, turns: 0, ruby: false, lightShield: false, flame: false };
-  private timeStopped?: Fighter;
+  private rv = { speedShoes: false, spring: false, melody: false, timeStone: false, powerGloves: false, turns: 0, ruby: false, lightShield: false, flame: false };
+  /** Time Stone / Speed Set (5): deze vijanden slaan hun volgende beurt over (= jij een extra beurt) */
+  private timeStopped = new Map<Fighter, 'stone' | 'speed'>();
   private gloveSpringFor?: Fighter;
   private relicRow?: Phaser.GameObjects.Container;
   private emeraldIcon!: Phaser.GameObjects.Sprite;
@@ -480,7 +484,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   create() {
     this.statusFx = new Map();
-    this.pierceFx = new Map();
     this.idleState = new Map();
     this.wave = 1;
     this.rings = START_RINGS;
@@ -537,7 +540,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.bag = { ...sv.bag };
       this.rivalsMet = [...sv.rivalsMet];
       this.lastRivalCounter = sv.lastRivalCounter as CounterId | undefined;
-      this.relics = (sv.relics ?? []).filter(id => RELICS[id]);
+      this.relics = (sv.relics ?? []).map(id => RELIC_RENAMED[id] ?? id).filter(id => RELICS[id]);
       this.relicState = { ...(sv.relicState ?? {}) };
       if (this.relicState.emerlShare) this.expShare = Math.max(this.expShare, EXP_SHARE_STEPS[0][1]);
       this.fieldCleared = !!sv.fieldCleared;
@@ -730,16 +733,17 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (p?.ultFree && p.def.ultimate && p.moves.includes(p.def.ultimate)) out.push({ key: 'ultFree', icon: 'shadowfx:ssh_spear_2', name: MOVES[p.def.ultimate].name, desc: `Free to use: costs no Boost (${p.ultChain}/${ULT_CHAIN_MAX} in a row).` });
     // vijand-effecten: in een duo van béíde vijanden (this.enemy is daar de vijand die net aan de beurt was)
     const foes = this.duo ? this.aliveFoeSlots().map(sl => sl.f) : this.enemy && !this.enemy.fainted ? [this.enemy] : [];
-    for (const f of foes) {
-      if (f.shocked > 0) out.push({ key: 'shocked', icon: 'monitor_thunder', name: 'Shocked', desc: `${this.duo ? f.name : 'The foe'} takes ${Math.round((SHOCK_BONUS - 1) * 100)}% more damage. ${n(f.shocked, 'turn')} left.`, count: f.shocked });
-      if (f.pierced > 0) out.push({ key: 'pierced', icon: 'shadowfx:sh_rune_pink_0', name: 'Pierced', desc: `${this.duo ? f.name : 'The foe'} takes ${Math.round((PIERCE_BONUS - 1) * 100)}% more damage. ${n(f.pierced, 'turn')} left.`, count: f.pierced });
-    }
     if (b.blessTurns) out.push({ key: 'blessing', icon: 'sbmoves:sbfx_cheese_fly_0', name: 'Chao Blessing', desc: `Your team does ${Math.round(BLESS_BONUS * 100)}% more damage for ${n(b.blessTurns, 'more turn')}.`, count: b.blessTurns });
     if (this.foeBless) out.push({ key: 'foeBless', icon: 'sbmoves:sbfx_cheese_fly_0', name: 'Chao Blessing', desc: `The foe does ${Math.round(BLESS_BONUS * 100)}% more damage for ${n(this.foeBless, 'more turn')}.`, count: this.foeBless });
     if (this.fieldCleared && zoneForWave(this.wave, this.zoneOrder).effect) out.push({ key: 'bless', icon: 'head_cream', name: 'Chao Blessing', desc: 'The zone effect is gone until the zone boss.' });
     // badnik-effecten op jou
     if (p?.poison > 0 && !p.fainted) out.push({ key: 'poison', icon: 'badniks:bee_idle_0', tint: 0xc07aff, name: 'Poisoned', desc: `${p.name} loses ${poisonDamage(p)} HP at the end of every turn. ${n(p.poison, 'turn')} left.`, count: p.poison });
-    if (p?.frozen && p.stun > 0) out.push({ key: 'frozen', icon: 'badniks:snowman_idle_0', tint: 0x9ad8ff, name: 'Frozen', desc: `${p.name} is frozen and skips the next turn.` });
+    if (p?.frozen > 0 && !p.fainted) out.push({ key: 'frozen', icon: 'badniks:snowman_idle_0', tint: 0x9ad8ff, name: 'Frozen', desc: `${p.name} has SPD ${FREEZE_SPD} and does ${Math.round((1 - FREEZE_DMG) * 100)}% less damage. ${n(p.frozen, 'turn')} left.`, count: p.frozen });
+    // relics en sets die meetellen
+    if (p?.healBuff > 0 && !p.fainted) out.push({ key: 'flyHeal', icon: 'type_fly', name: 'Fly Set', desc: `${p.name} was healed: +10% damage for ${n(p.healBuff, 'more turn')}.`, count: p.healBuff });
+    const belt = this.lifeBeltPct();
+    if (this.hasRelic('lifeBelt') && belt > 0) out.push({ key: 'lifeBelt', icon: 'monitor_shield', name: 'Life Belt', desc: `Your team does +${belt}% damage (max 50%). Resets after the zone boss.`, count: belt });
+    if ((this.relicState.flyDmg ?? 0) > 0) out.push({ key: 'flyDmg', icon: 'type_fly', name: 'Fly Set', desc: `Your team does +${this.relicState.flyDmg}% damage for the rest of the run.`, count: this.relicState.flyDmg });
     for (const e of foes) {
       if (e.def.trait === 'bomber') out.push({ key: 'bomb', icon: 'badniks:bomb_idle_0', tint: 0xffffff, name: e.fuse === 0 ? 'Bomb incoming!' : 'Lit bomb', desc: e.fuse === 0 ? `The bomb goes off on its next turn, for 35% of your fighter's max HP. Beat it, switch, or Guard it!` : `The bomb goes off in ${n(e.fuse, 'turn')}, then it lights a new one.`, count: e.fuse });
       if (e.shining) out.push({ key: 'shine', icon: 'badniks:mirror_attack_0', tint: 0xffffff, name: 'Shining!', desc: 'Hits on it this turn bounce half of the damage back at you. It stops shining after its turn.' });
@@ -972,8 +976,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const name = this.add.text(8, 7, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' });
     // jouw kant krijgt het character-icoontje links naast de box
     if (isPlayer) {
-      // Advance 3-portret links naast de box, onderkant gelijk
-      portrait = this.add.image(-4, h, `portrait_${this.player.def.id}`).setOrigin(1, 1);
+      // goal post (zoals aan het eind van een act) links naast de box: het portret in het bord, onderkant van het
+      // bord gelijk met de box, de paal loopt erachter weg (zie tools/build_goalposts.py)
+      portrait = this.add.image(-3, h + 14, `goal_${this.player.def.id}`).setOrigin(1, 1);
+      this.signId = this.player.def.id;
       root.add(portrait);
     }
     const level = this.add.text(w - 8, 7, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setOrigin(1, 0);
@@ -1576,6 +1582,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         else if (k === 'm' || k === 'escape') this.openPause();
         return;
       }
+      if (this.testMenu) { this.testMenu.key(k); return; }
       if (this.relicPick) { this.relicPick.key(k); return; }
       if (TEST_MODE && this.testKey(k)) return;
       if (this.menu === 'choice') {
@@ -1907,7 +1914,17 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const item = ITEMS[id];
     let target = this.player;
     if (this.itemsUsed >= this.itemsPerFight()) { this.errorTag('No more items this fight'); return; }
-    if (!item.revive) {
+    // Cure Ring: haalt statussen en verlaagde stats weg (ook van wie er op de bank zit)
+    if (item.cure) {
+      const can = (f: Fighter) => !f.fainted && f.ailing;
+      if (!this.party.some(can)) { this.errorTag('Nobody needs it'); return; }
+      this.bagLayer.setVisible(false);
+      if (this.party.filter(can).length > 1 || !can(this.player)) {
+        const i = await this.choose(`${item.name}: cure who?`, this.party.map(f => this.partyRow(f, !can(f))), true);
+        if (i < 0) { this.openBag(); return; }
+        target = this.party[i];
+      }
+    } else if (!item.revive) {
       const can = (f: Fighter) => !f.fainted && f.hp < f.maxHp;
       if (!this.party.some(can)) { this.errorTag('Everyone is at full HP'); return; }
       this.bagLayer.setVisible(false);
@@ -1937,6 +1954,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const text = item.use(target);
     HEAL_FACTOR.value = 1;
     this.itemsUsed++;
+    if (item.cure) {
+      this.refreshStatus(false);
+      this.burst(this.center(this.sprOf(target)).x, this.center(this.sprOf(target)).y, 0x7cf0c0, 14);
+      if (target === this.player || this.heroSlots.some(sl => sl.f === target && !sl.gone)) this.popWord(target, 'CURED!', '#7cf0c0');
+    }
     this.tut?.event('item');
     audio.sfx('heal1');
     this.refreshPartyHeads();
@@ -1951,6 +1973,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       await this.setBox(this.pBox, this.player, true);
       await this.say(text, 350);
     }
+    if (healed > 0 && hp0 > 0) await this.onHealed(target, healed);
     this.openCommand(2);
   }
 
@@ -1979,9 +2002,37 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.tweens.add({ targets: c, alpha: 0, delay: 1400, duration: 250, onComplete: () => { c.destroy(); if (this.errLabel === c) this.errLabel = undefined; } });
   }
   /** Getallen in kleur voor het tekstvak: HP groen, rings goud, EXP lichtblauw, Boost en stats cyaan. */
+  /**
+   * Kleur in het tekstvak: rings goud, heals en goede effecten groen, Boost/stats cyaan, nadelen oranje, beurten/waves
+   * goud, en de tier (UNCOMMON, RARE...) in zijn eigen kleur. Elke regel kleurt alleen tekst die nog geen kleur heeft.
+   */
   private colorize(t: string) {
-    return t.replace(/(\+?\d+%? HP)/g, '{g}$1{/}').replace(/(\d+ rings)/gi, '{r}$1{/}').replace(/(\+?\d+%? EXP)/g, '{e}$1{/}')
-      .replace(/(\+?\d+\+? Boost)/gi, '{s}$1{/}').replace(/\b((?:ATK|DEF|SPD|ACC) [+-]\d+)/g, '{s}$1{/}');
+    const rules: Array<[RegExp, string]> = [
+      [/\b(SUPER RARE|ULTRA RARE|UNCOMMON|COMMON|RARE)\b/g, 't'],
+      [/-\d+%? HP/g, 'b'],
+      [/Heals? \d+ HP\s+or \d+%/gi, 'g'],
+      [/\+?\d+x? rings/gi, 'r'],
+      [/half damage/gi, 'g'],
+      [/Dodge (?:the next attack|1st hit)/gi, 'g'],
+      [/\+\d+% crit/gi, 'g'],
+      [/\+\d+ levels?/gi, 'g'],
+      [/Fully heals HP|full heal/gi, 'g'],
+      [/Cures statuses and lowered stats/gi, 'g'],
+      [/Boost [+-]\d+|\+?\d+\+? Boost/gi, 's'],
+      [/\+\d+ power/gi, 's'],
+      [/\b(?:ATK|DEF|SPD|ACC) [+-]\d+/g, 's'],
+      [/\+?\d+%? EXP/g, 'e'],
+      [/\+?\d+%? HP/g, 'g'],
+      [/Zone boss\s+fight/gi, 'b'],
+      [/\d+ (?:more )?(?:turns?|waves?)/gi, 'n'],
+    ];
+    let out = t;
+    for (const [re, code] of rules) {
+      // alleen in de stukken die nog geen markup hebben
+      out = out.split(/(\{[a-z]\}[\s\S]*?\{\/\})/).map(part => /^\{[a-z]\}/.test(part) ? part
+        : part.replace(re, m => code === 't' ? `{${TIER_MARK[m] ?? 'n'}}${m}{/}` : `{${code}}${m}{/}`)).join('');
+    }
+    return out;
   }
   /** Tekst meteen in het tekstvak (reward-scherm, shop), met kleur. */
   private setMsg(t: string) {
@@ -2077,7 +2128,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** De status die we laten zien (er is er maar één tegelijk). */
   private statusOf(f?: Fighter): { code: StatusCode; turns: number } | undefined {
     if (!f || f.fainted) return undefined;
-    if (f.stun > 0) return { code: f.frozen ? 'FRZ' : 'STN', turns: f.stun };
+    if (f.stun > 0) return { code: 'STN', turns: f.stun };
+    if (f.frozen > 0) return { code: 'FRZ', turns: f.frozen };
     if (f.poison > 0) return { code: 'PSN', turns: f.poison };
     return undefined;
   }
@@ -2445,6 +2497,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (sl) return sl.spr;
     return this.party.includes(f) ? this.hero : this.foe;
   }
+  /** de HP-box van een fighter (ook in een duo) */
+  private boxOf(f: Fighter) {
+    const sl = [...this.heroSlots, ...this.foeSlots].find(x => x.f === f);
+    if (sl) return sl.box;
+    return this.party.includes(f) ? this.pBox : this.eBox;
+  }
   /**
    * Waar pops boven iemand komen: boven de plek waar hij normaal staat, niet waar hij net heen sprong
    * (Knuckle Punch: anders vliegen de ATK-tagjes boven de zwevende vijand uit beeld).
@@ -2668,12 +2726,16 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const z = zoneForWave(this.wave, this.zoneOrder);
       await zoneIntro(this, z.name, Math.floor((this.wave - 1) / 10) + 1, this.wave, battleTimeScale(), () => { this.startOverlay?.destroy(); this.startOverlay = undefined; this.setBackdrop(z.backdrop, 0); }, !!trip);
     }
+    // nieuwe wave: het bord draait terug van het peace-handje naar wie er vecht
+    void this.goalSign(this.player.def.id);
     this.foeFled = false;
-    // gif, ijs en stat-verlagingen van badniks duren maar één gevecht
+    // stun, gif, ijs en verlaagde stats blijven aan je character hangen (ook op de bank en de volgende wave),
+    // tot een Cure Ring of de zone-boss
     this.party.forEach(f => {
-      f.stun = 0; f.evade = 0; f.pierced = 0; f.shocked = 0; f.poison = 0; f.frozen = false;
-      for (const k of Object.keys(f.stages) as StageKey[]) f.stages[k] = Math.max(0, f.stages[k]);
-      if (isGuardian(f)) f.stages.atk = 0;   // Guardian: zijn ATK uit klappen geldt per wave
+      f.evade = 0;
+      if (isGuardian(f)) f.stages.atk = Math.min(0, f.stages.atk);   // Guardian: zijn ATK uit klappen geldt per wave
+      // Fighting Gloves: de DEF uit klappen geldt ook per wave
+      if (f.glovesDef) { f.stages.def -= f.glovesDef; f.glovesDef = 0; }
       f.windup = ''; f.guarding = false; f.lastMove = '';
     });
     this.stunUsed.clear();
@@ -2688,8 +2750,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // Eggman Alarm: deze wave een zone-boss (niet op een boss- of rival-wave: dan schuift hij door)
     this.alarmWave = this.buffs.eliteNext && !isBossWave(this.wave) && !isEliteWave(this.wave);
     if (this.alarmWave) this.buffs.eliteNext = false;
-    this.rv = { airShoes: true, speedShoes: true, spring: true, timeStone: true, turns: 0, ruby: false, lightShield: true, flame: true };
-    this.timeStopped = undefined;
+    this.rv = { speedShoes: true, spring: true, melody: true, timeStone: true, powerGloves: true, turns: 0, ruby: false, lightShield: true, flame: true };
+    this.timeStopped.clear();
     this.gloveSpringFor = undefined;
     // Phantom Ruby (Eggman): 20% kans dat een gewone wave een zone-boss wordt (nooit twee keer achter elkaar)
     if (this.hasRelic('phantomRuby') && !isBossWave(this.wave) && !this.tutorialMode && !this.forceFoe && !this.alarmWave
@@ -2765,8 +2827,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (c) { this.enemy.counters = [c]; this.lastRivalCounter = c; }
       if (this.wave <= 10) { this.enemy.level = Math.max(1, this.enemy.level - FIRST_RIVAL_LEVEL_DOWN); this.enemy.hp = this.enemy.maxHp; }
     }
-    // Chaos Emerald Replica (Eggman): bosses en rivals een schild extra
-    if ((boss || ruby || rivalId) && !this.tutorialMode && this.hasRelic('emeraldReplica')) this.enemy.segments += 1;
+    // Chaos Emerald Replica (Eggman): bosses en rivals een schild en een counter-trait extra
+    if ((boss || ruby || rivalId) && !this.tutorialMode && this.hasRelic('emeraldReplica')) {
+      this.enemy.segments += 1;
+      const extra = (Object.keys(COUNTERS) as CounterId[]).filter(c => !this.enemy.has(c));
+      if (extra.length) this.enemy.counters.push(pickWith(extra, this.wr));
+    }
     // zone-bosses zijn type-neutraal zolang je maar 1 character hebt (anders is een boss voor sommigen onmogelijk)
     if (boss && BOSS_TYPE_NEUTRAL) this.enemy.typeOverride = this.player.type;
     // Eggman bouwt zijn Egg Mobile elke keer anders: een random type (anders is één type altijd sterk tegen hem)
@@ -2861,7 +2927,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (id === 'gemerl' && this.relicState.emerlMove && MOVES[this.relicState.emerlMove]) await this.say(`Gemerl remembers ${MOVES[this.relicState.emerlMove].name} from your fight with Emerl!`, 600);
     // (counter-traits: de paarse tags staan al bij de vijand, hover geeft de uitleg)
     this.updateCounterAuras();
-    this.applyWaveStartSets();
     await this.relicWaveStart();
     this.startOverlay?.destroy(); this.startOverlay = undefined;
     // de start-relic: het kaartje komt nu het eerste gevecht in beeld staat
@@ -2903,6 +2968,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (!hurt.length) return;
     const heal = onField ? CHAO_CARE_HEAL : chaoCareBench(this.careRoll);
     for (const f of hurt) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * heal * this.healFactor()));
+    const careHealed = hurt;
     audio.sfx('heal1');
     this.sparkles(this.hero);
     this.refreshPartyHeads();
@@ -2921,6 +2987,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     await this.setBox(this.pBox, this.player, true);
     // Heroes-kaartje in plaats van een regel in het tekstvak
     await this.heroCard(cream, 'CHAO CARE', [`+${Math.round(heal * 100)}% HP`, ribbon ? '+1 BOOST' : ''], { hold: ribbon ? 1000 : 800, lineColor: RICH.good, lineColor2: RICH.stat });
+    await this.onHealedTeam(careHealed);
   }
 
   private startHover() {
@@ -2933,7 +3000,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   /** Status-effecten in beeld: sterretjes bij een stun, een gouden schim zolang Light Speed werkt. */
   private statusFx = new Map<Phaser.GameObjects.Sprite, Phaser.GameObjects.Image[]>();
-  private pierceFx = new Map<Phaser.GameObjects.Sprite, Phaser.GameObjects.Sprite>();
   private statusClock = 0;
   private frozenFx = new Set<Phaser.GameObjects.Sprite>();
   /** Intentie-icoontje boven een opgeladen vijand ("!" in een oranje bolletje). */
@@ -2958,8 +3024,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         this.statusFx.delete(spr);
         stars = undefined;
       }
-      // bevroren: ijsblauw in plaats van gele sterretjes, en de sprite zelf ook blauw
-      const frozen = stunned && !!f?.frozen;
+      // bevroren: de sprite is ijsblauw (en eventuele sterretjes ook)
+      const frozen = !!f && f.frozen > 0 && !f.fainted && spr.visible;
       if (frozen !== this.frozenFx.has(spr)) {
         if (frozen) { this.frozenFx.add(spr); spr.setTint(0x9ad8ff); } else { this.frozenFx.delete(spr); spr.clearTint(); }
       }
@@ -2974,21 +3040,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (f && f.evade > 0 && !f.fainted && Math.floor(this.statusClock / 140) !== Math.floor((this.statusClock - dt) / 140)) {
         this.ghost(spr, 0xffd23a);
       }
-      // Chaos Spear: roze rune die langzaam om het doelwit draait
-      const pierced = !!f && f.pierced > 0 && !f.fainted && spr.visible;
-      let rune = this.pierceFx.get(spr);
-      if (pierced && !rune) {
-        rune = this.add.sprite(0, 0, 'shadowfx', 'sh_rune_pink_0').setScale(0.8);
-        this.pierceFx.set(spr, rune);
-      } else if (!pierced && rune) {
-        rune.destroy();
-        this.pierceFx.delete(spr);
-        rune = undefined;
-      }
-      if (rune) {
-        const c = this.center(spr);
-        rune.setPosition(c.x, c.y).setAngle(this.statusClock / 20).setDepth(spr.depth + 1)
-          .setAlpha(0.6 + 0.25 * Math.sin(this.statusClock / 200));
+      // bevroren: af en toe een ijsvlokje
+      if (frozen && Math.floor(this.statusClock / 300) !== Math.floor((this.statusClock - dt) / 300)) {
+        const flake = this.add.image(spr.x + Phaser.Math.Between(-12, 12), spr.y - Phaser.Math.Between(6, this.bodyHeight(spr)), 'px').setTint(0xcff0ff).setScale(2).setDepth(17);
+        this.tweens.add({ targets: flake, y: flake.y + 10, alpha: 0, duration: 700, onComplete: () => flake.destroy() });
       }
       // Super Shadow: gouden schimmen en vonkjes
       if (f && f.superTurns > 0 && !f.fainted && spr.visible && Math.floor(this.statusClock / 160) !== Math.floor((this.statusClock - dt) / 160)) {
@@ -3171,7 +3226,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     for (const sl of this.foeSlots) { this.startSlotHover(sl); this.tweens.add({ targets: sl.box.root, alpha: 1, duration: 250 }); }
     await this.say(`A wild ${this.foeSlots[0].f.name} and a wild ${second.name} appeared! It's a duo battle!`, 600);
     this.updateCounterAuras();
-    this.applyWaveStartSets();
     await this.relicWaveStart();
     // met 3 in je team kun je eerst je leider wisselen; daarna kies je wie meevecht (niet als het duo al staat)
     if (!kept && settings.battleStyle === 0 && this.party.filter(f => !f.fainted).length > 2) {
@@ -3227,7 +3281,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const base = h.f.def.scale;
       this.pickTweens.get(h.spr)?.stop();
       this.pickTweens.set(h.spr, this.tweens.add({ targets: h.spr, scaleX: (on ? base * 1.08 : base) * Math.sign(h.spr.scaleX || 1), scaleY: on ? base * 1.08 : base, duration: 160, ease: 'Quad.easeOut' }));
-      if (sl && !on && !h.f.fainted) h.spr.setTint(0xa8aec8); else if (!h.f.frozen || h.f.stun <= 0) h.spr.clearTint();
+      if (sl && !on && !h.f.fainted) h.spr.setTint(0xa8aec8); else if (!h.f.frozen) h.spr.clearTint();
     }
     if (!sl) return;
     // gouden rand om de box van wie er kiest; volgt de schuine glass-plaat (plate in makeCompactBox: 162 x 39,
@@ -3396,6 +3450,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.highlightPicker();
     this.cmdLayer.setVisible(false);
     this.fightLayer.setVisible(false);
+    await this.turnStartRelics();
     type Act = { hero: boolean; slot: Slot; who: Fighter; move: MoveDef; target: number; ally?: Fighter; swap?: Fighter };
     const acts: Act[] = this.duoPicks.map(p => {
       const sl = this.heroSlots[p.slot];
@@ -3486,11 +3541,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   /** Einde van een ronde in een duo: tellers, de vijanden (Piggy Bank, Slot...) en gif/hitte voor je helden. */
   private async duoEndOfTurn() {
-    for (const sl of [...this.aliveHeroSlots(), ...this.aliveFoeSlots()]) {
-      for (const k of sl.f.tickTurns()) {
-        void k;  // (de status-tag verdwijnt vanzelf)
-      }
-    }
     if (this.teamBless > 0) this.teamBless--;
     for (const fs of this.aliveFoeSlots()) {
       const hs = this.aliveHeroSlots()[0];
@@ -3602,8 +3652,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       }
       if (t.f.fainted) continue;
       for (const [k, v] of Object.entries(tm.targetStages ?? {})) await this.changeStage(t.f, k as StageKey, v);
-      if (tm.stunChance && canStun(t.f) && Math.random() < tm.stunChance) { t.f.stun = Math.max(t.f.stun, 1); this.refreshStatus(); await this.wait(400); }
-      if (tm.shock) { t.f.shocked = tm.shock; t.f.freshTurns.add('shocked'); this.popWord(t.f, 'SHOCKED', STATUS_COL.SHK); await this.wait(400); }
+      if (tm.stunChance && canStun(t.f) && this.luckRoll() < this.teamChance(lead.f, tm.stunChance)) { t.f.stun = Math.max(t.f.stun, 1); this.refreshStatus(); await this.wait(400); }
     }
     this.dmgBonus = 1;
     if (combo) { await combo.finish(struck); this.quietSay = false; this.tweens.add({ targets: this.cam.hud, alpha: 1, duration: 250 }); }
@@ -3730,7 +3779,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.pBox.root.setVisible(true).setAlpha(0);
     this.tweens.add({ targets: this.pBox.root, alpha: 1, duration: 260, delay: 120 });
     this.eBox.root.setVisible(true).setAlpha(0);
-    this.pBox.portrait?.setTexture(`portrait_${this.player.def.id}`);
+    void this.goalSign(this.player.def.id, false);
     this.setBox(this.pBox, this.player, false);
     this.refreshPartyHeads();
     await this.finishWin({ x: (DUO_FOE_POS[0].x + DUO_FOE_POS[1].x) / 2, y: DUO_FOE_POS[0].y - 24 });
@@ -3783,23 +3832,74 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   // ---------------------------------------------------------------- testmodus (?test in de URL)
+  /** Testmenu (T in ?test) en de geluk-instelling (ALWAYS: al je kansen raken, NEVER: geen enkele). */
+  private testMenu?: TestMenu;
+  private luck: Luck = 'normal';
+  private testRivalId?: string;
+  /** Dobbelsteen voor een kans; `good` = als hij lukt is dat goed voor jou (de luck-instelling van het testmenu). */
+  private luckRoll(good = true) {
+    if (this.luck === 'always') return good ? 0 : 0.9999;
+    if (this.luck === 'never') return good ? 0.9999 : 0;
+    return Math.random();
+  }
+  private openTestMenu() {
+    this.menu = 'busy';
+    this.pointer.setVisible(false);
+    const close = () => { this.testMenu?.destroy(); this.testMenu = undefined; };
+    const host = {
+      scene: this as Phaser.Scene,
+      party: () => this.party,
+      active: () => (this.duo ? this.heroSlots.filter(sl => !sl.gone).map(sl => sl.f) : [this.player]),
+      relics: () => this.relics,
+      toggleRelic: (id: string) => {
+        if (this.relics.includes(id)) this.relics = this.relics.filter(r => r !== id);
+        else { this.relics.push(id); if (id === 'chaoEgg') this.relicState.chaoEgg = 0; }
+        this.applyRelicStats();
+      },
+      addMember: (id: string) => {
+        if (this.party.length >= MAX_PARTY || this.party.some(f => f.def.id === id)) return;
+        this.party.push(new Fighter(id, this.player.level));
+        this.partyHeads.push(markHud(this.add.image(0, 154, 'ui', `head_${id}`).setOrigin(0, 0).setDepth(20)));
+        this.applyRelicStats();
+      },
+      wave: () => this.wave,
+      luck: () => this.luck,
+      setLuck: (l: Luck) => { this.luck = l; },
+      rings: () => this.rings,
+      addRings: (n: number) => { this.rings = Math.max(0, this.rings + n); this.ringText.setText(`${this.rings}`); },
+      bag: () => this.bag,
+      setBag: (id: string, n: number) => { if (n > 0) this.bag[id] = n; else delete this.bag[id]; },
+      gauge: (full: boolean) => { this.teamGauge = full ? TEAM_GAUGE_MAX : 0; this.updateGauge(); },
+      resetItemsUsed: () => { this.itemsUsed = 0; },
+      foe: () => this.enemy,
+      refresh: () => {
+        if (!this.duo) { this.setBox(this.pBox, this.player, false); if (this.enemy) this.setBox(this.eBox, this.enemy, false); }
+        this.refreshPartyHeads(); this.refreshRelicRow(); this.refreshSetIcons(); this.refreshStatus(false);
+      },
+      start: (cfg: WaveCfg) => {
+        close();
+        this.forceRival = cfg.rival; this.testRivalId = cfg.rivalId; this.forceDuo = cfg.duo; this.forceFoe = cfg.foe;
+        this.wave = cfg.wave;
+        this.foeHover?.stop();
+        void this.startWave();
+      },
+      hotkey: (k: string) => { close(); this.openCommand(); this.testKey(k); },
+      close: () => { close(); audio.sfx('back'); this.openCommand(); },
+    };
+    this.testMenu = new TestMenu(host);
+  }
+
   /** Label linksonder in beeld zodat je altijd ziet dat je in de testmodus zit. */
   private drawTestBadge() {
-    this.add.text(W / 2, 4, 'TEST MODE  -  T: keys', { fontFamily: FONT, fontSize: '8px', color: '#ff6a5a', stroke: '#000000', strokeThickness: 3 })
+    this.add.text(W / 2 - 40, 4, 'TEST  T: menu', { fontFamily: FONT, fontSize: '8px', color: '#ff6a5a', stroke: '#000000', strokeThickness: 3 })
       .setOrigin(0.5, 0).setDepth(40);
   }
 
   /** Sneltoetsen. Geeft true terug als de toets door de testmodus is afgehandeld. */
   private testKey(k: string): boolean {
     if (k === 't') {
-      if (this.testPanel) { this.testPanel.destroy(); this.testPanel = undefined; return true; }
-      const c = this.add.container(8, 40).setDepth(45);
-      const g = this.add.graphics();
-      g.fillStyle(0x10131c, 0.95).fillRoundedRect(0, 0, 220, 14 + TEST_KEYS.length * 11, 4);
-      g.lineStyle(1, 0xff6a5a).strokeRoundedRect(0.5, 0.5, 219, 13 + TEST_KEYS.length * 11, 4);
-      c.add(g);
-      TEST_KEYS.forEach(([key, what], i) => c.add(this.add.text(8, 7 + i * 11, `${key}  ${what}`, { fontFamily: FONT, fontSize: '8px', color: '#ffffff' })));
-      this.testPanel = c;
+      // het testmenu: alleen als je een actie kiest (anders loopt er iets door elkaar)
+      if (this.menu === 'command' && !this.duoPicking) this.openTestMenu();
       return true;
     }
     if ((k === 'r' || k === 'e') && this.menu === 'command') {
@@ -3852,20 +3952,19 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** Eén actie: eerst kijken of hij verdoofd is of flinchte, anders aanvallen. */
   private async act(att: Fighter, tgt: Fighter, move: MoveDef, ally?: Fighter) {
     // Time Stone: deze vijand verliest zijn beurt
-    if (this.timeStopped === att) {
-      this.timeStopped = undefined;
-      this.relicToast('timeStone', 'TURN SKIPPED', RICH.good);
-      this.popWord(att, 'TIME STOP', '#9adfff');
+    if (this.timeStopped.has(att)) {
+      const why = this.timeStopped.get(att);
+      this.timeStopped.delete(att);
+      this.popWord(att, why === 'speed' ? 'TOO SLOW' : 'TIME STOP', '#9adfff');
+      await this.say(why === 'speed' ? `${this.who(att)} can't keep up! Your team gets an extra turn!` : `Time stopped! ${this.who(att)} loses its turn!`, 450);
       await this.wait(550);
       return;
     }
     if (att.stun > 0) {
       att.stun--;
       this.hitFlash(att === this.player ? this.hero : this.foe);
-      const frozen = att.frozen;
-      if (att.stun === 0) att.frozen = false;
-      // wie zijn beurt mist: STUNNED / FROZEN plopt boven hem (de tag telt af)
-      this.popWord(att, frozen ? 'FROZEN' : 'STUNNED', frozen ? STATUS_COL.FRZ : STATUS_COL.STN);
+      // wie zijn beurt mist: STUNNED plopt boven hem (de tag telt af)
+      this.popWord(att, 'STUNNED', STATUS_COL.STN);
       await this.wait(600);
       return;
     }
@@ -3892,17 +3991,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // Charge: de opgeladen aanval doet dubbele schade (ook als hij mist is de lading op)
     this.chargedHit = att !== this.player && att.charged && att.chargeReady && move.power > 0;
     if (this.chargedHit) { att.charged = false; this.dmgBonus *= chargeMult(att); }
-    // Fly Set (5): vijanden met een verlaagde stat krijgen 25% meer schade
-    if (this.party.includes(att) && this.set('fly') >= 5 && isDebuffed(tgt)) this.dmgBonus *= 1.25;
     if (this.party.includes(att)) this.dmgBonus *= this.relicDamage(att, tgt, move);
     this.lastLanded = false;
     this.lastCrit = false;
     if (move.multiHit) await this.multiAttack(att, tgt, move);
     else await this.doAttack(att, tgt, move, ally);
     att.ultSpent = 0;
-    // Homing Attack: kans op nog een klap (één keer per beurt, zonder extra SPD)
-    // (Chili Dog: altijd)
-    const extraHit = move.extraHit && move.id === 'homingAttack' && this.party.includes(att) && this.hasRelic('chiliDog') ? 1 : move.extraHit;
+    // Homing Attack: kans op nog een klap (één keer per beurt, zonder extra SPD); Air Necklace: x1,5
+    const extraHit = move.extraHit ? this.teamChance(att, move.extraHit) : 0;
     if (extraHit && this.lastLanded && !att.fainted && !tgt.fainted && this.extraRoll() < extraHit) {
       await this.doAttack(att, tgt, { ...move, selfStages: undefined, extraHit: undefined }, ally, true);
     }
@@ -3910,10 +4006,24 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     else if (this.lastLanded && !att.fainted && !tgt.fainted && this.extraRoll() < this.luckyChance(att, move)) {
       await this.doAttack(att, tgt, { ...move, selfStages: undefined }, ally, 'lucky');
     }
-    // Power Set (5): een crit geeft nog een aanval (één keer per beurt, niet bij multi-hits en ultimates)
-    if (this.party.includes(att) && this.set('power') >= 5 && this.lastCrit && !move.multiHit && (move.cost ?? 0) < MAX_BOOST && !att.fainted && !tgt.fainted) {
-      this.setFlash('power');
-      await this.doAttack(att, tgt, { ...move, selfStages: undefined }, ally, 'set');
+    if (this.party.includes(att) && isAttack(move) && !att.fainted) {
+      // Flame Ring: een aanval die niet KO slaat kost 5% HP (nooit KO)
+      if (this.hasRelic('flameRing') && !tgt.fainted && att.hp > 1) {
+        const burn = Math.min(att.hp - 1, Math.max(1, Math.ceil(att.maxHp * 0.05)));
+        att.hp -= burn;
+        const spr = this.sprOf(att);
+        this.hitFlash(spr); this.relicFlash('flameRing');
+        this.popNumber(spr.x, spr.y - this.bodyHeight(spr) - 4, `-${burn}`, '#ff9a5a');
+        this.relicToast('flameRing', `BURN -${burn}`, RICH.bad);
+        await this.setBox(this.boxOf(att), att, true);
+        this.hpTick(att);
+        await this.wait(300);
+      }
+      // Egg Anchor (Eggman): een priority-move kost je SPD -1
+      if (this.hasRelic('eggAnchor') && move.priority > 0) {
+        this.relicFlash('eggAnchor');
+        await this.changeStage(att, 'spd', -1, 'Egg Anchor! ');
+      }
     }
     // Chao Revival (rival-Cream): één keer terug, en jouw team ATK -2
     if (tgt === this.enemy && this.rival && chaoRevival(tgt)) await this.rivalRevive();
@@ -3967,7 +4077,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** de laatste klap was een crit (voor de Power Set) */
   private lastCrit = false;
   /** Dobbelsteen voor de extra Homing Attack en Lucky Swing (de tests zetten hem vast). */
-  private extraRoll = () => Math.random();
+  private extraRoll = () => this.luckRoll(true);
 
   /** De vijand is een character (rival, of Shadow als boss): KO-pose, character-aanvallen, idles. */
   private charFoe = false;
@@ -3983,13 +4093,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   /** Dobbelstenen voor de keuze van de main boss en Sonic's ontwijken (de tests zetten ze vast). */
   private mainBossRoll = () => this.wr();
-  private dodgeRoll = () => Math.random();
+  private dodgeRoll = () => this.luckRoll(true);
   /** kans-worp voor een duo battle (de e2e-tests zetten hem vast, zodat een gewone test nooit toevallig een duo krijgt) */
   private duoRoll = () => this.wr();
   /** Testmodus/tests: deze vijand (en elite-eigenschap) op de volgende wave. */
   private forceFoe?: string;
   /** Dobbelsteen voor bijeffecten van badnik-moves (bevriezen, Trumpet Blast). */
-  private effectRoll = () => Math.random();
+  private effectRoll = (good = true) => this.luckRoll(good);
 
   /** Wie er deze wave in het veld stond (krijgen allemaal de volle EXP, zoals in Pokémon). */
   private waveFighters = new Set<Fighter>();
@@ -4005,11 +4115,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const enemyMove = this.pickEnemyMove();
     this.enemy.chargeReady = this.enemy.charged;
     this.rv.turns++;
+    await this.turnStartRelics();
     // Speed Shoes: je eerste aanval van de wave gaat eerst (en geeft +1 Boost)
     const shoes = this.hasRelic('speedShoes') && this.rv.speedShoes && isAttack(playerMove);
     if (shoes) this.rv.speedShoes = false;
-    // Quick (counter-trait): de vijand gaat altijd eerst
-    const playerFirst = shoes ? true : this.enemy.has('quick') && !this.enemy.fainted ? false : playerMove.priority !== enemyMove.priority
+    // Quick (counter-trait): de vijand gaat altijd eerst (met Mimic Chip kan jij hem ook hebben)
+    const playerFirst = shoes ? true : this.enemy.has('quick') && !this.enemy.fainted ? false : this.player.has('quick') ? true : playerMove.priority !== enemyMove.priority
       ? playerMove.priority > enemyMove.priority
       : this.player.spd >= this.enemy.spd;
 
@@ -4070,7 +4181,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (!again) await this.say(move.id === 'heatDive' ? `${this.who(att)} dives down with Maximum Heat!` : `${this.who(att)} used ${move.name}!`, 150);
     else if (again !== 'multi') {
       // nog een keer: een pop boven de aanvaller in plaats van een regel tekst
-      const [w, c] = again === 'counter' ? [move.power >= MOVES.guardCounter.power ? 'HARD COUNTER!' : 'COUNTER!', '#ff6a3a']
+      const [w, c] = again === 'counter' ? (move.name === 'Chili Counter' ? ['COUNTER!', '#4a8aff'] : [move.power >= MOVES.guardCounter.power ? 'HARD COUNTER!' : 'COUNTER!', '#ff6a3a'])
         : again === 'lucky' ? ['LUCKY!', '#e85a9a'] : again === 'set' ? ['POWER SET!', '#e8443a'] : ['AGAIN!', '#6ad8ff'];
       this.popWord(att, w, c);
       await this.wait(250);
@@ -4080,9 +4191,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (move.guard) return this.doGuard(att);
     if (move.windup) return this.doWindup(att, move);
     if (move.boostRange) return this.doChaosBoost(att, move);
-    // Thunder Shoot: kijkt naar de HP van vóór de klap (boven de helft = Shocked, eronder dubbele power)
+    // Thunder Shoot: kijkt naar de HP van vóór de klap (boven de helft = DEF omlaag, eronder dubbele power)
     const hpHighBefore = tgt.hp >= tgt.maxHp * THUNDER_SPLIT;
-    let hit = calcHit(att, tgt, move, Math.random, isPlayer ? this.critBonus : 0, this.dmgBonus);
+    // (testmenu LUCK: bij ALWAYS/NEVER raken en critten de aanvallen van je team altijd / nooit)
+    const rng = this.party.includes(att) && this.luck !== 'normal' ? () => this.luckRoll(true) : Math.random;
+    let hit = calcHit(att, tgt, move, rng, isPlayer ? this.critBonus : 0, this.dmgBonus);
     // status-move (Chaos Spear): raakt altijd en doet geen schade, alleen het effect
     const status = move.power === 0;
     if (status) hit = { damage: 0, crit: false, missed: false, effect: 1 };
@@ -4090,11 +4203,20 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     let ironWilled = false;
     // rewards: Invincibility (eerste aanval mist) en Shield (halve schade) beschermen je team
     let guard = '';
-    // Air Shoes: de eerste aanval op je team in een wave heeft 50% kans om te missen
-    if (!isPlayer && !hit.missed && !status && this.party.includes(tgt) && this.hasRelic('airShoes') && this.rv.airShoes) {
-      this.rv.airShoes = false;
-      if (Math.random() < 0.5) { hit = { ...hit, missed: true, damage: 0, crit: false }; guard = 'Air Shoes!'; this.relicFlash('airShoes'); }
+    // Spring: in rival- en boss-gevechten heeft de eerste aanval op je team 30% kans om te missen
+    if (!isPlayer && !hit.missed && !status && this.party.includes(tgt) && this.hasRelic('spring') && this.rv.spring && this.bigFight()) {
+      this.rv.spring = false;
+      if (this.luckRoll() < 0.3) { hit = { ...hit, missed: true, damage: 0, crit: false }; guard = 'Spring!'; this.relicFlash('spring'); }
     }
+    // Power Set (3): 15% kans dat een aanval op je team 30% minder schade doet
+    let powerSoak = false;
+    if (!isPlayer && !hit.missed && !status && this.party.includes(tgt) && this.set('power') >= 3 && this.luckRoll() < 0.15) {
+      hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * 0.7)) };
+      powerSoak = true;
+    }
+    // Hammer Gloves: crits en multi-hits van je team doen +10% (en kosten 2% HP, zie hieronder)
+    const hammerHit = isPlayer && !hit.missed && !status && this.party.includes(att) && this.hasRelic('hammerGloves') && (hit.crit || !!move.multiHit);
+    if (hammerHit) hit = { ...hit, damage: Math.max(1, Math.round(hit.damage * 1.1)) };
     // Light Shield (start): waves 1-10 mist de eerste klap op je team
     if (!isPlayer && !hit.missed && !status && this.party.includes(tgt) && this.hasRelic('lightShield') && this.wave <= 10 && this.rv.lightShield) {
       this.rv.lightShield = false; hit = { ...hit, missed: true, damage: 0, crit: false }; guard = 'Light Shield!'; this.relicFlash('lightShield');
@@ -4156,10 +4278,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (tgt.hp === 0 && tgt.def.passive?.id === 'flinch' && !tgt.sashUsed && hpBefore > tgt.maxHp * SASH_MIN_HP) { tgt.hp = 1; tgt.sashUsed = true; hungOn = true; }
       // Iron Will (rival-Knuckles): één keer op 1 HP, hoeveel HP hij ook had
       if (ironWill(tgt)) { hungOn = true; ironWilled = true; }
-      // Life Belt: één keer per zone blijft de eerste die neergaat staan met 1 HP
-      if (tgt.hp === 0 && this.party.includes(tgt) && this.hasRelic('lifeBelt') && !this.relicState.lifeBelt && !this.tutorialMode) {
-        tgt.hp = 1; this.relicState.lifeBelt = true; hungOn = true; this.relicFlash('lifeBelt');
-      }
       // tutorial: niemand van je team gaat neer, en de vijand pas bij de laatste stap
       if (this.tutorialMode && tgt.hp === 0 && (this.party.includes(tgt) || this.tutGuard)) tgt.hp = 1;
       // Emerl (wave 5): je laatste teamlid blijft op 1 HP staan en Emerl valt uit (zie runTurn)
@@ -4232,16 +4350,25 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       } else this.popMiss(spr.x + (isPlayer ? -30 : 34), spr.y - this.bodyHeight(spr) * 0.7);
       // DODGE! boven wie ontweek; Air Shoes / Light Shield laten hun relic zien, Invincibility een pop
       if (dodged) this.callout(spr, 'DODGE!', CALLOUT.dodge);
-      if (guard === 'Air Shoes!') this.relicToast('airShoes', 'MISSED!', RICH.good);
+      if (guard === 'Spring!') this.relicToast('spring', 'MISSED!', RICH.good);
       else if (guard === 'Light Shield!') this.relicToast('lightShield', 'MISSED!', RICH.good);
       else if (guard === 'Invincibility!') this.popWord(tgt, 'INVINCIBLE', '#ffd23a');
       await this.wait(400);
       // Bounce Bracelet: ontwijken = +1 Boost
       if (dodged && this.party.includes(tgt) && this.hasRelic('bounceBracelet') && !tgt.fainted) {
-        tgt.gainBoost(1); this.setBox(this.pBox, tgt, false); this.relicFlash('bounceBracelet');
+        tgt.gainBoost(1); this.setBox(this.boxOf(tgt), tgt, false); this.relicFlash('bounceBracelet');
         this.relicToast('bounceBracelet', '+1 BOOST', RICH.stat);
       }
+      // Chili Dog (Sonic): ontwijkt hij, dan slaat hij terug (80 power)
+      if (dodged && again !== 'counter' && this.party.includes(tgt) && tgt.def.id === 'sonic' && this.hasRelic('chiliDog') && !tgt.fainted && !att.fainted) {
+        this.relicFlash('chiliDog');
+        const saved = [this.dmgBonus, this.critBonus, this.chargedHit] as const;
+        this.dmgBonus = this.relicDamage(tgt, att, MOVES.counterPunch); this.critBonus = 0; this.chargedHit = false;
+        await this.doAttack(tgt, att, { ...MOVES.counterPunch, name: 'Chili Counter', power: 80 }, undefined, 'counter');
+        [this.dmgBonus, this.critBonus, this.chargedHit] = saved;
+      }
     }
+    if (powerSoak) { this.setFlash('power'); this.popWord(tgt, '-30%', '#ff8a7a'); }
     if (shellCracked) this.popWord(tgt, 'HALF', '#8ad8ff');
     if (this.chargedHit && !hit.missed && !blocked) this.popWord(att, `x${chargeMult(att)}!`, '#ff6a3a');
     else if (this.chargedHit) this.popWord(att, 'WASTED', '#ffffff');
@@ -4281,16 +4408,41 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       await this.setBox(this.pBox, att, true);
       await this.wait(300);
     }
-    // Flame Ring: wie je team raakt, krijgt 10% terug (nooit KO)
-    if (!isPlayer && dealt > 0 && this.party.includes(tgt) && this.hasRelic('flameRing') && att.hp > 1) {
-      const burn = Math.min(att.hp - 1, Math.max(1, Math.ceil(dealt * 0.1)));
-      att.hp -= burn;
-      const spr = this.foe;
-      this.hitFlash(spr); this.relicFlash('flameRing');
-      this.popNumber(spr.x, spr.y - this.bodyHeight(spr) - 4, `-${burn}`, '#ff9a5a');
-      this.relicToast('flameRing', `BURN -${burn}`, RICH.bad);
-      await this.setBox(this.eBox, att, true);
-      await this.wait(300);
+    // Life Belt: elke HP-verandering in je team telt
+    if (spikes > 0) this.hpTick(att);
+    if (reflect > 0) this.hpTick(att);
+    if (!isPlayer && dealt > 0 && this.party.includes(tgt)) {
+      this.hpTick(tgt);
+      // Power Gloves: de eerste klap per wave: 25% ervan komt terug
+      if (this.hasRelic('powerGloves') && this.rv.powerGloves && !tgt.fainted) {
+        this.rv.powerGloves = false;
+        this.relicFlash('powerGloves');
+        await this.healFighter(tgt, Math.ceil(dealt * 0.25), 'powerGloves');
+      }
+      // Fighting Gloves (Knuckles): elke klap op hem = DEF +1 (deze wave)
+      if (tgt.def.id === 'knuckles' && this.hasRelic('fightingGloves') && !tgt.fainted && tgt.stages.def < 6) {
+        const before = tgt.stages.def;
+        this.relicFlash('fightingGloves');
+        await this.changeStage(tgt, 'def', 1, 'Fighting Gloves! ');
+        tgt.glovesDef += tgt.stages.def - before;
+      }
+    }
+    if (isPlayer && dealt > 0 && this.party.includes(att) && !att.fainted) {
+      // Hammer Gloves: de crit / multi-hit kost 2% HP (nooit KO)
+      if (hammerHit && att.hp > 1) {
+        const cost = Math.min(att.hp - 1, Math.max(1, Math.ceil(att.maxHp * 0.02)));
+        att.hp -= cost;
+        const spr = this.sprOf(att);
+        this.popNumber(spr.x + 14, spr.y - this.bodyHeight(spr) - 4, `-${cost}`, '#ff9a5a');
+        this.relicFlash('hammerGloves');
+        this.setBox(this.boxOf(att), att, false);
+        this.hpTick(att);
+      }
+      // Power Set (5): 5% van je schade komt terug als HP
+      if (this.set('power') >= 5 && att.hp < att.maxHp) {
+        this.setFlash('power');
+        await this.healFighter(att, Math.max(1, Math.ceil(dealt * 0.05)), 'powerSet', true);
+      }
     }
     if (move.spendAtk && att.stages.atk !== 0) {
       att.stages.atk = 0;
@@ -4307,6 +4459,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (move.recoil && !att.fainted) {
       const cost = Math.ceil(att.maxHp * move.recoil);
       att.hp = Math.max(0, att.hp - cost);
+      if (this.party.includes(att)) this.hpTick(att);
       const spr = isPlayer ? this.hero : this.foe;
       this.hitFlash(spr);
       await this.setBox(isPlayer ? this.pBox : this.eBox, att, true);
@@ -4333,12 +4486,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (this.duo && !status && !move.team && (this.party.includes(att) || this.party.includes(tgt))) this.gainGauge();
       // Warrior Feather: een crit geneest de aanvaller 10%
       if (hit.crit && this.party.includes(att) && this.hasRelic('warriorFeather') && !att.fainted && att.hp < att.maxHp) {
-        const h = Math.min(att.maxHp - att.hp, Math.ceil(att.maxHp * 0.1 * this.healFactor()));
-        att.hp += h; this.relicFlash('warriorFeather');
-        hearts(this, this.hero.x, this.hero.y - this.bodyHeight(this.hero) * 0.6, 5, 0x7cf07c);
-        this.popNumber(this.hero.x, this.hero.y - this.bodyHeight(this.hero) - 4, `+${h}`, '#7cf07c');
-        this.relicToast('warriorFeather', `+${h} HP`, RICH.good);
-        await this.setBox(this.pBox, att, true);
+        this.relicFlash('warriorFeather');
+        await this.healFighter(att, Math.ceil(att.maxHp * 0.1), 'warriorFeather');
       }
       if (hit.effect < 1) this.popWord(tgt, 'RESIST', '#ffffff');
       if (!status) await this.wait(hit.crit || hit.effect !== 1 ? 500 : 250);
@@ -4351,17 +4500,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         this.popNumber(spr.x, spr.y - this.bodyHeight(spr) - 4, `+${h}`, '#7cf07c');
         await this.setBox(isPlayer ? this.pBox : this.eBox, att, true);
         await this.wait(250);
+        if (this.party.includes(att)) await this.onHealed(att, h);
       }
       // moves die je eigen stats verhogen (Homing Attack: SPD +1)
       for (const [k, v] of Object.entries(move.selfStages ?? {})) {
-        // Power Set (3): verhogingen van je eigen moves tellen dubbel
-        const base = move.id === 'hammerSmash' && k === 'atk' && this.party.includes(att) && this.hasRelic('longHammer') ? 2 : v ?? 0;
-        const pw = this.party.includes(att) && base > 0 && this.set('power') >= 3;
-        if (pw) this.setFlash('power');
-        if (!att.fainted) await this.changeStage(att, k as StageKey, pw ? base * 2 : base, pw ? 'Power Set! ' : '');
+        if (!att.fainted) await this.changeStage(att, k as StageKey, v ?? 0);
       }
       // moves die de stats van het doelwit verlagen (Chao Attack: ATK -1); sommige maar met een kans (Trumpet Blast)
-      if (!move.targetChance || this.effectRoll() < move.targetChance) {
+      if (!move.targetChance || this.effectRoll(this.party.includes(att)) < this.teamChance(att, move.targetChance)) {
         for (const [k, v] of Object.entries(move.targetStages ?? {})) {
           if (!tgt.fainted) await this.changeStage(tgt, k as StageKey, v);
         }
@@ -4376,12 +4522,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         await this.wait(350);
       }
       // Buzz Cannon: gif
-      if (move.poison && !tgt.fainted && this.party.includes(tgt) && this.hasRelic('airNecklace')) {
-        this.relicFlash('airNecklace');
-        this.relicToast('airNecklace', 'NO POISON', RICH.good);
-        this.popWord(tgt, 'IMMUNE', '#ffffff');
-        await this.wait(300);
-      } else if (move.poison && !tgt.fainted) {
+      if (move.poison && !tgt.fainted) {
         const fresh = tgt.poison <= 0;
         tgt.poison = move.poison;
         this.burst(this.center(this.hero).x, this.center(this.hero).y, 0xb06aff, 8);
@@ -4390,10 +4531,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         await this.wait(500);
       }
       // Snow Bot: kans om te bevriezen (één keer per gevecht)
-      if (move.freezeChance && !tgt.fainted && canStun(tgt) && !(this.party.includes(tgt) && this.hasRelic('airNecklace')) && !this.stunUsed.has('e:freeze') && this.effectRoll() < move.freezeChance) {
+      if (move.freezeChance && !tgt.fainted && canStun(tgt) && !this.stunUsed.has('e:freeze') && this.effectRoll(!this.party.includes(tgt)) < move.freezeChance) {
         this.stunUsed.add('e:freeze');
-        tgt.stun = Math.max(tgt.stun, 1);
-        tgt.frozen = true;
+        tgt.frozen = FREEZE_TURNS;
         this.burst(this.center(this.hero).x, this.center(this.hero).y, 0xcff0ff, 12);
         audio.sfx('freeze', { volume: 0.8 });
         this.refreshStatus();
@@ -4401,31 +4541,29 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       }
       if (hungOn) { this.popWord(tgt, 'HUNG ON!', '#ffd23a'); await this.wait(450); }
       // Iron Fists (Knuckles): kans dat het doelwit zijn beurt verliest
-      if (att.def.passive?.id === 'flinch' && !tgt.fainted && Math.random() < FLINCH_CHANCE) this.flinched.add(tgt);
+      if (att.def.passive?.id === 'flinch' && !tgt.fainted && this.luckRoll(this.party.includes(att)) < FLINCH_CHANCE) this.flinched.add(tgt);
       // verdoven (Glove Punch één keer per gevecht, Thunder Shoot altijd)
       // een vijand (rival-Tails) verdooft je maar één keer per gevecht, anders kom je er nooit meer tussen
       const stunKey = isPlayer ? `p:${move.id}` : 'e:any';
       const once = move.stunOnce || !isPlayer;
       if (move.stun && !tgt.fainted && !canStun(tgt)) { this.popWord(tgt, 'IMMUNE', '#ffffff'); await this.wait(350); }
-      else if (move.stun && !tgt.fainted && !(once && this.stunUsed.has(stunKey))) {
+      // (Glove Punch: maar 50% kans; Air Necklace x1,5. Mislukt hij, dan mag hij het later nog eens proberen)
+      else if (move.stun && !tgt.fainted && !(once && this.stunUsed.has(stunKey)) && (!move.stunChance || this.effectRoll(this.party.includes(att)) < this.teamChance(att, move.stunChance))) {
         if (once) this.stunUsed.add(stunKey);
-        tgt.stun = Math.max(tgt.stun, Phaser.Math.Between(move.stun[0], move.stun[1]) + (isPlayer && this.hasRelic('thunderShield') ? 1 : 0));
+        tgt.stun = Math.max(tgt.stun, Phaser.Math.Between(move.stun[0], move.stun[1]));
         audio.sfx('enemyhit', { volume: 0.5 });
         this.refreshStatus();
         await this.wait(500);
       }
       // Hardening (counter-trait): elke klap op hem = DEF +1
-      if (isPlayer && !hit.missed && !status && tgt.has('hardening') && !tgt.fainted && tgt.stage('def') < 6) await this.changeStage(tgt, 'def', 1, 'Hardening! ');
+      // (Mimic Chip: jouw team kan het ook hebben)
+      if (!hit.missed && !status && tgt.has('hardening') && !tgt.fainted && tgt.stage('def') < 6) await this.changeStage(tgt, 'def', 1, 'Hardening! ');
       // Enrage (counter-trait): onder de helft ATK +2, één keer
-      if (isPlayer && tgt.has('enrage') && !tgt.enraged && !tgt.fainted && tgt.hp < tgt.maxHp / 2) { tgt.enraged = true; await this.changeStage(tgt, 'atk', 2, 'Enrage! '); }
-      // Thunder Shoot: doelwit boven de helft = Shocked (meer schade, een paar beurten)
-      if (move.shock && hpHighBefore && !tgt.fainted) {
-        tgt.shocked = move.shock;
-        tgt.freshTurns.add('shocked');
-        // (Shocked staat als tegeltje bij je buffs: een venster met extra schade)
-        this.popWord(tgt, 'SHOCKED', STATUS_COL.SHK);
-        await this.wait(500);
-      } else if (move.shock && !hpHighBefore) {
+      if (tgt.has('enrage') && !tgt.enraged && !tgt.fainted && tgt.hp < tgt.maxHp / 2) { tgt.enraged = true; await this.changeStage(tgt, 'atk', 2, 'Enrage! '); }
+      // Thunder Shoot: doelwit boven de helft = DEF omlaag; eronder dubbele power
+      if (move.thunder && hpHighBefore && !tgt.fainted) {
+        for (const [k, v] of Object.entries(move.thunder)) await this.changeStage(tgt, k as StageKey, v ?? 0);
+      } else if (move.thunder && !hpHighBefore) {
         this.popWord(tgt, 'x2!', '#f8f070');
         await this.wait(300);
       }
@@ -4436,22 +4574,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         this.popWord(att, 'FREE!', RICH.good);
         await this.wait(300);
       }
-      // Chaos Spear: het doelwit krijgt een paar beurten meer schade
-      if (move.pierce && !tgt.fainted) {
-        tgt.pierced = move.pierce;
-        tgt.freshTurns.add('pierced');
-        this.popWord(tgt, 'PIERCED', STATUS_COL.PRC);
-        await this.wait(500);
-      }
       // Sabotage (Tails): elke klap verlaagt een random stat van het doelwit (ATK, DEF of SPD)
       if (att.def.passive?.id === 'sabotage' && !status && !blocked && !tgt.fainted) {
         const k = sabotageStat(tgt);
         if (k) await this.changeStage(tgt, k, -1, 'Sabotage! ');
       }
-      // Fly Set (3): 20% kans per klap dat een random stat van de vijand 1 omlaag gaat
-      if (this.party.includes(att) && this.set('fly') >= 3 && !status && !blocked && !tgt.fainted && Math.random() < 0.2) {
+      // Rhythm Badge: 30% kans per klap dat een random stat van de vijand 1 omlaag gaat (Air Necklace: 45%)
+      if (this.party.includes(att) && this.hasRelic('rhythmBadge') && !status && !blocked && !tgt.fainted && this.luckRoll() < this.teamChance(att, 0.3)) {
         const k = sabotageStat(tgt);
-        if (k) { this.setFlash('fly'); await this.changeStage(tgt, k, -1, 'Fly Set! '); }
+        if (k) { this.relicFlash('rhythmBadge'); await this.changeStage(tgt, k, -1, 'Rhythm Badge! '); }
       }
       // Guardian (Knuckles): elke klap die hij uitdeelt is ook +1 ATK (counters niet)
       if (isGuardian(att) && !move.counter && !status && !blocked && !att.fainted && att.stage('atk') < GUARDIAN_MAX_ATK) {
@@ -4467,26 +4598,20 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       await this.say(`${att.name} has Super power! 100% crit, but he takes double damage for ${move.superTurns} turns.`, 450);
     }
     await this.shadowAfter(att, tgt, move, isPlayer);
-    // Time Stone: één keer per gevecht, onder 30% HP verliest de vijand zijn volgende beurt
+    // Time Stone: één keer per gevecht, onder 30% HP: een extra beurt (de vijanden slaan hun volgende beurt over)
     if (!isPlayer && this.party.includes(tgt) && !tgt.fainted && !att.fainted && tgt.hp < tgt.maxHp * 0.3 && this.hasRelic('timeStone') && this.rv.timeStone) {
-      this.rv.timeStone = false; this.timeStopped = att; this.relicFlash('timeStone');
-      this.relicToast('timeStone', 'FOE SKIPS A TURN', RICH.good);
+      this.rv.timeStone = false;
+      for (const f of this.foesUp()) this.timeStopped.set(f, 'stone');
+      this.relicFlash('timeStone');
+      this.relicToast('timeStone', 'EXTRA TURN', RICH.good);
       await this.wait(450);
-    }
-    // Ancient Light: na een KO gaat een random stat van je fighter 1 omhoog
-    if (this.party.includes(att) && tgt.fainted && !att.fainted && this.hasRelic('ancientLight')) {
-      const k = Phaser.Utils.Array.GetRandom(['atk', 'def', 'spd'] as StageKey[]);
-      this.relicFlash('ancientLight');
-      await this.changeStage(att, k, 1, 'Ancient Light! ');
     }
     // Guardian (Knuckles): geraakt (of geblokt) = +1 ATK voor deze wave, en meteen terugslaan
     if (isGuardian(tgt) && !move.counter && !status && !hit.missed && !tgt.fainted && !att.fainted && !this.enemy.fainted) {
       if (tgt.stage('atk') < GUARDIAN_MAX_ATK) await this.changeStage(tgt, 'atk', 1, 'Guardian! ');
       const saved = [this.dmgBonus, this.critBonus, this.chargedHit] as const;
       this.dmgBonus = 1; this.critBonus = 0; this.chargedHit = false;
-      const cm = MOVES[blocked ? 'guardCounter' : 'counterPunch'];
-      // Fighting Gloves: harder terugslaan (20 -> 35, na Guard 70 -> 90)
-      await this.doAttack(tgt, att, this.party.includes(tgt) && this.hasRelic('fightingGloves') ? { ...cm, power: blocked ? 90 : 35 } : cm, undefined, 'counter');
+      await this.doAttack(tgt, att, MOVES[blocked ? 'guardCounter' : 'counterPunch'], undefined, 'counter');
       [this.dmgBonus, this.critBonus, this.chargedHit] = saved;
     }
   }
@@ -4601,15 +4726,18 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // eerst de gevallen teamgenoten weer op de been (Chao Blessing)
       const down = isPlayer && move.revive ? this.party.filter(f => f.fainted) : [];
       let total = 0;
+      const healed: Fighter[] = [];
       for (const f of team) {
         const h = Math.min(f.maxHp - f.hp, Math.ceil(f.maxHp * move.teamHeal * (this.party.includes(f) ? this.healFactor() : 1)));
         f.hp += h;
         total += h;
+        if (h > 0) healed.push(f);
       }
-      for (const f of down) f.hp = Math.max(1, Math.ceil(f.maxHp * move.revive!));
+      for (const f of down) { f.hp = Math.max(1, Math.ceil(f.maxHp * move.revive!)); f.cleanse(); }
       if (total > 0) this.popNumber(spr.x, spr.y - this.bodyHeight(spr) - 4, `+${total}`, '#7cf07c');
       await this.setBox(isPlayer ? this.pBox : this.eBox, att, true);
       await this.say(isPlayer ? 'The whole team is back to full HP!' : `${this.who(att)} is back to full HP!`, 500);
+      if (isPlayer) await this.onHealedTeam(healed);
       if (down.length) {
         this.refreshPartyHeads();
         await this.say(`${down.map(f => f.name).join(' and ')} ${down.length > 1 ? 'are' : 'is'} back on ${down.length > 1 ? 'their' : 'the'} feet with ${Math.round(move.revive! * 100)}% HP!`, 500);
@@ -4632,6 +4760,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (h > 0 && target === att) this.popNumber(spr.x, spr.y - this.bodyHeight(spr) - 4, `+${h}`, '#7cf07c');
     if (target === att) await this.setBox(isPlayer ? this.pBox : this.eBox, att, true);
     await this.say(h > 0 ? `${target.name} healed ${h} HP!` : `${target.name}'s HP is already full!`, 400);
+    await this.onHealed(target, h);
     // Chao Cheer: ook een beetje Boost (zit hij al vol, dan niets)
     if (move.allyBoost && target.boost < MAX_BOOST) {
       target.gainBoost(move.allyBoost);
@@ -5301,6 +5430,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   private async finishWin(c: { x: number; y: number }) {
     this.cam.reset(600);
+    // gewonnen: het bord draait naar het peace-handje in de kleur van je character (de volgende wave weer terug)
+    if (!this.player.fainted) void this.goalSign(`${this.player.def.id}_win`);
     // Sonic Speed: na elke KO SPD +1
     if (this.player.def.passive?.id === 'speedster' && !this.player.fainted) {
       audio.sfx('speedup', { volume: 0.5 });
@@ -5351,8 +5482,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
     if (isBossWave(this.wave)) {
       this.lastMove = 0;
-      if (this.party.some(f => Object.values(f.stages).some(v => v !== 0))) {
-        this.party.forEach(f => { f.stages = emptyStages(); });
+      // zone-boss verslagen: alle stats terug naar 0, en statussen (stun, gif, ijs) weg
+      if (this.party.some(f => Object.values(f.stages).some(v => v !== 0) || f.ailing)) {
+        this.party.forEach(f => { f.stages = emptyStages(); f.cleanse(); f.glovesDef = 0; f.healBuff = 0; });
+        this.refreshStatus(false);
         // (de pijltjes bij de HP-box verdwijnen; geen regel tekst meer)
         this.setBox(this.pBox, this.player, false);
       }
@@ -5361,7 +5494,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // nieuwe zone: zone-effect terug, Iron Fists weer beschikbaar
       this.fieldCleared = false;
       this.party.forEach(f => { f.sashUsed = false; });
-      this.relicState.lifeBelt = false;
+      // Life Belt en de extra beurten van de Speed Set beginnen opnieuw
+      this.relicState.lifeBelt = 0;
+      this.relicState.speedExtra = 0;
       await this.bossRecovery();
     }
     if (isBossWave(this.wave) && this.emeralds < EMERALDS.length) await this.awardEmerald(c.x, c.y);
@@ -5698,6 +5833,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         bar.fillStyle(b < f.boost ? (f.boost >= MAX_BOOST ? KIT.gold : KIT.cyan) : 0x20304a).fillRect(31 + b * 13, 5, 9, 5);
       }
       card.add([g, spr, nb, name, bar, lv, hp]);
+      // statussen en verlaagde stats blijven aan hem hangen (ook op de bank): als tagjes bovenin de kaart
+      if (!f.fainted) card.add(this.ailmentTags(f, 16, 20, 108));
       // waarom je hem niet kunt kiezen
       if (r.disabled) {
         const why = f.fainted ? 'KO' : /chip/i.test(title) && f.spinChip ? 'ALREADY USED' : f.hp >= f.maxHp && /heal|for who/i.test(title) ? 'FULL HP' : f === this.player || (this.duo && this.heroSlots.some(sl => sl.f === f && !sl.gone)) ? 'IN BATTLE' : '';
@@ -5760,6 +5897,44 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     return new Promise(res => { this.choiceResolve = res; });
   }
 
+  /**
+   * Tagjes voor wat er aan een character hangt: STN / FRZ / PSN met de beurten, en (in het veld) elke verlaagde stat.
+   * Linksboven = (x, y), in rijen van max `w` breed.
+   */
+  private ailmentTags(f: Fighter, x: number, y: number, w: number) {
+    const c = this.add.container(0, 0);
+    const tags: Phaser.GameObjects.Container[] = [];
+    if (f.stun > 0) tags.push(statusTag(this, 'STN', f.stun));
+    if (f.frozen > 0) tags.push(statusTag(this, 'FRZ', f.frozen));
+    if (f.poison > 0) tags.push(statusTag(this, 'PSN', f.poison));
+    // stat stages alleen voor wie in het veld staat (de bank heeft ze niet: wisselen zet ze op 0)
+    const onField = f === this.player || (this.duo && this.heroSlots.some(sl => sl.f === f && !sl.gone));
+    if (onField) for (const k of ['atk', 'def', 'spd', 'acc'] as StageKey[]) if (f.stages[k] < 0) tags.push(statTag(this, k.toUpperCase(), f.stages[k]));
+    // eerst in rijen verdelen, dan elke rij gecentreerd in de breedte `w`
+    const rows: Phaser.GameObjects.Container[][] = [[]];
+    let used = 0;
+    for (const t of tags) {
+      const tw = t.getData('w') as number;
+      if (used + tw > w && rows[rows.length - 1].length) { rows.push([]); used = 0; }
+      rows[rows.length - 1].push(t);
+      used += tw + 2;
+    }
+    rows.forEach((row, r) => {
+      const total = row.reduce((n, t) => n + (t.getData('w') as number), 0) + 2 * (row.length - 1);
+      let cx = x + (w - total) / 2;
+      const cy = y + r * 15;
+      for (const t of row) {
+        const tw = t.getData('w') as number;
+        // (statusTag: het vlak begint bij x-6 en y-2; statTag staat gecentreerd rond 0)
+        const status = t.getData('num') !== undefined;
+        t.setPosition(status ? cx + 6 : cx + tw / 2, status ? cy + 2 : cy + 6.5);
+        c.add(t);
+        cx += tw + 2;
+      }
+    });
+    return c;
+  }
+
   /** Lijstje van je team. `allowActive` = ook wie er nu staat kiezen (bijv. bij inruilen). */
   /** Revive: kies een KO-teamgenoot (de anderen staan grijs). `extra` = bijv. "Keep in bag". */
   private pickReviveTarget(title: string, cancel: boolean, extra?: ChoiceRow): Promise<number> {
@@ -5792,6 +5967,30 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** Revive gekocht in de shop: meteen iemand terughalen, of in de tas. */
+  /** Cure Ring gekocht in de shop: meteen iemand opknappen, of in de tas. */
+  private async cureFromShop(it: ItemDef) {
+    if (!this.party.some(f => !f.fainted && f.ailing)) {
+      this.bag[it.id] = (this.bag[it.id] ?? 0) + 1;
+      this.msg.setText(`Nobody needs it, so the ${it.name}\nwent to your bag.`);
+      return;
+    }
+    const full = bagCount(this.bag) >= this.bagSize();
+    const rows = this.party.map(f => this.partyRow(f, f.fainted || !f.ailing));
+    const i = await this.choose(`${it.name}: cure who?`, [...rows, { label: full ? 'Bag is full' : 'Keep in bag', disabled: full }], false);
+    this.menu = 'reward';
+    this.refreshCursor();
+    if (i < this.party.length) {
+      const text = it.use(this.party[i]);
+      audio.sfx('heal1');
+      this.showStatusPanel();
+      this.refreshPartyHeads();
+      this.setMsg(text);
+    } else {
+      this.bag[it.id] = (this.bag[it.id] ?? 0) + 1;
+      this.msg.setText(`The ${it.name} went to your bag.`);
+    }
+  }
+
   private async reviveFromShop(it: ItemDef) {
     if (!this.party.some(f => f.fainted)) {
       this.bag[it.id] = (this.bag[it.id] ?? 0) + 1;
@@ -5827,9 +6026,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     return this.choose(title, rows, cancel);
   }
 
-  /** Uit het veld: stat stages terug naar 0. Lucky Swing (Amy): ze houdt haar ATK-verhogingen (niet als ze KO is). */
+  /**
+   * Uit het veld: alle stat stages terug naar 0, verhoogd én verlaagd (zoals in Pokémon). Statussen (stun, gif, ijs)
+   * gaan wel mee naar de bank. Lucky Swing (Amy): ze houdt haar ATK (niet als ze KO is).
+   */
   private dropStages(f: Fighter) {
     f.stages = { ...emptyStages(), atk: f.def.passive?.id === 'luckySwing' && !f.fainted ? f.stages.atk : 0 };
+    f.glovesDef = 0;
   }
 
   /** Iemand anders in het veld zetten. Stat stages van wie eruit gaat worden gereset (zoals in Pokémon). */
@@ -5839,8 +6042,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (prev === next) return;
     // Lucky Swing (Amy): ze houdt haar ATK-verhogingen als ze wisselt (niet als ze KO is)
     if (resetStages) this.dropStages(prev);
-    prev.stun = 0;
-    prev.frozen = false;
+    // (stun, gif en ijs gaan mee naar de bank)
     prev.windup = '';
     prev.guarding = false;
     if (!prev.fainted) {
@@ -5853,7 +6055,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.lastMove = 0;
     this.hero.setTexture(next.def.atlas).setScale(next.def.scale).setFlipX(true).clearTint()
       .setPosition(-60, this.heroHome.y).setAlpha(1).play(next.anim('idle'));
-    this.pBox.portrait?.setTexture(`portrait_${next.def.id}`);
+    void this.goalSign(next.def.id);
     this.setBox(this.pBox, next, false);
     audio.voice(`call_${next.def.id}` as Parameters<typeof audio.voice>[0], 0.8);
     await this.tween({ targets: this.hero, x: this.heroHome.x, duration: 260, ease: 'Quad.easeOut' });
@@ -5876,11 +6078,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (i < 0) { this.openCommand(1); return; }
     await this.switchTo(this.party[i]);
     this.tut?.event('switched');
-    // Spring: één keer per gevecht geen gratis beurt voor de vijand
-    if (this.hasRelic('spring') && this.rv.spring) {
-      this.rv.spring = false;
-      this.relicFlash('spring');
-      this.relicToast('spring', 'FREE SWITCH', RICH.good);
+    // Mystic Melody: één keer per gevecht geen gratis beurt voor de vijand (5 gevechten, dan is hij op)
+    if (this.hasRelic('mysticMelody') && this.rv.melody && (this.relicState.melody ?? 0) < 5) {
+      this.rv.melody = false;
+      this.relicState.melody = (this.relicState.melody ?? 0) + 1;
+      const left = 5 - this.relicState.melody;
+      this.relicFlash('mysticMelody');
+      this.relicToast('mysticMelody', left > 0 ? `FREE SWITCH  ${left} LEFT` : 'FREE SWITCH  USED UP', left > 0 ? RICH.good : RICH.bad);
+      this.refreshRelicRow();
       await this.wait(500);
       this.openCommand(1);
       return;
@@ -5897,10 +6102,36 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** Je character is KO: volgende kiezen, of game over als niemand meer kan. */
+  /** Welk bord er nu staat: een character-id, <id>_win (gewonnen) of egg (KO) */
+  private signId = '';
+  private signGen = 0;
+  /**
+   * Goal post naast je HP-box naar `to` draaien (character-id, 'egg' bij een KO, '<id>_win' na een overwinning):
+   * half gedraaid, de zijkant, de achterkant, en dan de nieuwe kant, zoals de borden in Sonic.
+   */
+  private async goalSign(to: string, animate = true) {
+    const s = this.pBox?.portrait;
+    if (!s || to === this.signId) return;
+    const from = this.signId;
+    this.signId = to;
+    const gen = ++this.signGen;
+    if (!animate || !from || !this.pBox.root.visible) { s.setTexture(`goal_${to}`); return; }
+    for (const k of [`goal_${from}_mid`, 'goal_thin', 'goal_back_mid', 'goal_back', 'goal_back_mid', 'goal_thin', `goal_${to}_mid`]) {
+      if (gen !== this.signGen || !s.active) return;
+      s.setTexture(k);
+      await this.wait(45);
+    }
+    if (gen !== this.signGen || !s.active) return;
+    s.setTexture(`goal_${to}`);
+    this.tweens.add({ targets: s, scaleY: { from: 0.88, to: 1 }, duration: 240, ease: 'Back.easeOut' });
+  }
+
   private async handleFaint(): Promise<boolean> {
     this.player.runDowns++;
     if (this.enemy) this.defeatedBy = this.who(this.enemy);
     this.hero.play(this.player.anim('ko'));
+    // het bord draait naar Eggman
+    void this.goalSign('egg');
     this.refreshPartyHeads();
     const alive = this.party.filter(f => !f.fainted);
     if (!alive.length) { await this.loseRun(); return false; }
@@ -6029,7 +6260,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (gone === this.player) {
         this.player = newbie;
         this.hero.setTexture(newbie.def.atlas).setScale(newbie.def.scale).play(newbie.anim('idle'));
-        this.pBox.portrait?.setTexture(`portrait_${id}`);
+        void this.goalSign(id);
         this.setBox(this.pBox, newbie, false);
       }
       await this.say(`Bye, ${gone.name}! Thanks for everything.`, 400);
@@ -6149,21 +6380,26 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   /** Einde van een beurt: zone-schade (Hot Crater). */
   private async endOfTurn() {
-    // Chaos Spear en Super Shadow lopen af
-    for (const f of [this.player, this.enemy]) {
-      if (!f || f.fainted) continue;
-      for (const k of f.tickTurns()) {
-        void k;  // (de status-tag verdwijnt vanzelf)
-      }
-    }
     await this.foeEndOfTurn();
     await this.heroEndOfTurn();
   }
 
   /** Einde van de beurt voor je character in het veld: gif en de hitte van Hot Crater. */
   private async heroEndOfTurn() {
-    // gif (Buzz Cannon)
     const p = this.player;
+    // Null Field van je eigen team (Mimic Chip): de verhoogde stats van de vijand gaan 1 omlaag
+    const e = this.enemy;
+    if (p.has('nullField') && !p.fainted && e && !e.fainted) {
+      const up = (Object.keys(e.stages) as StageKey[]).filter(k => e.stages[k] > 0);
+      if (up.length) {
+        for (const k of up) e.stages[k]--;
+        this.setBox(this.boxOf(e), e, false);
+        this.statArrows(this.sprOf(e), false);
+        this.popWord(e, 'NULL FIELD', '#9a4ae0');
+        await this.wait(500);
+      }
+    }
+    // gif (Buzz Cannon)
     if (p.poison > 0 && !p.fainted) {
       const dmg = Math.min(p.hp, poisonDamage(p));
       p.hp -= dmg;
@@ -6173,9 +6409,17 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.popNumber(this.hero.x, this.hero.y - this.bodyHeight(this.hero) - 4, `-${dmg}`, '#c07aff');
       await this.setBox(this.pBox, p, true);
       this.popWord(p, 'POISON', STATUS_COL.PSN);
+      this.hpTick(p);
       await this.wait(450);
       if (p.fainted) return;
     }
+    // ijs: telt af zolang hij in het veld staat
+    if (p.frozen > 0 && !p.fainted) {
+      p.frozen--;
+      if (p.frozen === 0) { this.popWord(p, 'THAWED', STATUS_COL.FRZ); await this.wait(350); }
+    }
+    // Fly Set (3): de +10% na een heal loopt af
+    if (p.healBuff > 0) p.healBuff--;
     const burn = this.fieldEffect?.burn;
     // Ultimate Lifeform (Shadow): de hitte doet hem niks
     if (!burn || this.player.fainted || this.player.def.passive?.id === 'lifeform' || this.hasRelic('sunglasses')) return;
@@ -6187,6 +6431,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.burst(this.hero.x, this.hero.y - 20, 0xff8a3a, 6);
     this.popNumber(this.hero.x, this.hero.y - this.bodyHeight(this.hero) - 4, `-${dmg}`, '#ff8a3a');
     this.popWord(this.player, 'HEAT', '#ff8a3a');
+    this.hpTick(this.player);
     await this.setBox(this.pBox, this.player, true);
     await this.wait(450);
   }
@@ -6226,6 +6471,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   /** Kies een rival: liefst iemand die nog op slot zit en die je deze run nog niet tegenkwam. */
   private pickRival(): string | undefined {
+    // testmenu: een vaste rival
+    if (this.testRivalId) { const id = this.testRivalId; this.testRivalId = undefined; if (FIGHTERS[id]) return id; }
     const others = RIVAL_HEROES.filter(h => !this.party.some(f => f.def.id === h) && FIGHTERS[h]);
     if (!others.length) return undefined;
     return pickWith(rivalOptions(others, this.rivalsMet, h => HEROES.includes(h) && !isUnlocked(h)), this.wr);
@@ -6237,14 +6484,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
   private updateCounterAuras() {
     const jam = this.foesUp().some(f => f.has('boostJammer')) ? 1 : 0;
-    // Rhythm Badge: elke 3e beurt 1 Boost goedkoper
-    const rhythm = this.hasRelic('rhythmBadge') && (this.rv.turns + 1) % 3 === 0 ? 1 : 0;
     // Badnik Battery: alle moves 1 Boost goedkoper (niet de ultimate)
     const battery = this.hasRelic('badnikBattery') ? 1 : 0;
-    for (const f of this.party) f.costPlus = jam - rhythm - battery;
+    for (const f of this.party) f.costPlus = jam - battery;
   }
   /** Anti-Heal: genezing op je team is gehalveerd zolang zo'n vijand staat. */
-  private healFactor() { return (this.foesUp().some(f => f.has('antiHeal')) ? 0.5 : 1) * (this.hasRelic('eggEngine') ? 0.75 : 1); }
+  private healFactor() { return (this.foesUp().some(f => f.has('antiHeal')) ? 0.5 : 1) * (this.hasRelic('eggEngine') ? 0.75 : 1) * (this.hasRelic('jetAnklet') ? 1.2 : 1); }
 
   /** Vijand kiest een move. Een genees-move alleen als hij echt geraakt is. */
   private pickEnemyMove(): MoveDef {
@@ -6268,7 +6513,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // rivals en boss-Shadow: slim kiezen (voor de KO gaan, eerst stat-moves, helen als hij laag staat)
       if (this.charFoe) return rivalMove(e, this.player);
       const all = e.def.moves.map(m => MOVES[m]);
-      const sensible = all.filter(m => !(m.pierce && this.player.pierced > 0) && !(m.id === 'eggLaugh' && e.stage('atk') >= 2));
+      const sensible = all.filter(m => !(m.id === 'eggLaugh' && e.stage('atk') >= 2));
       const moves = sensible.length ? sensible : all;
       const hurt = this.enemy.hp < this.enemy.maxHp * 0.5;
       const usable = moves.filter(m => !m.heal || hurt);
@@ -6549,7 +6794,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
    */
   // ================================================================ relics
   /** Speed Set (5): je team ontwijkt 20% vaker (niet tegen Lock-On). */
-  private setDodge(tgt: Fighter, att: Fighter) { return this.party.includes(tgt) && this.set('speed') >= 5 && !att.has('lockOn') ? 0.2 : 0; }
+  private setDodge(tgt: Fighter, att: Fighter) { return this.party.includes(tgt) && this.set('speed') >= 3 && !att.has('lockOn') ? 0.15 : 0; }
   private hasRelic(id: string) { return this.relics.includes(id); }
   /**
    * Naambalk op een kaart: geen zwarte balken meer (Sonic Heroes is kleurrijk), maar een witte Heroes-plaat met de
@@ -6568,34 +6813,28 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private emeraldPower() { return this.emeralds + (this.hasRelic('emeraldReplica') ? 1 : 0); }
   /** Schade-bonus van relics voor een aanval van je team. */
   private relicDamage(att: Fighter, tgt: Fighter, move: MoveDef) {
-    let m = 1;
-    if (this.hasRelic('jetAnklet') && move.priority > 0) m *= 1.25;
-    if (this.hasRelic('thunderShield') && tgt.stun > 0) m *= 1.25;
-    if (this.hasRelic('phantomRuby')) m *= 1.35;
-    if (this.hasRelic('emeraldRadar')) m *= 1 + 0.04 * this.emeraldPower();
-    if (this.hasRelic('emeraldReplica')) m *= 1 + 0.03 * this.emeraldPower();
-    if (this.hasRelic('inhibitorRings') && this.duo && att.def.id === 'shadow') m *= 1.5;
+    let m = this.relicDmgBonus(att);
+    // Egg Anchor: +10% per SPD-stage dat je langzamer bent dan de vijand
+    if (this.hasRelic('eggAnchor')) m *= 1 + 0.1 * Math.max(0, tgt.stage('spd') - att.stage('spd'));
     if (this.gloveSpringFor === att && isAttack(move)) { this.gloveSpringFor = undefined; m *= 1.3; this.relicFlash('gloveSpring'); }
-    // starter relics
-    if (this.hasRelic('ringEnergy')) m *= 1 + Math.min(0.5, Math.floor(this.rings / 25) * 0.01);
-    if (this.hasRelic('masterShard')) m *= this.emeraldPower() === 0 ? 0.85 : 1 + 0.08 * this.emeraldPower();
-    if (this.hasRelic('flameShield') && isAttack(move)) {
-      if (this.wave > 10) m *= 1.25;
-      else if (this.rv.flame) { this.rv.flame = false; m *= 2; this.relicFlash('flameShield'); }
-    }
-    if (this.hasRelic('animalCapsule')) m *= 1 + 0.03 * Math.floor((this.relicState.capsule ?? 0) / 10);
-    if (this.hasRelic('darkGaiaShard')) m *= 1.3;
+    if (this.hasRelic('flameShield') && isAttack(move) && this.wave <= 10 && this.rv.flame) { this.rv.flame = false; m *= 2; this.relicFlash('flameShield'); }
     return m;
   }
   /**
    * Hoeveel extra schade je relics nu geven voor elke aanval van `att` (voor de DMG op de statkaart). Alleen wat altijd
-   * geldt: geen dingen die van de move of het doelwit afhangen (Jet Anklet, Thunder Shield, Fly Set 5).
+   * geldt: geen dingen die van de move of het doelwit afhangen (Egg Anchor, Glove Spring).
    */
   private relicDmgBonus(att: Fighter) {
     let m = 1;
     if (this.hasRelic('phantomRuby')) m *= 1.35;
-    if (this.hasRelic('emeraldRadar')) m *= 1 + 0.04 * this.emeraldPower();
     if (this.hasRelic('emeraldReplica')) m *= 1 + 0.03 * this.emeraldPower();
+    if (this.hasRelic('flameRing')) m *= 1.2;
+    // Life Belt: +1% per HP-verandering in je team (max 50%, per zone)
+    if (this.hasRelic('lifeBelt')) m *= 1 + this.lifeBeltPct() / 100;
+    // Fly Set (5): +2% per verlaagde stat die je kreeg, de hele run
+    m *= 1 + (this.relicState.flyDmg ?? 0) / 100;
+    // Fly Set (3): na een heal 2 beurten +10%
+    if (att.healBuff > 0 && this.set('fly') >= 3) m *= 1.1;
     if (this.hasRelic('inhibitorRings') && this.duo && att.def.id === 'shadow') m *= 1.5;
     if (this.hasRelic('ringEnergy')) m *= 1 + Math.min(0.5, Math.floor(this.rings / 25) * 0.01);
     if (this.hasRelic('masterShard')) m *= this.emeraldPower() === 0 ? 0.85 : 1 + 0.08 * this.emeraldPower();
@@ -6607,17 +6846,20 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** Lucky Swing, met Long Hammer 50% in plaats van 30% */
   private luckyChance(att: Fighter, move: MoveDef) {
     const c = luckyExtraChance(att, move);
-    return c > 0 && this.party.includes(att) && this.hasRelic('longHammer') ? Math.max(c, 0.5) : c;
+    return this.teamChance(att, c > 0 && this.party.includes(att) && this.hasRelic('longHammer') ? Math.max(c, 0.5) : c);
   }
   /** Stats die relics aan je team geven (opnieuw bij elke wave en elke nieuwe relic). */
   private applyRelicStats() {
     for (const f of this.party) {
-      f.basicPlus = this.hasRelic('powerGloves') ? 10 : 0;
-      f.critPlus = this.hasRelic('hammerGloves') ? 0.25 : 0;
+      f.basicPlus = 0;
+      f.critPlus = 0;
       f.ultMinus = this.hasRelic('crystalRing') ? 1 : 0;
       f.basicGainPlus = this.hasRelic('badnikBattery') ? 1 : 0;
-      // Dark Gaia Shard: -15% max HP
-      f.hpMult = this.hasRelic('darkGaiaShard') ? 0.85 : 1;
+      // Air Necklace: kansen x1,5; Air Shoes: +5% crit per SPD-verhoging
+      f.chanceMult = this.hasRelic('airNecklace') ? 1.5 : 1;
+      f.spdCrit = this.hasRelic('airShoes') ? 0.05 : 0;
+      // Dark Gaia Shard: -15% max HP; Mimic Chip: -50%
+      f.hpMult = (this.hasRelic('darkGaiaShard') ? 0.85 : 1) * (this.hasRelic('mimicChip') ? 0.5 : 1);
       f.hp = Math.min(f.hp, f.maxHp);
     }
   }
@@ -6627,7 +6869,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private bagSize() { return BAG_SIZE + (this.hasRelic('tailsToolbox') ? (this.wave > 20 ? 2 : 1) : 0); }
   private itemsPerFight() { return ITEMS_PER_FIGHT + (this.hasRelic('tailsToolbox') ? 1 : 0); }
   /** Training Weights: tot wave 30 +50% EXP */
-  private expMult() { return this.hasRelic('trainingWeights') && this.wave <= 30 ? 1.5 : 1; }
+  /** EXP Scope: +1% EXP per 10 rings (max +50%) */
+  private expMult() {
+    return (this.hasRelic('trainingWeights') && this.wave <= 30 ? 1.5 : 1) * (this.hasRelic('expScope') ? 1 + Math.min(0.5, Math.floor(this.rings / 10) / 100) : 1);
+  }
   /** Begin van een wave: Mystic Melody en Egg Engine. */
   private async relicWaveStart() {
     this.applyRelicStats();
@@ -6657,11 +6902,134 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.relicToast('eggEngine', 'FULL BOOST', RICH.stat);
       await this.wait(400);
     }
-    if (this.hasRelic('mysticMelody')) {
-      const foes = this.foesUp();
-      const f = foes.length ? pickWith(foes, this.sr) : undefined;
-      const k = f && pickWith((['atk', 'def', 'spd'] as StageKey[]).filter(x => f.stage(x) > -6), this.sr);
-      if (f && k) { this.relicFlash('mysticMelody'); await this.changeStage(f, k, -1, 'Mystic Melody! '); }
+    // Mimic Chip (Eggman): in rival- en boss-gevechten neemt je team hun counter-traits over
+    for (const f of this.party) f.counters = [];
+    if (this.hasRelic('mimicChip') && this.bigFight()) {
+      const traits = [...new Set(this.foesUp().flatMap(f => f.counters))];
+      if (traits.length) {
+        for (const f of this.party) f.counters = [...traits];
+        this.relicFlash('mimicChip');
+        await mimicCutIn(this, traits.map(t => COUNTERS[t].name.toUpperCase()), (x, y) => this.relicIcon(RELICS.mimicChip, x, y, 28), battleTimeScale());
+      }
+    }
+    // Ancient Light: in rival- en boss-gevechten kies je een houding (ATK +3 of DEF +3)
+    if (this.hasRelic('ancientLight') && this.bigFight()) await this.ancientLight();
+  }
+  /** Rival- of boss-gevecht (ook een Phantom Ruby-/Eggman Alarm-boss). */
+  private bigFight() { return !this.tutorialMode && (isBossWave(this.wave) || this.rv.ruby || !!this.rival); }
+  /** Ancient Light: kies Attack (ATK +3) of Defend (DEF +3) voor wie er nu vecht. */
+  private async ancientLight() {
+    const team = (this.duo ? this.heroSlots.filter(sl => !sl.gone).map(sl => sl.f) : [this.player]).filter(f => !f.fainted);
+    if (!team.length) return;
+    this.relicFlash('ancientLight');
+    this.menu = 'busy';
+    const noLock = !!(window as unknown as { __noInputLock?: boolean }).__noInputLock;
+    const fight = this.rival ? 'RIVAL FIGHT' : isBossWave(this.wave) || this.rv.ruby ? 'BOSS FIGHT' : '';
+    const ui = stanceCards(this, fight, noLock ? 0 : HOLD_MS);
+    this.relicPick = { key: ui.key };
+    const pick = await ui.done;
+    this.relicPick = undefined;
+    const k: StageKey = pick === 1 ? 'def' : 'atk';
+    for (const f of team) await this.changeStage(f, k, 3, 'Ancient Light! ');
+    if (!this.duo) this.setBox(this.pBox, this.player, false);
+  }
+  /** Dobbelsteen voor de extra beurt van de Speed Set (de tests zetten hem vast). */
+  private extraTurnRoll = () => this.luckRoll(true);
+  /** Air Necklace: kansen van je team x1,5 (max 100%). Niet voor ontwijken. */
+  private teamChance(att: Fighter, p: number) { return this.party.includes(att) && this.hasRelic('airNecklace') ? Math.min(1, p * 1.5) : p; }
+  /** Life Belt: hoeveel % schade erbij (max 50) */
+  private lifeBeltPct() { return typeof this.relicState.lifeBelt === 'number' ? Math.min(50, this.relicState.lifeBelt) : 0; }
+  /** Een HP-verandering in je team (voor Life Belt). */
+  private hpTick(f: Fighter) {
+    if (!this.hasRelic('lifeBelt') || !this.party.includes(f) || this.lifeBeltPct() >= 50) return;
+    this.relicState.lifeBelt = this.lifeBeltPct() + 1;
+  }
+  /**
+   * Genezen in een gevecht door een relic of set (Power Gloves, Warrior Feather, Power Set): het getal boven de sprite,
+   * en daarna de relics die op een heal reageren (onHealed).
+   */
+  private async healFighter(f: Fighter, amount: number, relic: string, quiet = false) {
+    const h = Math.min(f.maxHp - f.hp, Math.ceil(amount * this.healFactor()));
+    if (h <= 0 || f.fainted) return;
+    f.hp += h;
+    const spr = this.sprOf(f);
+    if (!quiet) hearts(this, spr.x, spr.y - this.bodyHeight(spr) * 0.6, 5, 0x7cf07c);
+    this.popNumber(spr.x - (quiet ? 14 : 0), spr.y - this.bodyHeight(spr) - 4, `+${h}`, '#7cf07c');
+    if (!quiet && RELICS[relic]) this.relicToast(relic, `+${h} HP`, RICH.good);
+    await this.setBox(this.boxOf(f), f, !quiet);
+    await this.onHealed(f, h);
+  }
+  /** Een heal op meerdere teamgenoten tegelijk (Chao Care, Chao Blessing): de Healing Ring slaat maar één keer. */
+  private async onHealedTeam(fs: Fighter[]) {
+    fs.forEach((f, i) => { if (i > 0) this.healTicks(f); });
+    if (fs.length) await this.onHealed(fs[0], 1);
+  }
+  /** Life Belt en Fly Set (3) voor een heal */
+  private healTicks(f: Fighter) {
+    this.hpTick(f);
+    if (this.set('fly') >= 3 && !f.fainted) { f.healBuff = 2; this.setFlash('fly'); }
+  }
+  /** Iemand van je team werd in een gevecht genezen: Life Belt, Fly Set (3) en Healing Ring. */
+  private async onHealed(f: Fighter, h: number) {
+    if (h <= 0 || !this.party.includes(f)) return;
+    this.healTicks(f);
+    // Healing Ring: elke heal raakt de vijand voor 2% van je rings (nooit KO)
+    const foe = this.foesUp()[0];
+    if (this.hasRelic('healingRing') && foe && foe.hp > 1 && this.rings >= 50) {
+      const dmg = Math.min(foe.hp - 1, Math.max(1, Math.floor(this.rings * 0.02)));
+      foe.hp -= dmg;
+      const spr = this.sprOf(foe);
+      this.hitFlash(spr);
+      this.burst(this.center(spr).x, this.center(spr).y, 0xf2c230, 10);
+      audio.sfx('ringchime', { volume: 0.5 });
+      this.popNumber(spr.x, spr.y - this.bodyHeight(spr) - 4, `-${dmg}`, '#f2c230');
+      this.relicFlash('healingRing');
+      this.relicToast('healingRing', `RING HIT -${dmg}`, RICH.num);
+      await this.setBox(this.boxOf(foe), foe, true);
+      await this.wait(300);
+    }
+  }
+  /**
+   * Begin van elke beurt: Thunder Shield (je verlaagde stats springen naar de vijand), Fly Set (5) (een random stat
+   * omlaag, +2% schade voor de hele run) en Speed Set (5) (sneller dan de vijand: 10% kans op een extra beurt).
+   */
+  private async turnStartRelics() {
+    const heroes = (this.duo ? this.heroSlots.filter(sl => !sl.gone).map(sl => sl.f) : [this.player]).filter(f => !f.fainted);
+    const foe = this.foesUp()[0];
+    if (!foe) return;
+    for (const f of heroes) {
+      // Thunder Shield: de verlagingen die je al had gaan naar de vijand
+      const down = (Object.keys(f.stages) as StageKey[]).filter(k => f.stages[k] < 0);
+      if (this.hasRelic('thunderShield') && down.length) {
+        this.relicFlash('thunderShield');
+        this.relicToast('thunderShield', 'DEBUFFS JUMP OVER', RICH.stat);
+        for (const k of down) {
+          const n = f.stages[k];
+          f.stages[k] = 0;
+          this.popAbove(this.sprOf(f), statTag(this, k.toUpperCase(), -n));
+          await this.changeStage(foe, k, n, 'Thunder Shield! ');
+        }
+        this.setBox(this.boxOf(f), f, false);
+      }
+      // Fly Set (5): een random stat omlaag, en elke verlaging +2% schade voor de rest van de run
+      if (this.set('fly') >= 5) {
+        const open = (['atk', 'def', 'spd', 'acc'] as StageKey[]).filter(k => f.stages[k] > -6);
+        if (open.length) {
+          const k = Phaser.Utils.Array.GetRandom(open);
+          this.setFlash('fly');
+          await this.changeStage(f, k, -1, 'Fly Set! ');
+          this.relicState.flyDmg = (this.relicState.flyDmg ?? 0) + 2;
+          this.setBox(this.boxOf(f), f, false);
+        }
+      }
+    }
+    // Speed Set (5): sneller dan de vijand = 10% kans op een extra beurt (3 keer per zone)
+    const fast = heroes.some(f => f.spd > foe.spd);
+    if (this.set('speed') >= 5 && fast && (this.relicState.speedExtra ?? 0) < 3 && this.extraTurnRoll() < 0.1) {
+      this.relicState.speedExtra = (this.relicState.speedExtra ?? 0) + 1;
+      for (const f of this.foesUp()) this.timeStopped.set(f, 'speed');
+      this.setFlash('speed');
+      await this.heroCard(heroes[0], 'SPEED SET', ['EXTRA TURN', `${this.relicState.speedExtra}/3 this zone`], { hold: 900, lineColor: RICH.good, lineColor2: RICH.num });
     }
   }
   /** Na een gewonnen wave: Shovel Claw graaft soms een Health Ring op, de Chao Egg komt uit na 5 waves. */
@@ -6687,7 +7055,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     }
     if (this.hasRelic('chaoEgg')) {
       this.relicState.chaoEgg = (this.relicState.chaoEgg ?? 0) + 1;
-      if (this.relicState.chaoEgg >= 5) {
+      if (this.relicState.chaoEgg >= 10) {
         const rare = RELIC_LIST.filter(r => r.tier === 'rare' && !this.relics.includes(r.id) && (!r.hero || this.party.some(f => f.def.id === r.hero)));
         this.relics = this.relics.filter(id => id !== 'chaoEgg');
         this.relicState.chaoEgg = undefined;
@@ -6701,9 +7069,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private relicRewards(list: RewardDef[]) {
     const egg = REWARDS.find(r => r.id === 'eggman');
     if (!this.hasRelic('deathEggBlueprint') || !egg) return list;
-    // 20% twee, 60% één, 20% geen
+    // 30% twee, 50% één, 20% geen (= 80% kans op minstens één)
     const roll = this.rewardRng();
-    const n = roll < 0.2 ? 2 : roll < 0.8 ? 1 : 0;
+    const n = roll < 0.3 ? 2 : roll < 0.8 ? 1 : 0;
     const out = [...list];
     const free = out.map((r, i) => (r === egg ? -1 : i)).filter(i => i >= 0);
     shuffleWith(free, this.rewardRng);
@@ -6716,13 +7084,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private setFlash(t: 'speed' | 'fly' | 'power') {
     const imgs = (this.setIcons?.list ?? []).filter(o => o instanceof Phaser.GameObjects.Image && o.texture.key === `type_${t}`) as Phaser.GameObjects.Image[];
     for (const img of imgs) this.burst(img.x, img.y, RELIC_COLOR[t][0], 5);
-  }
-  /** Begin van een wave: Speed Set (3) zet je team op minstens SPD +1. */
-  private applyWaveStartSets() {
-    if (this.set('speed') < 3) return;
-    for (const f of this.party) if (!f.fainted && f.stages.spd < 1) f.stages.spd = 1;
-    if (!this.duo) this.setBox(this.pBox, this.player, false);
-    this.setFlash('speed');
   }
 
   /** Icoon van een relic (tijdelijk een bestaand sprite), geschaald naar `size` px. */
@@ -7355,7 +7716,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** `forced` = vaste rewards (voor tests en screenshots), anders 3 willekeurige. */
   private buildRewardRow(forced?: RewardDef[]) {
     this.rewardCards.forEach(c => c.destroy());
-    this.rewardChoices = forced ?? this.relicRewards(rollRewards(this.rewardCtx(), this.hasRelic('treasureScope') || this.hasRelic('deathEggBlueprint') ? 4 : 3, this.rewardRng, this.minTier, isBossWave(this.wave) || this.rv.ruby ? BOSS_TIER_ODDS : TIER_ODDS));
+    this.rewardChoices = forced ?? this.relicRewards(rollRewards(this.rewardCtx(), this.hasRelic('deathEggBlueprint') ? 4 : 3, this.rewardRng, this.minTier, isBossWave(this.wave) || this.rv.ruby ? BOSS_TIER_ODDS : TIER_ODDS));
     this.rewardCards = this.rewardChoices.map((r, i) => {
       // 4 monitors (Treasure Scope / Death Egg Blueprint): dichter op elkaar en iets kleiner
       const four = this.rewardChoices.length > 3;
@@ -7478,6 +7839,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.tweens.add({ targets: h, scale: 1.65, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: heart[id] * 4 });
       return [h];
     }
+    if (id === 'cureRing') {
+      // Cure Ring: een mintgroene ring (geneest geen HP, maar statussen en verlaagde stats)
+      const r = this.add.image(0, 0, 'ui', 'ring_0').setTint(0x7cf0c0);
+      if (!big) return [r];
+      r.setScale(1.6);
+      this.tweens.add({ targets: r, scale: 1.75, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      return [r];
+    }
     if (id === 'revive') {
       // hoofdje van wie er KO is (of van je actieve character)
       const who = this.party.find(f => f.fainted) ?? this.player;
@@ -7551,7 +7920,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const btn = this.shopButtons[i];
     // niks om nu op te gebruiken en de tas is vol: dan niet kopen
     if (!isReroll && bagCount(this.bag) >= this.bagSize()) {
-      const nowUseless = it.revive ? !this.party.some(f => f.fainted) : !this.party.some(f => !f.fainted && f.hp < f.maxHp);
+      const nowUseless = it.revive ? !this.party.some(f => f.fainted) : it.cure ? !this.party.some(f => !f.fainted && f.ailing) : !this.party.some(f => !f.fainted && f.hp < f.maxHp);
       if (nowUseless) {
         this.setMsg(`Bag full (${this.bagSize()}/${this.bagSize()}) and nobody needs a ${it.name}. Press C to toss an item.`);
         audio.sfx('errorclick');
@@ -7576,6 +7945,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.setMsg(`New rewards rolled in!\nNext reroll costs ${this.rerollCost()} rings.`);
     } else if (it.revive) {
       void this.reviveFromShop(it);
+    } else if (it.cure) {
+      void this.cureFromShop(it);
     } else {
       void this.healFromShop(it);
     }

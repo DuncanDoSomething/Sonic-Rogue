@@ -3,8 +3,8 @@ import {
   Fighter, MAX_BOOST, MAX_STAGE, MOVES, START_BOOST, ULTIMATE_LEVEL,
   calcHit, stageMultiplier, typeMultiplier, TYPE_STRONG, TYPE_WEAK, speedPower, movePower,
   speedBonus, critChance, BASE_CRIT, stagesPower, STAGES_POWER_MAX, WEAK_SPOT_BONUS, FIGHTERS,
-  PIERCE_BONUS, SUPER_VULNERABLE, HEROES, RIVAL_HEROES, ULT_CHAIN_MAX, LIFEFORM_KO_BOOST, dodgeChance, DODGE_CAP, DODGE_PER_RATIO, shieldCap, benchExpRate, BLESS_BONUS, CHAO_CARE_HEAL, chaoCareBench, isGuardian, GUARDIAN_SURVIVE_CHANCE, critMult, luckyExtraChance, luckyInfo, applyRival, RIVAL_SHIELDS, RIVAL_TRAITS, rivalOptions, ironWill, chaoRevival,
-  sabotageStat, isDebuffed, SHOCK_BONUS, multiHitCount, MULTI_HIT_ODDS, applyFoeKit,
+  SUPER_VULNERABLE, FREEZE_DMG, FREEZE_SPD, FREEZE_TURNS, HEROES, RIVAL_HEROES, ULT_CHAIN_MAX, LIFEFORM_KO_BOOST, dodgeChance, DODGE_CAP, DODGE_PER_RATIO, shieldCap, benchExpRate, BLESS_BONUS, CHAO_CARE_HEAL, chaoCareBench, isGuardian, GUARDIAN_SURVIVE_CHANCE, critMult, luckyExtraChance, luckyInfo, applyRival, RIVAL_SHIELDS, RIVAL_TRAITS, rivalOptions, ironWill, chaoRevival,
+  sabotageStat, isDebuffed, multiHitCount, MULTI_HIT_ODDS, applyFoeKit,
   shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
 import { mainBossFor, MAIN_BOSS_SHIELDS, SHADOW_BOSS_CHANCE, enemyScaling, rivalChance, rivalLevelBonus } from '../src/data/zones';
@@ -219,13 +219,15 @@ describe('nieuwe moves en ultimates', () => {
     expect(MOVES.glideAttack.selfStages).toEqual({ atk: 1, def: -1 });
     expect(MOVES.hammerSmash.selfStages).toEqual({ atk: 1 });
   });
-  it('Glove Punch kost 3, verdooft 2 beurten (één keer per gevecht) en wisselt Tails daarna; Thunder Shoot verdooft niet meer', () => {
+  it('Glove Punch kost 3, 50% kans op 2 beurten stun (één keer per gevecht, ook bij rival-Tails) en wisselt Tails daarna; Thunder Shoot verdooft niet meer', () => {
     expect(MOVES.glovePunch.cost).toBe(3);
     expect(MOVES.glovePunch.stun).toEqual([2, 2]);
+    expect(MOVES.glovePunch.stunChance).toBe(0.5);
+    expect(MOVES.glovePunchClassic.stunChance).toBe(0.5);
     expect(MOVES.glovePunch.stunOnce).toBe(true);   // een boss elke keer opnieuw verdoven was te sterk
     expect(MOVES.glovePunch.pivot).toBe(true);
     expect(MOVES.thunderShoot.stun).toBeUndefined();
-    expect(MOVES.thunderShoot.shock).toBe(3);
+    expect(MOVES.thunderShoot.thunder).toEqual({ def: -1 });
   });
   it('Knuckle Punch gaat eerst; Maximum Heat laadt op en de duik maakt zijn ATK op', () => {
     expect(MOVES.drillPunch.priority).toBeGreaterThan(0);
@@ -295,7 +297,7 @@ describe('rework Tails, Shadow en Knuckles (9 dec)', () => {
     foe.stages.spd = -6;
     expect(sabotageStat(foe, fixed(0))).toBeUndefined();
   });
-  it('Copter Dive: 50, dubbel tegen een vijand met een debuff (verlaagde stat of Shocked)', () => {
+  it('Copter Dive: 50, dubbel tegen een vijand met een debuff (verlaagde stat, gif of ijs)', () => {
     const tails = new Fighter('tails', 20);
     const foe = new Fighter('beetle', 20);
     expect(isDebuffed(foe)).toBe(false);
@@ -303,19 +305,29 @@ describe('rework Tails, Shadow en Knuckles (9 dec)', () => {
     foe.stages.def = -1;
     expect(isDebuffed(foe)).toBe(true);
     expect(movePower(MOVES.copterDive, tails, foe)).toBe(100);
-    foe.stages.def = 1; foe.shocked = 2;
+    foe.stages.def = 1; foe.poison = 2;
+    expect(movePower(MOVES.copterDive, tails, foe)).toBe(100);
+    foe.poison = 0; foe.frozen = 1;
     expect(movePower(MOVES.copterDive, tails, foe)).toBe(100);
   });
-  it('Thunder Shoot: dubbel onder de halve HP; Shocked = 50% meer schade', () => {
+  it('Thunder Shoot: dubbel onder de halve HP', () => {
     const tails = new Fighter('tails', 30);
     const foe = new Fighter('beetle', 30);
     expect(movePower(MOVES.thunderShoot, tails, foe)).toBe(80);
     foe.hp = Math.floor(foe.maxHp * 0.4);
     expect(movePower(MOVES.thunderShoot, tails, foe)).toBe(160);
+  });
+  it('Bevroren: 3 beurten SPD -3 en 25% minder schade; statussen blijven tot cleanse()', () => {
+    expect(FREEZE_TURNS).toBe(3);
     const sonic = new Fighter('sonic', 20), b = new Fighter('beetle', 20);
     const before = calcHit(sonic, b, MOVES.spinAttack, fixed(0.5)).damage;
-    b.shocked = 3;
-    expect(calcHit(sonic, b, MOVES.spinAttack, fixed(0.5)).damage).toBeCloseTo(before * SHOCK_BONUS, -1);
+    sonic.frozen = 3;
+    expect(sonic.stage('spd')).toBe(FREEZE_SPD);
+    expect(calcHit(sonic, b, MOVES.spinAttack, fixed(0.5)).damage).toBeCloseTo(before * FREEZE_DMG, -1);
+    sonic.poison = 2; sonic.stages.def = -2; sonic.stages.atk = 1;
+    expect(sonic.ailing).toBe(true);
+    sonic.cleanse();
+    expect([sonic.frozen, sonic.poison, sonic.stages.def, sonic.stages.atk, sonic.ailing]).toEqual([0, 0, 0, 1, false]);
   });
   it('Knuckle Punch: 2-5 klappen van 20 power (35/35/15/15%)', () => {
     expect(MOVES.drillPunch.power).toBe(20);
@@ -404,23 +416,9 @@ describe('Shadow', () => {
     sh.spendBoost(MOVES.spinAttack); so.spendBoost(MOVES.spinAttack);
     expect([sh.boost, so.boost]).toEqual([2, 1]);
   });
-  it('Chaos Spear kost 2; het doelwit krijgt daarna 50% meer schade', () => {
+  it('Chaos Spear kost 2 en verlaagt de DEF van het doelwit met 1', () => {
     expect(MOVES.chaosSpear.cost).toBe(2);
-    expect(MOVES.chaosSpear.pierce).toBe(3);
-    const sonic = new Fighter('sonic', 20);
-    const foe = new Fighter('beetle', 20);
-    const before = calcHit(sonic, foe, MOVES.spinAttack, fixed(0.5)).damage;
-    foe.pierced = 2;
-    expect(calcHit(sonic, foe, MOVES.spinAttack, fixed(0.5)).damage).toBeCloseTo(before * PIERCE_BONUS, -1);
-  });
-  it('de teller loopt pas af vanaf de beurt erna: 3 hele beurten', () => {
-    const foe = new Fighter('beetle', 20);
-    foe.pierced = 3; foe.freshTurns.add('pierced');
-    expect(foe.tickTurns()).toEqual([]);      // de beurt waarin hij geraakt werd
-    expect(foe.pierced).toBe(3);
-    foe.tickTurns(); foe.tickTurns();
-    expect(foe.tickTurns()).toEqual(['pierced']);
-    expect(foe.pierced).toBe(0);
+    expect(MOVES.chaosSpear.targetStages).toEqual({ def: -1 });
   });
   it('Chaos Control: 100 power, kost 4, gratis na een KO (en dan weer betalen)', () => {
     const sh = new Fighter('shadow', 10);

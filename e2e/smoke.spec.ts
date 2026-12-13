@@ -137,7 +137,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Tails: Sabotage lowers a foe stat on every hit; Glove Punch stuns 2 turns (once per fight), then he swaps out', async ({ page }) => {
+  test('Tails: Sabotage lowers a foe stat on every hit; Glove Punch stuns 2 turns (50%, once per fight), then he swaps out', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
     await startBattleWith(page, ['tails', 'sonic', 'amy']);
@@ -155,7 +155,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     await expect.poll(async () => (await st()).sabotage, { timeout: 20_000 }).toBe(1);
     await waitForMenu(page, 'command');
     // Glove Punch eerst: verdoofd, en daarna kies je wie erin komt (zoals U-turn)
-    await setup(page, 's.enemy.stun = 0; s.player.boost = 6; s.runTurn({ ...window.MOVES.glovePunch, priority: 9 });');
+    // (de stun is maar 50%: de dobbelsteen vast op raak)
+    await setup(page, 's.enemy.stun = 0; s.player.boost = 6; s.effectRoll = () => 0; s.runTurn({ ...window.MOVES.glovePunch, priority: 9 });');
     await waitForMenu(page, 'choice');
     await press(page, 'z');                     // Sonic komt erin
     await waitForMenu(page, 'command');
@@ -867,13 +868,16 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(before.hp - after.hp).toBe(Math.max(1, Math.floor(after.max / 16)));
     expect(after.poison).toBe(1);
     // Spike Mine: wie hem raakt krijgt 1/8 van de schade terug
+    // (het gif blijft aan je hangen, ook in het volgende gevecht: hier eerst weg, anders telt het mee)
+    await page.evaluate(() => { (window as any).game.scene.getScene('Battle').player.poison = 0; });
     await meet(page, 'mine');
     await turn(page, `s.enemy.hp = 9999; s.player.hp = 500; s.pickEnemyMove = () => ({ ...window.MOVES.spikeBurst, accuracy: 0 }); s.runTurn(${HIT});`);
     const m = await foeState(page);
     expect(500 - m.hp).toBe(Math.max(1, Math.floor((9999 - m.foeHp) / 8)));
-    // gif en stat-verlagingen duren maar één gevecht
+    // gif blijft hangen in het volgende gevecht (tot een Cure Ring of de zone-boss)
+    await page.evaluate(() => { (window as any).game.scene.getScene('Battle').player.poison = 2; });
     await meet(page, 'frog');
-    expect((await foeState(page)).poison).toBe(0);
+    expect((await foeState(page)).poison).toBe(2);
     expect(errors).toEqual([]);
   });
 
@@ -925,7 +929,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await st()).toMatchObject({ foe: 'tails', segments: 2, trait: 'ambush', badge: 'RIVAL', stun: 1 });
     await rival('cream');
     expect(await st()).toMatchObject({ foe: 'cream', trait: 'chaoRevival' });
-    await turn(page, "s.enemy.hp = 1; s.player.hp = 9999; s.dodgeRoll = () => 1; s.pickEnemyMove = () => ({ ...window.MOVES.spinAttack, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 5 });");
+    // (de stun van Tails' Ambush blijft aan je hangen: eerst weg)
+    await turn(page, "s.player.stun = 0; s.enemy.hp = 1; s.player.hp = 9999; s.dodgeRoll = () => 1; s.pickEnemyMove = () => ({ ...window.MOVES.spinAttack, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 5 });");
     const after = await st();
     expect(after.foeHp).toBe(Math.ceil(after.foeMax / 2));
     expect(after.atk).toBe(-2);
@@ -976,12 +981,14 @@ test.describe('Sonic Rogue smoke tests', () => {
     await meet(page, 'sharkjet');
     await turn(page, `s.enemy.hp = 9999; s.player.hp = 9999; s.player.boost = 3; s.pickEnemyMove = () => ({ ...window.MOVES.sharkRam, accuracy: 1000 }); s.runTurn(${HIT});`);
     expect((await foeState(page)).boost).toBe(3);
-    // Snow Bot: bevriest je (jij ging eerst, dus je mist de volgende beurt)
+    // Snow Bot: bevriest je 3 beurten (SPD -3, minder schade; je verliest geen beurt). Het eind van de beurt telt al mee.
     await meet(page, 'snowman');
     await turn(page, `s.enemy.hp = 9999; s.player.hp = 9999; s.effectRoll = () => 0; s.pickEnemyMove = () => ({ ...window.MOVES.snowball, accuracy: 1000 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 5 });`);
-    expect(await foeState(page)).toMatchObject({ frozen: true, stun: 1 });
+    expect(await foeState(page)).toMatchObject({ frozen: 2, stun: 0 });
     await turn(page, `s.pickEnemyMove = () => ({ ...window.MOVES.snowball, accuracy: 0 }); s.runTurn(${HIT});`);
-    expect(await foeState(page)).toMatchObject({ frozen: false, stun: 0 });
+    expect(await foeState(page)).toMatchObject({ frozen: 1, stun: 0 });
+    // (het ijs blijft hangen: voor de volgende vijand weg ermee)
+    await page.evaluate(() => { (window as any).game.scene.getScene('Battle').player.frozen = 0; });
     // Shell Up (Shell Tank als boss): een schild breekt -> schelp + opgeladen Tank Slam (pas de beurt erna)
     await meet(page, 'turtle');
     await turn(page, `s.enemy.def = { ...s.enemy.def, trait: 'shellUp' }; s.enemy.segments = 4; s.enemy.hp = s.enemy.maxHp; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.shellCannon, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 900, priority: 5 });`);

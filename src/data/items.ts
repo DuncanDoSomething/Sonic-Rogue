@@ -17,6 +17,8 @@ export interface ItemDef {
   rings: number;
   /** Revive: werkt alleen op een KO-teamgenoot, met dit deel van zijn max-HP */
   revive?: number;
+  /** Cure Ring: haalt statussen (stun, gif, ijs) en verlaagde stats weg, in plaats van te genezen */
+  cure?: boolean;
   use: (f: Fighter) => string;
 }
 
@@ -51,7 +53,10 @@ export const ITEMS: Record<string, ItemDef> = {
     use: f => `Delicious! ${f.name} recovered ${heal(f, 0, 1)} HP!` },
   // duur, en pas vanaf wave 20: KO is normaal tot de volgende zone-boss
   revive:     { id: 'revive', name: 'Revive', desc: 'Revives a KO teammate with 50% HP', priceMult: 6, minWave: 20, rings: 0, revive: 0.5,
-    use: f => { f.hp = Math.max(1, Math.ceil(f.maxHp * 0.5)); return `${f.name} is back in the fight with ${f.hp} HP!`; } },
+    use: f => { f.hp = Math.max(1, Math.ceil(f.maxHp * 0.5)); f.cleanse(); return `${f.name} is back in the fight with ${f.hp} HP!`; } },
+  // statussen en verlaagde stats blijven aan je character hangen (ook op de bank) tot dit item of de zone-boss
+  cureRing: { id: 'cureRing', name: 'Cure Ring', desc: 'Cures statuses and lowered stats', priceMult: 1.2, minWave: 1, rings: 0, cure: true,
+    use: f => { f.cleanse(); return `${f.name} feels fresh again!`; } },
 };
 
 // ---------------------------------------------------------------------------
@@ -84,8 +89,12 @@ export function rerollCost(wave: number, rerolls: number) {
 }
 
 /** Wat de shop verkoopt op deze wave (max 4, beste items rechts), met de prijs van deze zone. */
+/** De shop: de beste heals van nu, een Revive (vanaf wave 20) en altijd een Cure Ring. Max 4 (meer past er niet). */
 export function shopStock(wave: number): ItemDef[] {
-  return Object.values(ITEMS).filter(i => wave >= i.minWave).slice(-4).map(i => ({ ...i, price: priceAt(i, wave) }));
+  const open = Object.values(ITEMS).filter(i => wave >= i.minWave);
+  const extra = open.filter(i => i.revive || i.cure);
+  const heals = open.filter(i => !i.revive && !i.cure).slice(-(4 - extra.length));
+  return [...heals, ...extra].map(i => ({ ...i, price: priceAt(i, wave) }));
 }
 
 /**
