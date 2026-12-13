@@ -148,8 +148,9 @@ test.describe('Sonic Rogue smoke tests', () => {
     // Copter Dive: Sabotage verlaagt één stat van de vijand met 1
     await setup(page, `
       window.__sab = 0;
-      const say = s.say.bind(s);
-      s.say = (t, ...a) => { if (t.startsWith('Sabotage!')) window.__sab++; return say(t, ...a); };
+      // (Sabotage laat geen regel tekst meer zien, maar een stat-tagje: we tellen de stat-verlaging zelf)
+      const cs = s.changeStage.bind(s);
+      s.changeStage = (f, k, by, prefix = '', ...a) => { if (prefix.startsWith('Sabotage!')) window.__sab++; return cs(f, k, by, prefix, ...a); };
       s.player.boost = 6; s.player.hp = 9999; s.enemy.hp = 9999; s.runTurn(window.MOVES.copterDive);`);
     await expect.poll(async () => (await st()).sabotage, { timeout: 20_000 }).toBe(1);
     await waitForMenu(page, 'command');

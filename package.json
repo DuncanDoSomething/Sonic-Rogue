@@ -7,7 +7,7 @@
     "build": "tsc && vite build",
     "build:single": "tsc && vite build --mode single",
     "preview": "vite preview",
-    "test": "vitest run tests",
+    "test": "vitest run tests --maxWorkers=4 --minWorkers=1",
     "sim": "vite-node sim/run.ts --",
     "e2e": "playwright test"
   },

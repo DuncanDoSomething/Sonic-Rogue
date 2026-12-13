@@ -116,3 +116,37 @@ describe('heals: flat of procent, wat hoger is', () => {
     expect(f.hp).toBe(Math.min(f.maxHp, 26));
   });
 });
+
+describe('level cap', () => {
+  it('de cap is het hoogste vijand-level van de zone (de zone-boss) + 3', async () => {
+    const { levelCap, foeLevelFor } = await import('../src/data/zones');
+    expect(levelCap(1)).toBe(foeLevelFor(10, true) + 3);
+    expect(levelCap(10)).toBe(levelCap(1));
+    expect(levelCap(11)).toBe(foeLevelFor(20, true) + 3);
+    expect(levelCap(11)).toBeGreaterThan(levelCap(10));
+  });
+  it('op de cap vervalt EXP; wie eronder zit, levelt tot de cap en niet verder', () => {
+    const f = new Fighter('amy', 13);
+    const ups = f.gainExp(10000, 14);
+    expect(ups).toBe(1);
+    expect(f.level).toBe(14);
+    expect(f.exp).toBe(0);
+    expect(f.gainExp(500, 14)).toBe(0);
+    expect(f.level).toBe(14);
+    expect(f.exp).toBe(0);
+    // zonder cap gewoon door
+    expect(new Fighter('amy', 13).gainExp(10000)).toBeGreaterThan(1);
+  });
+});
+
+describe('seeded run', () => {
+  it('zelfde seed + wave geeft dezelfde rolls; een andere wave of stroom niet', async () => {
+    const { streamFor, STREAM } = await import('../src/data/rng');
+    const a = streamFor(1234, 7, STREAM.wave), b = streamFor(1234, 7, STREAM.wave);
+    const ra = [a(), a(), a()], rb = [b(), b(), b()];
+    expect(ra).toEqual(rb);
+    expect(streamFor(1234, 8, STREAM.wave)()).not.toBe(ra[0]);
+    expect(streamFor(1234, 7, STREAM.rewards)()).not.toBe(ra[0]);
+    for (const x of ra) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThan(1); }
+  });
+});

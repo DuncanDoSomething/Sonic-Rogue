@@ -110,6 +110,7 @@ const EXPERIMENTS: Record<string, () => void> = {
   rivalNoShields: () => { Battle.opts.rivalShields = 0; },
   rivalNoTraits: () => { Battle.opts.noRivalTraits = true; },
   noRivalLevel: () => { Battle.opts.noRivalLevel = true; },
+  noCap: () => { Battle.opts.noCap = true; },
   lateRivalHalf: () => { Battle.opts.lateRivalMult = 0.5; },
   lateRivalNone: () => { Battle.opts.lateRivalMult = 0; },
   // alleen de elite-eigenschappen uit

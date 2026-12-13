@@ -964,17 +964,21 @@ export class Fighter {
   get fainted() { return this.hp <= 0; }
   get expToNext() { return 6 + this.level * 5; }
 
-  /** Geeft het aantal level-ups terug. */
-  gainExp(amount: number): number {
+  /** Geeft het aantal level-ups terug. Op de level cap vervalt de EXP (net als in PokeRogue). */
+  gainExp(amount: number, cap = Infinity): number {
     let ups = 0;
+    // op de cap: de EXP vervalt en de balk staat leeg
+    if (this.level >= cap) { this.exp = 0; return 0; }
     this.exp += amount;
     while (this.exp >= this.expToNext) {
+      if (this.level >= cap) { this.exp = 0; break; }
       this.exp -= this.expToNext;
       const before = this.maxHp;
       this.level++;
       this.hp += this.maxHp - before; // nieuwe max-HP komt er ook als HP bij
       ups++;
     }
+    if (this.level >= cap) this.exp = 0;
     return ups;
   }
 }

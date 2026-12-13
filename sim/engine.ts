@@ -16,6 +16,8 @@ import {
   EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZoneEffect,
   foeMods, START_RINGS, isBossWave, isEliteWave, isMainBossWave, mainBossFor, rivalChance, rivalLevelBonus, rollZoneOrder, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK,
   rollZoneBosses, zoneBossFor, extraZoneBoss, FIRST_RIVAL_LEVEL_DOWN,
+  levelCap,
+  foeLevelFor,
 } from '../src/data/zones';
 import { BOSS_TIER_ODDS, HAMMER_CRIT, MAGNET_BONUS, RewardCtx, RewardDef, RunBuffs, SHIELD_FACTOR, TIER_ODDS, Tier, emptyBuffs, rollRewards } from '../src/data/rewards';
 import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../src/data/duo';
@@ -160,7 +162,7 @@ export class Battle {
   itemsPerFight() { return ITEMS_PER_FIGHT + (this.has('tailsToolbox') ? 1 : 0); }
 
   /** Experimenten met regels die niet in src/data staan (zie run.ts --exp). */
-  static opts: { noCatch?: boolean; eggPick?: string; noRelics?: boolean; noEggman?: boolean; noStartRelic?: boolean; giveRelics?: string[]; randomRelics?: boolean; noCounters?: boolean; duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
+  static opts: { noCatch?: boolean; eggPick?: string; noRelics?: boolean; noEggman?: boolean; noStartRelic?: boolean; giveRelics?: string[]; randomRelics?: boolean; noCounters?: boolean; duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; noCap?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
 
   constructor(partyIds: string[], private policy: Policy, seed: number, private maxWave = 200) {
     this.rng = seeded(seed);
@@ -247,7 +249,7 @@ export class Battle {
     const mainBoss = boss && isMainBossWave(this.wave);
     const id = rivalId ?? (finalBoss ? 'eggrobo' : mainBoss ? mainBossFor(this.wave, this.party.map(f => f.def.id), this.rng) : boss ? zoneBossFor(this.wave, this.zoneBosses) : ruby ? extraZoneBoss(this.wave, this.zoneBosses, this.relicState.lastBoss, this.rng) : pick(this.rng, zone.enemies));
     if ((boss && !mainBoss && !finalBoss) || ruby) this.relicState.lastBoss = id;
-    this.enemy = new Fighter(id, 4 + Math.floor(0.65 * (this.wave - 1)) + (boss || this.elite || ruby ? 2 : 0) + (rivalId && !Battle.opts.noRivalLevel ? rivalLevelBonus(this.wave) : 0));
+    this.enemy = new Fighter(id, foeLevelFor(this.wave, !!(boss || this.elite || ruby)) + (rivalId && !Battle.opts.noRivalLevel ? rivalLevelBonus(this.wave) : 0));
     this.charFoe = isCharFoe(id);
     {
       const m = foeMods(this.wave, this.charFoe ? 'rival' : boss || ruby ? 'boss' : 'badnik');
@@ -1081,7 +1083,7 @@ export class Battle {
       if (e.stolen) this.rings += Math.round(e.stolen * THIEF_BONUS);
       const x = Math.round((e.def.expYield + e.level * 3) * extra);
       if (x <= 0) continue;
-      if (!this.player.fainted) this.player.gainExp(x);
+      if (!this.player.fainted) this.player.gainExp(x, this.cap());
       this.teamExp(x);
     }
     const kind = isBossWave(this.wave) ? 'boss' : this.elite ? 'elite' : 'normal';
@@ -1093,7 +1095,7 @@ export class Battle {
     this.rings += Math.round(waveRings(this.wave, kind) * piggy * (this.waveMagnet ? 1 + MAGNET_BONUS : 1) * (this.has('shovelClaw') ? 1.2 : 1) * (this.has('lightShield') && this.wave > 10 ? 1.1 : 1) * (quick ? 2 : 1));
     if (this.enemy.stolen) this.rings += Math.round(this.enemy.stolen * THIEF_BONUS);
     const exp = Math.round((this.enemy.def.expYield + this.enemy.level * 3) * (this.has('trainingWeights') && this.wave <= 30 ? 1.5 : 1));
-    this.player.gainExp(exp);
+    this.player.gainExp(exp, this.cap());
     this.teamExp(exp);
     if (isBossWave(this.wave)) {
       this.party.forEach(f => { f.stages = emptyStages(); f.sashUsed = false; });
@@ -1142,9 +1144,11 @@ export class Battle {
     const bench = this.party.filter(f => f !== this.player && !f.fainted && !this.waveFighters.has(f));
     const rate = benchExpRate(this.expShare, this.emeraldPower());
     const share = Math.max(1, Math.floor(exp * rate));
-    for (const f of fought) f.gainExp(exp);
-    if (rate > 0) for (const f of bench) f.gainExp(share);
+    for (const f of fought) f.gainExp(exp, this.cap());
+    if (rate > 0) for (const f of bench) f.gainExp(share, this.cap());
   }
+  /** level cap van de zone (zie levelCap in zones.ts) */
+  private cap() { return Battle.opts.noCap ? Infinity : levelCap(this.wave); }
 
   private bossRecovery() {
     if (this.has('eggMobileCore')) return;

@@ -37,6 +37,8 @@ export interface RunSave {
   zoneOrder?: string[];
   /** zone bosses van deze run (wave 10, 30, 50, 70) */
   zoneBosses?: string[];
+  /** seed van de run: vijanden en rewards per wave komen hieruit (Save & Quit rolt niks opnieuw) */
+  seed?: number;
   /** speeltijd van de run in ms (voor de run summary) */
   timeMs?: number;
   /** index in `party` van wie er vecht */

@@ -14,6 +14,7 @@ export const TIPS = {
   boss: 'A boss! Its HP bar has shields: one hit breaks one shield. Win for a Chaos Emerald and a patch-up.',
   ko: 'Ouch! A teammate who goes down stays down until you beat the zone boss.',
   switch: 'Before every wave you can swap who fights, for free. You can turn this question off in Settings.',
+  cap: 'Level cap! Nobody levels past the cap of this zone (it shows in the C screen). Extra EXP is lost, but Level Up items still work.',
   shop: 'Pick one free reward. Up top is the shop: rings buy hearts for your bag. Hover the bag to see what is inside.',
 } as const;
 export type TipId = keyof typeof TIPS;

@@ -235,3 +235,12 @@ export function rivalChance(wave: number) {
 }
 /** Rivals staan op jouw niveau (de schilden maken ze al zwaarder). */
 export function rivalLevelBonus(_wave: number) { return 0; }
+
+/** Level van een vijand op deze wave (bosses, extra zone-bosses en elites +2). */
+export function foeLevelFor(wave: number, big = false) { return 4 + Math.floor(0.65 * (wave - 1)) + (big ? 2 : 0); }
+/** Level cap: het hoogste vijand-level van de zone (de zone-boss) + 3. EXP daarboven vervalt; level-up items gaan er wel overheen. */
+export const LEVEL_CAP_MARGIN = 3;
+export function levelCap(wave: number) {
+  const zoneEnd = Math.ceil(Math.max(1, wave) / WAVES_PER_ZONE) * WAVES_PER_ZONE;
+  return foeLevelFor(zoneEnd, true) + LEVEL_CAP_MARGIN;
+}

@@ -409,3 +409,16 @@ High and low rolls (HARD, 4000 runs) are something to keep watching:
 ## Open questions
 
 1. **Counter traits on rivals and bosses:** always picked against your team (Amy in your team → Crit Armor), or random?
+
+## Level cap (december 2026)
+
+- Cap = hoogste vijand-level van de zone (de zone-boss) + 3: zone 1 → 14, zone 2 → 21, … zone 9 → 66 (`levelCap` in zones.ts).
+- Op de cap vervalt EXP (zoals PokeRogue); Exp. Share geeft de bank nog steeds EXP, behalve wie al op de cap zit.
+- Level-up items gaan over de cap heen: de enige manier om erboven te komen.
+- In het C-scherm staat `Lv.14/14` (rood op de cap); de eerste keer geeft Tails een tip.
+- Sim (300 runs per team, HARD): met en zonder cap 1,5% winst, gemiddelde wave 35 → een normaal verdeeld team raakt de cap niet; hij remt alleen één overgeleveld carry-character af.
+
+## Vaste seed per run
+
+- Elke run heeft een seed (in de save). Vijand, rival, Phantom Ruby/Alarm, duo, Emerl-kopie, counter trait, relic-kansjes aan het begin/eind van een wave, relic-keuzes en rewards komen uit seed + wave (`src/data/rng.ts`).
+- Save & Quit en terugkomen geeft dus dezelfde wave en dezelfde rewards. Geluk in het gevecht (crits, ontwijken) blijft vrij.

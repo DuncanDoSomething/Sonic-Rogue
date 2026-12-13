@@ -18,7 +18,8 @@ export const VOLUMES = Array.from({ length: 11 }, (_, i) => (i === 0 ? 'Off' : '
 export interface Settings { textSpeed: number; battleSpeed: number; musicVolume: number; sfxVolume: number; battleStyle: number; tips: number; talk: number; flashes: number; }
 
 const KEY = 'sonic-rogue-settings';
-const DEFAULTS: Settings = { textSpeed: 1, battleSpeed: 0, musicVolume: 7, sfxVolume: 8, battleStyle: 0, tips: 0, talk: 0, flashes: 0 };
+// (volume: zacht beginnen; wie meer wil zet het hoger in de instellingen)
+const DEFAULTS: Settings = { textSpeed: 1, battleSpeed: 0, musicVolume: 3, sfxVolume: 3, battleStyle: 0, tips: 0, talk: 0, flashes: 0 };
 
 function load(): Settings {
   try {
