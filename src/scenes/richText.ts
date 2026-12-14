@@ -13,6 +13,13 @@ export const RICH = {
   good: '#7cf07c',
   bad: '#ff9a5a',
 };
+/** Dezelfde kleuren, donkerder: voor tekst op een lichte (crème) achtergrond, zoals Tails' tips. */
+export const RICH_ON_LIGHT: Record<string, string> = {
+  [RICH.num]: '#b86a00',
+  [RICH.stat]: '#1a5ac0',
+  [RICH.good]: '#1a8a2a',
+  [RICH.bad]: '#c8401a',
+};
 
 const STATS = new Set(['atk', 'def', 'spd', 'acc', 'hp', 'boost', 'power', 'pwr']);
 const GOOD = new Set([
@@ -68,9 +75,11 @@ export function wrapChars(text: string, n: number): string[] {
  * Eén regel met kleuren, als tekst-objecten naast elkaar (in `parent` als die er is).
  * Geeft de objecten terug.
  */
-export function richLine(scene: Phaser.Scene, x: number, y: number, line: string, base: string, parent?: Phaser.GameObjects.Container) {
+export function richLine(scene: Phaser.Scene, x: number, y: number, line: string, base: string, parent?: Phaser.GameObjects.Container, forced?: Array<string | undefined>, palette?: Record<string, string>, stroke?: string) {
   const words = line.split(' ');
-  const colors = wordColors(words);
+  const auto = wordColors(words);
+  const mixed = forced ? auto.map((c, i) => forced[i] ?? c) : auto;
+  const colors = palette ? mixed.map(c => (c ? palette[c] ?? c : c)) : mixed;
   const objs: Phaser.GameObjects.Text[] = [];
   let i = 0, cx = x;
   while (i < words.length) {
@@ -78,7 +87,7 @@ export function richLine(scene: Phaser.Scene, x: number, y: number, line: string
     let j = i;
     while (j + 1 < words.length && (colors[j + 1] ?? base) === color) j++;
     const last = j === words.length - 1;
-    const t = scene.add.text(cx, y, words.slice(i, j + 1).join(' ') + (last ? '' : ' '), { fontFamily: FONT, fontSize: '8px', color });
+    const t = scene.add.text(cx, y, words.slice(i, j + 1).join(' ') + (last ? '' : ' '), { fontFamily: FONT, fontSize: '8px', color, ...(stroke ? { stroke, strokeThickness: 3 } : {}) });
     objs.push(t);
     parent?.add(t);
     cx += t.width;
@@ -87,9 +96,44 @@ export function richLine(scene: Phaser.Scene, x: number, y: number, line: string
   return objs;
 }
 
+/** Markup in uitleg-teksten (zelfde letters als de textbox): {g}goed{/} {b}slecht{/} {n}getal{/} {s}stat{/}. */
+const MARKUP: Record<string, string> = { g: RICH.good, b: RICH.bad, n: RICH.num, r: RICH.num, s: RICH.stat, e: RICH.stat,
+  // tiers (zelfde kleuren als de rewardkaarten)
+  c: '#b4bcd8', u: '#4ade5a', a: '#6ab8ff', p: '#d08aff', o: '#f2c230' };
+
+/** Haalt de markup weg; per teken de gevraagde kleur (of undefined). */
+function parseMarkup(text: string) {
+  let plain = '';
+  const charCol: Array<string | undefined> = [];
+  for (const part of text.split(/(\{[a-z]\}[\s\S]*?\{\/\})/)) {
+    if (!part) continue;
+    const m = part.match(/^\{([a-z])\}([\s\S]*)\{\/\}$/);
+    const t = m ? m[2] : part;
+    for (const ch of t) { plain += ch; charCol.push(m ? MARKUP[m[1]] : undefined); }
+  }
+  return { plain, charCol };
+}
+
 /** Een heel stuk tekst, gewrapt op `cols` tekens. Geeft het aantal regels terug. */
-export function richText(scene: Phaser.Scene, x: number, y: number, text: string, cols: number, lineH: number, base: string, parent?: Phaser.GameObjects.Container) {
-  const lines = wrapChars(text, cols);
-  lines.forEach((l, i) => richLine(scene, x, y + i * lineH, l, base, parent));
+export function richText(scene: Phaser.Scene, x: number, y: number, text: string, cols: number, lineH: number, base: string, parent?: Phaser.GameObjects.Container, palette?: Record<string, string>, stroke?: string) {
+  if (!/\{[a-z]\}/.test(text)) {
+    const lines = wrapChars(text, cols);
+    lines.forEach((l, i) => richLine(scene, x, y + i * lineH, l, base, parent, undefined, palette, stroke));
+    return lines.length;
+  }
+  // met markup: de gemarkeerde woorden in hun kleur, de rest op de gewone manier
+  const { plain, charCol } = parseMarkup(text);
+  const lines = wrapChars(plain, cols);
+  let cur = 0;
+  lines.forEach((l, i) => {
+    const forced = l.split(' ').map(w => {
+      if (!w) return undefined;
+      const at = plain.indexOf(w, cur);
+      if (at < 0) return undefined;
+      cur = at + w.length;
+      return charCol[at];
+    });
+    richLine(scene, x, y + i * lineH, l, base, parent, forced, palette, stroke);
+  });
   return lines.length;
 }

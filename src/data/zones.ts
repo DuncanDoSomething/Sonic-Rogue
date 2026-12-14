@@ -8,24 +8,45 @@ export const WAVES_PER_ZONE = 10;
 
 import type { StageKey } from './fighters';
 
-/** Zone-effect: geldt voor jouw character zolang je in de zone bent. */
+/** Zone-effect: geldt zolang je in de zone bent (docs/design/mechanics.md §12.1). */
 export interface ZoneEffect {
   name: string;
   desc: string;
   color: string;
-  /** korte versie voor het label boven je info-box */
+  /** korte versie voor het label onder de wave-titel */
   short: string;
-  stages: Partial<Record<StageKey, number>>;
+  /** welk effect het is (de regels staan in zoneFx.ts) */
+  kind: 'heat' | 'gacha' | 'groove' | 'frostbite' | 'mirror' | 'wind';
+  /** vaste stages op je team (geen enkel effect gebruikt ze nu nog) */
+  stages?: Partial<Record<StageKey, number>>;
   /** schade per beurt als deel van je max-HP (1/16 = 0.0625) */
   burn?: number;
 }
 
 export const EFFECTS = {
-  heat:     { name: 'HEAT', short: 'BURN', desc: 'Burns 1/16 HP each turn', color: '#ff8a3a', stages: {}, burn: 1 / 16 },
-  joy:      { name: 'JOY', short: 'DEF-1', desc: 'Too much fun! DEF -1', color: '#ff7ad0', stages: { def: -1 } },
-  freezing: { name: 'FREEZING', short: 'SPD-1', desc: 'Cold paws: SPD -1', color: '#9ad8ff', stages: { spd: -1 } },
-  clouds:   { name: 'CLOUDS', short: 'ACC-1', desc: 'Hard to see: ACC -1', color: '#e8eef8', stages: { acc: -1 } },
+  heat:      { kind: 'heat', name: 'HEAT', short: 'BURN', desc: 'Burns 1/16 HP each turn', color: '#ff8a3a', burn: 1 / 16 },
+  gacha:     { kind: 'gacha', name: 'GACHAPOP', short: '', desc: 'Every wave the gacha machine drops a ball: rings, a team buff, or one of Eggman\'s tricks', color: '#ff7ad0' },
+  groove:    { kind: 'groove', name: 'GROOVE', short: '', desc: 'Every turn everyone gets a note. Collect all 4 without switching for an Encore (an extra turn)', color: '#c08aff' },
+  frostbite: { kind: 'frostbite', name: 'FROSTBITE', short: '', desc: 'After 5 turns on the field your character freezes (KO). Switch out to warm up: +2 per turn on the bench', color: '#9ad8ff' },
+  mirror:    { kind: 'mirror', name: 'MIRROR ICE', short: '', desc: 'No move twice in a row, and stat changes from moves are mirrored to the other side', color: '#bff0ff' },
+  wind:      { kind: 'wind', name: 'WINDS', short: '', desc: 'Every 3-4 turns a strong gust blows your character out and a random teammate in', color: '#e8eef8' },
 } satisfies Record<string, ZoneEffect>;
+
+/** Eén regel per effect voor How to Play. */
+export const ZONE_HELP: Record<ZoneEffect['kind'], string> = {
+  heat: 'burns 1/16 HP a turn', gacha: 'a gacha ball every wave', groove: 'notes; all 4 = Encore',
+  frostbite: '5 turns in = frozen', mirror: 'no repeats, stats mirror', wind: 'gusts swap you out',
+};
+
+/** Uitleg bij het zone-chipje (met kleur-markup, zie richText.ts). */
+export const ZONE_TIP: Record<ZoneEffect['kind'], string> = {
+  heat: 'The heat burns your fighter for {b}1/16 HP{/} every turn.',
+  gacha: 'Every wave the gacha machine drops a ball: {n}rings{/}, a {g}team buff{/}, or one of {b}Eggman\'s tricks{/}.',
+  groove: 'Every turn everyone gets a note. Collect all {n}4{/} without switching for an {g}Encore{/}: an extra turn.',
+  frostbite: 'After {n}5{/} turns on the field your fighter {b}freezes (KO){/}. Switch out to warm up: {g}+2{/} per turn on the bench.',
+  mirror: '{b}No move twice in a row{/}, and stat changes from moves are {s}mirrored{/} to the other side.',
+  wind: 'Every {n}3-4{/} turns a strong gust {b}blows your fighter out{/} and a random teammate in.',
+};
 
 export interface ZoneDef {
   id: string;
@@ -46,11 +67,11 @@ export const ZONES: ZoneDef[] = [
   { id: 'leafforest', name: 'Leaf Forest', backdrop: 'leafforest', enemies: ['kiki', 'leon', 'tentou', 'gamigami', 'rhinotank'] },
   { id: 'sunset', name: 'Sunset Hill', backdrop: 'sunset', enemies: ['frog', 'bee', 'mogu'] },
   { id: 'hotcrater', name: 'Hot Crater', backdrop: 'hotcrater', enemies: ['turtle', 'fireball', 'domecannon', 'hanabii', 'jelly'], effect: EFFECTS.heat },
-  { id: 'toy', name: 'Toy Kingdom', backdrop: 'toy', enemies: ['pig', 'soldier', 'toycar', 'pierrot', 'slot'], effect: EFFECTS.joy },
-  { id: 'musicplant', name: 'Music Plant', backdrop: 'musicplant', enemies: ['bell', 'rabbit', 'mole', 'mouse', 'clam', 'crane', 'mantis'], effect: EFFECTS.joy },
-  { id: 'twinkle', name: 'Twinkle Snow', backdrop: 'twinkle', enemies: ['penguin', 'snowman', 'mine', 'treetank'], effect: EFFECTS.freezing },
-  { id: 'iceparadise', name: 'Ice Paradise', backdrop: 'iceparadise', enemies: ['hammerhead', 'seal', 'redwalker', 'kuraa', 'senbon', 'sharkjet', 'octo', 'seaweed'], effect: EFFECTS.freezing },
-  { id: 'skycanyon', name: 'Sky Canyon', backdrop: 'skycanyon', enemies: ['star', 'greybat', 'spikeorb', 'mirror', 'shellwheel', 'mosquito'], effect: EFFECTS.clouds },
+  { id: 'toy', name: 'Toy Kingdom', backdrop: 'toy', enemies: ['pig', 'soldier', 'toycar', 'pierrot', 'slot'], effect: EFFECTS.gacha },
+  { id: 'musicplant', name: 'Music Plant', backdrop: 'musicplant', enemies: ['bell', 'rabbit', 'mole', 'mouse', 'clam', 'crane', 'mantis'], effect: EFFECTS.groove },
+  { id: 'twinkle', name: 'Twinkle Snow', backdrop: 'twinkle', enemies: ['penguin', 'snowman', 'mine', 'treetank'], effect: EFFECTS.frostbite },
+  { id: 'iceparadise', name: 'Ice Paradise', backdrop: 'iceparadise', enemies: ['hammerhead', 'seal', 'redwalker', 'kuraa', 'senbon', 'sharkjet', 'octo', 'seaweed'], effect: EFFECTS.mirror },
+  { id: 'skycanyon', name: 'Sky Canyon', backdrop: 'skycanyon', enemies: ['star', 'greybat', 'spikeorb', 'mirror', 'shellwheel', 'mosquito'], effect: EFFECTS.wind },
 ];
 
 export const EMERALDS = ['red', 'blue', 'yellow', 'green', 'white', 'cyan', 'purple'] as const;

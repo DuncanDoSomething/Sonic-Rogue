@@ -1,22 +1,29 @@
 // ---------------------------------------------------------------------------
-// Run summary, zoals in PokéRogue: links de run (gewonnen / game over, wave, tijd, rings,
-// emeralds, tas), rechts een kaart per teamlid met stats, moves en wat ze deze run deden.
-// Na een game over en na de overwinning (na de ending). Z / klik = terug naar het titelscherm.
+// Run summary in Heroes bold-stijl. Na een game over en na de overwinning (na de ending).
+// - Gewonnen: links een kolom met de run, rechts een brede kaart per teamlid met zijn portret.
+// - Game over: bovenin een strook met de run, daaronder een staande kaart per teamlid met hun KO-sprite.
+// Op allebei: relics, emeralds en een MVP-tag voor wie de meeste schade deed.
+// Z / klik = terug naar het titelscherm.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { audio } from '../audio';
-import { ITEMS } from '../data/items';
+import { FIGHTERS } from '../data/fighters';
+import { RELICS } from '../data/relics';
 import { EMERALDS } from '../data/zones';
 import { formatRunTime, type RunSummary, type SummaryFighter } from '../data/summary';
-import { HUD, sonicPanel } from './hud';
+import { KIT, HERO_COLORS, bold, slab, text, titleBanner, bottomBar } from './uiKit';
+import { RICH } from './richText';
 
 const W = 480;
 const H = 270;
-const FONT = '"Press Start 2P", monospace';
-const LEFT_W = 150;
-const CARD_X = 8 + LEFT_W + 6;
-const CARD_W = W - CARD_X - 8;
-const CARD_H = 80;
+/** stat-kleuren: ATK rood, DEF groen, SPD blauw */
+const STAT_COL: Record<string, string> = { ATK: '#ff6a5a', DEF: '#7cf07c', SPD: '#6ab8ff' };
+/** het blauwe vlak van de run-info */
+const RUN_TOP = 0x24308a, RUN_BOTTOM = 0x0c1048;
+
+const stroke = (s: Phaser.Scene, x: number, y: number, t: string, color: string, size = 8) => text(s, x, y, t, color, size, '#000000', size > 8 ? 5 : 3);
+/** grote getallen kort: 18420 -> 18.4K */
+const short = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${(n / 1000).toFixed(1)}K` : `${n}`);
 
 export class SummaryScene extends Phaser.Scene {
   private data_!: RunSummary;
@@ -31,16 +38,16 @@ export class SummaryScene extends Phaser.Scene {
     // achtergrond: de ending-art (gewonnen) of de sepia-versie (game over), gedimd
     const bg = this.add.image(W / 2, H / 2, d.victory ? 'ending_group' : 'ending_sepia');
     bg.setScale(Math.max(W / bg.width, H / bg.height));
-    this.add.rectangle(0, 0, W, H, 0x05060c, d.victory ? 0.45 : 0.6).setOrigin(0);
+    this.add.rectangle(0, 0, W, H, 0x05060c, d.victory ? 0.4 : 0.55).setOrigin(0);
     this.cameras.main.fadeIn(400, 0, 0, 0);
     // na de ending loopt de ending-muziek door; bij game over wordt het stil
     if (!d.victory) audio.stopMusic(600);
 
-    this.buildLeft(d);
-    d.party.forEach((f, i) => this.buildCard(f, 8 + i * (CARD_H + 4), i));
-
-    const hint = this.add.text(8 + LEFT_W / 2, H - 20, 'Z: title screen', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setOrigin(0.5, 1);
-    this.tweens.add({ targets: hint, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
+    const [top, bottom] = d.victory ? [KIT.gold, KIT.goldDark] : [KIT.red, KIT.redDark];
+    titleBanner(this, d.victory ? 'VICTORY!' : 'GAME OVER', top, bottom, -16, 8);
+    const mvp = d.party.length > 1 ? d.party.reduce((a, b) => (b.dmg > a.dmg ? b : a)) : undefined;
+    if (d.victory) this.victoryLayout(d, mvp); else this.gameOverLayout(d, mvp);
+    bottomBar(this, '> Z  TITLE SCREEN', `${d.mode.toUpperCase()} MODE${d.test ? ' (TEST)' : ''}`, 246);
 
     // even wachten zodat een Z die nog van het gevecht komt het scherm niet meteen wegklikt
     this.time.delayedCall(600, () => {
@@ -49,84 +56,143 @@ export class SummaryScene extends Phaser.Scene {
     });
   }
 
-  private buildLeft(d: RunSummary) {
+  private relicIcon(id: string, x: number, y: number, size: number) {
+    const r = RELICS[id];
+    if (!r) return;
+    const [key, frame] = r.icon;
+    const img = key === 'shard' ? this.add.image(x, y, 'emeralds', 'emerald_green_0') : frame ? this.add.image(x, y, key, frame) : this.add.image(x, y, key);
+    img.setScale(size / Math.max(img.width, img.height));
+  }
+
+  private emerald(i: number, x: number, y: number, scale: number, have: number) {
+    const c = EMERALDS[i];
+    const e = this.add.sprite(x, y, 'emeralds', `emerald_${c}_0`).setScale(scale);
+    if (i >= have) e.setTint(0x30344a).setAlpha(0.8);
+    else e.play(`emerald_${c}`);
+  }
+
+  // ---------------------------------------------------------------- gewonnen
+  private victoryLayout(d: RunSummary, mvp?: SummaryFighter) {
+    // links: de run
+    const x = 6, y = 50, w = 148, h = 190;
     const g = this.add.graphics();
-    sonicPanel(g, 8, 8, LEFT_W, H - 16, 'blue', 0.94);
-    const x = 18;
-    let y = 18;
-    this.add.text(8 + LEFT_W / 2, y, d.victory ? 'VICTORY!' : 'GAME OVER', { fontFamily: FONT, fontSize: '8px', color: d.victory ? '#ffd23a' : '#ff6a5a' })
-      .setOrigin(0.5, 0).setScale(1.5);
-    y += 20;
-    this.add.text(8 + LEFT_W / 2, y, `${d.mode.toUpperCase()} MODE${d.test ? ' (TEST)' : ''}`, { fontFamily: FONT, fontSize: '8px', color: HUD.muted }).setOrigin(0.5, 0);
-    y += 18;
-    const row = (label: string, value: string, color = '#ffffff') => {
-      this.add.text(x, y, label, { fontFamily: FONT, fontSize: '8px', color: HUD.label });
-      const v = this.add.text(8 + LEFT_W - 10, y, value, { fontFamily: FONT, fontSize: '8px', color }).setOrigin(1, 0);
-      y += 14;
-      return v;
+    bold(g, x, y, w, h, RUN_TOP, RUN_BOTTOM, 8);
+    let ty = y + 8;
+    const row = (label: string, val: string, col = KIT.textGold) => { stroke(this, x + 14, ty, label, KIT.textCyan); stroke(this, x + w - 6, ty, val, col).setOrigin(1, 0); ty += 13; };
+    row('WAVE', `${d.wave}`);
+    row('TIME', formatRunTime(d.timeMs), '#ffffff');
+    row('RINGS', short(d.rings));
+    ty += 2;
+    stroke(this, x + 14, ty, 'EMERALDS', KIT.textCyan); ty += 12;
+    EMERALDS.forEach((_, i) => this.emerald(i, x + 20 + i * 17, ty + 5, 0.75, d.emeralds));
+    ty += 16;
+    const relics = d.relics ?? [];
+    stroke(this, x + 14, ty, `RELICS ${relics.length}`, KIT.textCyan); ty += 12;
+    relics.slice(0, 24).forEach((id, i) => this.relicIcon(id, x + 22 + (i % 6) * 20, ty + 7 + Math.floor(i / 6) * 20, 16));
+    // rechts: een brede kaart per teamlid
+    d.party.forEach((f, i) => this.wideCard(f, 166, 50 + i * 64, f === mvp, i));
+  }
+
+  private wideCard(f: SummaryFighter, x: number, y: number, mvp: boolean, i: number) {
+    const w = 300, h = 58;
+    const c = this.add.container(W + 20, 0);
+    const [c1, c2] = HERO_COLORS[f.id] ?? [KIT.blue, KIT.blueDark];
+    const g = this.add.graphics();
+    bold(g, x, y, w, h, c1, c2, 10);
+    c.add(g);
+    // alleen het portret (geen kader)
+    if (this.textures.exists(`portrait_${f.id}`)) {
+      const p = this.add.image(x + 32, y + 29, `portrait_${f.id}`);
+      p.setScale(Math.min(44 / p.width, 50 / p.height));
+      c.add(p);
+    } else c.add(this.add.image(x + 32, y + 29, 'ui', `head_${f.id}`).setScale(2));
+    c.add(stroke(this, x + 58, y + 6, f.name.toUpperCase(), '#ffffff', 16));
+    c.add(stroke(this, x + w - 12, y + 6, `LV ${f.level}`, KIT.textGold).setOrigin(1, 0));
+    if (f.passive) c.add(stroke(this, x + w - 12, y + 17, f.passive.toUpperCase(), KIT.textCyan).setOrigin(1, 0));
+    const sx = x + 58, sy = y + 28;
+    ([['ATK', f.atk], ['DEF', f.def], ['SPD', f.spd]] as const).forEach(([l, v], j) => {
+      c.add(stroke(this, sx + j * 62, sy, l, STAT_COL[l]));
+      c.add(stroke(this, sx + j * 62 + 28, sy, `${v}`, '#ffffff'));
+    });
+    // wat ze deze run deden: witte chips onderaan
+    const chip = (dx: number, l: string, v: string, col: string) => {
+      const cg = this.add.graphics(); slab(cg, sx + dx, y + 40, 74, 12, false, 6);
+      c.add([cg, text(this, sx + dx + 8, y + 42, l, KIT.textNavy), text(this, sx + dx + 76, y + 42, v, col).setOrigin(1, 0)]);
     };
-    row('Wave', `${d.wave}`);
-    row('Time', formatRunTime(d.timeMs));
-    // rings met het draaiende ringetje
-    const ry = y;
-    const rv = row('Rings', `${d.rings}`, '#f2c230');
-    this.add.sprite(rv.x - rv.width - 9, ry + 4, 'ui', 'ring_0').play('ring_spin');
-    if (d.defeatedBy) {
-      this.add.text(x, y, 'Defeated by', { fontFamily: FONT, fontSize: '8px', color: HUD.label });
-      y += 12;
-      this.add.text(x, y, d.defeatedBy, { fontFamily: FONT, fontSize: '8px', color: '#ff9a8a', wordWrap: { width: LEFT_W - 20 } });
-      y += 16;
+    chip(0, 'DMG', short(f.dmg), '#b86a00'); chip(80, 'KOS', `${f.kos}`, '#1a8a2a'); chip(160, 'DOWN', `${f.downs}`, '#c8401a');
+    if (mvp) {
+      const nx = x + 58 + f.name.length * 16 + 8;
+      const mg = this.add.graphics(); slab(mg, nx, y + 8, 44, 13, true, 6);
+      c.add([mg, text(this, nx + 25, y + 10, 'MVP', KIT.textNavy).setOrigin(0.5, 0)]);
     }
-    y += 4;
-    this.add.text(x, y, 'Chaos Emeralds', { fontFamily: FONT, fontSize: '8px', color: HUD.label });
-    y += 14;
-    EMERALDS.forEach((c, i) => {
-      const e = this.add.sprite(x + 8 + i * 18, y + 6, 'emeralds', `emerald_${c}_0`);
-      if (i >= d.emeralds) e.setTint(0x202040).setAlpha(0.5);
-      else e.play(`emerald_${c}`);
-    });
-    y += 22;
-    this.add.text(x, y, 'Items', { fontFamily: FONT, fontSize: '8px', color: HUD.label });
-    y += 14;
-    const ids = Object.keys(ITEMS).filter(id => (d.bag[id] ?? 0) > 0);
-    if (!ids.length) this.add.text(x, y, 'None', { fontFamily: FONT, fontSize: '8px', color: HUD.muted });
-    ids.forEach((id, i) => {
-      const ix = x + 10 + (i % 5) * 26, iy = y + 8 + Math.floor(i / 5) * 24;
-      const slot = this.add.graphics();
-      slot.fillStyle(HUD.outline).fillRoundedRect(ix - 11, iy - 9, 22, 20, 3);
-      slot.fillStyle(HUD.pipEmpty).fillRoundedRect(ix - 10, iy - 8, 20, 18, 2);
-      const icon = this.itemIcon(id, d);
-      icon.setPosition(ix, iy + 1).setScale(Math.min(1, 15 / icon.width, 14 / icon.height));
-      if (d.bag[id] > 1) this.add.text(ix + 11, iy + 11, `${d.bag[id]}`, { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#281060', strokeThickness: 3 }).setOrigin(1, 1);
-    });
+    c.x = W + 20;
+    this.tweens.add({ targets: c, x: 0, duration: 380, delay: 150 + i * 110, ease: 'Cubic.easeOut' });
   }
 
-  private itemIcon(id: string, d: RunSummary): Phaser.GameObjects.Image {
-    const heart: Record<string, number> = { healthRing: 25, superRing: 50, hyperRing: 75, chiliDog: 100 };
-    if (heart[id]) return this.add.image(0, 0, `heart_${heart[id]}`);
-    if (id === 'revive') return this.add.image(0, 0, 'ui', `head_${d.party[0]?.id ?? 'sonic'}`);
-    return this.add.image(0, 0, 'ui', 'monitor_random');
-  }
-
-  private buildCard(f: SummaryFighter, y: number, i: number) {
-    const c = this.add.container(W + 20, y);
+  // ---------------------------------------------------------------- game over
+  private gameOverLayout(d: RunSummary, mvp?: SummaryFighter) {
+    // rechts van de titel: wie je versloeg
+    const dg = this.add.graphics();
+    bold(dg, 262, 12, 206, 28, RUN_TOP, RUN_BOTTOM, 8);
+    stroke(this, 276, 15, 'DEFEATED BY', KIT.textCyan);
+    stroke(this, 276, 26, (d.defeatedBy ?? '???').toUpperCase().slice(0, 22), RICH.bad);
+    // de run in één strook
     const g = this.add.graphics();
-    sonicPanel(g, 0, 0, CARD_W, CARD_H, 'blue', 0.94);
-    const t = (x: number, ty: number, text: string, color = '#ffffff') => this.add.text(x, ty, text, { fontFamily: FONT, fontSize: '8px', color });
-    const head = this.add.image(10, 14, 'ui', `head_${f.id}`).setOrigin(0, 0.5).setAlpha(f.fainted ? 0.45 : 1);
-    const name = t(34, 7, f.name.toUpperCase(), f.fainted ? '#9aa0c8' : '#ffffff');
-    const type = this.add.image(34 + name.width + 6, 11, `type_${f.type}`).setOrigin(0, 0.5);
-    const lv = t(CARD_W - 10, 7, `Lv.${f.level}`, HUD.label).setOrigin(1, 0);
-    const passive = t(34, 19, f.passive ?? '', HUD.muted);
-    // stats in kleur: HP groen, ATK rood, SPD blauw
-    const statParts: Array<[string, string]> = [[`HP ${f.hp}/${f.maxHp}`, '#4ade5a'], [`ATK ${f.atk}`, '#ff6a5a'], [`DEF ${f.def}`, '#ffffff'], [`SPD ${f.spd}`, '#5ab4ff']];
-    let sx = 10;
-    const stats = statParts.map(([text, color]) => { const o = t(sx, 32, text, color); sx += o.width + 12; return o; });
-    const moves = f.moves.map((m, k) => t(10 + (k % 2) * 150, 44 + Math.floor(k / 2) * 10, m, '#cfe8ff'));
-    const run = t(10, 66, `DMG ${f.dmg}   KOs ${f.kos}   DOWNS ${f.downs}`, '#f2c230');
-    c.add([g, head, name, type, lv, passive, ...stats, ...moves, run]);
-    if (f.fainted) c.add(t(CARD_W - 10, 19, 'KO', '#ff6a5a').setOrigin(1, 0));
-    this.tweens.add({ targets: c, x: CARD_X, duration: 380, delay: 150 + i * 110, ease: 'Cubic.easeOut' });
+    bold(g, 6, 46, 462, 26, RUN_TOP, RUN_BOTTOM, 8);
+    const cell = (x: number, l: string, v: string, col = KIT.textGold) => { stroke(this, x, 49, l, KIT.textCyan); stroke(this, x, 60, v, col); };
+    cell(22, 'WAVE', `${d.wave}`);
+    cell(68, 'TIME', formatRunTime(d.timeMs), '#ffffff');
+    cell(146, 'RINGS', short(d.rings));
+    EMERALDS.forEach((_, i) => this.emerald(i, 204 + i * 12, 59, 0.6, d.emeralds));
+    (d.relics ?? []).slice(0, 8).forEach((id, i) => this.relicIcon(id, 300 + i * 20, 59, 16));
+    // een staande kaart per teamlid
+    const n = d.party.length;
+    const cw = 146, gap = 10, x0 = Math.round((W - (n * cw + (n - 1) * gap)) / 2);
+    d.party.forEach((f, i) => this.standCard(f, x0 + i * (cw + gap), 80, cw, f === mvp, i));
+  }
+
+  private standCard(f: SummaryFighter, x: number, y: number, w: number, mvp: boolean, i: number) {
+    const h = 160;
+    const c = this.add.container(0, H + 20);
+    const [c1, c2] = HERO_COLORS[f.id] ?? [KIT.blue, KIT.blueDark];
+    const g = this.add.graphics();
+    bold(g, x, y, w, h, c1, c2, 10);
+    c.add(g);
+    const def = FIGHTERS[f.id];
+    if (def) {
+      // ze liggen er neer: het laatste frame van de KO-animatie (wie nog staat: de idle)
+      const key = `${def.animPrefix}_${f.fainted ? 'ko' : 'idle'}`;
+      const spr = this.add.sprite(x + w / 2 + 12, y + 67, def.atlas).setScale(def.scale).setOrigin(0.5, 1);
+      const anim = this.anims.get(key);
+      if (f.fainted && anim) spr.setFrame(anim.frames[anim.frames.length - 1].frame.name);
+      else if (anim) spr.play(key);
+      c.add(spr);
+    }
+    const ng = this.add.graphics(); slab(ng, x + 8, y + 68, w - 22, 14, false, 6);
+    c.add([ng, text(this, x + w / 2, y + 71, f.name.toUpperCase(), KIT.textNavy).setOrigin(0.5, 0)]);
+    c.add(stroke(this, x + 14, y + 8, `LV ${f.level}`, KIT.textGold));
+    ([['ATK', f.atk], ['DEF', f.def], ['SPD', f.spd]] as const).forEach(([l, v], j) => {
+      c.add(stroke(this, x + 14 + j * 42, y + 88, l, STAT_COL[l]));
+      c.add(stroke(this, x + 14 + j * 42, y + 99, `${v}`, '#ffffff'));
+    });
+    if (f.passive) {
+      // lange namen (ULTIMATE LIFEFORM) iets kleiner, zodat ze in de kaart passen
+      const pt = stroke(this, x + 14, y + 112, f.passive.toUpperCase(), KIT.textCyan);
+      if (pt.width > w - 26) pt.setScale((w - 26) / pt.width);
+      c.add(pt);
+    }
+    const line = (dy: number, l: string, v: string, col: string) => {
+      c.add([stroke(this, x + 14, y + dy, l, '#ffffff'), stroke(this, x + w - 16, y + dy, v, col).setOrigin(1, 0)]);
+    };
+    line(126, 'DAMAGE', short(f.dmg), KIT.textGold);
+    line(137, 'KOS', `${f.kos}`, RICH.good);
+    line(148, 'DOWNS', `${f.downs}`, RICH.bad);
+    if (mvp) {
+      // MVP op de bovenrand van de kaart, rechts: nooit over de sprite
+      const mg = this.add.graphics(); slab(mg, x + w - 44, y - 6, 46, 13, true, 6);
+      c.add([mg, text(this, x + w - 19, y - 4, 'MVP', KIT.textNavy).setOrigin(0.5, 0)]);
+    }
+    this.tweens.add({ targets: c, y: 0, duration: 380, delay: 150 + i * 110, ease: 'Cubic.easeOut' });
   }
 
   private leave() {

@@ -1,3 +1,4 @@
+import { FROST_TURNS, type Note } from './zoneFx';
 // ---------------------------------------------------------------------------
 // Fighters, moves en rewards. Alles wat "balans" is staat hier, zodat je
 // getallen kunt tweaken zonder de battle-code aan te raken.
@@ -786,8 +787,20 @@ export class Fighter {
   exp = 0;
   /** Stat stages uit rewards (-6..+6). Worden gereset na een zone-boss. */
   stages: Stages = emptyStages();
-  /** Tijdelijke stages van de zone (bijv. Twinkle Snow: SPD -1). Telt op bij `stages`. */
+  /** Tijdelijke stages van de zone. Telt op bij `stages`. */
   field: Stages = emptyStages();
+  /** Twinkle Snow (Frostbite): beurten in het veld tot hij bevriest (KO); op de bank warmt hij op. */
+  cold = FROST_TURNS;
+  /** Music Plant: de noten die hij al had (zonder te wisselen; alle 4 = Encore), deze beurt, en de vorige. */
+  notes: Note[] = [];
+  note?: Note;
+  lastNote?: Note;
+  /** deze beurt is zijn noot weggevallen (Harmony) */
+  noteOff = false;
+  /** de volgende beurt is zijn Encore (een extra beurt, geen noot) */
+  encore = false;
+  /** Ice Paradise: geen move twee keer achter elkaar */
+  slippery = false;
   boost = START_BOOST;
   /** Aantal beurten dat hij nog verdoofd is (Glove Punch, Thunder Shoot). */
   stun = 0;
@@ -941,7 +954,16 @@ export class Fighter {
   }
   /** Boost die de move oplevert (Shadow's Spin Attack: +2). */
   gainOf(m: MoveDef) { return (m.id === 'spinAttack' && this.def.spinGain ? this.def.spinGain : m.boostGain ?? 0) + (m.id === 'spinAttack' ? this.basicGainPlus : 0); }
-  canUse(m: MoveDef) { return this.costOf(m) <= this.boost && !(m.guard && this.lastMove === m.id); }
+  canUse(m: MoveDef) { return this.costOf(m) <= this.boost && !(m.guard && this.lastMove === m.id) && !this.slipped(m); }
+  /**
+   * Ice Paradise: dezelfde move als vorige beurt glijdt weg. De gratis basis-Attack mag wel als er niks anders te
+   * betalen is (anders zit je vast).
+   */
+  slipped(m: MoveDef) {
+    if (!this.slippery || this.lastMove !== m.id) return false;
+    if ((m.cost ?? 0) > 0) return true;
+    return this.moves.some(id => id !== m.id && MOVES[id] && this.costOf(MOVES[id]) <= this.boost && !(MOVES[id].guard && this.lastMove === id));
+  }
   spendBoost(m: MoveDef) {
     const cost = this.costOf(m);
     if (m.boostAll) this.ultSpent = Math.min(cost, this.boost);

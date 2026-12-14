@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
 import { audio } from '../audio';
-import { EMERALDS, ZONES } from '../data/zones';
+import { EMERALDS, ZONES, ZONE_HELP, ZONE_TIP } from '../data/zones';
 import { MAP_SCALE, MAP_SPOTS } from '../data/worldMap';
+import { CALM_HEAL, WILD, type RouteOption } from '../data/routes';
 import { addMapDetails } from './mapDetails';
 import { heroesCover } from './waveCards';
 import { battleTimeScale } from '../data/settings';
+import { KIT, bold, slab } from './uiKit';
+import { richText, RICH } from './richText';
 
 const W = 480;
 const H = 270;
@@ -16,7 +19,7 @@ const MARKER_SCALE = 2;
 const HEAD_FOOT = 3;
 
 export interface MapSceneData {
-  /** scène die gepauzeerd is en daarna verder gaat (krijgt het event 'mapdone') */
+  /** scène die gepauzeerd is en daarna verder gaat (krijgt het event 'mapdone', met de gekozen optie) */
   from: string;
   /** de zone-volgorde van deze run */
   order: string[];
@@ -29,6 +32,8 @@ export interface MapSceneData {
   hero: string;
   /** aantal verzamelde Chaos Emeralds */
   emeralds: number;
+  /** routekeuze: 2 zones (1 Calm, 1 Wild) om uit te kiezen; anders loopt hij gewoon naar toZone */
+  options?: RouteOption[];
 }
 
 type Pt = { x: number; y: number };
@@ -36,6 +41,7 @@ type Pt = { x: number; y: number };
 /**
  * Wereldkaart in de stijl van Sonic Advance 2: na een zone-boss schuift het beeld naar de kaart en loopt het hoofdje
  * van je character over een stippellijn naar de volgende zone. Bovenin de zone, onderin je Chaos Emeralds.
+ * Met een routekeuze (docs/design/routes.md): eerst kies je een van de twee zones (links/rechts, I = info, Z = gaan).
  * Een toets of klik slaat het lopen over; daarna gaat de kaart vanzelf (of met een toets) weer weg.
  */
 export class MapScene extends Phaser.Scene {
@@ -44,6 +50,11 @@ export class MapScene extends Phaser.Scene {
   private arrived = false;
   private travel?: Phaser.Tweens.Tween;
   private finishArrive?: () => void;
+  private choice = 0;
+  private markers = new Map<string, Phaser.GameObjects.Image>();
+  private head!: Phaser.GameObjects.Image;
+  private shadow!: Phaser.GameObjects.Ellipse;
+  private hud!: { show: (name: string) => void; right: Phaser.GameObjects.Text };
 
   constructor() { super('Map'); }
 
@@ -53,6 +64,8 @@ export class MapScene extends Phaser.Scene {
     this.arrived = false;
     this.travel = undefined;
     this.finishArrive = undefined;
+    this.choice = 0;
+    this.markers = new Map();
   }
 
   /** plek op het scherm (in wereldcoördinaten van de camera); de kaart begint onder de band bovenin */
@@ -97,25 +110,169 @@ export class MapScene extends Phaser.Scene {
     }
 
     // markers (SA2-stijl): gehaalde zones goud, de rest wit, de eindbaas rood; het doel knippert straks cyaan
-    const markers = new Map<string, Phaser.GameObjects.Image>();
     for (const id of [...d.order, 'final']) {
       const p = this.spot(id);
       const kind = visited.includes(id) ? 'cleared' : id === 'final' ? 'final' : 'open';
-      markers.set(id, this.add.image(p.x, p.y, `map_marker_${kind}`).setScale(MARKER_SCALE).setDepth(3));
+      this.markers.set(id, this.add.image(p.x, p.y, `map_marker_${kind}`).setScale(MARKER_SCALE).setDepth(3));
     }
 
     // het hoofdje van je character, met een schaduwtje
-    const from = this.spot(d.fromZone), to = this.spot(d.toZone);
-    const shadow = this.add.ellipse(from.x, from.y + 10, 22, 7, 0x000000, 0.3).setDepth(2.5);   // schaduwtje net onder de marker
-    const head = this.add.image(from.x, from.y + HEAD_FOOT, 'ui', `head_${d.hero}`).setOrigin(0.5, 1).setScale(2).setDepth(5);
-    if (!head.frame || head.frame.name === '__BASE') head.setTexture('ui', 'head_sonic');
-    cam.centerOn(from.x, from.y);
-    cam.startFollow(head, true, 0.12, 0.12);
+    const from = this.spot(d.fromZone);
+    this.shadow = this.add.ellipse(from.x, from.y + 10, 22, 7, 0x000000, 0.3).setDepth(2.5);   // schaduwtje net onder de marker
+    this.head = this.add.image(from.x, from.y + HEAD_FOOT, 'ui', `head_${d.hero}`).setOrigin(0.5, 1).setScale(2).setDepth(5);
+    if (!this.head.frame || this.head.frame.name === '__BASE') this.head.setTexture('ui', 'head_sonic');
 
-    // bovenin: zone + naam (SA2-stijl), onderin: Chaos Emeralds
-    const hud = this.drawHeader();
+    // bovenin: zone + naam (SA2-stijl)
+    this.hud = this.drawHeader();
+    if (d.options && d.options.length > 1) { this.chooseRoute(d.options); return; }
     this.drawEmeralds();
+    cam.centerOn(from.x, from.y);
+    cam.startFollow(this.head, true, 0.12, 0.12);
+    this.walk(d.toZone);
+  }
 
+  // ---------------------------------------------------------------- routekeuze
+  private chooseRoute(options: RouteOption[]) {
+    const { d } = this;
+    const cam = this.cameras.main;
+    const from = this.spot(d.fromZone);
+    // de camera tussen jou en de twee zones in
+    const pts = [from, ...options.map(o => this.spot(o.zone))];
+    cam.centerOn(pts.reduce((n, p) => n + p.x, 0) / pts.length, from.y);
+    this.hud.right.setText('CHOOSE YOUR ZONE').setAlpha(1);
+    const lines = this.add.graphics().setDepth(2);
+    // rood bolletje met ! op de marker van de Wild zone
+    for (const o of options) {
+      if (!o.wild) continue;
+      const p = this.spot(o.zone);
+      const g = this.add.graphics().setDepth(4);
+      g.fillStyle(0x10131c).fillCircle(p.x + 9, p.y - 9, 6);
+      g.fillStyle(0xe8302a).fillCircle(p.x + 9, p.y - 9, 5);
+      this.add.text(p.x + 9.5, p.y - 8.5, '!', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setOrigin(0.5).setDepth(4);
+    }
+    let blink: Phaser.Time.TimerEvent | undefined;
+    let panel: Phaser.GameObjects.Container | undefined;
+    let info: Phaser.GameObjects.Container | undefined;
+    const draw = () => {
+      lines.clear();
+      options.forEach((o, i) => {
+        const on = i === this.choice;
+        for (const p of this.route(from, this.spot(o.zone)).slice(1, -1)) this.dot(lines, p, on ? 1 : 0.4, on ? 0xe8302a : 0xffffff);
+      });
+      // de gekozen zone knippert
+      blink?.remove();
+      for (const o of options) this.markers.get(o.zone)?.setTexture('map_marker_open');
+      const target = this.markers.get(options[this.choice].zone)!;
+      let lit = true;
+      target.setTexture('map_marker_target');
+      blink = this.time.addEvent({ delay: 220, loop: true, callback: () => { lit = !lit; target.setTexture(lit ? 'map_marker_target' : 'map_marker_open'); } });
+      panel?.destroy();
+      panel = this.zonePanel(options[this.choice]);
+      if (info) { info.destroy(); info = this.infoBox(options[this.choice]); }
+    };
+    draw();
+    const move = (dir: number) => { if (info) return; this.choice = (this.choice + dir + options.length) % options.length; audio.sfx('cursormove'); draw(); };
+    const toggleInfo = () => {
+      if (info) { info.destroy(); info = undefined; audio.sfx('back'); return; }
+      info = this.infoBox(options[this.choice]);
+      audio.sfx('confirm', { volume: 0.6 });
+    };
+    const go = () => {
+      if (info) { toggleInfo(); return; }
+      audio.sfx('confirm');
+      this.input.keyboard!.off('keydown', onKey);
+      blink?.remove();
+      panel?.destroy();
+      lines.clear();
+      this.hud.right.setAlpha(0);
+      const o = options[this.choice];
+      this.d.toZone = o.zone;
+      this.drawEmeralds();
+      cam.startFollow(this.head, true, 0.12, 0.12);
+      this.walk(o.zone);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (k === 'arrowleft' || k === 'arrowup' || k === 'a' || k === 'w') move(-1);
+      else if (k === 'arrowright' || k === 'arrowdown' || k === 'd' || k === 's') move(1);
+      else if (k === 'i') toggleInfo();
+      else if (k === 'x' || k === 'escape') { if (info) toggleInfo(); }
+      else if (k === 'z' || k === 'enter' || k === ' ') go();
+    };
+    // ook met de muis: een zone aanklikken = kiezen (nog een keer = gaan)
+    options.forEach((o, i) => {
+      const p = this.spot(o.zone);
+      const z = this.add.zone(p.x, p.y, 34, 34).setInteractive({ useHandCursor: true }).setDepth(6);
+      z.on('pointerdown', () => { if (info) return; if (this.choice === i) go(); else { this.choice = i; audio.sfx('cursormove'); draw(); } });
+    });
+    // even wachten, zodat de Z die de boss versloeg niet meteen kiest
+    this.time.delayedCall(400, () => this.input.keyboard!.on('keydown', onKey));
+  }
+
+  private effectOf(zone: string) { return ZONES.find(z => z.id === zone)?.effect; }
+
+  /** Onderin: naam van de zone, het zone-effect in één regel, CALM / WILD! en "I Info". */
+  private zonePanel(o: RouteOption) {
+    const c = this.add.container(0, 0).setScrollFactor(0).setDepth(22);
+    const z = ZONES.find(x => x.id === o.zone);
+    const e = this.effectOf(o.zone);
+    const h = 46, y0 = H - h - 4;
+    const g = this.add.graphics();
+    bold(g, 2, y0, W - 16, h, o.wild ? KIT.red : KIT.blue, o.wild ? KIT.redDark : KIT.blueDark, 10);
+    const st = (x: number, y: number, t: string, color: string, size = 8) =>
+      this.add.text(x, y, t, { fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#000000', strokeThickness: size > 8 ? 5 : 3 });
+    c.add([g, st(20, y0 + 6, (z?.name ?? o.zone).toUpperCase(), '#ffffff', 16)]);
+    c.add(st(20, y0 + 29, e ? `${e.name}: ${ZONE_HELP[e.kind]}` : 'No zone effect', '#ffffff'));
+    const tg = this.add.graphics();
+    slab(tg, W - 112, y0 - 10, 84, 18, o.wild, 8);
+    c.add([tg, this.add.text(W - 66, y0 - 1, o.wild ? 'WILD!' : 'CALM', { fontFamily: FONT, fontSize: '8px', color: o.wild ? '#7a1020' : KIT.textBlue }).setOrigin(0.5)]);
+    const kx = W - 76, ky = y0 + 27;
+    tg.fillStyle(KIT.ink).fillRoundedRect(kx - 1, ky - 1, 14, 14, 3);
+    tg.fillStyle(KIT.paper).fillRoundedRect(kx, ky, 12, 12, 2);
+    c.add([this.add.text(kx + 6.5, ky + 6.5, 'I', { fontFamily: FONT, fontSize: '8px', color: '#000000' }).setOrigin(0.5), st(kx + 18, ky + 2, 'Info', '#ffffff')]);
+    return c;
+  }
+
+  /** I: groot vak met het zone-effect en wat Calm / Wild doet, in de kleuren van de rest van de game. */
+  private infoBox(o: RouteOption) {
+    const c = this.add.container(0, 0).setScrollFactor(0).setDepth(30);
+    const z = ZONES.find(x => x.id === o.zone);
+    const e = this.effectOf(o.zone);
+    c.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0));
+    const bw = 340, x0 = (W - bw) / 2 - 4, y0 = 56;
+    const body = this.add.container(0, 0);
+    let y = y0 + 36;
+    const head = (t: string) => { body.add(this.add.text(x0 + 18, y, t, { fontFamily: FONT, fontSize: '8px', color: KIT.textGold, stroke: '#000000', strokeThickness: 3 })); y += 13; };
+    const para = (t: string) => { y += richText(this, x0 + 22, y, t, 37, 11, '#ffffff', body, undefined, '#000000') * 11 + 4; };
+    head('ZONE EFFECT');
+    para(e ? `{s}${e.name}{/}: ${ZONE_TIP[e.kind]}` : 'No zone effect here.');
+    head(o.wild ? 'WILD AREA' : 'CALM AREA');
+    if (o.wild) {
+      para(`- Foes {b}+${Math.round((WILD.foeHp - 1) * 100)}% HP{/} and {b}ATK{/}`);
+      para(`- {b}${WILD.duo}x duo battles{/}, rival {b}+${WILD.rivalShields} shield{/}`);
+      para(`- Rings {n}x${WILD.rings}{/}, {g}better reward cards{/}`);
+      para('- The zone boss drops a {g}relic{/}');
+    } else {
+      para('- Normal foes');
+      para(`- Team {g}heals ${Math.round(CALM_HEAL * 100)}%{/} on arrival`);
+    }
+    const bh = y - y0 + 14;
+    const g = this.add.graphics();
+    bold(g, x0, y0, bw, bh, o.wild ? 0xa82430 : 0x1a3cb0, o.wild ? 0xa82430 : 0x1a3cb0, 10);
+    c.add([g, this.add.text(x0 + 22, y0 + 8, (z?.name ?? o.zone).toUpperCase(), { fontFamily: FONT, fontSize: '16px', color: '#ffffff', stroke: '#000000', strokeThickness: 5 }), body]);
+    const tg = this.add.graphics();
+    slab(tg, x0 + bw - 86, y0 + 8, 70, 18, o.wild, 8);
+    c.add([tg, this.add.text(x0 + bw - 47, y0 + 17, o.wild ? 'WILD!' : 'CALM', { fontFamily: FONT, fontSize: '8px', color: o.wild ? '#7a1020' : KIT.textBlue }).setOrigin(0.5)]);
+    c.add(this.add.text(x0 + bw - 18, y0 + bh - 16, 'I/X: close', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(1, 0));
+    void RICH;
+    return c;
+  }
+
+  // ---------------------------------------------------------------- lopen naar de zone
+  private walk(toZone: string) {
+    const { d, head, shadow } = this;
+    const cam = this.cameras.main;
+    const from = this.spot(d.fromZone), to = this.spot(toZone);
     // de nieuwe route verschijnt puntje voor puntje, daarna loopt het hoofdje erover
     const pts = this.route(from, to);
     const path = this.add.graphics().setDepth(2);
@@ -137,14 +294,15 @@ export class MapScene extends Phaser.Scene {
       head.setPosition(to.x, to.y + HEAD_FOOT);
       shadow.setPosition(to.x, to.y + 10);
       cam.centerOn(to.x, to.y);
-      const target = markers.get(d.toZone)!;
-      const on = d.toZone === 'final' ? 'map_marker_final' : 'map_marker_target';
+      const target = this.markers.get(toZone)!;
+      const on = toZone === 'final' ? 'map_marker_final' : 'map_marker_target';
       let lit = true;
       target.setTexture(on);
       this.time.addEvent({ delay: 220, loop: true, callback: () => { lit = !lit; target.setTexture(lit ? on : 'map_marker_open'); } });
       this.tweens.add({ targets: head, y: to.y + HEAD_FOOT - 8, duration: 140, yoyo: true, ease: 'Quad.easeOut' });
       audio.sfx('confirm', { volume: 0.7 });
-      hud.show();
+      const zone = ZONES.find(z => z.id === toZone);
+      this.hud.show(toZone === 'final' ? 'FINAL BATTLE' : (zone?.name ?? '').toUpperCase());
       // na een tijdje vanzelf verder (of eerder met een toets)
       this.time.delayedCall(1600, () => this.finish());
     };
@@ -175,13 +333,15 @@ export class MapScene extends Phaser.Scene {
 
     // toets of klik: lopen overslaan, of (als je er al bent) verder
     const skip = () => { if (this.arrived) this.finish(); else this.finishArrive?.(); };
-    this.input.keyboard!.on('keydown', skip);
-    this.input.on('pointerdown', skip);
+    this.time.delayedCall(150, () => {
+      this.input.keyboard!.on('keydown', skip);
+      this.input.on('pointerdown', skip);
+    });
   }
 
-  private dot(g: Phaser.GameObjects.Graphics, p: Pt, alpha: number) {
+  private dot(g: Phaser.GameObjects.Graphics, p: Pt, alpha: number, color = 0xe8302a) {
     g.fillStyle(0x10131c, alpha).fillCircle(p.x, p.y, 3);
-    g.fillStyle(0xe8302a, alpha).fillCircle(p.x, p.y, 2);
+    g.fillStyle(color, alpha).fillCircle(p.x, p.y, 2);
   }
 
   /** band bovenin: blauw vlak met "ZONE n" en een donker raster met de naam van de zone, gekartelde onderrand */
@@ -199,16 +359,17 @@ export class MapScene extends Phaser.Scene {
     for (let x = 0; x < W; x += 12) g.fillTriangle(x, HEADER_H, x + 12, HEADER_H, x + 6, HEADER_H + 6);
 
     const final = d.toZone === 'final';
-    const zone = ZONES.find(z => z.id === d.toZone);
     const label = final ? 'FINAL ZONE' : `ZONE ${d.step + 1}`;
-    const name = final ? 'FINAL BATTLE' : (zone?.name ?? '').toUpperCase();
     const style = { fontFamily: FONT, color: '#ffffff', stroke: '#10131c', strokeThickness: 4 };
     this.add.text(14, 16, label, { ...style, fontSize: '12px' }).setScrollFactor(0).setDepth(21);
-    const title = this.add.text(W - 14, 14, name, { ...style, fontSize: '16px' })
+    const title = this.add.text(W - 14, 14, '', { ...style, fontSize: '16px' })
       .setOrigin(1, 0).setScrollFactor(0).setDepth(21).setAlpha(0);
+    // tijdens het kiezen: "CHOOSE YOUR ZONE" rechts
+    const right = this.add.text(W - 14, 16, '', { ...style, fontSize: '12px' }).setOrigin(1, 0).setScrollFactor(0).setDepth(21).setAlpha(0);
     return {
-      show: () => {
-        title.setX(W + 40).setAlpha(1);
+      right,
+      show: (name: string) => {
+        title.setText(name).setX(W + 40).setAlpha(1);
         this.tweens.add({ targets: title, x: W - 14, duration: 260, ease: 'Back.easeOut' });
       },
     };
@@ -225,7 +386,7 @@ export class MapScene extends Phaser.Scene {
     });
   }
 
-  /** kaart weg: terug naar het gevecht */
+  /** kaart weg: terug naar het gevecht (met de gekozen route) */
   private finish() {
     if (this.done) return;
     this.done = true;
@@ -235,7 +396,7 @@ export class MapScene extends Phaser.Scene {
       const from = this.scene.get(this.d.from);
       this.scene.stop();
       this.scene.resume(this.d.from);
-      from.events.emit('mapdone');
+      from.events.emit('mapdone', this.d.options?.[this.choice]);
     });
   }
 }

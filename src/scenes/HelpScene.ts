@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio';
 import { EMERALD_EXP_BONUS, EXP_SHARE_STEPS, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MAX_STAGE, type PassiveDef, START_BOOST, TYPE_STRONG, TYPE_WEAK, ULTIMATE_LEVEL } from '../data/fighters';
-import { EFFECTS, FIRST_RIVAL_WAVE, MAIN_BOSS_BOOST, RIVAL_CHANCE, ZONE_BOSS_HEAL, ZONES } from '../data/zones';
+import { EFFECTS, FIRST_RIVAL_WAVE, MAIN_BOSS_BOOST, RIVAL_CHANCE, ZONE_BOSS_HEAL, ZONES, ZONE_HELP } from '../data/zones';
 import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT } from '../data/items';
 import { TIER_COLOR, TIER_NAME, TIERS } from '../data/rewards';
 import { KIT, bold, bottomBar, slab, slant, text, titleBanner } from './uiKit';
@@ -306,10 +306,13 @@ export function categories(): Category[] {
         {
           title: 'ZONE EFFECTS',
           lines: [
-            'Some zones affect your team while',
-            'you are there:',
+            'Every zone after Sunset Hill has',
+            'its own effect:',
             '',
-            ...Object.values(EFFECTS).flatMap(e => [`${e.name}: ${e.desc}`, `  ${effectZones(e.name)}`]),
+            ...Object.values(EFFECTS).map(e => `${effectZones(e.name)}: ${ZONE_HELP[e.kind]}`),
+            '',
+            'Hover the zone chip under the wave',
+            'title to see the details.',
           ],
         },
         {

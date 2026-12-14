@@ -3,6 +3,7 @@
 // BattleScene meldt wat er gebeurt (event) en vraagt of een actie nu mag (allows).
 // Praat-stappen wachten op Z of een klik; doe-stappen wachten tot jij het juiste doet.
 // ---------------------------------------------------------------------------
+import { richText, RICH_ON_LIGHT } from './richText';
 import Phaser from 'phaser';
 import { audio } from '../audio';
 import { HUD, sonicPanel } from './hud';
@@ -167,8 +168,10 @@ export class TutorialCoach {
     this.bubble?.destroy();
     const bw = 300, x = 150;
     const c = this.scene.add.container(x, this.bubbleY(this.step?.focus ? this.host.tutRect(this.step.focus) : undefined)).setDepth(61);
-    const t = this.scene.add.text(12, 10, text, { fontFamily: FONT, fontSize: '8px', color: HUD.ink, lineSpacing: 4, wordWrap: { width: bw - 34 } });
-    const bh = Math.max(46, t.height + 22);
+    // tekst met de gewone kleuren (in de donkere variant, het vak is crème)
+    const t = this.scene.add.container(0, 0);
+    const lines = richText(this.scene, 12, 10, text, Math.floor((bw - 34) / 8), 12, HUD.ink, t, RICH_ON_LIGHT);
+    const bh = Math.max(46, lines * 12 + 18);
     const g = sonicPanel(this.scene.add.graphics(), 0, 0, bw, bh, 'cream');
     // puntje naar Tails
     g.fillStyle(HUD.outline).fillTriangle(-6, bh / 2, 1, bh / 2 - 6, 1, bh / 2 + 6);
@@ -208,8 +211,9 @@ export function tailsTip(scene: Phaser.Scene, text: string, serious = false) {
   const bw = 300, x = 150;
   const blocker = scene.add.zone(0, 0, W, H).setOrigin(0).setDepth(59).setInteractive();
   const c = scene.add.container(x, 66).setDepth(61);
-  const t = scene.add.text(12, 10, text, { fontFamily: FONT, fontSize: '8px', color: HUD.ink, lineSpacing: 4, wordWrap: { width: bw - 34 } });
-  const bh = Math.max(46, t.height + 22);
+  const t = scene.add.container(0, 0);
+  const lines = richText(scene, 12, 10, text, Math.floor((bw - 34) / 8), 12, HUD.ink, t, RICH_ON_LIGHT);
+  const bh = Math.max(46, lines * 12 + 18);
   const g = sonicPanel(scene.add.graphics(), 0, 0, bw, bh, 'cream');
   g.fillStyle(HUD.outline).fillTriangle(-6, bh / 2, 1, bh / 2 - 6, 1, bh / 2 + 6);
   const tag = scene.add.text(12, -4, 'TIP', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#281060', strokeThickness: 3 });

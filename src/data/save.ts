@@ -5,6 +5,7 @@
 import { Fighter, type Stages } from './fighters';
 import { TEST_MODE } from './testMode';
 import type { RunBuffs } from './rewards';
+import { FROST_TURNS, NOTES, type Note } from './zoneFx';
 
 const KEY = 'sonicrogue_run';
 const VERSION = 1;
@@ -15,7 +16,9 @@ export interface SavedFighter { id: string; level: number; exp: number; hp: numb
   /** run summary: schade, KO's, keren neergegaan */
   dmg?: number; kos?: number; downs?: number;
   /** statussen blijven aan je character hangen (ook tussen waves), tot een Cure Ring of de zone-boss */
-  stun?: number; poison?: number; frozen?: number; }
+  stun?: number; poison?: number; frozen?: number;
+  /** zone-tellers: Frostbite (beurten tot hij bevriest), Music Plant (verzamelde noten, vorige noot, Encore klaar) */
+  cold?: number; notes?: string[]; lastNote?: string; encore?: boolean; }
 
 export interface RunSave {
   v: number;
@@ -32,7 +35,9 @@ export interface RunSave {
    * Fly Set 5 (% schade voor de hele run), Speed Set 5 (extra beurten deze zone)
    */
   relicState?: { lifeBelt?: number | boolean; chaoEgg?: number; rubyLast?: boolean; timeAttack?: number; capsule?: number; lastBoss?: string; emerlShare?: boolean; emerlMove?: string;
-    melody?: number; flyDmg?: number; speedExtra?: number };
+    melody?: number; flyDmg?: number; speedExtra?: number;
+    /** Sky Canyon: beurten op de windklok (loopt door over waves) */
+    wind?: number };
   /** counter-trait van de vorige rival */
   lastRivalCounter?: string;
   /** Chao Blessing heeft het zone-effect weggehaald (tot de zone-boss) */
@@ -41,6 +46,10 @@ export interface RunSave {
   buffs?: Partial<RunBuffs>;
   /** zone-ids in de volgorde van deze run (oude saves: de vaste volgorde) */
   zoneOrder?: string[];
+  /** routes: zones die je als Wild koos (zie routes.ts) */
+  wild?: string[];
+  /** de zone-plek waarvoor de route al gekozen is (na herladen niet nog een keer kiezen) */
+  routeStep?: number;
   /** zone bosses van deze run (wave 10, 30, 50, 70) */
   zoneBosses?: string[];
   /** seed van de run: vijanden en rewards per wave komen hieruit (Save & Quit rolt niks opnieuw) */
@@ -58,7 +67,8 @@ export function fighterToSave(f: Fighter): SavedFighter {
   return { id: f.def.id, level: f.level, exp: f.exp, hp: f.hp, boost: f.boost, stages: { ...f.stages }, sash: f.sashUsed, chip: f.spinChip,
     chaosFree: f.chaosFree || undefined, ultFree: f.ultFree || undefined, ultChain: f.ultChain || undefined,
     dmg: f.runDmg || undefined, kos: f.runKos || undefined, downs: f.runDowns || undefined,
-    stun: f.stun || undefined, poison: f.poison || undefined, frozen: f.frozen || undefined };
+    stun: f.stun || undefined, poison: f.poison || undefined, frozen: f.frozen || undefined,
+    cold: f.cold !== FROST_TURNS ? f.cold : undefined, notes: f.notes.length ? [...f.notes] : undefined, lastNote: f.lastNote, encore: f.encore || undefined };
 }
 
 export function fighterFromSave(s: SavedFighter): Fighter {
@@ -78,6 +88,10 @@ export function fighterFromSave(s: SavedFighter): Fighter {
   f.stun = s.stun ?? 0;
   f.poison = s.poison ?? 0;
   f.frozen = s.frozen ?? 0;
+  f.cold = s.cold ?? FROST_TURNS;
+  f.notes = (s.notes ?? []).filter((n): n is Note => (NOTES as string[]).includes(n));
+  f.lastNote = s.lastNote && (NOTES as string[]).includes(s.lastNote) ? s.lastNote as Note : undefined;
+  f.encore = !!s.encore;
   return f;
 }
 

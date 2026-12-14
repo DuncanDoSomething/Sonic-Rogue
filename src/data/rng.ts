@@ -18,7 +18,7 @@ export function mulberry32(seed: number): () => number {
 }
 
 /** Losse stromen per wave, zodat de ene (bv. rewards) de andere (de vijand) niet verschuift. */
-export const STREAM = { wave: 1, waveStart: 2, waveEnd: 3, relics: 4, rewards: 5 } as const;
+export const STREAM = { wave: 1, waveStart: 2, waveEnd: 3, relics: 4, rewards: 5, route: 6 } as const;
 
 export function streamFor(seed: number, wave: number, stream: number): () => number {
   let h = (seed ^ Math.imul(wave + 1, 0x9e3779b1) ^ Math.imul(stream + 1, 0x85ebca6b)) >>> 0;

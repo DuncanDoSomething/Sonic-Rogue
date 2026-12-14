@@ -3,6 +3,8 @@
 // Relics aan/uit, team en statussen instellen, een wave/vijand/rival kiezen, items en rings, en de oude sneltoetsen.
 // Muis of toetsen: pijltjes bewegen, Z drukt, X terug (naar de tabs, dan dicht).
 // ---------------------------------------------------------------------------
+import { BALL_INFO, type Ball } from '../data/zoneFx';
+import { ZONES } from '../data/zones';
 import Phaser from 'phaser';
 import { KIT, bold, text, titleBanner, bottomBar } from './uiKit';
 import { markHud } from './battleCamera';
@@ -12,7 +14,8 @@ import { RELIC_LIST, RELIC_COLOR, TIER_LABEL, type RelicDef } from '../data/reli
 import { ITEMS } from '../data/items';
 
 export type Luck = 'normal' | 'always' | 'never';
-export interface WaveCfg { wave: number; rival: boolean; rivalId?: string; duo: boolean; foe?: string }
+/** zone = deze zone op de plek van de wave; ball = Toy Kingdom: deze gacha-bal */
+export interface WaveCfg { wave: number; rival: boolean; rivalId?: string; duo: boolean; foe?: string; zone?: string; ball?: Ball; wild?: boolean }
 
 /** Wat het testmenu van de battle nodig heeft. */
 export interface TestHost {
@@ -296,7 +299,9 @@ export class TestMenu {
     this.btn(x, PY + 30, 'FINAL', () => { c.wave = 90; });
     x = row(PY + 52, 'NEXT');
     x += this.btn(x, PY + 52, 'RIVAL', () => { c.rival = !c.rival; }, { on: c.rival }) + 3;
-    this.btn(x, PY + 52, 'DUO', () => { c.duo = !c.duo; }, { on: c.duo, info: 'A duo battle (if this wave can be one).' });
+    x += this.btn(x, PY + 52, 'DUO', () => { c.duo = !c.duo; }, { on: c.duo, info: 'A duo battle (if this wave can be one).' }) + 3;
+    this.btn(x, PY + 52, 'WILD', () => { c.wild = !c.wild; }, { on: !!c.wild, info: 'Make the zone of this wave a Wild zone (tougher foes, more rewards).' });
+    this.btn(PX + PW - 92, PY + 49, 'START!', () => this.start(), { col: KIT.green, w: 78, h: 22, info: c.rivalId ? `Next: rival ${c.rivalId}. Close the menu and start this wave.` : c.foe ? `Next foe: ${FIGHTERS[c.foe]?.name}. Close the menu and start this wave.` : 'Close the menu and start this wave.' });
     x = row(PY + 74, 'RIVAL');
     x += this.btn(x, PY + 74, 'ANY', () => { c.rivalId = undefined; }, { on: !c.rivalId }) + 3;
     for (const h of RIVAL_HEROES.filter(r => !this.host.party().some(f => f.def.id === r))) x += this.btn(x, PY + 74, h.slice(0, 5).toUpperCase(), () => { c.rivalId = h; c.rival = true; }, { on: c.rivalId === h }) + 3;
@@ -304,8 +309,13 @@ export class TestMenu {
     const luck = this.host.luck();
     for (const l of ['normal', 'always', 'never'] as Luck[]) x += this.btn(x, PY + 96, l.toUpperCase(), () => this.host.setLuck(l), { on: luck === l,
       info: l === 'always' ? 'Every chance that helps you hits: crits, stuns, dodges, extra hits, relic chances.' : l === 'never' ? 'None of your chances hit.' : 'Normal chances.' }) + 3;
-    this.label(PX + 14, PY + 120, c.rivalId ? `Next: rival ${c.rivalId}` : c.foe ? `Next foe: ${FIGHTERS[c.foe]?.name}` : 'Next foe: whatever the wave rolls', '#8af0a0');
-    this.btn(PX + PW - 100, PY + 116, 'START!', () => this.start(), { col: KIT.green, w: 86, h: 22, info: 'Close the menu and start this wave.' });
+    x = row(PY + 118, 'ZONE');
+    const zones: Array<[string | undefined, string]> = [[undefined, 'ANY'], ['toy', 'TOY'], ['musicplant', 'MUS'], ['twinkle', 'SNOW'], ['iceparadise', 'ICE'], ['skycanyon', 'SKY'], ['hotcrater', 'HOT']];
+    for (const [id, l] of zones) x += this.btn(x, PY + 118, l, () => { c.zone = id; }, { on: c.zone === id, info: id ? `Play this wave in ${ZONES.find(z => z.id === id)?.name} (swaps it into this spot of the zone order).` : 'The zone this wave normally is in.' }) + 3;
+    x = row(PY + 140, 'GACHA');
+    const balls: Array<[Ball | undefined, string]> = [[undefined, 'ANY'], ['rings', 'RING'], ['sonic', 'SON'], ['egg1', 'E1'], ['egg2', 'E2'], ['chao', 'CHAO'], ['egg3', 'E3']];
+    for (const [b, l] of balls) x += this.btn(x, PY + 140, l, () => { c.ball = b; }, { on: c.ball === b, info: b ? `Toy Kingdom: ${BALL_INFO[b].name}, ${BALL_INFO[b].line}.` : 'Toy Kingdom: a random ball.' }) + 3;
+
   }
 
   private foeTab() {

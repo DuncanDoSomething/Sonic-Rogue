@@ -32,7 +32,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 
 - **Start:** pick up to 3 characters (the first is the leader). The party starts at **Lv 5** with **100 rings**. A new run opens Tails' starter-relic screen first.
 - **Length:** Classic mode, **90 waves**: 9 zones of 10 waves.
-- **Zone order:** Route 99, Leaf Forest, then three shuffled groups: {Sunset Hill, [Music Plant + Toy Kingdom, always next to each other]}, {Twinkle Snow, Ice Paradise}, {Hot Crater, Sky Canyon}.
+- **Zone order:** Route 99, Leaf Forest, then you choose: after every zone the world map offers 2 open zones of the lowest tier that still has open zones ({Sunset Hill, Music Plant, Toy Kingdom}, {Twinkle Snow, Ice Paradise}, {Hot Crater, Sky Canyon}). One is Calm (team heals 25% on arrival), one is Wild (tougher, better rewards). With 1 open zone there is no choice. See [routes.md](routes.md).
 - **Special waves:**
   - wave 5 of each zone: **rival** (waves 5 and 85 are always **Emerl**);
   - waves 10 / 30 / 50 / 70: **zone boss** (Chaos 0, Gamma, Gemerl);
@@ -41,7 +41,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - Extra zone-boss fights can be added by the Phantom Ruby relic or the Eggman Alarm reward.
   - Elites are switched off in the code.
 - **Duo battles (2v2)** can happen on normal waves from wave 2 (see [13](#13-duo-battles)).
-- **World map:** a short cutscene at the start of every zone after the first (and before wave 90). There are no route choices.
+- **World map:** at the start of every zone after the first (and before wave 90). From zone 3 it is where you pick the next zone (see [routes.md](routes.md)).
 - **Saving:** the run auto-saves at the start of every wave, and after a win before the rewards (as wave + 1). Save & Quit goes back to the title. The run has a seed: the foe, rival, duo roll and rewards of a wave are the same after reloading. In-fight luck (damage roll, crits, accuracy, dodges, multi-hit counts) is not seeded.
 - **End:** losing (nobody left alive) deletes the save and shows the Summary. Winning wave 90 shows the Ending, then the Summary.
 - **Battle Style "Switch"** (default): before every wave after wave 1 the game asks whether you want to switch characters (free).
@@ -408,15 +408,118 @@ Purple tags on the foe's HP box. Rivals from zone 2 get one, aimed at a random h
 |---|---|
 | Route 99, Leaf Forest, Sunset Hill | none |
 | Hot Crater | **HEAT**: the active fighter loses 1/16 max HP every turn |
-| Toy Kingdom, Music Plant | **JOY**: DEF −1 |
-| Twinkle Snow, Ice Paradise | **FREEZING**: SPD −1 |
-| Sky Canyon | **CLOUDS**: ACC −1 |
+| Toy Kingdom | **GACHAPOP**: a gacha ball every wave (see 12.1) |
+| Music Plant | **GROOVE**: a note every turn, all 4 = Encore (see 12.1) |
+| Twinkle Snow | **FROSTBITE**: 5 turns on the field = KO, warm up on the bench (see 12.1) |
+| Ice Paradise | **MIRROR ICE**: no move twice in a row, stat changes from moves mirror (see 12.1) |
+| Sky Canyon | **WINDS**: a gust swaps your fighter out every 3-4 turns (see 12.1) |
 
 - **Ways around a zone effect:**
-  - the **Sunglasses** relic;
-  - **Shadow** (immune);
+  - the **Sunglasses** relic (your team ignores it; Gachapop and Winds don't happen at all);
+  - **Shadow** (immune: no notes, no frostbite, the wind can't move him, no mirror);
   - **Chao Blessing** (gone until the zone boss).
 - **When it comes back:** the effect returns after every boss wave.
+- **HUD:** the chip under the wave title shows the effect (and the gacha ball / wind clock); hover it for the details. Music Plant shows a note box above every fighter, Twinkle Snow a snowflake with the turns left.
+- **Counters reset** when you enter a zone with another effect (frostbite, notes, wind clock).
+- **The winning turn** doesn't tick frostbite or the wind clock, and Breather doesn't heal (the fight is over).
+- **Code:** rules and numbers in `src/data/zoneFx.ts`, the HUD in `src/scenes/zoneHud.ts`. The sim does not model the new effects yet.
+- **Test menu (?test, T):** WAVE tab, ZONE row (play the wave in that zone) and GACHA row (force a ball).
+
+### 12.1 Zone effect rework (built Dec 2026)
+
+**Goal:** every zone feels unique. Its effect changes a *rule* of the fight, not just one stat. Where possible it works for both sides and shows on the HUD (a counter, an icon), so you play around it. Later, route forks will let you pick a zone; harsh zones can then be the high-risk, high-reward path.
+
+- **Stays:** Hot Crater, **Burn** (1/16 max HP per turn).
+- **Goes:** JOY (DEF −1), FREEZING (SPD −1) and CLOUDS (ACC −1). They are too simple.
+- **No effect (for now):** Route 99, Leaf Forest and Sunset Hill stay calm as learning zones.
+
+#### Toy Kingdom: Gachapop (decided by Duncan)
+
+At the start of every wave (also rival and boss waves) the gacha machine is played and a gachapop ball rolls out with one effect for that fight:
+
+| Ball | Effect | Rarity |
+|---|---|---|
+| Rings | 3x rings this fight | common |
+| Sonic | Team +1 ATK, SPD and DEF | common |
+| Eggman 1 | Remove all stat changes | common |
+| Eggman 2 | The whole team (bench included) takes 10% max HP damage; it can't KO | common |
+| Chao (jackpot) | A random common relic, or a lot of rings (scales with zone/wave) | rare |
+| Eggman 3 (worst) | Reverse the stat changes of every character on the field, foes included (+2 becomes −2), and you can't switch for 3 turns | rare |
+
+- **Odds:** common 90%, rare 10% (so 22.5% per common ball, 5% per rare ball).
+- **Eggman 3** can't roll on the first wave of Toy Kingdom.
+- Eggman 1 and 3 matter because stat stages carry over between waves when you don't switch.
+
+#### Twinkle Snow: Frostbite (decided by Duncan)
+
+Your active character is cold and gets a countdown of 5. If they are still on the field after the 5th turn, they are KO'd by frostbite. Counter it by switching out before the counter reaches zero. The count goes up by 2 for every turn the character sits on the bench, to a max of 5: a character needs at least 2 turns on the bench to warm up again. (If this turns out too hard, Duncan nerfs it.)
+
+- **The count carries over** to the next wave, on the field and on the bench.
+- **Your last character standing** is KO'd too: the run is lost. Keep a second fighter alive in Twinkle Snow.
+- **Only your side:** rivals and bosses don't get it, because they can't switch.
+- **HUD:** the counter shows next to the info box (5 snowflakes or a number), with a warning at 1.
+
+- **Huddle (2v2):** you can switch only one character per turn, so in a duo battle the two actives keep each other warm: their counters go down only every other turn.
+
+#### Music Plant: Feel the Groove (decided by Duncan)
+
+At the start of every turn you gain 1 of 4 notes, and so does the foe. Each note lasts that turn:
+
+| Note | Effect (this turn) |
+|---|---|
+| **Staccato!** | Your attack splits into 2 hits of 60% power |
+| **Syncope!** | Turn order is flipped for you: the slower one goes first ("Trick Room") |
+| **Breather!** | Heal 1/8 of your max HP |
+| **Wrong Note!** | You are stunned (can't roll this note twice in a row) |
+
+- **Encore!** After getting every note at least once without switching, you gain an extra turn. This works for the foe too. You get no note during the Encore turn.
+- **Harmony!** You and the foe roll the same note: they cancel each other out. Cancelled notes don't count toward Encore.
+- **Collected notes carry over** to the next wave (collecting all 4 takes ~8 turns on average).
+- **2v2:** both characters on the field get notes and have their own note box.
+- **HUD:** a rectangular box above each character with all 4 notes, greyed out / see-through. When you gain a note a little effect plays and that note fills in. All 4 filled: "ENCORE!". Hovering over the box shows what each note does and what Encore does.
+
+Staccato details:
+- **Works on ultimates too:** timing Staccato with your ultimate is rewarded (two crit rolls, two on-hit effects, two shield breaks).
+- **Once per move:** costs and side effects happen once: Boost cost, Amy's Tornado Hammer recoil (50% HP), Maximum Heat spending ATK, damage scaling (calculated once, then split).
+- **Per hit:** crit rolls and on-hit effects (Chaos Spear DEF −1 ×2, Chao Attack ATK −1 ×2, Thunder Shoot DEF −1 ×2).
+- Knuckle Punch (2-5 hits) becomes 4-10 hits.
+- In the way: a foe with Hardening gets DEF +2 (once per hit); Crit Armor blocks both crit rolls.
+
+Syncope details:
+- Helps slow hitters (Knuckles, Amy, Cream) and anyone hit by Freeze or SPD drops.
+- Sonic and Shadow lose their speed edge. Priority moves still go first.
+
+Kit interactions of Breather and Wrong Note:
+- **Breather** triggers healing relics (Healing Ring, onHealed set bonuses) and is halved by the Anti-Heal counter trait.
+- **Wrong Note** would cancel a Guard turn and could break Maximum Heat's charge turn (to decide). A foe with Steady can't be stunned, so Wrong Note does nothing to it. You must eat one Wrong Note to reach Encore.
+
+Backup notes (not picked, kept for later, e.g. relics or other zones):
+- **Crescendo:** +20% damage for every note collected toward Encore (up to +60%).
+- **Fermata:** Boost spent this turn comes back at the end of the turn.
+- **Da Capo:** reuse last turn's move for free (no Boost).
+
+#### Ice Paradise: Slippery Mirror Ice (decided by Duncan)
+
+- **Slippery:** you can't use the same move twice in a row.
+- **Mirror:** only stat changes from moves are mirrored. When a move changes the user's own stats, the other side gets the same change, drops included (Glide Attack: the foe gets ATK +1 and DEF −1).
+- **Both sides:** foes follow both rules too, so a foe's Harden or Rev Up gives you the raise.
+- **Basic Attack:** stays usable twice in a row when the character has no Boost, so nobody gets stuck.
+- **No loops:** only stat changes from a move's own self-effect are mirrored. A mirrored change is never mirrored back, and changes from passives, counter traits (Hardening), relics, items and the gacha are not mirrored.
+- Counters setup stackers like Amy and Shadow hard.
+- Shadow's passive (immune to zone effects) needs a change later.
+
+#### Sky Canyon: Strong Winds (decided by Duncan)
+
+Every 3-4 turns the wind blows very hard and forcefully switches your character for a random character from the bench: on the 3rd turn a 50% chance, on the 4th turn guaranteed.
+
+- **The wind clock** counts turns of the fight, not of the character: your own switch doesn't reset it (otherwise it would be a soft Frostbite). After a gust it starts again at 0.
+- **No bench left** (last character standing, or everyone else KO'd): no switch.
+- **2v2:** the gust blows one of your two characters out.
+- **Only your side:** rivals and bosses can't switch.
+- **HUD:** to be worked out; the gust must be telegraphed (e.g. a windsock that starts flapping on turn 3).
+- **The wind clock carries over** to the next wave, like the other zone counters (it's the zone's effect, not the fight's).
+
+**Setup counterplay:** a forced switch resets stat changes (Amy keeps her ATK), so Sky Canyon, Ice Paradise and the gacha's Eggman balls all punish free stacking. That's on purpose: setup (especially Amy) is too strong right now. More counterplay comes with the item/reward revamp.
 
 ## 13. Duo battles
 

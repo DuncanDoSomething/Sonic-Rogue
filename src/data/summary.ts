@@ -22,16 +22,18 @@ export interface RunSummary {
   timeMs: number;
   /** wie je laatste character neerhaalde (alleen bij game over) */
   defeatedBy?: string;
+  /** relics van de run (ids) */
+  relics?: string[];
   party: SummaryFighter[];
   test?: boolean;
 }
 
 export function buildSummary(r: { victory: boolean; wave: number; rings: number; emeralds: number; bag: Record<string, number>;
-  timeMs: number; defeatedBy?: string; party: Fighter[]; test?: boolean }): RunSummary {
+  timeMs: number; defeatedBy?: string; party: Fighter[]; test?: boolean; relics?: string[] }): RunSummary {
   return {
     victory: r.victory, mode: 'Classic', wave: r.wave, rings: r.rings, emeralds: r.emeralds,
     bag: Object.fromEntries(Object.entries(r.bag).filter(([, n]) => n > 0)),
-    timeMs: Math.max(0, r.timeMs), defeatedBy: r.victory ? undefined : r.defeatedBy || undefined, test: r.test,
+    timeMs: Math.max(0, r.timeMs), defeatedBy: r.victory ? undefined : r.defeatedBy || undefined, test: r.test, relics: [...(r.relics ?? [])],
     party: r.party.map(f => ({
       id: f.def.id, name: f.name, type: f.def.type, level: f.level, fainted: f.fainted,
       hp: Math.max(0, f.hp), maxHp: f.maxHp,
