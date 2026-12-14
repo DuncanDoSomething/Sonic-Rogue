@@ -106,4 +106,4 @@ This gives events/shop/campfire a natural place without a separate map screen.
 
 ## Art
 
-The world map should eventually be commissioned from a pixel artist (Duncan prefers no AI-generated art in the game). The current map (tools/build_world_map.py) is a placeholder until then.
+The world map (v2, Dec 2026) is a ChatGPT image in Sonic Rush style (one land, every zone its own region, Sky Canyon floating, Eggman's station in space), converted to real pixel art with `tools/build_world_map2.py` (source: `tools/map_ref/world_map_v2_ai.webp`). A commission (about €250) was too expensive for a non-commercial game. Zone spots are `MAP_SPOTS` in `src/data/worldMap.ts`; the moving details (waterfalls, snow, searchlights, crater smoke, clouds, stars) are in `src/scenes/mapDetails.ts`.

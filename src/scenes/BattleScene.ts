@@ -842,6 +842,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     return [{ text: r.desc }, ...(r.catch ? [{ label: 'SIDE EFFECT', color: RICH.bad, text: r.catch }] : [])];
   }
   /** Character-relic: "Amy exclusive" in de kleur van het character. */
+  /** Onder de naam in de relic-tooltip: bij welke set hij hoort (SPEED, FLY, POWER, ...), en of hij van één character is. */
+  private relicTypeSub(r: RelicDef): [string, string] {
+    const col: Record<string, string> = { speed: '#6ad8ff', fly: '#ffd23a', power: '#ff6a5a', neutral: '#c8cee8', eggman: '#e88ad8' };
+    const hero = r.hero ? ` - ${(FIGHTERS[r.hero]?.name ?? r.hero).toUpperCase()} ONLY` : '';
+    return [`${r.type.toUpperCase()}${hero}`, col[r.type] ?? '#ffffff'];
+  }
   private relicSub(r: RelicDef): [string, string] | undefined {
     if (!r.hero) return undefined;
     const col = Phaser.Display.Color.ValueToColor((HERO_COLORS[r.hero] ?? [KIT.blue])[0]).lighten(15).rgba;
@@ -2376,7 +2382,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       }
     }
     this.setBoostPips(box, f.boost);
-    if (!box.expAnimating) box.level.setText(`Lv.${f.level}`);
+    // level cap gehaald: het level in goud (dan zie je meteen dat hij niet verder groeit)
+    if (!box.expAnimating) box.level.setText(`Lv.${f.level}`).setColor(this.party.includes(f) && f.level >= this.levelCap() ? KIT.textGold : '#ffffff');
     const target = Math.max(0, f.hp);
     const apply = (hp: number) => {
       const frac = hp / f.maxHp;
@@ -2493,7 +2500,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     while (lvl < p.level) {
       await this.tween({ targets: bar, width: this.expWidth(1), duration: 500, ease: 'Linear' });
       lvl++;
-      box.level.setText(`Lv.${lvl}`);
+      box.level.setText(`Lv.${lvl}`).setColor(lvl >= this.levelCap() ? KIT.textGold : '#ffffff');
       if (lvl === fromLevel + 1) audio.sfx('levelup', { volume: 0.8 });
       // level-up flits op de box + glinster
       bar.fillColor = 0xffffff;
@@ -7707,7 +7714,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       g.lineStyle(1, top, 1).strokeRect(x + 0.5, y + 0.5, 15, 15);
       const img = this.relicIcon(r, x + 8, y + 8, 12).setName(`relic_${id}`);
       const hit = this.add.zone(x, y, 16, 16).setOrigin(0).setInteractive();
-      const show = () => this.richTip(x, y + 20, r.name.toUpperCase(), this.relicTipParts(r), false, this.relicSub(r));
+      const show = () => this.richTip(x, y + 20, r.name.toUpperCase(), this.relicTipParts(r), false, this.relicTypeSub(r));
       hit.on('pointerover', show);
       hit.on('pointerout', () => this.hideHudTip());
       hit.on('pointerdown', () => { if (this.hudTip) this.hideHudTip(); else show(); });
@@ -7968,8 +7975,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /**
-   * Startscherm zoals Neow in Slay the Spire 2: Tails als gids links met een tekstballon (eerst een kort gesprekje,
-   * Z gaat verder), daarna de keuzes rechts als rijen: kapje in de typekleur met het icoon, naam, uitleg, nadeel in rood.
+   * Startscherm (RELICS): Tails zegt eerst kort iets onderin (Z gaat verder); dan schuift zijn tekstvak naar rechtsboven
+   * en komen de keuzes als kaarten naast elkaar in de
+   * kleur van hun set, met rechts een smalle RANDOM-kaart (?). De uitleg van de gekozen kaart staat in één vak onderin,
+   * in de kleur van zijn set. Links/rechts kiest, Z neemt hem, R = random, muis: aanwijzen en klikken.
    */
   private startRelicScreen(options: RelicDef[]): Promise<RelicDef | undefined> {
     return new Promise(resolve => {
@@ -7978,89 +7987,132 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.pointer?.setVisible(false);
       const L = markHud(this.add.container(0, 0).setDepth(46));
       if (this.textures.exists('relic_start_bg')) L.add(this.add.image(W / 2, H / 2, 'relic_start_bg').setDisplaySize(W, H));
-      L.add(this.add.rectangle(0, 0, W, H, 0x05060c, 0.3).setOrigin(0));
-      // Tails groot links, met zijn naambordje
-      // Tails' Sonic Battle-portret (zoals in de tutorial), groot linksonder; de afgesneden onderkant valt buiten beeld
-      const tails = this.add.image(88, H + 4, 'guide_tails').setScale(3).setOrigin(0.5, 1);
-      L.add(tails);
-      this.tweens.add({ targets: tails, y: H + 1, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      const ng = this.add.graphics();
-      const nm = text(this, 26, 13, 'TAILS', '#d06a00', 8, '#ffffff', 3);
-      const role = text(this, nm.x + nm.width + 8, 13, 'guide', '#6a7090', 8, '#ffffff', 3);
-      this.barPlate(ng, 14, 10, role.x + role.width - 6, 15, 6, KIT.orange);
-      L.add([ng, nm, role]);
-      // tekstballon (het gesprekje hangt af van wie je leider is)
+      L.add(this.add.rectangle(0, 0, W, H, 0x05060c, 0.55).setOrigin(0));
+      const banner = titleBanner(this, 'RELICS', KIT.orange, KIT.orangeDark, -16, 8);
+      L.add([banner.g, banner.t]);
+      const stroke = (x: number, y: number, t: string, c: string, size = 8) => text(this, x, y, t, c, size, '#000000', size > 8 ? 5 : 3);
+      // Tails' tekstvak: eerst breed onderin, als de relics komen schuift het naar rechts van de titel
+      const sg = this.add.graphics();
+      const face = this.textures.exists('portrait_tails') ? this.add.image(0, 0, 'portrait_tails') : undefined;
+      face?.setScale(24 / Math.max(face.width, face.height));
+      const bt = stroke(0, 0, '', '#ffffff').setLineSpacing(4);
+      const more = stroke(0, 0, 'Z', KIT.textGold);
+      this.tweens.add({ targets: more, alpha: 0.2, duration: 400, yoyo: true, repeat: -1 });
+      L.add([sg, ...(face ? [face] : []), bt, more]);
+      const BOX_LOW = { x: 6, y: 198, w: W - 12, h: 44 }, BOX_TOP = { x: 206, y: 10, w: W - 216, h: 34 };
+      const placeBox = (t: number) => {
+        const lerp = (a: number, b: number) => a + (b - a) * t;
+        const x = lerp(BOX_LOW.x, BOX_TOP.x), y = lerp(BOX_LOW.y, BOX_TOP.y), w = lerp(BOX_LOW.w, BOX_TOP.w), h = lerp(BOX_LOW.h, BOX_TOP.h);
+        sg.clear();
+        bold(sg, x, y, w, h, 0x24308a, 0x0c1048, 8);
+        sg.fillStyle(0x000000).fillCircle(x + 24, y + h / 2, 14);
+        sg.fillStyle(KIT.orange).fillCircle(x + 24, y + h / 2, 12);
+        face?.setPosition(x + 24, y + h / 2);
+        bt.setPosition(x + 44, y + h / 2 - 11);
+        more.setPosition(x + w - 16, y + h - 14);
+      };
+      placeBox(0);
       const lead = this.player.def.id === 'tails' ? undefined : this.player.name;
       const lines = lead
-        ? [`${lead}! Eggman is up to something\nagain. He's building a new base!`, 'I packed a few gadgets for you.\nTake one of these with you!']
-        : ['Okay team, Eggman is up to\nsomething again!', 'I packed a few gadgets.\nWhich one should I bring?'];
-      const bg = this.add.graphics();
-      const bt = text(this, 190, 15, '', KIT.text, 8, '#000000', 3).setLineSpacing(2);
-      const more = text(this, 452, 34, 'Z', KIT.textGold, 8, '#000000', 3);
-      this.tweens.add({ targets: more, alpha: 0.2, duration: 400, yoyo: true, repeat: -1 });
-      L.add([bg, bt, more]);
-      const say = (t: string) => {
-        bt.setText(t);
-        bg.clear();
-        const bh = bt.height + 10;
-        bold(bg, 176, 10, 290, bh, KIT.blue, KIT.blueDark, 8);
-        bg.fillStyle(KIT.ink).fillTriangle(189, 10 + bh + 1, 203, 10 + bh + 1, 196, 10 + bh + 10);
-        bg.fillStyle(KIT.blueDark).fillTriangle(191, 10 + bh - 1, 201, 10 + bh - 1, 196, 10 + bh + 6);
-      };
+        ? [`${lead}! Eggman is up to something\nagain. He's building a new base!`, 'I packed a few gadgets.\nTake one with you!']
+        : ['Okay team, Eggman is up to\nsomething again!', 'I packed a few gadgets.\nWhich one do I bring?'];
       let line = 0;
-      say(lines[0]);
-      // de keuzes (verschijnen na het gesprekje)
-      const rowsLayer = this.add.container(0, 0).setAlpha(0);
-      L.add(rowsLayer);
-      const sels: Phaser.GameObjects.Graphics[] = [];
-      let y = 58;
-      options.forEach((r, i) => {
-        const x = 176, w = 292;
-        const [top, bottom] = RELIC_COLOR[r.type];
-        const name = text(this, x + 40, y + 4, r.name.toUpperCase(), KIT.textGold, 8, '#000000', 3);
-        // uitleg in kleur (getallen goud, stats cyaan, voordelen groen, nadelen oranje), zoals de tooltips
-        const desc = this.add.container(0, 0);
-        const descBottom = y + 15 + richText(this, x + 40, y + 15, r.desc, Math.floor((w - 52) / 8), 10, '#ffffff', desc) * 10 - 1;
-        const cat = r.catch ? this.add.text(x + 40, descBottom + 1, `Catch: ${r.catch}`, { fontFamily: FONT, fontSize: '8px', color: '#ff8a8a', wordWrap: { width: w - 52 } }) : undefined;
-        const h = Math.max(24, (cat ? cat.y + cat.height : descBottom) - y + 4);
-        const sel = this.add.graphics().setVisible(false);
-        slant(sel, x - 3, y - 3, w + 6, h + 6, 8, KIT.gold);
-        const g = this.add.graphics();
-        slant(g, x - 1, y - 1, w + 2, h + 2, 8, KIT.ink, KIT.ink, 0.9);
-        slant(g, x, y, w, h, 8, 0x16204a, 0x080c24, 0.92);
-        slant(g, x + 2, y + 2, 30, h - 4, 6, top, bottom);
-        const hit = this.add.zone(x, y, w + 8, h).setOrigin(0).setInteractive({ useHandCursor: true });
-        hit.on('pointerover', () => { if (ready) { cursor = i; refresh(); } });
-        hit.on('pointerdown', () => { if (ready && performance.now() >= readyAt) { cursor = i; finish(); } });
-        rowsLayer.add([sel, g, this.relicIcon(r, x + 19, y + h / 2, 14), name, desc, ...(cat ? [cat] : []), hit]);
-        sels.push(sel);
-        y += h + 4;
-      });
-      // RANDOM: een willekeurige starter relic (ook een die hier niet staat)
-      {
-        const n = options.length;
-        const rsel = this.add.graphics().setVisible(false);
-        slant(rsel, 173, y - 1, 222, 20, 6, KIT.gold);
-        const rg = this.add.graphics();
-        slant(rg, 175, y + 1, 218, 16, 6, KIT.ink, KIT.ink, 0.9);
-        slant(rg, 176, y + 2, 216, 14, 6, 0x2a2e40, 0x1a1e2c, 0.95);
-        const rh = this.add.zone(176, y + 2, 216, 14).setOrigin(0).setInteractive({ useHandCursor: true });
-        rh.on('pointerover', () => { if (ready) { cursor = n; refresh(); } });
-        rh.on('pointerdown', () => { if (ready && performance.now() >= readyAt) { cursor = n; finish(); } });
-        rowsLayer.add([rsel, rg, text(this, 190, y + 5, 'RANDOM', KIT.textGold, 8, '#000000', 2), text(this, 244, y + 5, 'a surprise starter', '#9aa0b8', 8, '#000000', 2), rh]);
-        sels.push(rsel);
-        // lange teksten: alles iets omhoog zodat RANDOM in beeld blijft
-        const over = y + 20 - H;
-        if (over > 0) rowsLayer.y = -over;
-      }
+      bt.setText(lines[0]);
+
+      // de kaarten (verschijnen na het gesprekje)
+      const cardsLayer = this.add.container(0, 0).setAlpha(0);
+      L.add(cardsLayer);
+      const TYPE_DARK: Record<string, string> = { speed: '#1a4ad8', fly: '#a06a00', power: '#c8302a', eggman: '#8a1a7a', neutral: '#4a5070' };
+      const n = options.length, gap = 8, rw = 44, ch = 120, y0 = 66;
+      const cw = Math.min(92, Math.floor((W - 24 - n * gap - rw) / n));
+      const x0 = Math.round((W - (n * cw + n * gap + rw)) / 2);
+      type Card = { c: Phaser.GameObjects.Container; frame: Phaser.GameObjects.Graphics; tagOn?: Phaser.GameObjects.Graphics; tagOff?: Phaser.GameObjects.Graphics; tag?: Phaser.GameObjects.Text; q?: Phaser.GameObjects.Text };
+      const cards: Card[] = [];
       let cursor = 0;
       let ready = false, readyAt = 0;
-      const refresh = () => sels.forEach((g, i) => g.setVisible(i === cursor));
+      const hover = (i: number) => { if (ready && cursor !== i) { cursor = i; audio.sfx('cursormove'); refresh(); } };
+      const click = (i: number) => { if (ready && performance.now() >= readyAt) { cursor = i; finish(); } };
+      options.forEach((r, i) => {
+        const x = x0 + i * (cw + gap);
+        const c = this.add.container(0, 0);
+        const [top, bottom] = RELIC_COLOR[r.type];
+        const frame = this.add.graphics().setVisible(false);
+        frame.fillStyle(KIT.gold).fillRoundedRect(x - 4, y0 - 4, cw + 8, ch + 8, 6);
+        const g = this.add.graphics();
+        bold(g, x, y0, cw, ch, top, bottom, 8);
+        const tagOff = this.add.graphics(); slab(tagOff, x + 10, y0 - 7, 66, 13, false, 6);
+        const tagOn = this.add.graphics().setVisible(false); slab(tagOn, x + 10, y0 - 7, 66, 13, true, 6);
+        const tag = text(this, x + 44, y0 - 5, r.type.toUpperCase(), '#3a3a5a').setOrigin(0.5, 0);
+        const ring = this.add.graphics(); ring.fillStyle(0x000000, 0.35).fillCircle(x + cw / 2 + 4, y0 + 38, 22);
+        c.add([frame, g, tagOff, tagOn, tag, ring, this.relicIcon(r, x + cw / 2 + 4, y0 + 38, 32)]);
+        // lange namen op twee regels (niet kleiner maken: dan is het niet meer te lezen)
+        const words = r.name.toUpperCase().split(' ');
+        const nameLines = words.join(' ').length * 8 <= cw - 6 || words.length < 2 ? [words.join(' ')] : [words.slice(0, -1).join(' '), words[words.length - 1]];
+        nameLines.forEach((l, k) => { const t = stroke(x + cw / 2 + 4, y0 + 70 + k * 11, l, '#ffffff').setOrigin(0.5, 0); if (t.width > cw - 4) t.setScale((cw - 4) / t.width); c.add(t); });
+        if (r.catch) c.add(stroke(x + cw / 2 + 4, y0 + 96, 'CATCH!', '#ff9a7a').setOrigin(0.5, 0));
+        const hit = this.add.zone(x, y0, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true });
+        hit.on('pointerover', () => hover(i));
+        hit.on('pointerdown', () => click(i));
+        c.add(hit);
+        cardsLayer.add(c);
+        cards.push({ c, frame, tagOn, tagOff, tag });
+        void TYPE_DARK;
+      });
+      // RANDOM: een smalle kaart met een groot vraagteken (een willekeurige starter, ook een die hier niet staat)
+      {
+        const x = x0 + n * (cw + gap);
+        const c = this.add.container(0, 0);
+        const frame = this.add.graphics().setVisible(false);
+        frame.fillStyle(KIT.gold).fillRoundedRect(x - 4, y0 - 4, rw + 8, ch + 8, 6);
+        const g = this.add.graphics();
+        bold(g, x, y0, rw, ch, 0x6a5ab8, 0x241a4a, 6);
+        const q = stroke(x + rw / 2 + 3, y0 + ch / 2 - 14, '?', '#ffffff', 16).setOrigin(0.5).setScale(1.6);
+        const hit = this.add.zone(x, y0, rw, ch).setOrigin(0).setInteractive({ useHandCursor: true });
+        hit.on('pointerover', () => hover(n));
+        hit.on('pointerdown', () => click(n));
+        c.add([frame, g, q, hit]);
+        cardsLayer.add(c);
+        cards.push({ c, frame, q });
+      }
+      // uitleg van de gekozen kaart in één vak onderin, in de kleur van zijn set
+      const dg = this.add.graphics();
+      const dBody = this.add.container(0, 0);
+      cardsLayer.add([dg, dBody]);
+      const bar = bottomBar(this, 'Z  NEXT', '', 246);
+      L.add([bar.g, bar.l, bar.r]);
+      const refresh = () => {
+        cards.forEach((cd, i) => {
+          const on = i === cursor;
+          cd.c.y = on ? -6 : 0;
+          cd.frame.setVisible(on);
+          cd.tagOn?.setVisible(on); cd.tagOff?.setVisible(!on);
+          cd.tag?.setColor(on ? KIT.textNavy : '#3a3a5a');
+          if (cd.q) {
+            this.tweens.killTweensOf(cd.q);
+            cd.q.setAngle(0);
+            if (on) this.tweens.add({ targets: cd.q, angle: { from: -10, to: 10 }, duration: 400, yoyo: true, repeat: -1 });
+          }
+        });
+        const r = options[cursor];
+        const [b1, b2] = r ? RELIC_COLOR[r.type] : [0x6a5ab8, 0x241a4a];
+        dg.clear();
+        bold(dg, 6, 198, W - 12, 44, b1, b2, 8);
+        dBody.removeAll(true);
+        if (r) {
+          const yy = richText(this, 20, 205, r.desc, 54, 11, '#ffffff', dBody, undefined, '#000000') * 11 + 205;
+          if (r.catch) richText(this, 20, yy, `{b}Catch:{/} ${r.catch}`, 54, 11, '#ffffff', dBody, undefined, '#000000');
+        } else richText(this, 20, 205, 'A {g}surprise relic{/}! Tails picks any starter relic for you, maybe one that is not on this screen.', 54, 11, '#ffffff', dBody, undefined, '#000000');
+      };
       const showChoices = () => {
         ready = true;
         readyAt = performance.now() + ((window as unknown as { __noInputLock?: boolean }).__noInputLock ? 0 : HOLD_MS);
         more.setVisible(false);
-        this.tweens.add({ targets: rowsLayer, alpha: 1, duration: 220 });
+        bar.l.setText('< >  PICK     Z  TAKE IT');
+        bar.r.setText('R  RANDOM');
+        // het tekstvak schuift soepel naar boven, daarna komen de kaarten
+        const prog = { t: 0 };
+        this.tweens.add({ targets: prog, t: 1, duration: 380, ease: 'Cubic.easeInOut', onUpdate: () => placeBox(prog.t) });
+        this.tweens.add({ targets: cardsLayer, alpha: 1, duration: 260, delay: 220 });
         refresh();
       };
       const finish = () => {
@@ -8068,7 +8120,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         this.relicPick = undefined;
         // het scherm blijft staan tot de Heroes-wipe van de eerste wave dicht is (geen leeg veld ertussen)
         ready = false;
-        rowsLayer.setAlpha(0.6);
+        cardsLayer.setAlpha(0.6);
         this.startOverlay = L;
         this.menu = prevMenu;
         resolve(options[cursor] ?? randomStarter());
@@ -8077,19 +8129,21 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         if (ready) { if (performance.now() >= readyAt) finish(); return; }
         audio.sfx('cursormove');
         line++;
-        if (line < lines.length) say(lines[line]);
-        if (line >= lines.length - 1) showChoices();
+        // beide zinnen onderin; pas na de laatste schuift het vak omhoog en komen de relics
+        if (line < lines.length) bt.setText(lines[line]);
+        else showChoices();
       };
       this.relicPick = {
         key: (k: string) => {
           if (['z', 'enter', ' '].includes(k)) next();
           else if (!ready) return;
-          else if (['arrowup', 'w', 'arrowleft', 'a'].includes(k)) { cursor = (cursor + sels.length - 1) % sels.length; audio.sfx('cursormove'); refresh(); }
-          else if (['arrowdown', 's', 'arrowright', 'd'].includes(k)) { cursor = (cursor + 1) % sels.length; audio.sfx('cursormove'); refresh(); }
+          else if (k === 'r') { if (performance.now() >= readyAt) { cursor = n; refresh(); finish(); } }
+          else if (['arrowup', 'w', 'arrowleft', 'a'].includes(k)) { cursor = (cursor + cards.length - 1) % cards.length; audio.sfx('cursormove'); refresh(); }
+          else if (['arrowdown', 's', 'arrowright', 'd'].includes(k)) { cursor = (cursor + 1) % cards.length; audio.sfx('cursormove'); refresh(); }
         },
       };
-      // klikken op de ballon gaat ook verder
-      const bz = this.add.zone(176, 10, 290, 40).setOrigin(0).setInteractive({ useHandCursor: true });
+      // klikken op het tekstvak van Tails (onderin) gaat ook verder
+      const bz = this.add.zone(BOX_LOW.x, BOX_LOW.y, BOX_LOW.w, BOX_LOW.h).setOrigin(0).setInteractive({ useHandCursor: true });
       bz.on('pointerdown', () => { if (!ready) next(); });
       L.add(bz);
     });

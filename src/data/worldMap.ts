@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // Wereldkaart: na elke zone-boss loopt je character over de kaart naar de volgende zone (MapScene).
-// De kaart is assets/menu/world_map.png (686x226, gemaakt met tools/build_world_map.py) en wordt op 1x getoond.
+// De kaart is assets/menu/world_map.png (678x226, gemaakt met tools/build_world_map2.py uit een ChatGPT-kaart in
+// Sonic Rush-stijl, tools/map_ref/world_map_v2_ai.webp) en wordt op 1x getoond.
 // ---------------------------------------------------------------------------
 import { FINAL_WAVE, WAVES_PER_ZONE, waveInZone } from './zones';
 
@@ -9,16 +10,16 @@ export const MAP_SCALE = 1;
 
 /** Plek van elke zone op de kaart (in pixels van world_map.png), plus het ruimtestation van de eindbaas. */
 export const MAP_SPOTS: Record<string, [number, number]> = {
-  route99: [54, 64],
-  leafforest: [110, 150],
-  sunset: [160, 48],
-  toy: [238, 104],
-  musicplant: [312, 170],
-  twinkle: [344, 70],
-  iceparadise: [418, 134],
-  skycanyon: [530, 56],
-  hotcrater: [488, 164],
-  final: [644, 108],
+  route99: [95, 60],
+  leafforest: [95, 152],
+  sunset: [248, 68],
+  toy: [277, 112],
+  musicplant: [298, 188],
+  twinkle: [400, 52],
+  iceparadise: [470, 146],
+  hotcrater: [462, 194],
+  skycanyon: [535, 52],
+  final: [612, 68],
 };
 
 export interface MapTrip {

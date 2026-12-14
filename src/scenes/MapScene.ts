@@ -17,6 +17,9 @@ const HEADER_H = 44;
 const MARKER_SCALE = 2;
 /** het hoofdje staat óp de marker: zijn onderkant net onder het midden van het rondje */
 const HEAD_FOOT = 3;
+/** het info-vak bij het kiezen: bovenkant op het scherm, en hoeveel de camera daarvoor mag zakken */
+const PANEL_TOP = H - 50;
+const PANEL_DROP = 40;
 
 export interface MapSceneData {
   /** scène die gepauzeerd is en daarna verder gaat (krijgt het event 'mapdone', met de gekozen optie) */
@@ -138,7 +141,13 @@ export class MapScene extends Phaser.Scene {
     const from = this.spot(d.fromZone);
     // de camera tussen jou en de twee zones in
     const pts = [from, ...options.map(o => this.spot(o.zone))];
-    cam.centerOn(pts.reduce((n, p) => n + p.x, 0) / pts.length, from.y);
+    // het info-vak onderin bedekt de onderste rij van de kaart: tijdens het kiezen mag de camera iets zakken, zodat
+    // een zone onderaan (Music Plant, Hot Crater) boven het vak blijft (onder de kaart is het vak toch dicht)
+    const mapW = this.textures.get('world_map').getSourceImage().width * MAP_SCALE;
+    cam.setBounds(0, 0, mapW, H + PANEL_DROP);
+    cam.centerOn(pts.reduce((n, p) => n + p.x, 0) / pts.length, H / 2);
+    const aimY = () => Phaser.Math.Clamp(this.spot(options[this.choice].zone).y - PANEL_TOP + 16, 0, PANEL_DROP);
+    cam.scrollY = aimY();
     this.hud.right.setText('CHOOSE YOUR ZONE').setAlpha(1);
     const lines = this.add.graphics().setDepth(2);
     // rood bolletje met ! op de marker van de Wild zone
@@ -169,6 +178,8 @@ export class MapScene extends Phaser.Scene {
       panel?.destroy();
       panel = this.zonePanel(options[this.choice]);
       if (info) { info.destroy(); info = this.infoBox(options[this.choice]); }
+      this.tweens.killTweensOf(cam);
+      this.tweens.add({ targets: cam, scrollY: aimY(), duration: 260, ease: 'Sine.easeOut' });
     };
     draw();
     const move = (dir: number) => { if (info) return; this.choice = (this.choice + dir + options.length) % options.length; audio.sfx('cursormove'); draw(); };
@@ -188,8 +199,13 @@ export class MapScene extends Phaser.Scene {
       const o = options[this.choice];
       this.d.toZone = o.zone;
       this.drawEmeralds();
-      cam.startFollow(this.head, true, 0.12, 0.12);
-      this.walk(o.zone);
+      // camera terug omhoog (de kaart past dan weer precies), dan lopen
+      this.tweens.killTweensOf(cam);
+      this.tweens.add({ targets: cam, scrollY: 0, duration: 200, ease: 'Sine.easeOut', onComplete: () => {
+        cam.setBounds(0, 0, cam.getBounds().width, H);
+        cam.startFollow(this.head, true, 0.12, 0.12);
+        this.walk(o.zone);
+      } });
     };
     const onKey = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
