@@ -57,6 +57,9 @@ import emerlShadowAnims from '../assets/emerl_shadow_anims.json';
 import eggmanPng from '../assets/eggman.png';
 import eggmanAtlas from '../assets/eggman.json';
 import eggmanAnims from '../assets/eggman_anims.json';
+import eggBossesPng from '../assets/eggbosses.png';
+import eggBossesAtlas from '../assets/eggbosses.json';
+import eggBossesAnims from '../assets/eggbosses_anims.json';
 import eggroboPng from '../assets/eggrobo.png';
 import eggroboAtlas from '../assets/eggrobo.json';
 import eggroboAnims from '../assets/eggrobo_anims.json';
@@ -149,6 +152,8 @@ const CHARACTERS: Array<[string, string, unknown, Record<string, CharAnim>]> = [
   // Eggman (main boss): zelfde opzet als de characters
   ['eggman', eggmanPng, eggmanAtlas, eggmanAnims as Record<string, CharAnim>],
   ['eggrobo', eggroboPng, eggroboAtlas, eggroboAnims as Record<string, CharAnim>],
+  // Eggman's machines per zone (tools/eggbosses/build.py): elke frame met een anker op de voet
+  ['eggbosses', eggBossesPng, eggBossesAtlas, eggBossesAnims as Record<string, CharAnim>],
   // zone bosses (wave 10 / 30 / 50 / 70) en Rouge (rival): tools/build_sb_char.py + tools/specs/*.json
   ['chaos0', chaos0Png, chaos0Atlas, chaos0Anims as Record<string, CharAnim>],
   ['gamma', gammaPng, gammaAtlas, gammaAnims as Record<string, CharAnim>],

@@ -61,7 +61,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - Zone effects are separate "field" stages on top of these, still capped at ±6.
 - **What resets stages:**
   - **switching out:** everything back to 0, raised and lowered (Amy keeps her ATK unless she fainted);
-  - **wave start:** nothing, except Knuckles' Guardian ATK and Fighting Gloves DEF from last wave. So lowered stages carry over to the next wave as long as that character stays in;
+  - **wave start:** nothing, except Knuckles' Guardian ATK from last wave. So lowered stages carry over to the next wave as long as that character stays in;
   - **Cure Ring:** clears lowered stages (and statuses);
   - **after every boss wave:** all stages go back to 0;
   - **Maximum Heat:** the dive resets ATK to 0;
@@ -240,7 +240,7 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
 ### Knuckles (Power)
 - **Passive: Guardian**
   - +1 ATK per hit he lands or takes, max +6. It resets every wave.
-  - When hit, he counters with 20 power, or 70 after Guard. Fighting Gloves: 35 / 90.
+  - When hit, he counters with 20 power, or 70 after Guard. Fighting Gloves: the counter after a block does 2x.
   - 50% chance to survive a KO hit at 1 HP, once per zone.
 - **Guard:** see [4](#4-boost-guard-and-ultimates).
 - **Knuckle Punch:** 20 power per hit, cost 3, priority 1.
@@ -273,8 +273,12 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
 
 ### Shadow (Speed)
 - **Passive: Ultimate Lifeform**
-  - Zone effects don't affect him, Heat included.
-  - His stats can't be lowered.
+  - **Chaos Spear:** in duo battles every hit he lands also strikes the other foe for 50% of the damage (not on moves that already hit both). A KO with the spear also gives +1 Boost.
+  - **Chaos Control:** the zone clocks stop for him, and only for him (his duo partner gets the zone as usual):
+    - Twinkle Snow: his Frostbite counter doesn't go down on the field.
+    - Sky Canyon: the wind can't blow him out. Alone on the field (1v1), the wind clock stands still; in a duo it only targets his partner.
+    - Music Plant: Wrong Note can't stun him. He still gets notes and Encore.
+  - The rest of the zone works on him as normal: Heat burns him, gacha buffs and Mirror Ice count, and his stats can be lowered.
   - +1 Boost per KO.
 - **Chaos Boost:** free, +3 to +6 Boost.
 - **Chaos Control:** 100 power, cost 4, ATK +1 and SPD +1. Free once after every KO Shadow lands.
@@ -390,6 +394,23 @@ Purple tags on the foe's HP box. Rivals from zone 2 get one, aimed at a random h
   - **Rewards:** better reward odds, ×2 rings, a Chaos Emerald and the zone-boss recovery.
 - **Main bosses** (waves 20/40/60/80): **5 shields**.
   - **Eggman:** a random type per fight, Enrage. Egg Missile, Egg Bomb, and Evil Laugh (ATK +1 while below +2).
+    - **His machine depends on the zone** (Sonic Advance 2/3 bosses, `src/scenes/eggBosses.ts`, atlas from `tools/eggbosses/build.py`):
+
+      | Zone | Machine | Egg Missile | Egg Bomb |
+      |---|---|---|---|
+      | Leaf Forest | Egg Hammer Tank II | hammer on its chain arm | same, bigger impact |
+      | Sunset Hill | Egg Ball No.2 | rolls over you | same |
+      | Toy Kingdom | Egg Cube | rocket up, arrow, rocket down | plus a second blast |
+      | Music Plant | Egg Totem | spiked disc | the disc bounces back for a second hit |
+      | Twinkle Snow | Egg Chaser | spiked ball | charges with spinning wheels |
+      | Ice Paradise | Aero Egg | flies over you and drops 3 bombs | same |
+      | Hot Crater | Egg Bomber Tank | cannon bomb + fire pillar | two bombs |
+      | Sky Canyon | Egg Saucer | laser turret | giant fist |
+
+      Route 99 (Egg Hammer 3) has no Eggman fight yet; the sprites are kept in the build for later. The moves are still Eggman's own; machine-specific movesets that play with the zone effects come later.
+    - **He fights in the zone itself** (its own backdrop), not in X-Zone/XX. Shadow as main boss still fights in XX.
+    - **Enrage (below 50% HP)** also switches the music to the Sonic Advance 2 pinch theme.
+    - **Defeat:** explosions over the machine, it goes dark and empty, and Eggman flees in his Egg Mobile.
   - **Boss Shadow** (10% if Shadow is not in your party): ×2 HP. Chaos Spear lowers your DEF (until you switch out, a Cure Ring or the zone boss); he uses Super Barrage once below 50%. Beating him unlocks Shadow.
   - **Rewards:** full team heal, at least 3 Boost each, and a choice of 1 of 3 Eggman relics (no skip).
 - **Final boss: Super Egg Robo Z** (wave 90)
@@ -472,7 +493,7 @@ At the start of every turn you gain 1 of 4 notes, and so does the foe. Each note
 | **Breather!** | Heal 1/8 of your max HP |
 | **Wrong Note!** | You are stunned (can't roll this note twice in a row) |
 
-- **Encore!** After getting every note at least once without switching, you gain an extra turn. This works for the foe too. You get no note during the Encore turn.
+- **Encore!** After getting every note at least once without switching, you gain an extra turn. This works for the foe too. You get no note during the Encore turn. Encore uses up all your notes at once: the box is empty from the Encore turn on, so a new Encore needs 4 fresh notes (at least 4 turns).
 - **Harmony!** You and the foe roll the same note: they cancel each other out. Cancelled notes don't count toward Encore.
 - **Collected notes carry over** to the next wave (collecting all 4 takes ~8 turns on average).
 - **2v2:** both characters on the field get notes and have their own note box.
@@ -664,7 +685,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **Character relics** (only offered with that hero in the party):
   - Chili Dog (Sonic): when Sonic dodges, he counterattacks with 80 power (a blue "COUNTER!").
   - Glove Spring (Tails): after Glove Punch the incoming teammate's next attack +30%.
-  - Fighting Gloves (Knuckles): every hit that damages Knuckles gives DEF +1; that DEF goes away at the next wave.
+  - Fighting Gloves (Knuckles): after Guard his counter does 2x, and his next attack ignores the foe's DEF boosts and half its DEF.
   - Long Hammer (Amy): LUCKY! 30% → 50%.
   - Chocola's Ribbon (Cream): Chao Care gives +1 Boost.
   - Inhibitor Rings (Shadow): +50% damage in duos.
@@ -746,7 +767,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 
 **Stat stages**
 - **Null Field** undoes Knuckles' Guardian ATK, Amy's ATK and Shadow's Chaos Control buffs every turn.
-- **Lifeform** (Shadow) ignores zone effects, Null Field drops, debuff moves and Heat.
+- **Lifeform** (Shadow) no longer ignores zone effects or stat drops; only the zone clocks stop for him (see Shadow).
 
 **Damage combos**
 - **Statuses stick, stat drops don't survive a switch.** Poison, freeze and stun stay on the bench and into the next wave; a stat drop lasts until you switch out, a Cure Ring or the zone boss. Thunder Shield turns that around: your drops jump to the foe every turn. Fly 5 + Thunder Shield = a free debuff on the foe every turn, and +2% run damage each time.

@@ -111,11 +111,10 @@ export class NoteBox {
     this.draw(false);
   }
 
+  /** Heroes bold: paars vlak (goud bij een Encore) met een zwarte rand. */
   private draw(encore: boolean) {
     const g = this.frame.clear();
-    g.fillStyle(0x000000, 1).fillRoundedRect(-this.w / 2 - 1, -this.h / 2 - 1, this.w + 2, this.h + 2, 4);
-    g.fillStyle(encore ? 0x7a5a00 : 0x1a1440, 0.92).fillRoundedRect(-this.w / 2, -this.h / 2, this.w, this.h, 3);
-    g.fillStyle(0xffffff, 0.25).fillRect(-this.w / 2 + 3, -this.h / 2 + 1, this.w - 6, 1);
+    bold(g, -this.w / 2 + 2, -this.h / 2, this.w, this.h, encore ? 0xffd23a : 0x7a4ad8, encore ? 0xb06a00 : 0x22105a, 4);
   }
 
   /** collected = noten die hij al had; current = de noot van deze beurt (oplichten), off = weggevallen (Harmony). */
@@ -147,15 +146,20 @@ export class FrostBadge {
   private num: Phaser.GameObjects.Text;
   private shown = -1;
 
-  constructor(private scene: Phaser.Scene) {
+  /** breedte in de info-box (voor placeZoneMark) */
+  readonly w: number;
+
+  /** `mini` (duo): alleen het tabje met het cijfer, geen sneeuwvlok. */
+  constructor(private scene: Phaser.Scene, readonly mini = false) {
     this.root = scene.add.container(0, 0);
     this.bg = scene.add.graphics();
-    this.flake = scene.add.image(-6, 0, 'snowflake').setOrigin(0.5);
-    this.num = scene.add.text(12, 0.5, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5);
+    this.flake = scene.add.image(-5, 0, 'snowflake').setOrigin(0.5).setVisible(!mini);
+    this.num = scene.add.text(mini ? 0 : 7, 0.5, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5);
     this.root.add([this.bg, this.flake, this.num]);
+    this.w = mini ? 15 : 25;
   }
 
-  /** Rond ijs-medaillon met de sneeuwvlok, en een schuin tabje (Heroes-stijl) met het aantal beurten. */
+  /** Klein ijs-medaillon met de sneeuwvlok en een schuin tabje (Heroes-stijl) met het aantal beurten; mini: alleen het tabje. */
   set(n: number) {
     if (n === this.shown) return;
     const drop = this.shown > n && this.shown >= 0;
@@ -163,11 +167,14 @@ export class FrostBadge {
     const danger = n <= 1, warn = n === 2;
     const [top, bottom] = danger ? [0xff6a5a, 0x8a1020] : warn ? [0xffd23a, 0xb06a00] : [0x8ad8ff, 0x2a5ab8];
     const g = this.bg.clear();
-    bold(g, -1, -6, 22, 12, top, bottom, 3);
-    g.fillStyle(0x000000).fillCircle(-6, 0, 8);
-    g.fillStyle(bottom).fillCircle(-6, 0, 7);
-    g.fillStyle(top).slice(-6, 0, 7, Math.PI, 0, false).fillPath();
-    g.fillStyle(0xffffff, 0.35).fillRect(-10, -5, 3, 1);
+    if (this.mini) bold(g, -7, -5, 14, 10, top, bottom, 3);
+    else {
+      bold(g, -1, -5, 15, 10, top, bottom, 3);
+      g.fillStyle(0x000000).fillCircle(-5, 0, 7);
+      g.fillStyle(bottom).fillCircle(-5, 0, 6);
+      g.fillStyle(top).slice(-5, 0, 6, Math.PI, 0, false).fillPath();
+      g.fillStyle(0xffffff, 0.35).fillRect(-8, -4, 2, 1);
+    }
     this.flake.setTint(0xffffff);
     this.num.setText(String(n));
     if (drop) this.scene.tweens.add({ targets: this.root, scale: { from: 1.4, to: 1 }, duration: 260, ease: 'Back.easeOut' });

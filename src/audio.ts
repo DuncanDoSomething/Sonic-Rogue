@@ -25,6 +25,8 @@ export const MUSIC = {
   skycanyon: 'music/skycanyon.mp3',
   boss: 'music/boss.mp3',
   eggman: 'music/eggman.mp3',
+  // Sonic Advance 2: Boss - Pinch (Eggman's machine is enraged)
+  eggmanpinch: 'music/eggmanpinch.mp3',
   victory: 'music/victory.mp3',
   finalboss: 'music/finalboss.mp3',
   ending: 'music/ending.mp3',

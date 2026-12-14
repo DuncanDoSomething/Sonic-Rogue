@@ -40,14 +40,14 @@ export function rollNote(last: Note | undefined, rng: () => number): Note {
 
 // ------------------------------------------------------------ Toy Kingdom: Gachapop
 export type Ball = 'rings' | 'sonic' | 'egg1' | 'egg2' | 'chao' | 'egg3';
-/** chip = korte tekst op het zone-chipje onder de wave-titel */
-export const BALL_INFO: Record<Ball, { name: string; line: string; chip: string; good: boolean; rare: boolean; color: number }> = {
-  rings: { name: 'RING BALL', chip: '3x RINGS', line: '3x rings this fight', good: true, rare: false, color: 0xffd23a },
-  sonic: { name: 'SONIC BALL', chip: 'TEAM +1 STATS!', line: 'Team ATK, SPD and DEF +1', good: true, rare: false, color: 0x3a6aff },
-  egg1:  { name: 'EGGMAN BALL', chip: 'STATS RESET', line: 'Your stat changes are removed', good: false, rare: false, color: 0xe8443a },
-  egg2:  { name: 'EGGMAN BALL', chip: 'TEAM -10% HP!', line: 'Your whole team takes 10% damage', good: false, rare: false, color: 0xe8443a },
-  chao:  { name: 'JACKPOT!', chip: 'JACKPOT!', line: 'A Chao brings you a prize', good: true, rare: true, color: 0x9ad8ff },
-  egg3:  { name: 'EGGMAN JACKPOT', chip: 'REVERSED', line: "Stats flip, can't switch 3 turns", good: false, rare: true, color: 0x8a1020 },
+/** chip = korte tekst op het zone-chipje onder de wave-titel; short = nog korter, voor een duo (dan zweven de vijanden onder het chipje) */
+export const BALL_INFO: Record<Ball, { name: string; line: string; chip: string; short: string; good: boolean; rare: boolean; color: number }> = {
+  rings: { name: 'RING BALL', chip: '3x RINGS', short: '3x RINGS', line: '3x rings this fight', good: true, rare: false, color: 0xffd23a },
+  sonic: { name: 'SONIC BALL', chip: 'TEAM +1 STATS!', short: '+1 STATS', line: 'Team ATK, SPD and DEF +1', good: true, rare: false, color: 0x3a6aff },
+  egg1:  { name: 'EGGMAN BALL', chip: 'STATS RESET', short: 'RESET', line: 'Your stat changes are removed', good: false, rare: false, color: 0xe8443a },
+  egg2:  { name: 'EGGMAN BALL', chip: 'TEAM -10% HP!', short: '-10% HP', line: 'Your whole team takes 10% damage', good: false, rare: false, color: 0xe8443a },
+  chao:  { name: 'JACKPOT!', chip: 'JACKPOT!', short: 'JACKPOT', line: 'A Chao brings you a prize', good: true, rare: true, color: 0x9ad8ff },
+  egg3:  { name: 'EGGMAN JACKPOT', chip: 'REVERSED', short: 'REVERSED', line: "Stats flip, can't switch 3 turns", good: false, rare: true, color: 0x8a1020 },
 };
 export const GACHA_RINGS = 3;
 export const GACHA_HURT = 0.1;

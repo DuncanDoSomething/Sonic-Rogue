@@ -57,7 +57,7 @@ export const RELIC_LIST: RelicDef[] = [
   // ---- character-relics (tellen als uncommon, alleen met dat character in je team)
   R('chiliDog', 'Chili Dog', 'neutral', 'uncommon', 'When Sonic dodges, he counterattacks (80 power).', ['ui', 'oneup_sonic'], { hero: 'sonic' }),
   R('gloveSpring', 'Glove Spring', 'neutral', 'uncommon', 'After Glove Punch, the next attack of the teammate coming in does +30%.', ['ui', 'oneup_tails'], { hero: 'tails' }),
-  R('fightingGloves', 'Fighting Gloves', 'neutral', 'uncommon', 'Every hit on Knuckles: DEF +1. Resets every wave.', ['ui', 'oneup_knuckles'], { hero: 'knuckles' }),
+  R('fightingGloves', 'Fighting Gloves', 'neutral', 'uncommon', "After Guard, Knuckles' counter does 2x damage and his next attack ignores the foe's DEF boosts and half its DEF.", ['ui', 'oneup_knuckles'], { hero: 'knuckles' }),
   R('longHammer', 'Long Hammer', 'neutral', 'uncommon', 'Extra attack at ATK +6: 30% -> 50%.', ['ui', 'oneup_amy'], { hero: 'amy' }),
   R('chocolaRibbon', "Chocola's Ribbon", 'neutral', 'uncommon', 'When Chao Care heals the team, your fighter also gets +1 Boost.', ['ui', 'oneup_cream'], { hero: 'cream' }),
   R('inhibitorRings', 'Inhibitor Rings', 'neutral', 'uncommon', 'In duo battles Shadow does 50% more damage.', ['ui', 'oneup_shadow'], { hero: 'shadow' }),

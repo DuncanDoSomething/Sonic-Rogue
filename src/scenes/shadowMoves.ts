@@ -69,6 +69,14 @@ function chaosHit(c: UltCtx, x: number, y: number, big = 1) {
   c.burst(x, y, 0xffa0f0, Math.round(6 * big));
 }
 
+/** Ultimate Lifeform in een duo: na zijn klap vliegt er een chaos-speer door naar de andere vijand. */
+export async function chaosSplash(scene: Phaser.Scene, x1: number, y1: number, x2: number, y2: number) {
+  audio.sfx('cursormove', { volume: 0.6 });
+  await spear(scene, x1, y1, x2, y2, 'sh_spear', 230, 1.2);
+  fx(scene, x2, y2, 'sh_spear_hit', 1, 18);
+  shockwave(scene, x2, y2, 0xff6ad8, 26, 220);
+}
+
 // ---------------------------------------------------------------- Chaos Spear
 export async function chaosSpear(c: ShadowCtx) {
   const { scene, s, target, dir } = c;

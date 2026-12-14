@@ -77,7 +77,7 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
   luckySwing: { id: 'luckySwing', name: 'Lucky Swing', desc: 'ATK +1: 39% crit chance. ATK +2: always crits. ATK +4: crits do 2x. ATK +6: 30% chance to attack again. She keeps her ATK raises when she switches out.' },
   chaoCare:   { id: 'chaoCare', name: 'Chao Care', desc: 'When a wave starts, the whole team heals 5% HP if Cream is on the field, or 1-5% if she is on the bench.' },
   guardian:   { id: 'guardian', name: 'Guardian', desc: 'Every hit he takes and every hit he lands raises his ATK by 1 for this wave (up to +6). He hits back with a quick counter when hit. Once per zone he has a 50% chance to survive a KO with 1 HP.' },
-  lifeform:   { id: 'lifeform', name: 'Ultimate Lifeform', desc: 'Zone effects and stat drops don\'t affect him. Every KO he lands gives him 1 Boost.' },
+  lifeform:   { id: 'lifeform', name: 'Ultimate Lifeform', desc: 'Chaos Spear: in duo battles his hits also strike the other foe for 50%. Chaos Control: zone clocks stop for him (Frostbite, the wind, Wrong Notes). Every KO he lands gives him 1 Boost.' },
 };
 export const FLINCH_CHANCE = 0.2;
 /** Guardian (Knuckles): per klap die hij krijgt én per klap die hij uitdeelt +1 ATK (tot het max; counters tellen niet),
@@ -90,6 +90,11 @@ export const isGuardian = (f: Fighter) => f.def.passive?.id === 'guardian';
 export const SASH_MIN_HP = 0.5;
 /** Ultimate Lifeform (Shadow): zoveel Boost per KO die hij maakt. */
 export const LIFEFORM_KO_BOOST = 1;
+/** Ultimate Lifeform (Shadow) in een duo: zijn klap raakt de andere vijand ook, voor dit deel van de schade. */
+export const CHAOS_SPEAR_SPLASH = 0.5;
+export const chaosSpearSplash = (dealt: number) => Math.max(1, Math.ceil(dealt * CHAOS_SPEAR_SPLASH));
+/** Chaos Control (Shadow, je eigen team): de zone-klokken (Frostbite, de wind, Wrong Note) stoppen voor hem. */
+export const chaosControlled = (f: Fighter) => f.def.passive?.id === 'lifeform';
 export const WEAK_SPOT_BONUS = 2;
 /** Sabotage (Tails): deze stats kan elke klap van hem verlagen (één, random). */
 export const SABOTAGE_STATS: StageKey[] = ['atk', 'def', 'spd'];
@@ -435,6 +440,8 @@ export interface MoveDef {
   speedTable?: Array<[number, number]>;
   /** Negeert de DEF-boosts van het doelwit (Spin Dash). */
   ignoreDefBoost?: boolean;
+  /** Fighting Gloves (Knuckles): dit deel van de DEF van het doelwit telt niet mee. */
+  defPierce?: number;
   /** Kans op nog een gratis klap met dezelfde move (Homing Attack), één keer per beurt. */
   extraHit?: number;
   /** Korte naam van het bijeffect, voor het label onder de vijand-box ("POISON"). */
@@ -812,6 +819,8 @@ export class Fighter {
   lastMove = '';
   /** Guard staat aan deze beurt. */
   guarding = false;
+  /** Fighting Gloves (Knuckles): na Guard graaft zijn volgende aanval door de DEF van de vijand. */
+  clawReady = false;
   /** Maximum Heat: aan het opladen, volgende beurt de duik. */
   windup = '';
   /** Move Chip (reward): Spin Attack heeft +MOVE_CHIP_POWER power. */
@@ -917,8 +926,7 @@ export class Fighter {
   get maxHp() { return Math.floor(this.stat('hp') * this.hpMult); }
   /** Totale stage (rewards + zone), begrensd op -6..+6. */
   stage(k: StageKey) {
-    // Ultimate Lifeform (Shadow): zone-effecten werken niet op hem
-    const field = this.def.passive?.id === 'lifeform' ? 0 : this.field[k];
+    const field = this.field[k];
     // bevroren: SPD lager zolang het ijs er zit
     const ice = k === 'spd' && this.frozen > 0 ? FREEZE_SPD : 0;
     return Math.max(-MAX_STAGE, Math.min(MAX_STAGE, this.stages[k] + field + ice));
@@ -983,8 +991,6 @@ export class Fighter {
   raise(k: StageKey, by = 1): string {
     // Fired Up (Knuckles): stat-verhogingen tellen dubbel
     if (by > 0 && this.def.passive?.id === 'flinch') by *= 2;
-    // Ultimate Lifeform (Shadow): niemand verlaagt zijn stats
-    if (by < 0 && this.def.passive?.id === 'lifeform') return `${this.name}'s ${STAGE_NAMES[k]} can't be lowered!`;
     const before = this.stages[k];
     this.stages[k] = Math.max(-MAX_STAGE, Math.min(MAX_STAGE, before + by));
     if (this.stages[k] === before) return `${this.name}'s ${STAGE_NAMES[k]} won't go any ${by > 0 ? 'higher' : 'lower'}!`;
@@ -1061,7 +1067,7 @@ export function calcHit(attacker: Fighter, target: Fighter, move: MoveDef, rng: 
   // Tornado Hammer: crit-kans al op 100%? Dan dubbele power
   const power = movePower(move, attacker, target) * (move.critDouble && chance >= 1 ? 2 : 1);
   // Spin Dash: negeert de DEF-boosts van het doelwit (DEF-verlagingen tellen wel)
-  const dfn = move.ignoreDefBoost ? target.dfnNoBoost : target.dfn;
+  const dfn = (move.ignoreDefBoost ? target.dfnNoBoost : target.dfn) * (1 - (move.defPierce ?? 0));
   const base = (((2 * attacker.level) / 5 + 2) * power * (attacker.atk / Math.max(1, dfn))) / 50 + 2;
   const roll = 0.85 + rng() * 0.15;
   // Weak Spot (Tails): verdoofde vijanden krijgen extra schade

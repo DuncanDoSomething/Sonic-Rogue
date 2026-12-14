@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { formatRings } from '../data/items';
+import { bold } from './uiKit';
 
 export const HUD = {
   outline: 0x0a0a30,
@@ -72,20 +73,25 @@ export class RingCounter {
   private value = -1;
   static readonly W = 66;
   static readonly H = 22;
-  static readonly DIGITS_Y = 7;
+  static readonly DIGITS_Y = 5;
+  /** midden van het medaillon met de draaiende ring (iets van de schuine rand af) */
+  static readonly RING_X = 17;
+  static readonly RING_Y = 10;
 
   constructor(private scene: Phaser.Scene, x: number, y: number) {
     this.root = scene.add.container(x, y).setDepth(20);
     const g = scene.add.graphics();
-    sonicPanel(g, 0, 0, RingCounter.W, RingCounter.H, 'blue');
-    g.fillStyle(HUD.outline).fillRect(21, 4, RingCounter.W - 25, 14);
-    g.fillStyle(HUD.pipEmpty).fillRect(22, 5, RingCounter.W - 27, 12);
+    // Heroes bold: goud vlak met een zwarte rand, en een donker medaillon achter de ring (anders verdwijnt goud op goud)
+    bold(g, 0, 0, RingCounter.W - 4, RingCounter.H - 2, 0xffd23a, 0xc06a00, 7);
+    g.fillStyle(0x000000).fillCircle(RingCounter.RING_X, RingCounter.RING_Y, 10);
+    g.fillStyle(HUD.blueBottom).fillCircle(RingCounter.RING_X, RingCounter.RING_Y, 9);
+    g.fillStyle(HUD.blueTop).slice(RingCounter.RING_X, RingCounter.RING_Y, 9, Math.PI, 0, false).fillPath();
     this.root.add(g);
-    this.digits = scene.add.text(RingCounter.W - 7, RingCounter.DIGITS_Y, '0',
-      { fontFamily: '"Press Start 2P", monospace', fontSize: '8px', color: '#f2c230' }).setOrigin(1, 0);
+    this.digits = scene.add.text(RingCounter.W - 10, RingCounter.DIGITS_Y, '0',
+      { fontFamily: '"Press Start 2P", monospace', fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(1, 0);
     this.root.add(this.digits);
-    // draaiende ring links in het paneel (de rings uit een wave vliegen hierheen)
-    this.ring = scene.add.sprite(x + 12, y + RingCounter.H / 2, 'ui', 'ring_0').setDepth(20).play('ring_spin');
+    // draaiende ring in het medaillon (de rings uit een wave vliegen hierheen)
+    this.ring = scene.add.sprite(x + RingCounter.RING_X, y + RingCounter.RING_Y, 'ui', 'ring_0').setDepth(20).play('ring_spin');
   }
 
   setText(text: string) {

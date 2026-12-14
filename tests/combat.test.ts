@@ -5,7 +5,7 @@ import {
   speedBonus, critChance, BASE_CRIT, stagesPower, STAGES_POWER_MAX, WEAK_SPOT_BONUS, FIGHTERS,
   SUPER_VULNERABLE, FREEZE_DMG, FREEZE_SPD, FREEZE_TURNS, HEROES, RIVAL_HEROES, ULT_CHAIN_MAX, LIFEFORM_KO_BOOST, dodgeChance, DODGE_CAP, DODGE_PER_RATIO, shieldCap, benchExpRate, BLESS_BONUS, CHAO_CARE_HEAL, chaoCareBench, isGuardian, GUARDIAN_SURVIVE_CHANCE, critMult, luckyExtraChance, luckyInfo, applyRival, RIVAL_SHIELDS, RIVAL_TRAITS, rivalOptions, ironWill, chaoRevival,
   sabotageStat, isDebuffed, multiHitCount, MULTI_HIT_ODDS, applyFoeKit,
-  shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
+  shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, chaosControlled, chaosSpearSplash, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
 import { mainBossFor, MAIN_BOSS_SHIELDS, SHADOW_BOSS_CHANCE, enemyScaling, rivalChance, rivalLevelBonus } from '../src/data/zones';
 
@@ -464,17 +464,16 @@ describe('Shadow', () => {
     expect(MOVES.chaosSpear.accuracy).toBe(100);
     expect(MOVES.chaosControl.selfStages).toEqual({ atk: 1, spd: 1 });
   });
-  it('Ultimate Lifeform: geen zone-effecten en geen stat-verlagingen', () => {
+  it('Ultimate Lifeform: zone-stages en stat-verlagingen werken gewoon op hem; Chaos Spear = 50% splash', () => {
     const sh = new Fighter('shadow', 20);
     sh.field.spd = -1;
-    expect(sh.stage('spd')).toBe(0);
+    expect(sh.stage('spd')).toBe(-1);
     sh.raise('atk', -1);
-    expect(sh.stages.atk).toBe(0);
-    sh.raise('atk', 1);
-    expect(sh.stages.atk).toBe(1);
-    const so = new Fighter('sonic', 20);
-    so.field.spd = -1;
-    expect(so.stage('spd')).toBe(-1);
+    expect(sh.stages.atk).toBe(-1);
+    expect(chaosControlled(sh)).toBe(true);
+    expect(chaosControlled(new Fighter('sonic', 20))).toBe(false);
+    expect(chaosSpearSplash(40)).toBe(20);
+    expect(chaosSpearSplash(1)).toBe(1);
   });
 });
 

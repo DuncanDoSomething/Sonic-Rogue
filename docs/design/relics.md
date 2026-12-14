@@ -93,7 +93,7 @@ Only offered while that character is in your party.
 |---|---|---|
 | Sonic | Chili Dog | When Sonic dodges, he counterattacks (80 power) |
 | Tails | Glove Spring | After Glove Punch, the next attack of the teammate who comes in does +30% damage |
-| Knuckles | Fighting Gloves | Every hit on Knuckles raises his DEF by 1. Resets every wave |
+| Knuckles | Fighting Gloves | After Guard, his counter does 2x and his next attack ignores the foe's DEF boosts and half its DEF |
 | Amy | Long Hammer | The extra attack at ATK +6: 30% → 50% (Piko Hammer ATK +2 moves to the move upgrades later) |
 | Cream | Chocola's Ribbon | When Chao Care heals the team, the active character also gets +1 Boost |
 | Shadow | Inhibitor Rings | In duo battles Shadow does +50% damage |
