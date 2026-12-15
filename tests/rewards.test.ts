@@ -60,7 +60,6 @@ describe('rewards', () => {
   });
   it('buffs stapelen niet', () => {
     const c = ctx();
-    R('shield').apply(c); expect(R('shield').available!(c)).toBe(false);
     R('magnet').apply(c); expect(c.buffs.magnetWaves).toBe(3); expect(R('magnet').available!(c)).toBe(false);
     R('invincible2').apply(c); expect(R('invincible').available!(c)).toBe(false);
   });
@@ -99,7 +98,7 @@ describe('rewards', () => {
   });
 });
 
-import { RELICS, RELIC_LIST, rollRelics, rollEggman, startChoices, setLevel } from '../src/data/relics';
+import { RELICS, RELIC_LIST, rollRelics, rollEggman, rubySteps, rubyHit, startChoices, setLevel } from '../src/data/relics';
 describe('relics', () => {
   it('elke relic heeft een naam, beschrijving en icoon; Eggman-relics hebben een nadeel', () => {
     for (const r of RELIC_LIST) {
@@ -126,6 +125,13 @@ describe('relics', () => {
     const e = rollEggman(3, []);
     expect(new Set(e.map(r => r.id)).size).toBe(3);
     expect(e.every(r => r.type === 'eggman')).toBe(true);
+  });
+  it('Phantom Ruby: telt elk verhoogd stapje (verlaagde niet); 25% kans op 1 van 3 stats', () => {
+    expect(rubySteps({ atk: 2, def: -3, spd: 1 })).toBe(3);
+    expect(rubySteps({ atk: 0, def: 0, spd: 0 })).toBe(0);
+    const dice = (...v: number[]) => () => v.shift()!;
+    expect(rubyHit(dice(0.25, 0))).toBeUndefined();
+    expect([0, 0.4, 0.99].map(x => rubyHit(dice(0.2, x)))).toEqual(['atk', 'def', 'spd']);
   });
   it('set-niveau: 3 en 5 relics van een type', () => {
     expect(setLevel(['spring', 'bounceBracelet'], 'speed')).toBe(0);

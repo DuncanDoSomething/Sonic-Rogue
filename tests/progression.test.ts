@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BAG_SIZE, ITEMS, bagCount, baseValue, formatRings, priceAt, rerollCost, shopStock, waveRings } from '../src/data/items';
 import { Fighter } from '../src/data/fighters';
-import { ZONE_POOLS, canHaveRival, isBossWave, isMainBossWave, rollZoneOrder, zoneForWave, ZONES } from '../src/data/zones';
+import { zoneBossFor, rollZoneBosses, ZONE_BOSSES, ZONE_POOLS, canHaveRival, isBossWave, isMainBossWave, rollZoneOrder, zoneForWave, ZONES } from '../src/data/zones';
 import { isUnlocked } from '../src/data/unlocks';
 import { expShareAfter } from '../src/data/fighters';
 
@@ -92,6 +92,15 @@ describe('zones en rivals', () => {
     }
   });
 
+  it('wave 10 is altijd Eggman (Egg Hammer 3); 30, 50 en 70 zijn drie verschillende zone bosses', () => {
+    for (let i = 0; i < 20; i++) {
+      const b = rollZoneBosses();
+      expect(zoneBossFor(10, b)).toBe('eggman');
+      expect([30, 50, 70].map(w => zoneBossFor(w, b)).sort()).toEqual([...ZONE_BOSSES].sort());
+    }
+    // oude save met vier bosses: 30 blijft de tweede
+    expect([30, 50, 70].map(w => zoneBossFor(w, ['chaos0', 'gamma', 'gemerl', 'chaos0']))).toEqual(['gamma', 'gemerl', 'chaos0']);
+  });
   it('main bosses op 20, 40, 60, 80; zone-bosses op 10, 30, 50, 70', () => {
     expect([10, 20, 30, 40, 50, 60, 70, 80].map(isMainBossWave)).toEqual([false, true, false, true, false, true, false, true]);
     expect(isMainBossWave(25)).toBe(false);

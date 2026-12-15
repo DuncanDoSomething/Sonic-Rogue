@@ -257,6 +257,84 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
+  test('wave 10: Eggman in the Egg Hammer 3; Master Emerald Shard takes 20% more damage until the first emerald', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails']);
+    await setup(page, "s.wave = 10; s.relics = ['masterShard']; s.emeralds = 0; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.enemy.def.id, s.machine?.name, s.enemy.segments, s.relicDmgBonus(s.player), s.enemy.counters]; })).toEqual(['eggman', 'Egg Hammer 3', 4, 0.8, ['enrage', 'lockOn']]);
+    // dezelfde klap met en zonder emerald (vaste schade: een deel van je max HP)
+    const hurt = async (emeralds: number) => {
+      await turn(page, `s.emeralds = ${emeralds}; s.dodgeRoll = () => 1; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.eggMissile, accuracy: 1000, fixedFrac: 0.5 }); s.runTurn({ ...window.MOVES.chaosControl, power: 0, accuracy: 0, cost: 0, priority: 9, selfStages: undefined });`);
+      return 9999 - await page.evaluate(() => (window as any).game.scene.getScene('Battle').player.hp);
+    };
+    const without = await hurt(0), withOne = await hurt(1);
+    expect(without).toBe(Math.ceil(withOne * 1.2));
+    await setup(page, "s.enemy.hp = 1; s.enemy.segments = 0; s.runTurn({ ...window.MOVES.homingAttack, accuracy: 1000, priority: 9, power: 900, cost: 0 });");
+    await waitForMenu(page, 'reward');
+    expect(errors).toEqual([]);
+  });
+
+  test('small neutral relics: Dash Panel, Star Post, Fake Emerald, Discount Card, Scarf, Antidote, Goggles, Fishing Rod', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    const win = "s.dodgeRoll = () => 1; s.enemy.hp = 1; s.enemy.segments = 0; s.runTurn({ ...window.MOVES.homingAttack, accuracy: 1000, priority: 9, power: 900, cost: 0 });";
+    // Fake Emerald: alleen een berg rings
+    const rings = await get<number>('s.rings');
+    await setup(page, "s.gainRelic('fakeEmerald');");
+    await expect.poll(() => get<number>('s.rings')).toBeGreaterThan(rings + 100);
+    expect(await get('[s.emeraldPower(), s.relics]')).toEqual([0, ['fakeEmerald']]);
+    // Antidote: gif 2 in plaats van 3 (en dezelfde beurt telt al 1 af); Goggles: raakt altijd, ook met 0% kans
+    await turn(page, "s.relics = ['antidote', 'ridersGoggles']; s.dodgeRoll = () => 1; s.rv.goggles = true; s.enemy.hp = 9999; s.enemy.segments = 0; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.stingShot, accuracy: 1000 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 0 });");
+    expect(await get<number>('s.enemy.hp')).toBeLessThan(9999);
+    expect(await get('[s.player.poison, s.rv.goggles]')).toEqual([1, false]);
+    // rival: Dash Panel +1 Boost; Star Post geneest 15%
+    await setup(page, "s.player.cleanse(); s.relics = ['dashPanel', 'starPost']; s.player.boost = 2; s.wave = 15; s.forceRival = true; s.pickRival = () => 'amy'; s.menu = 'busy'; s.chooseRelic = () => Promise.resolve(undefined); s.offerRivalJoin = () => Promise.resolve(); s.startWave();");
+    await noSwitch(page);
+    expect(await get<number>('s.player.boost')).toBe(3);
+    const before = await get<number>('s.party[1].hp = 5');
+    await setup(page, win);
+    await waitForMenu(page, 'reward');
+    expect(await get('s.party[1].hp')).toBe(before + Math.ceil(await get<number>('s.party[1].maxHp') * 0.15));
+    // Discount Card: 20% goedkoper dan normaal; Fishing Rod: na een boss iets in de tas; Scarf: 7 beurten in de kou
+    const price = await get<number>('s.shopItems[0].price');
+    await setup(page, "s.relics = ['discountCard', 'fishingRod', 'winterScarf']; s.bag = {}; s.wave = 30; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    expect(await get('[s.frostMax(), s.player.cold]')).toEqual([7, 7]);
+    await setup(page, win);
+    await waitForMenu(page, 'reward');
+    expect(await get('Object.values(s.bag).reduce((a, b) => a + b, 0)')).toBe(1);
+    expect(price).toBeGreaterThan(0);
+    const [now, full] = await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); const a = s.shopItems[0].price; s.relics = []; s.openRewards(); return [a, s.shopItems[0].price]; });
+    expect(now).toBe(Math.ceil(full * 0.8));
+    expect(errors).toEqual([]);
+  });
+
+  test('B opens the zone panel; quitting in the middle of a duo does not break the next run', async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails']);
+    const panel = () => page.evaluate(() => (window as any).game.scene.getScene('Battle').zonePanel.open);
+    await press(page, 'b');
+    await expect.poll(panel).toBe(true);
+    await press(page, 'b');
+    await expect.poll(panel).toBe(false);
+    await setup(page, "s.forceDuo = true; s.wave = 12; s.menu = 'busy'; s.startWave();");
+    await waitForMenu(page, 'command');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').duo)).toBe(true);
+    await page.evaluate(() => (window as any).game.scene.getScene('Battle').scene.start('Title', { toMenu: true }));
+    await expect.poll(() => activeScenes(page)).toContain('Title');
+    await startBattleWith(page, ['sonic', 'tails']);
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').duo)).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
   test('KO teammates stay down until the zone boss is beaten', async ({ page }) => {
     await openGame(page);
     await startRun(page);
@@ -433,7 +511,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Shield halves the next hit, Invincibility makes the first attack miss', async ({ page }) => {
+  test('Half Damage (Guardian Cheer), the Shield relic, and Invincibility makes the first attack miss', async ({ page }) => {
     await openGame(page);
     await startRun(page);
     const hp = () => page.evaluate(() => (window as any).game.scene.getScene('Battle').player.hp);
@@ -442,10 +520,24 @@ test.describe('Sonic Rogue smoke tests', () => {
     const before = await hp();
     await waitForMenu(page, 'command');
     expect(await hp()).toBe(before);
-    // Shield: de volgende klap is half zo hard, daarna is het schild weg
+    // halve schade: de volgende klap is half zo hard, daarna is het schild weg
     await setup(page, 's.buffs.shieldHit = true; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 0 });');
     await waitForMenu(page, 'command');
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').buffs.shieldHit)).toBe(false);
+    // Shield-relic: 2 Boost is te weinig, 3 Boost zet het schild op; de volgende klap doet 30% minder en breekt het
+    const up = () => page.evaluate(() => (window as any).game.scene.getScene('Battle').rv.shield);
+    const go = async (cost: number, hits: boolean) => {
+      const was = 9999;
+      await setup(page, `s.relics = ['shield']; s.dodgeRoll = () => 1; s.player.hp = ${was}; s.player.boost = 6; s.enemy.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, accuracy: ${hits ? 1000 : 0}, priority: -9, fixedFrac: ${hits ? 0.5 : 'undefined'} }); s.runTurn({ ...window.MOVES.spinAttack, power: 1, accuracy: 0, cost: ${cost} });`);
+      await waitForMenu(page, 'command');
+      return was - await hp();
+    };
+    const full = await go(2, true);
+    expect(await up()).toBe(false);
+    await go(3, false);                       // de vijand mist: het schild blijft staan
+    expect(await up()).toBe(true);
+    expect(await go(0, true)).toBe(Math.ceil(full * 0.7));
+    expect(await up()).toBe(false);
   });
 
   test('items are free but only 1 per fight; heals ask who', async ({ page }) => {
@@ -784,6 +876,152 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').buffs.blessTurns)).toBe(4);
   });
 
+  /** "Will you switch characters?" before a wave: no. */
+  const noSwitch = async (page: Page) => {
+    await waitForMenu(page, 'choice');
+    await press(page, 'ArrowDown', 'z');
+    await waitForMenu(page, 'command');
+  };
+  /** Wave 2 of a zone with this effect, with a foe that can't hurt anyone. */
+  const inZone = async (page: Page, zone: string) => {
+    await setup(page, `s.zoneOrder = ['${zone}', ...s.zoneOrder.filter((z) => z !== '${zone}')]; s.wave = 2; s.duoRoll = () => 1; s.menu = 'busy'; s.startWave();`);
+    await noSwitch(page);
+    await setup(page, "s.dodgeRoll = () => 1; s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, accuracy: 0, priority: -9 });");
+  };
+  const colds = (page: Page) => page.evaluate(() => (window as any).game.scene.getScene('Battle').party.map((f: any) => f.cold));
+
+  test('a one-shot win still ticks poison and freeze; poison leaves your last hero on 1 HP', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['knuckles']);
+    await setup(page, "s.player.poison = 3; s.player.frozen = 2; s.player.hp = 2; s.enemy.hp = 1; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 9 });");
+    await waitForMenu(page, 'reward');
+    const p = await page.evaluate(() => { const f = (window as any).game.scene.getScene('Battle').player; return { poison: f.poison, frozen: f.frozen, hp: f.hp }; });
+    expect(p).toEqual({ poison: 2, frozen: 1, hp: 1 });
+    expect(errors).toEqual([]);
+  });
+
+  test('Twinkle Snow: one-shot wins tick Frostbite (and can KO), the bench warms up', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['knuckles', 'amy', 'cream']);
+    await inZone(page, 'twinkle');
+    const win = "s.enemy.hp = 1; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 9 });";
+    await setup(page, `s.party[0].cold = 4; s.party[1].cold = 1; s.party[2].cold = 5; ${win}`);
+    await waitForMenu(page, 'reward');
+    expect(await colds(page)).toEqual([3, 3, 5]);
+    // op 1: bevroren bij het winnen, en dan kies je wie er verder gaat
+    await setup(page, "s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    await setup(page, `s.party[0].cold = 1; ${win}`);
+    await waitForMenu(page, 'choice');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').player.hp)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('Hot Crater and Sky Canyon: a one-shot win still burns and moves the wind clock; the gust comes next wave', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['knuckles', 'amy']);
+    const win = "s.enemy.hp = 1; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 9 });";
+    await inZone(page, 'hotcrater');
+    await setup(page, `s.player.hp = s.player.maxHp; s.player.gainExp = () => 0; s.__full = s.player.maxHp; ${win}`);
+    await waitForMenu(page, 'reward');
+    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.player.hp < s.__full; })).toBe(true);
+    await inZone(page, 'skycanyon');
+    const wind = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.relicState.wind, s.player.def.id]; });
+    const [, who] = await wind();
+    await setup(page, `s.relicState.wind = 1; ${win}`);
+    await waitForMenu(page, 'reward');
+    expect(await wind()).toEqual([2, who]);
+    await setup(page, "s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    await setup(page, `s.relicState.wind = 3; ${win}`);
+    await waitForMenu(page, 'reward');
+    expect(await wind()).toEqual([4, who]);
+    await setup(page, "s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    const after = await wind();
+    expect(after[0]).toBe(0);
+    expect(after[1]).not.toBe(who);
+    expect(errors).toEqual([]);
+  });
+
+  test('relic damage bonuses add up, and clicking a relic opens the overview', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic']);
+    await setup(page, "s.relics = ['lifeBelt', 'darkGaiaShard', 'flameRing']; s.relicState.lifeBelt = 35; s.refreshRelicRow();");
+    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.relicDmgBonus(s.player); })).toBeCloseTo(1.85, 5);
+    const box = (await page.locator('canvas').boundingBox())!;
+    await page.mouse.click(box.x + box.width * ((52 + 18 + 8) / 480), box.y + box.height * (12 / 270));
+    await expect.poll(() => page.evaluate(() => !!(window as any).game.scene.getScene('Battle').relicPick?.info)).toBe(true);
+    await press(page, 'x');
+    await expect.poll(() => page.evaluate(() => !!(window as any).game.scene.getScene('Battle').relicPick)).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test('relics: a rival offers 3; Phantom Ruby counts raised stats and can reset one; Rouge charges up at 3 stolen Boost', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['shadow', 'knuckles']);
+    const offered = () => page.evaluate(() => (window as any).game.scene.getScene('Battle').__opts);
+    await setup(page, "s.chooseRelic = (o) => { s.__opts = o.length; return Promise.resolve(undefined); }; s.forceRival = true; s.pickRival = () => 'rouge'; s.wave = 15; s.relics = ['inhibitorRings']; s.player.boost = 5; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    const rouge = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { loot: s.enemy.loot, charged: s.enemy.charged, boost: s.player.boost }; });
+    // ze begint met 3 gestolen Boost (Shadow stond op 5)
+    expect(await rouge()).toEqual({ loot: 3, charged: false, boost: 2 });
+    // een klap steelt met 50% kans (dobbelsteen vast: eerst wel, aan het eind niet)
+    const hit = "s.effectRoll = () => 0; s.dodgeRoll = () => 1; s.player.hp = 9999; s.player.boost = 5; s.pickEnemyMove = () => ({ ...window.MOVES.secretKick, accuracy: 1000 });";
+    await turn(page, `${hit} s.enemy.loot = 1; s.runTurn({ ...window.MOVES.chaosControl, power: 0, accuracy: 0, cost: 0, priority: 9 });`);
+    expect(await rouge()).toEqual({ loot: 2, charged: false, boost: 4 });
+    await turn(page, `${hit} s.runTurn({ ...window.MOVES.chaosControl, power: 0, accuracy: 0, cost: 0, priority: 9 });`);
+    expect(await rouge()).toEqual({ loot: 0, charged: true, boost: 4 });
+    await turn(page, `${hit} s.runTurn({ ...window.MOVES.chaosControl, power: 0, accuracy: 0, cost: 0, priority: 9 });`);
+    expect(await rouge()).toEqual({ loot: 1, charged: false, boost: 4 });
+    // geen diefstal: dan krijg je gewoon Boost voor de klap
+    await turn(page, `${hit} s.effectRoll = () => 0.9; s.player.boost = 2; s.runTurn({ ...window.MOVES.chaosControl, power: 0, accuracy: 0, cost: 0, priority: 9 });`);
+    expect(await rouge()).toEqual({ loot: 1, charged: false, boost: 3 });
+    // Inhibitor Rings: Shadow houdt zijn verhogingen als hij wisselt
+    await setup(page, "s.player.stages.atk = 2; s.player.stages.spd = -1; s.dropStages(s.player);");
+    expect(await page.evaluate(() => { const st = (window as any).game.scene.getScene('Battle').player.stages; return [st.atk, st.spd]; })).toEqual([2, 0]);
+    const win = "s.enemy.hp = 1; s.enemy.segments = 0; s.runTurn({ ...window.MOVES.homingAttack, accuracy: 1000, priority: 9, power: 900, cost: 0 });";
+    await setup(page, win);
+    await waitForMenu(page, 'reward');
+    expect(await offered()).toBe(3);
+    // Phantom Ruby: +5% DMG per verhoogd stapje; slaat hij toe (dobbelsteen: ja, en dan ATK), dan is ATK weg en SPD niet
+    await setup(page, "s.relics = ['phantomRuby']; s.player.stages.atk = 2; s.player.stages.def = -1; s.player.stages.spd = 1;");
+    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.relicDmgBonus(s.player); })).toBeCloseTo(1.15, 5);
+    await setup(page, "s.wave = 12; s.duoRoll = () => 1; s.menu = 'busy'; Object.defineProperty(s, 'sr', { configurable: true, get: () => () => 0.1, set() {} }); s.startWave();");
+    await noSwitch(page);
+    expect(await page.evaluate(() => { const st = (window as any).game.scene.getScene('Battle').player.stages; return [st.atk, st.def, st.spd]; })).toEqual([0, -1, 1]);
+    expect(errors).toEqual([]);
+  });
+
+  test('Chao Blessing stops Frostbite for 3 turns, then it comes back; Gachapop stays', async ({ page }) => {
+    await openGame(page);
+    await startBattleWith(page, ['cream', 'sonic', 'tails']);
+    await inZone(page, 'twinkle');
+    const zone = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.zoneCalm, s.fieldEffect?.kind ?? 'none']; });
+    const turn = async (move: string) => {
+      await setup(page, `s.enemy.hp = 9999; s.player.boost = 6; s.runTurn(window.MOVES.${move});`);
+      await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
+      await waitForMenu(page, 'command');
+    };
+    await turn('chaoAttack');
+    expect(await zone()).toEqual([3, 'none']);
+    await turn('spinAttack');
+    await turn('spinAttack');
+    expect(await zone()).toEqual([1, 'none']);
+    await turn('spinAttack');
+    expect(await zone()).toEqual([0, 'frostbite']);
+    expect(await colds(page)).toEqual([5, 5, 5]);
+    await inZone(page, 'toy');
+    await turn('chaoAttack');
+    expect(await zone()).toEqual([0, 'gacha']);
+  });
+
   test('hitting the foe does not give your character Boost (only getting hit does)', async ({ page }) => {
     await openGame(page);
     await startRun(page);
@@ -911,7 +1149,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('rivals: 2 shields, Tails ambushes you, Cream revives once and lowers your ATK', async ({ page }) => {
+  test('rivals: 2 shields, Tails overcharges below half HP, Cream revives once and lowers your ATK', async ({ page }) => {
     test.setTimeout(120_000);
     const errors = trackErrors(page);
     await openGame(page);
@@ -926,11 +1164,18 @@ test.describe('Sonic Rogue smoke tests', () => {
         stun: b.player.stun, atk: b.player.stages.atk };
     });
     await rival('tails');
-    expect(await st()).toMatchObject({ foe: 'tails', segments: 2, trait: 'ambush', badge: 'RIVAL', stun: 1 });
+    expect(await st()).toMatchObject({ foe: 'tails', segments: 2, trait: 'overcharge', badge: 'RIVAL', stun: 0 });
+    // onder de helft: eerst een waarschuwing, de beurt erna slaat hij als eerste met Thunder Shoot en verlies je je beurt
+    const ready = () => page.evaluate(() => { const b = (window as any).game.scene.getScene('Battle'); return [b.foeUltReady, b.foeUltUsed]; });
+    await turn(page, "s.player.hp = 9999; s.dodgeRoll = () => 1; s.enemy.hp = Math.floor(s.enemy.maxHp * 0.45); s.enemy.segments = 0; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 0 });");
+    expect(await ready()).toEqual([true, false]);
+    await turn(page, "s.__hp = s.enemy.hp; s.player.hp = 9999; s.player.stun = 0; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000 });");
+    expect(await ready()).toEqual([true, true]);
+    expect(await page.evaluate(() => { const b = (window as any).game.scene.getScene('Battle'); return [b.enemy.hp === b.__hp, b.player.stun, b.player.hp < 9999]; })).toEqual([true, 0, true]);
     await rival('cream');
     expect(await st()).toMatchObject({ foe: 'cream', trait: 'chaoRevival' });
-    // (de stun van Tails' Ambush blijft aan je hangen: eerst weg)
-    await turn(page, "s.player.stun = 0; s.enemy.hp = 1; s.player.hp = 9999; s.dodgeRoll = () => 1; s.pickEnemyMove = () => ({ ...window.MOVES.spinAttack, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 5 });");
+    // (Tails' Sabotage kan je ATK al verlaagd hebben: eerst weer op 0)
+    await turn(page, "s.player.stun = 0; s.player.stages.atk = 0; s.enemy.hp = 1; s.player.hp = 9999; s.dodgeRoll = () => 1; s.pickEnemyMove = () => ({ ...window.MOVES.spinAttack, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 5 });");
     const after = await st();
     expect(after.foeHp).toBe(Math.ceil(after.foeMax / 2));
     expect(after.atk).toBe(-2);

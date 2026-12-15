@@ -16,7 +16,7 @@ Design for the roguelite update. Status: **built** (see the implementation notes
 | When | What | Per run |
 |---|---|---|
 | Start of the run | Pick 1 of 4, can't skip (see "The start of a run") | 1 |
-| Rival (wave 5 of every zone) | After you beat the rival: pick 1 of 2 relics, or skip | 9 |
+| Rival (wave 5 of every zone) | After you beat the rival: pick 1 of 3 relics, or skip | 9 |
 | Main boss (wave 20 / 40 / 60 / 80) | Pick 1 of 3 Eggman relics, or skip | 0-4 |
 | Shop event (comes with events) | One or more relics for sale, very expensive, price by tier | — |
 
@@ -78,9 +78,18 @@ Reworked 2026-12-13 from Duncan's updated document ("Sonic rogue rogelikelements
 |---|---|---|
 | Common | Shovel Claw | +20% rings from waves, and a 15% chance per wave to dig up a Health Ring |
 | Common | Magic Gloves | Your first reroll on every reward screen is free |
+| Common | Star Post | After every rival fight your team heals 15% |
+| Common | Dash Panel | Rival and boss fights start with +1 Boost |
+| Common | Fake Emerald | A big pile of rings right away (4 Ring Monitors), then nothing |
+| Common | Discount Card | Shop prices -20% |
+| Common | Winter Scarf | Frostbite takes 2 turns longer, Heat burns half as much |
+| Common | Antidote | Poison and Freeze on your team last 1 turn less |
+| Uncommon | Riders Goggles | Your first attack each wave can't miss and does +15% DMG |
+| Uncommon | Big's Fishing Rod | After every boss a free shop item, if your bag has room |
 | Uncommon | EXP Scope | +1% EXP for every 10 rings you hold (max +50%). Replaces Treasure Scope; still needs balancing |
 | Uncommon | Chao Egg | Hatches after 10 waves into a random rare relic |
-| Uncommon | Sunglasses | Zone effects don't affect your team |
+| Uncommon | Shield | Use 3+ Boost on a move: the next hit you take this fight does 30% less damage (doesn't stack) |
+| Rare | Sunglasses | Zone effects don't affect your team (was uncommon) |
 | Rare | Crystal Ring | Ultimates cost 1 Boost less |
 | Rare | Ancient Light | At the start of a rival or boss fight, pick a stance: Attack (ATK +3) or Defend (DEF +3) |
 | Rare | Healing Ring | Every heal on your team hits the foe for 2% of your rings (was 20%: far too strong). Replaces Emerald Radar |
@@ -96,7 +105,7 @@ Only offered while that character is in your party.
 | Knuckles | Fighting Gloves | After Guard, his counter does 2x and his next attack ignores the foe's DEF boosts and half its DEF |
 | Amy | Long Hammer | The extra attack at ATK +6: 30% → 50% (Piko Hammer ATK +2 moves to the move upgrades later) |
 | Cream | Chocola's Ribbon | When Chao Care heals the team, the active character also gets +1 Boost |
-| Shadow | Inhibitor Rings | In duo battles Shadow does +50% damage |
+| Shadow | Inhibitor Rings | Shadow keeps his raised stats when he switches; +2% DMG per Boost gained, spent or free (max +50%, per zone) |
 
 The shop item Chili Dog gets a new name (e.g. **Ultra Ring** or **Full Ring**), so Sonic keeps the Chili Dog relic.
 
@@ -107,7 +116,7 @@ Pick 1 of 3. Very strong, always with a catch.
 | Relic | Upside | Downside |
 |---|---|---|
 | Egg Engine | Every 2 waves, 50% chance your Boost meter starts full | All healing is 25% weaker |
-| Phantom Ruby | +35% damage for your team | 20% chance every wave is a zone-boss fight instead (never twice in a row). They give zone-boss rewards |
+| Phantom Ruby | +5% damage and −3% damage taken per raised stat step (was +35% damage) | Start of a wave: 25% chance to reset all changes of 1 random stat (was: 20% of waves become a zone boss) |
 | Death Egg Blueprint | 4 reward monitors instead of 3 | 80% chance at least one is an Eggman Monitor, 30% chance two are |
 | Egg Mobile Core | Shop prices -50% | You no longer heal after bosses |
 | Chaos Emerald Replica | Counts as an extra Chaos Emerald, and +3% damage per Chaos Emerald | Bosses and rivals have 1 extra shield and 1 extra trait |
@@ -142,12 +151,12 @@ Built: the start screen shows a random Speed, Fly and Power starter relic plus a
 | Speed | Time Attack | Win a wave in 3 turns or less: double rings. Every 10 such waves the whole team starts waves with SPD +1 (up to +3) |
 | Speed | Ring Energy | +1% damage per 25 rings you hold (up to +50%) |
 | Speed | Training Weights | Until wave 30, start each wave at SPD -1 (doesn't lower SPD that is already raised, so Sonic and Shadow can work around it), but gain 50% more EXP. From wave 31, start each wave at SPD +1 (unless higher) |
-| Fly | Bubble Shield | Waves 1-10: 40% less damage. After that: 50% chance to get a Shield every wave |
-| Fly | Master Emerald Shard | -15% damage until your first Chaos Emerald, then +8% damage per emerald (the +5% max HP per emerald was removed) |
+| Fly | Bubble Shield | Waves 1-10: 40% less damage. After that: 50% chance every wave to halve the next hit |
+| Fly | Master Emerald Shard | -20% damage and +20% damage taken until your first Chaos Emerald, then +6% damage per emerald (was -15% / +8%) (the +5% max HP per emerald was removed) |
 | Fly | Tails' Toolbox | One extra bag slot right away, and one more after the first main boss. You can use 2 items per fight. Must not break the bag UI |
 | Fly | Mystery Chao Egg | After wave 25, choose 1 of 3 rare relics |
 | Power | Flame Shield | Waves 1-10: your first attack each wave does double damage. After wave 10: +25% |
-| Power | Animal Capsule | Every 10 badniks you defeat: +3% ATK for the team, permanently, no cap. May need a buff once events are in |
+| Power | Animal Capsule | Every 10 badniks you defeat: +3% DMG for the team, permanently, no cap. May need a buff once events are in |
 | Power | Dark Gaia Shard | -15% max HP for the whole team, +30% damage (was -25%) |
 | Power | Rival's Challenge | Rivals have an extra shield and can show up on random waves. Beating one always gives an uncommon or rare relic choice (1 of 3) |
 
@@ -224,7 +233,7 @@ All relic effects are in the game (BattleScene: `hasRelic`, `relicDamage`, `appl
 - Egg Engine's catch makes all healing 25% weaker (moves too), matching the card text.
 - Eggman relics can't be skipped: after a main boss you must take one.
 - Flame Ring never KOs (like Spikes); Time Stone skips the turn of the foe that hit you.
-- Phantom Ruby waves use the zone's own boss with zone-boss shields, level and loot odds, but they don't count as boss waves (no emerald, no recovery).
+- (Old version, replaced in Dec 2026; still true for the Eggman Alarm.) Phantom Ruby waves use the zone's own boss with zone-boss shields, level and loot odds, but they don't count as boss waves (no emerald, no recovery).
 - Treasure Scope and Death Egg Blueprint together still give 4 monitors.
 - Still open: relics in the sim; the relic row overflows past ~20 relics.
 

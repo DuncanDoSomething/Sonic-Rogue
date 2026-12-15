@@ -137,7 +137,7 @@ export const goodPlayer: Policy = {
       if (m.selfStages?.atk && p.stage('atk') < 4) v += best * 0.25 * (p.def.passive?.id === 'flinch' ? 2 : 1) * later;
       if (m.selfStages?.spd && p.def.id === 'sonic' && p.spd < e.spd * 4) v += best * 0.15 * later;
       if (m.selfStages?.def) v -= foeHit * 0.2 * later;
-      if (m.stun && e.stun === 0) v += (foeHit * 2 + (p.def.passive?.id === 'weakSpot' ? best * Math.min(2, later) : 0));
+      if (m.stun && e.stun === 0) v += foeHit * 2;
       if (m.targetStages?.atk) v += foeHit * 0.2 * later;
       // Chaos Boost: Boost erbij; met Super Barrage is elke Boost 25 power (crit) waard
       if (m.boostRange) {
@@ -220,7 +220,6 @@ export const goodPlayer: Policy = {
         case 'hammer': return 4;
         case 'invincible': return 4;
         case 'rings': return 3.5;
-        case 'shield': return 3;
         case 'magnet': return 3;
         case 'alarm': return teamHp > 0.8 ? 3 : 0;
         case 'eggman': return teamHp > 0.85 ? 2.5 : 0;

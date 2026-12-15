@@ -16,7 +16,7 @@ export const TIER_COLOR: Record<Tier, number> = { common: 0x9aa4c4, uncommon: 0x
 
 /** Tijdelijke effecten van rewards. Geen van allen stapelt: zolang er een actief is, wordt hij niet aangeboden. */
 export interface RunBuffs {
-  /** Shield: de volgende klap op je team doet de helft */
+  /** de volgende klap op je team doet de helft (Bubble Shield-relic, Guardian Cheer; de Shield-reward is nu een relic) */
   shieldHit: boolean;
   /** Shield+: aantal waves (vanaf de volgende) waarin alle schade gehalveerd is */
   shieldWaves: number;
@@ -86,9 +86,6 @@ export const REWARDS: RewardDef[] = [
     apply: c => { c.player.gainBoost(1); return `${c.player.name}'s Boost went up!`; } },
   { id: 'rings', name: 'Ring Monitor', tier: 'common', icon: 'monitor_ring10', desc: c => `+${rewardRings(c.wave, 1)} rings`,
     apply: c => { const n = rewardRings(c.wave, 1); c.gainRings(n); return `Got ${n} rings!`; } },
-  { id: 'shield', name: 'Shield', tier: 'common', icon: 'monitor_shield', desc: () => 'Next hit:\nhalf damage',
-    available: c => !c.buffs.shieldHit,
-    apply: c => { c.buffs.shieldHit = true; return 'A shield surrounds the team! The next hit does half damage.'; } },
   { id: 'magnet', name: 'Magnet Shield', tier: 'common', icon: 'monitor_thunder', desc: () => '2x rings\nfor 3 waves',
     available: c => c.buffs.magnetWaves === 0,
     apply: c => { c.buffs.magnetWaves = 3; return 'Magnet Shield! Double rings from the next 3 waves.'; } },

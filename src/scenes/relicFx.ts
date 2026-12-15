@@ -79,25 +79,48 @@ export function stanceCards(s: Phaser.Scene, fight: string, wait: number): { key
   return { key, done };
 }
 
-/** Mimic Chip: paarse cut-in-balk over het midden met de gekopieerde traits. */
-export async function mimicCutIn(s: Phaser.Scene, traits: string[], icon: (x: number, y: number) => Phaser.GameObjects.Image, timeScale = 1) {
-  const c = markHud(s.add.container(W, 0).setDepth(55));
+export interface BannerOpts {
+  title: string;
+  sub: string;
+  /** kortere tweede regel, als `sub` niet past */
+  short?: string;
+  colors: [number, number];
+  /** kleur van de tweede regel */
+  subColor?: string;
+  /** wat er links op de balk staat: een icoon, of een sprite met zijn voeten op de onderrand (`floor`) */
+  art?: (x: number, mid: number, floor: number) => Phaser.GameObjects.GameObject;
+  timeScale?: number;
+  /** hoe lang hij blijft staan (ms) */
+  hold?: number;
+  /** als de balk staat (bijv. een meter laten leeglopen) */
+  onShow?: () => void;
+}
+/** Mimic Chip: paarse balk met de gekopieerde traits. */
+export const mimicCutIn = (s: Phaser.Scene, traits: string[], icon: (x: number, y: number) => Phaser.GameObjects.Image, timeScale = 1) =>
+  bigBanner(s, { title: 'MIMIC CHIP!', sub: `YOUR TEAM COPIED: ${traits.join(' + ')}`, short: `COPIED: ${traits.join(' + ')}`, colors: [0x9a4ae0, 0x3a1470], subColor: '#e0b0ff', art: icon, timeScale });
+
+/** Grote balk dwars over het veld voor een moment dat je niet mag missen. */
+export async function bigBanner(s: Phaser.Scene, o: BannerOpts) {
+  const timeScale = o.timeScale ?? 1;
+  // (boven losse labels zoals "SPD ▲", onder keuzeschermen)
+  const c = markHud(s.add.container(W, 0).setDepth(58)).setName('bigBanner');
   const g = s.add.graphics();
-  const y = 92, h = 54, purple: [number, number] = [0x9a4ae0, 0x3a1470];
+  const y = 92, h = 54;
   const dim = s.add.rectangle(-W, 0, W, H, 0x000000, 0.35).setOrigin(0);
-  bold(g, -20, y, W + 40, h, purple[0], purple[1], 16);
+  bold(g, -20, y, W + 40, h, o.colors[0], o.colors[1], 16);
   g.fillStyle(0xffffff, 0.12);
   for (let x = -20; x < W + 40; x += 14) g.fillTriangle(x + 16, y, x + 22, y, x + 2, y + h);
-  const title = text(s, W / 2, y + 8, 'MIMIC CHIP!', KIT.text, 8, '#2a0a50', 4).setOrigin(0.5, 0).setScale(2);
-  const sub = text(s, W / 2, y + 34, `YOUR TEAM COPIED: ${traits.join(' + ')}`, '#e0b0ff', 8, '#000000', 3).setOrigin(0.5, 0);
-  if (sub.width > W - 90) sub.setText(`COPIED: ${traits.join(' + ')}`);
-  c.add([dim, g, icon(46, y + h / 2), title, sub]);
+  const title = text(s, W / 2, y + 8, o.title, KIT.text, 8, '#000000', 4).setOrigin(0.5, 0).setScale(2);
+  const sub = text(s, W / 2, y + 34, o.sub, o.subColor ?? '#ffffff', 8, '#000000', 3).setOrigin(0.5, 0);
+  if (o.short && sub.width > W - 90) sub.setText(o.short);
+  c.add([dim, g, ...(o.art ? [o.art(46, y + h / 2, y + h - 1)] : []), title, sub]);
   // het dim-vlak staat los van de balk (die schuift in), dus apart in beeld zetten
   dim.setPosition(-W, 0);
   audio.sfx('whoosh', { volume: 0.5 });
   await new Promise<void>(r => s.tweens.add({ targets: c, x: 0, duration: 260 * timeScale, ease: 'Back.easeOut', onComplete: () => r() }));
   dim.setPosition(0, 0);
-  await new Promise<void>(r => s.time.delayedCall(1300 * timeScale, () => r()));
+  o.onShow?.();
+  await new Promise<void>(r => s.time.delayedCall((o.hold ?? 1300) * timeScale, () => r()));
   await new Promise<void>(r => s.tweens.add({ targets: c, x: -W, duration: 220 * timeScale, ease: 'Cubic.easeIn', onComplete: () => r() }));
   c.destroy();
 }

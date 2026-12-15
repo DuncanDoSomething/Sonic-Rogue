@@ -5,11 +5,19 @@
 // Hier staan de regels en getallen; BattleScene laat ze zien.
 // ---------------------------------------------------------------------------
 
+import type { ZoneEffect } from './zones';
+
 // ------------------------------------------------------------ Twinkle Snow: Frostbite
 /** Beurten in het veld voor je character bevriest (KO). */
 export const FROST_TURNS = 5;
 /** Per beurt op de bank warmt hij zoveel op (tot FROST_TURNS). */
 export const FROST_WARM = 2;
+
+// ------------------------------------------------------------ Chao Blessing (Cream's ultimate)
+/** Zoveel beurten liggen de slechte zone-effecten stil (de beurt van de ultimate zelf telt niet mee). */
+export const CALM_TURNS = 3;
+/** Welke effecten dat zijn: alleen de slechte. De gacha en de noten zijn (ook) goed voor je, die blijven. */
+export const CALM_KINDS: Array<ZoneEffect['kind']> = ['heat', 'frostbite', 'mirror', 'wind'];
 
 // ------------------------------------------------------------ Sky Canyon: Strong Winds
 /** Op beurt 3 van de windklok 50% kans op een windstoot, op beurt 4 altijd. */

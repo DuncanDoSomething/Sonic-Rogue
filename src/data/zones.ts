@@ -6,7 +6,7 @@
 
 export const WAVES_PER_ZONE = 10;
 
-import type { StageKey } from './fighters';
+import type { CounterId, StageKey } from './fighters';
 
 /** Zone-effect: geldt zolang je in de zone bent (docs/design/mechanics.md §12.1). */
 export interface ZoneEffect {
@@ -77,11 +77,24 @@ export const ZONES: ZoneDef[] = [
 export const EMERALDS = ['red', 'blue', 'yellow', 'green', 'white', 'cyan', 'purple'] as const;
 
 /**
- * Zone bosses (wave 10, 30, 50, 70): elke run in een random volgorde, en nooit twee keer dezelfde achter elkaar.
+ * De intro-boss op wave 10: Eggman in de Egg Hammer 3, in Route 99 zelf. Een zone-boss (4 schilden, team tot 50% HP),
+ * geen main boss. Sim, team van 3: 32% HP kwijt en 7% verloren zonder relic;
+ * met Master Emerald Shard 48% en 24%, met Mimic Chip 59% en 42%.
+ */
+export const INTRO_BOSS = 'eggman';
+/** Zone 1 is NORMAL, maar deze boss krijgt er HP en ATK bij: hij moet een starter relic met een nadeel echt riskant maken. */
+export const INTRO_BOSS_MODS = { hp: 1.25, atk: 1.2 };
+/** Eggman heeft naast Enrage een tweede counter-trait, die bij de machine van de zone past. */
+export const MACHINE_COUNTER: Record<string, CounterId> = {
+  route99: 'lockOn', leafforest: 'critArmor', sunset: 'quick', musicplant: 'boostJammer', toy: 'nullField',
+  twinkle: 'steady', iceparadise: 'lockOn', hotcrater: 'antiHeal', skycanyon: 'hardening',
+};
+/**
+ * Zone bosses (wave 30, 50, 70): elke run in een random volgorde, en nooit twee keer dezelfde achter elkaar.
  * (Shell Tank was vroeger de enige zone-boss; nu een gewone badnik in Hot Crater.)
  */
 export const ZONE_BOSSES = ['chaos0', 'gamma', 'gemerl'];
-export const ZONE_BOSS_WAVES = 4;
+export const ZONE_BOSS_WAVES = 3;
 export function rollZoneBosses(rng: () => number = Math.random): string[] {
   const out: string[] = [];
   for (let i = 0; i < ZONE_BOSS_WAVES; i++) {
@@ -92,9 +105,8 @@ export function rollZoneBosses(rng: () => number = Math.random): string[] {
   }
   return out;
 }
-/** De zone-boss van een boss-wave (10 -> 1e, 30 -> 2e, ...). */
 /**
- * Een extra zone-boss op een gewone wave (Phantom Ruby, Eggman Alarm): nooit dezelfde als de vorige zone-boss
+ * Een extra zone-boss op een gewone wave (Eggman Alarm): nooit dezelfde als de vorige zone-boss
  * en ook niet de zone-boss die nog aan het eind van deze zone wacht.
  */
 export function extraZoneBoss(wave: number, bosses: string[], last: string | undefined, rng: () => number = Math.random): string {
@@ -103,9 +115,13 @@ export function extraZoneBoss(wave: number, bosses: string[], last: string | und
   const from = pool.length ? pool : ZONE_BOSSES.filter(b => b !== last);
   return from[Math.floor(rng() * from.length)] ?? ZONE_BOSSES[0];
 }
+/** De zone-boss van een boss-wave: wave 10 de intro-boss, 30 -> 1e, 50 -> 2e, ... */
 export function zoneBossFor(wave: number, bosses: string[]): string {
-  const i = Math.floor((wave - 1) / (WAVES_PER_ZONE * 2));
-  return bosses[i % bosses.length] ?? ZONE_BOSSES[0];
+  if (wave <= WAVES_PER_ZONE) return INTRO_BOSS;
+  const i = Math.floor((wave - 1) / (WAVES_PER_ZONE * 2)) - 1;
+  // (oude saves hebben er vier, de eerste was voor wave 10)
+  const list = bosses.slice(-ZONE_BOSS_WAVES);
+  return list[Math.max(0, i) % list.length] ?? ZONE_BOSSES[0];
 }
 
 /**

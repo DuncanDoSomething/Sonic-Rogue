@@ -8,7 +8,7 @@ import { audio } from '../audio';
  * Alle offsets hieronder zijn in machine-pixels vanaf die voet (negatief y = omhoog) en worden met de schaal
  * van de machine vermenigvuldigd. De machines kijken naar links (naar je team).
  */
-export type MachineAttack = 'hammer' | 'cannon' | 'disc' | 'bombs' | 'saucer' | 'roll' | 'chaser' | 'rocket';
+export type MachineAttack = 'hammer' | 'slam' | 'cannon' | 'disc' | 'bombs' | 'saucer' | 'roll' | 'chaser' | 'rocket';
 /** Eggman's machines staan op een lager en groter platform dan een gewone vijand (ze zijn zo groot als Egg Robo Z). */
 export const BOSS_PLATFORM = { dy: 12, w: 148, h: 22 };
 export interface MachineDef {
@@ -27,6 +27,8 @@ export interface MachineDef {
 }
 
 export const MACHINES: Record<string, MachineDef> = {
+  // (de intro-boss op wave 10)
+  route99: { key: 'hammer3', name: 'Egg Hammer 3', scale: 0.85, dy: 3, sa3: true, attack: 'slam' },
   leafforest: { key: 'hammer2', name: 'Egg Hammer Tank II', scale: 1, dy: 2, attack: 'hammer' },
   hotcrater: { key: 'bomber', name: 'Egg Bomber Tank', scale: 1, dy: 2, attack: 'cannon' },
   musicplant: { key: 'totem', name: 'Egg Totem', scale: 0.92, dy: 2, attack: 'disc' },
@@ -126,6 +128,36 @@ export async function machineAttack(c: MachineCtx, m: MachineDef, heavy: boolean
       await c.wait(380);
       await arc(c, ham, land, start, 420, 40, 'Sine.easeInOut', chain);
       ham.destroy(); links.forEach(l => l.destroy());
+      idle(c, m);
+      return;
+    }
+    case 'slam': {
+      // de hele hamerkop (met Eggman erin) zwaait aan zijn ketting over het veld en slaat op de held; de voet blijft staan
+      foe.play(`eb_${m.key}_swing`);
+      const hinge = at(c, m, 3, -20);
+      const start = at(c, m, 3, -88);
+      const links = Array.from({ length: 11 }, () => scene.add.sprite(0, 0, 'eggbosses', 'eb_fx_h3link').setScale(m.scale).setDepth(DEPTH - 1));
+      const head = scene.add.sprite(start.x, start.y, 'eggbosses', 'eb_fx_h3head').setScale(m.scale).setDepth(DEPTH);
+      const chain = () => links.forEach((l, i) => l.setPosition(hinge.x + (head.x - hinge.x) * i / links.length, hinge.y + (head.y - hinge.y) * i / links.length));
+      chain();
+      // uithalen: naar achteren leunen
+      const back = { x: start.x + 16, y: start.y - 4 };
+      await c.tween({ targets: head, x: back.x, y: back.y, angle: 16, duration: 260, ease: 'Quad.easeOut', onUpdate: chain });
+      audio.sfx('whoosh', { volume: 0.7 });
+      const hit = target(c, true);
+      const land = { x: hit.x + 10, y: c.heroHome.y - 46 * m.scale };
+      await arc(c, head, back, land, 400, 60, 'Quad.easeIn', t => { head.setAngle(16 - 106 * t); chain(); });
+      impact(c, land.x - 10, c.heroHome.y - 8, heavy);
+      c.strike();
+      if (heavy) {
+        // Egg Bomb: hij stuitert op en slaat nog een keer
+        await c.wait(120);
+        await arc(c, head, land, land, 380, 44, 'Linear', chain);
+        impact(c, land.x - 24, c.heroHome.y - 6, true);
+      }
+      await c.wait(320);
+      await arc(c, head, land, start, 460, 46, 'Sine.easeInOut', t => { head.setAngle(-90 * (1 - t)); chain(); });
+      head.destroy(); links.forEach(l => l.destroy());
       idle(c, m);
       return;
     }

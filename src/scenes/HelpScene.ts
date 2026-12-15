@@ -101,7 +101,8 @@ export function categories(): Category[] {
             'STUNNED fighters skip turns.',
             'A FLINCH skips the next move.',
             '',
-            'C: your stats   V: the field',
+            'C: your stats   V: the enemy',
+            'B: the zone effect',
           ],
         },
         {
@@ -267,7 +268,6 @@ export function categories(): Category[] {
         {
           title: 'BUFFS',
           lines: [
-            '    Shield: the next hit does half',
             '    Invincibility: dodge one hit',
             '    Magnet Shield: double rings',
             "    Amy's Hammer: more crits",
@@ -279,9 +279,9 @@ export function categories(): Category[] {
             'them to see how long they last.',
           ],
           icons: [
-            { row: 0, key: 'ui', frame: 'monitor_shield', scale: 0.55 }, { row: 1, key: 'ui', frame: 'monitor_power', scale: 0.55 },
-            { row: 2, key: 'ui', frame: 'monitor_thunder', scale: 0.55 }, { row: 3, key: 'mon_tornado', scale: 0.55 },
-            { row: 4, key: 'mon_alert', scale: 0.55 },
+            { row: 0, key: 'ui', frame: 'monitor_power', scale: 0.55 },
+            { row: 1, key: 'ui', frame: 'monitor_thunder', scale: 0.55 }, { row: 2, key: 'mon_tornado', scale: 0.55 },
+            { row: 3, key: 'mon_alert', scale: 0.55 },
           ],
         },
         {
@@ -388,7 +388,8 @@ export function categories(): Category[] {
           'X / Esc         back',
           'C               stats, move info',
           'I               character kits',
-          'V               field panel',
+          'V               enemy panel',
+          'B               zone effect',
           'H               How to Play',
           'M               pause menu',
           '',

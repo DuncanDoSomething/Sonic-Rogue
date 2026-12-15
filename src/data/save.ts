@@ -18,7 +18,7 @@ export interface SavedFighter { id: string; level: number; exp: number; hp: numb
   /** statussen blijven aan je character hangen (ook tussen waves), tot een Cure Ring of de zone-boss */
   stun?: number; poison?: number; frozen?: number;
   /** zone-tellers: Frostbite (beurten tot hij bevriest), Music Plant (verzamelde noten, vorige noot, Encore klaar) */
-  cold?: number; notes?: string[]; lastNote?: string; encore?: boolean; }
+  cold?: number; notes?: string[]; lastNote?: string; encore?: boolean; /** Inhibitor Rings */ boostMoved?: number; }
 
 export interface RunSave {
   v: number;
@@ -31,16 +31,18 @@ export interface RunSave {
   /** relics van deze run (ids, zie relics.ts) */
   relics?: string[];
   /**
-   * relic-tellers: Life Belt (% schade deze zone), Chao Egg waves, Phantom Ruby vorige wave, Mystic Melody (keer gebruikt),
+   * relic-tellers: Life Belt (% schade deze zone), Chao Egg waves, Mystic Melody (keer gebruikt),
    * Fly Set 5 (% schade voor de hele run), Speed Set 5 (extra beurten deze zone)
    */
-  relicState?: { lifeBelt?: number | boolean; chaoEgg?: number; rubyLast?: boolean; timeAttack?: number; capsule?: number; lastBoss?: string; emerlShare?: boolean; emerlMove?: string;
+  relicState?: { fakeRings?: number; lifeBelt?: number | boolean; chaoEgg?: number; timeAttack?: number; capsule?: number; lastBoss?: string; emerlShare?: boolean; emerlMove?: string;
     melody?: number; flyDmg?: number; speedExtra?: number;
     /** Sky Canyon: beurten op de windklok (loopt door over waves) */
     wind?: number };
   /** counter-trait van de vorige rival */
   lastRivalCounter?: string;
-  /** Chao Blessing heeft het zone-effect weggehaald (tot de zone-boss) */
+  /** Chao Blessing: nog zoveel beurten geen (slecht) zone-effect */
+  zoneCalm?: number;
+  /** oude saves: het zone-effect was weg tot de zone-boss */
   fieldCleared?: boolean;
   /** tijdelijke effecten van rewards (Shield, Magnet, ...) */
   buffs?: Partial<RunBuffs>;
@@ -68,7 +70,8 @@ export function fighterToSave(f: Fighter): SavedFighter {
     chaosFree: f.chaosFree || undefined, ultFree: f.ultFree || undefined, ultChain: f.ultChain || undefined,
     dmg: f.runDmg || undefined, kos: f.runKos || undefined, downs: f.runDowns || undefined,
     stun: f.stun || undefined, poison: f.poison || undefined, frozen: f.frozen || undefined,
-    cold: f.cold !== FROST_TURNS ? f.cold : undefined, notes: f.notes.length ? [...f.notes] : undefined, lastNote: f.lastNote, encore: f.encore || undefined };
+    cold: f.cold !== FROST_TURNS ? f.cold : undefined, notes: f.notes.length ? [...f.notes] : undefined, lastNote: f.lastNote, encore: f.encore || undefined,
+    boostMoved: f.boostMoved || undefined };
 }
 
 export function fighterFromSave(s: SavedFighter): Fighter {
@@ -92,6 +95,7 @@ export function fighterFromSave(s: SavedFighter): Fighter {
   f.notes = (s.notes ?? []).filter((n): n is Note => (NOTES as string[]).includes(n));
   f.lastNote = s.lastNote && (NOTES as string[]).includes(s.lastNote) ? s.lastNote as Note : undefined;
   f.encore = !!s.encore;
+  f.boostMoved = s.boostMoved ?? 0;
   return f;
 }
 

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { RELIC_COLOR, type RelicDef } from '../data/relics';
 
 // ---------------------------------------------------------------------------
 // UI-bouwstenen voor de nieuwe menu's en HUD. Twee stijlen die op elkaar aansluiten:
@@ -34,7 +35,12 @@ export const KIT = {
 export const HERO_COLORS: Record<string, [number, number]> = {
   sonic: [KIT.blue, KIT.blueDark], tails: [KIT.orange, KIT.orangeDark], knuckles: [KIT.red, KIT.redDark],
   amy: [KIT.pink, KIT.pinkDark], cream: [0xf0c070, 0x8a5a20], shadow: [0x3a3a4a, 0x101018],
+  // (alleen als rival)
+  rouge: [0xd83a8a, 0x4a0a3a],
 };
+
+/** Kleuren van een relic: de type-kleur, en een character-relic in de kleur van dat character. */
+export const relicColors = (r: RelicDef): [number, number] => (r.hero ? HERO_COLORS[r.hero] : undefined) ?? RELIC_COLOR[r.type];
 
 /** de vaste helling van alle schuine vormen (px per hele hoogte van een knop) */
 export const LEAN = 10;

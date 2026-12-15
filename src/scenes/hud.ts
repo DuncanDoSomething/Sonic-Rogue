@@ -71,7 +71,8 @@ export class RingCounter {
   readonly ring: Phaser.GameObjects.Sprite;
   private digits: Phaser.GameObjects.Text;
   private value = -1;
-  static readonly W = 66;
+  /** breed genoeg voor 4 tekens (9999, 999K) naast de ring */
+  static readonly W = 74;
   static readonly H = 22;
   static readonly DIGITS_Y = 5;
   /** midden van het medaillon met de draaiende ring (iets van de schuine rand af) */

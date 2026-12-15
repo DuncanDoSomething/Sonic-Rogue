@@ -112,9 +112,11 @@ export class NoteBox {
   }
 
   /** Heroes bold: paars vlak (goud bij een Encore) met een zwarte rand. */
-  private draw(encore: boolean) {
+  private draw(encore: boolean, current?: Note) {
     const g = this.frame.clear();
     bold(g, -this.w / 2 + 2, -this.h / 2, this.w, this.h, encore ? 0xffd23a : 0x7a4ad8, encore ? 0xb06a00 : 0x22105a, 4);
+    // de noot van deze beurt heeft een lichter vakje, zodat je hem ook na het oplichten nog ziet
+    if (current) g.fillStyle(0xffffff, 0.95).fillRect(-this.w / 2 + 3 + NOTES.indexOf(current) * NOTE_W, this.h / 2 - 2, NOTE_W - 1, 2);
   }
 
   /** collected = noten die hij al had; current = de noot van deze beurt (oplichten), off = weggevallen (Harmony). */
@@ -123,7 +125,7 @@ export class NoteBox {
     if (sig === this.sig) return;
     const fresh = current && !off && !this.sig.split('|')[0].split(',').includes(current) && collected.includes(current);
     this.sig = sig;
-    this.draw(encore);
+    this.draw(encore, off ? undefined : current);
     for (const n of NOTES) {
       const img = this.icons.get(n)!;
       const have = collected.includes(n);
@@ -157,6 +159,8 @@ export class FrostBadge {
     this.num = scene.add.text(mini ? 0 : 7, 0.5, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5);
     this.root.add([this.bg, this.flake, this.num]);
     this.w = mini ? 15 : 25;
+    // (ook als hij met een kaart of box mee verdwijnt: de draaiende sneeuwvlok stopt)
+    this.root.once(Phaser.GameObjects.Events.DESTROY, () => scene.tweens.killTweensOf(this.flake));
   }
 
   /** Klein ijs-medaillon met de sneeuwvlok en een schuin tabje (Heroes-stijl) met het aantal beurten; mini: alleen het tabje. */

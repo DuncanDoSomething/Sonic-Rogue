@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   Fighter, MAX_BOOST, MAX_STAGE, MOVES, START_BOOST, ULTIMATE_LEVEL,
   calcHit, stageMultiplier, typeMultiplier, TYPE_STRONG, TYPE_WEAK, speedPower, movePower,
-  speedBonus, critChance, BASE_CRIT, stagesPower, STAGES_POWER_MAX, WEAK_SPOT_BONUS, FIGHTERS,
+  speedBonus, critChance, BASE_CRIT, stagesPower, STAGES_POWER_MAX, RIVAL_SABOTAGE_CHANCE, FIGHTERS,
   SUPER_VULNERABLE, FREEZE_DMG, FREEZE_SPD, FREEZE_TURNS, HEROES, RIVAL_HEROES, ULT_CHAIN_MAX, LIFEFORM_KO_BOOST, dodgeChance, DODGE_CAP, DODGE_PER_RATIO, shieldCap, benchExpRate, BLESS_BONUS, CHAO_CARE_HEAL, chaoCareBench, isGuardian, GUARDIAN_SURVIVE_CHANCE, critMult, luckyExtraChance, luckyInfo, applyRival, RIVAL_SHIELDS, RIVAL_TRAITS, rivalOptions, ironWill, chaoRevival,
-  sabotageStat, isDebuffed, multiHitCount, MULTI_HIT_ODDS, applyFoeKit,
+  drainOf, banditCharge, stealBoost, BANDIT_START, stagesAfterSwitch, sabotageStat, isDebuffed, multiHitCount, MULTI_HIT_ODDS, applyFoeKit,
   shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, chaosControlled, chaosSpearSplash, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
+import { inhibitorDmg } from '../src/data/relics';
 import { mainBossFor, MAIN_BOSS_SHIELDS, SHADOW_BOSS_CHANCE, enemyScaling, rivalChance, rivalLevelBonus } from '../src/data/zones';
 
 /** Vaste "random": geeft steeds dezelfde waarde terug, zodat de uitkomst voorspelbaar is. */
@@ -266,17 +267,17 @@ describe('nieuwe moves en ultimates', () => {
     const noDouble = calcHit(amy, foe, { ...MOVES.tornadoHammer, alwaysCrit: false, critDouble: false }, fixed(0));
     expect(maxed.damage).toBeGreaterThan(noDouble.damage * 1.8);
   });
-  it('Weak Spot (rival-Tails): 2x schade tegen een verdoofde vijand, anderen niet', () => {
+  it('rival-Tails: Sabotage 50%, Glove Punch verdooft 1 beurt, Thunder Shoot slaat eerst en verdooft 1 beurt', () => {
     const tails = new Fighter('tails', 20);
+    expect(tails.def.passive?.chance).toBeUndefined();   // de speelbare Tails: altijd
     applyRival(tails);
-    const amy = new Fighter('amy', 20);
-    const foe = new Fighter('beetle', 20);
-    const before = calcHit(tails, foe, MOVES.spinAttack, fixed(0.5)).damage;
-    const amyBefore = calcHit(amy, foe, MOVES.spinAttack, fixed(0.5)).damage;
-    foe.stun = 1;
-    expect(WEAK_SPOT_BONUS).toBe(2);
-    expect(calcHit(tails, foe, MOVES.spinAttack, fixed(0.5)).damage).toBeCloseTo(before * WEAK_SPOT_BONUS, -1);
-    expect(calcHit(amy, foe, MOVES.spinAttack, fixed(0.5)).damage).toBe(amyBefore);
+    expect(tails.rivalTrait).toBe('overcharge');
+    expect(tails.def.passive?.chance).toBe(RIVAL_SABOTAGE_CHANCE);
+    expect(MOVES.glovePunchClassic).toMatchObject({ stun: [1, 1], stunChance: 0.5 });
+    const ult = MOVES[tails.def.ultimate!];
+    expect(ult.stun).toEqual([1, 1]);
+    expect(ult.priority).toBeGreaterThan(MOVES.copterDive.priority);
+    expect(ult.priority).toBeLessThan(MOVES.guard.priority);   // Guard blokt hem nog
   });
   it('Light Speed Attack laat de vijand 2x missen', () => {
     expect(MOVES.lightSpeed.evade).toBe(2);
@@ -358,7 +359,7 @@ describe('rework Tails, Shadow en Knuckles (9 dec)', () => {
   it('als vijand de oude sets: rival-Tails, rival-Knuckles en boss-Shadow', () => {
     const t = new Fighter('tails', 20); applyRival(t);
     expect(t.def.moves).toEqual(['spinAttack', 'copterDiveClassic', 'glovePunchClassic']);
-    expect(t.def.passive?.id).toBe('weakSpot');
+    expect(t.def.passive?.id).toBe('sabotage');
     expect(t.def.ultimate).toBe('thunderShootClassic');
     const k = new Fighter('knuckles', 20); applyRival(k);
     expect(k.def.moves).toContain('drillPunchClassic');
@@ -457,7 +458,7 @@ describe('Shadow', () => {
     const sh = new Fighter('shadow', 30);
     sh.superTurns = 2;
     expect(sh.anim('idle')).toBe('shadow_idle');
-    expect(SUPER_VULNERABLE).toBe(2);
+    expect(SUPER_VULNERABLE).toBe(1.5);
   });
   it('Chaos Spear doet ook schade (50 power) en raakt altijd; Chaos Control geeft ATK en SPD +1', () => {
     expect(MOVES.chaosSpear.power).toBe(50);
@@ -769,6 +770,46 @@ describe('rivals', () => {
     }
     const amy = new Fighter('amy', 20); applyRival(amy);
     expect(amy.stage('atk')).toBe(1);
+  });
+
+  it('Rouge (Boost Bandit): steelt nooit meer dan je hebt, en het telt mee', () => {
+    const r = new Fighter('rouge', 20), s = new Fighter('sonic', 20); applyRival(r);
+    s.boost = 2;
+    expect(stealBoost(r, s, BANDIT_START)).toBe(2);
+    expect([s.boost, r.loot]).toEqual([0, 2]);
+    expect(stealBoost(r, s, 1)).toBe(0);
+    s.boost = 5;
+    expect(stealBoost(r, s, BANDIT_START)).toBe(3);
+    expect([s.boost, r.loot]).toEqual([2, 5]);
+  });
+  it('Rouge (Boost Bandit): bij 3 gestolen Boost is ze opgeladen, niet eerder', () => {
+    const r = new Fighter('rouge', 20); applyRival(r);
+    expect(drainOf(r, MOVES.secretKick)).toBe(1);
+    r.loot = 2;
+    expect(banditCharge(r)).toBe(false);
+    r.loot = 3;
+    expect(banditCharge(r)).toBe(true);
+    expect([r.charged, r.loot, chargeMult(r)]).toEqual([true, 0, 2]);
+    // opgeladen: de hardste klap
+    expect(rivalMove(r, new Fighter('knuckles', 60), () => 0.99).id).toBe('secretKick');
+  });
+  it('Inhibitor Rings: gekregen, uitgegeven en gratis Boost tellen; overloop niet', () => {
+    const s = new Fighter('shadow', 30);
+    s.boost = 5; s.boostMoved = 0;
+    s.gainBoost(3);                        // maar 1 past er nog bij
+    expect(s.boostMoved).toBe(1);
+    s.spendBoost(MOVES.chaosControl);      // kost 4
+    expect([s.boost, s.boostMoved]).toEqual([2, 5]);
+    s.chaosFree = true;
+    s.spendBoost(MOVES.chaosControl);      // gratis: telt als 4
+    expect([s.boost, s.boostMoved]).toEqual([2, 9]);
+    expect(inhibitorDmg(9)).toBeCloseTo(0.18);
+    expect(inhibitorDmg(99)).toBe(0.5);
+    s.stages.atk = 2; s.stages.def = -1;
+    expect(stagesAfterSwitch(s, true)).toMatchObject({ atk: 2, def: 0 });
+    expect(stagesAfterSwitch(s)).toMatchObject({ atk: 0, def: 0 });
+    s.hp = 0;
+    expect(stagesAfterSwitch(s, true).atk).toBe(0);
   });
 
   it('nooit twee keer achter elkaar dezelfde rival', () => {

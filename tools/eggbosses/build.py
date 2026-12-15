@@ -120,6 +120,34 @@ add('eb_fx_hammer', [(139, '16r90', 0, 0)], (22, 22))
 add('eb_fx_chain', [(139, 17, 0, 0)], (8, 8))
 
 
+# ============================================================ Egg Hammer 3 (Route 99, de intro-boss op wave 10)
+def hammer3(face=10, fl=0, dk=0, b=0, head=True):
+    # b = ademhaling: de kop zakt b px, de kettingballen veren mee (de onderste het minst)
+    o = [(143, 24, 2, 102, fl, dk)]
+    if not head:
+        return o
+    for y, k in ((87, 1 / 3), (75, 2 / 3), (63, 1)):
+        o.append((143, 21, 46, y + round(b * k), fl, dk))
+    return o + [(143, face, 33, 2 + b, fl, dk), (143, 20, 5, 14 + b, fl, dk)]
+
+
+boss('hammer3', (50, 126), {
+    'idle_0': hammer3(), 'idle_1': hammer3(b=1), 'idle_2': hammer3(b=2), 'idle_3': hammer3(face=11, b=3),
+    'hurt_0': hammer3(face=13, fl=1), 'hurt_1': hammer3(face=13), 'hurt_2': hammer3(face=15),
+    'laugh_0': hammer3(face=11), 'laugh_1': hammer3(face=12, b=2),
+    'swing_0': hammer3(head=False),
+    'dead_0': hammer3(face=90, dk=0.55), 'ko_0': hammer3(face=16, dk=0.3),
+}, {
+    'idle': (['idle_0', 'idle_1', 'idle_2', 'idle_3', 'idle_3', 'idle_2', 'idle_1', 'idle_0'], 7, -1),
+    'hurt': (['hurt_0', 'hurt_1', 'hurt_0', 'hurt_2'], 12, 0),
+    'laugh': (['laugh_0', 'laugh_1'] * 3, 8, 0),
+    'swing': (['swing_0'], 6, -1),
+})
+# de losse kop (met Eggman erin) en een kettingschakel, voor de zwaai; anker = het midden van de hamer
+add('eb_fx_h3head', [(143, 17, 28, -12), (143, 20, 0, 0)], (48, 24))
+add('eb_fx_h3link', [(143, 21, 0, 0)], (7, 7))
+
+
 # ============================================================ Egg Bomber Tank (Hot Crater)
 def bomber(face=0, fl=0, dk=0, cannon=38, wheel=20):
     back = dk + 0.3 if dk else 0.45

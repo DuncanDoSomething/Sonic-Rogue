@@ -47,6 +47,53 @@
   "frameRate": 6,
   "repeat": -1
  },
+ "eb_hammer3_idle": {
+  "key": "eb_hammer3_idle",
+  "frames": [
+   "eb_hammer3_idle_0",
+   "eb_hammer3_idle_1",
+   "eb_hammer3_idle_2",
+   "eb_hammer3_idle_3",
+   "eb_hammer3_idle_3",
+   "eb_hammer3_idle_2",
+   "eb_hammer3_idle_1",
+   "eb_hammer3_idle_0"
+  ],
+  "frameRate": 7,
+  "repeat": -1
+ },
+ "eb_hammer3_hurt": {
+  "key": "eb_hammer3_hurt",
+  "frames": [
+   "eb_hammer3_hurt_0",
+   "eb_hammer3_hurt_1",
+   "eb_hammer3_hurt_0",
+   "eb_hammer3_hurt_2"
+  ],
+  "frameRate": 12,
+  "repeat": 0
+ },
+ "eb_hammer3_laugh": {
+  "key": "eb_hammer3_laugh",
+  "frames": [
+   "eb_hammer3_laugh_0",
+   "eb_hammer3_laugh_1",
+   "eb_hammer3_laugh_0",
+   "eb_hammer3_laugh_1",
+   "eb_hammer3_laugh_0",
+   "eb_hammer3_laugh_1"
+  ],
+  "frameRate": 8,
+  "repeat": 0
+ },
+ "eb_hammer3_swing": {
+  "key": "eb_hammer3_swing",
+  "frames": [
+   "eb_hammer3_swing_0"
+  ],
+  "frameRate": 6,
+  "repeat": -1
+ },
  "eb_bomber_idle": {
   "key": "eb_bomber_idle",
   "frames": [

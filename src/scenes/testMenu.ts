@@ -6,11 +6,11 @@
 import { BALL_INFO, type Ball } from '../data/zoneFx';
 import { ZONES } from '../data/zones';
 import Phaser from 'phaser';
-import { KIT, bold, text, titleBanner, bottomBar } from './uiKit';
+import { KIT, relicColors, bold, text, titleBanner, bottomBar } from './uiKit';
 import { markHud } from './battleCamera';
 import { audio } from '../audio';
 import { FIGHTERS, HEROES, RIVAL_HEROES, MAX_BOOST, Fighter, type StageKey } from '../data/fighters';
-import { RELIC_LIST, RELIC_COLOR, TIER_LABEL, type RelicDef } from '../data/relics';
+import { RELIC_LIST, TIER_LABEL, type RelicDef } from '../data/relics';
 import { ITEMS } from '../data/items';
 
 export type Luck = 'normal' | 'always' | 'never';
@@ -227,7 +227,7 @@ export class TestMenu {
       const has = owned.has(r.id);
       const g = this.s.add.graphics();
       g.fillStyle(has ? KIT.gold : 0x000000).fillRoundedRect(x - 1, y - 1, 22, 22, 4);
-      g.fillStyle(RELIC_COLOR[r.type][0]).fillRoundedRect(x, y, 20, 20, 3);
+      g.fillStyle(relicColors(r)[0]).fillRoundedRect(x, y, 20, 20, 3);
       g.fillStyle(0xffffff, has ? 0.95 : 0.55).fillRoundedRect(x + 2, y + 2, 16, 16, 3);
       this.body!.add(g);
       this.icon(r.icon[0], r.icon[1], x + 10, y + 10, 14)?.setAlpha(has ? 1 : 0.5);

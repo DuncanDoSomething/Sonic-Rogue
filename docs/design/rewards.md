@@ -24,7 +24,6 @@ None of the buffs stack: while one is active, it isn't offered.
 |---|---|---|
 | Common | Speed Shoes | Boost +1 |
 | Common | Ring Monitor | Rings (1x base value) |
-| Common | Shield | The next hit on your team does half damage |
 | Common | Magnet Shield | Double rings from the next 3 waves |
 | Uncommon | Ring Bundle | Heal 25 HP or 25%, whichever is more (pick a teammate) |
 | Uncommon | Super Boost | Boost +2 |
