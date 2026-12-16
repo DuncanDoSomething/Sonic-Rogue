@@ -87,7 +87,7 @@ There are 15 pairs. Three kinds, so the pairs feel different:
 | Knuckles + Cream | Guardian Cheer | Support | Shield on both (next hit half damage), Knuckles ATK +2. |
 | Knuckles + Shadow | Chaos Meteor | Blast | Knuckles slams, Shadow freezes time. 75 each, both foes skip 1 turn (once per fight). |
 | Amy + Cream | Friendship Heart | Support | Heals both 30%, and the team does 25% more damage for 3 turns. |
-| Amy + Shadow | Rose Barrage | Finisher | Shadow holds the foe in place, Amy swings. 150 power, crit doubles like Tornado Hammer. |
+| Amy + Shadow | Chaos Hammer | Finisher | Shadow holds the foe in place, Amy swings. 150 power, crit doubles like Tornado Hammer. |
 | Cream + Shadow | Chao Control | Support | Chaos energy and Chao: both teammates +3 Boost, the foes SPD -1. |
 
 Power is a first guess; the simulation decides.

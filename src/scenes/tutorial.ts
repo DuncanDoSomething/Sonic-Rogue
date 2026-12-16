@@ -40,8 +40,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   { showOn: 'command', focus: 'cmd:1', serious: true, text: 'Now switch to me! Open PARTY. Switching costs your turn, so the foe gets a free hit.', allow: ['cmd:1'], waitFor: 'switched' },
   { showOn: 'command', focus: 'heads', text: "I'm in! Your team is shown above your box. Press I anytime to read our moves." },
   { prep: 'finish', focus: 'move:any', serious: true, text: "Let's finish this: pick FIGHT and any attack!", allow: ['cmd:0', 'move:*'], waitFor: 'win' },
-  { showOn: 'reward', focus: 'cards', text: 'We won! After every wave you pick one free reward. The border shows how rare it is.' },
-  { focus: 'shop', text: 'Up top is the shop: spend rings on hearts for your bag, or reroll the rewards.' },
+  { showOn: 'reward', focus: 'cards', text: 'We won! After every wave you pick one free reward. The colour shows how rare it is.' },
+  { focus: 'shop', text: 'On the left is the shop: spend rings on hearts for your bag, or reroll the rewards.' },
   { focus: 'team', text: 'Down here you see the HP and Boost of the whole team.' },
   { focus: 'cards', text: 'Pick a reward to finish the practice!', allow: ['reward:*'], waitFor: 'reward-picked' },
 ];

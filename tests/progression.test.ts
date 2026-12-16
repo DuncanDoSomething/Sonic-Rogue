@@ -7,13 +7,13 @@ import { expShareAfter } from '../src/data/fighters';
 
 describe('shop', () => {
   it('prijzen en inkomen groeien samen mee met de wave (basisbedrag zoals PokéRogue)', () => {
-    expect(priceAt(ITEMS.healthRing, 1)).toBe(25);
+    expect(priceAt(ITEMS.healthRing, 1)).toBe(10);
     expect(priceAt(ITEMS.healthRing, 50)).toBeGreaterThan(priceAt(ITEMS.healthRing, 20) * 1.5);
-    // een Health Ring kost altijd ongeveer 2-3 gewonnen waves
+    // een volle heal (Chili Dog) kost altijd ongeveer 8 gewonnen waves
     for (const w of [1, 20, 50, 90]) {
-      const ratio = priceAt(ITEMS.healthRing, w) / waveRings(w);
-      expect(ratio).toBeGreaterThan(1.8);
-      expect(ratio).toBeLessThan(3.2);
+      const ratio = priceAt(ITEMS.chiliDog, w) / waveRings(w);
+      expect(ratio).toBeGreaterThan(6.5);
+      expect(ratio).toBeLessThan(11.5);
     }
     expect(waveRings(30, 'boss')).toBeGreaterThan(waveRings(30));
     expect(baseValue(90)).toBeGreaterThan(baseValue(1) * 6);
@@ -26,27 +26,30 @@ describe('shop', () => {
     const stock = shopStock(15);
     expect(stock.find(i => i.id === 'healthRing')?.price).toBe(priceAt(ITEMS.healthRing, 15));
   });
-  it('de shop heeft altijd een Cure Ring en nooit meer dan 4 items', () => {
-    for (const w of [1, 11, 20, 21, 31, 60]) {
-      const stock = shopStock(w);
-      expect(stock.some(i => i.id === 'cureRing')).toBe(true);
-      expect(stock.length).toBeLessThanOrEqual(4);
+  it('er valt nooit iets uit de shop: alleen meer keuze', () => {
+    let had: string[] = [];
+    for (let w = 1; w <= 90; w++) {
+      const ids = shopStock(w).map(i => i.id);
+      expect(had.every(id => ids.includes(id)), `wave ${w}`).toBe(true);
+      had = ids;
     }
+    expect(had).toEqual(Object.keys(ITEMS));
+    expect(shopStock(1).map(i => i.id)).toEqual(['healthRing', 'cureRing']);
+    // Revive pas in de shop na wave 30
+    expect(shopStock(29).map(i => i.id)).not.toContain('revive');
+    expect(shopStock(30).map(i => i.id)).toContain('revive');
   });
 
   it('healing gaat in procenten en de tas heeft maar 2 plekken', () => {
     const f = new Fighter('sonic', 30);
     f.hp = 1;
     ITEMS.healthRing.use(f);
-    expect(f.hp).toBe(1 + Math.max(25, Math.ceil(f.maxHp * 0.25)));
+    expect(f.hp).toBe(1 + Math.max(20, Math.ceil(f.maxHp * 0.1)));
     expect(BAG_SIZE).toBe(2);
     expect(bagCount({ healthRing: 1, revive: 1 })).toBe(2);
   });
 
-  it('Revive pas vanaf wave 20, duur, en geeft 50% HP terug', () => {
-    expect(shopStock(19).some(i => i.id === 'revive')).toBe(false);
-    expect(shopStock(20).some(i => i.id === 'revive')).toBe(true);
-    expect(shopStock(35).some(i => i.id === 'revive')).toBe(true);
+  it('Revive: 50% HP, duurder dan een volle heal', () => {
     expect(priceAt(ITEMS.revive, 21)).toBeGreaterThan(priceAt(ITEMS.chiliDog, 21));
     const f = new Fighter('tails', 20);
     f.hp = 0;
@@ -129,7 +132,7 @@ describe('heals: flat of procent, wat hoger is', () => {
     const f = new Fighter('sonic', 5);
     f.hp = 1;
     ITEMS.healthRing.use(f);
-    expect(f.hp).toBe(Math.min(f.maxHp, 26));
+    expect(f.hp).toBe(Math.min(f.maxHp, 21));
   });
 });
 

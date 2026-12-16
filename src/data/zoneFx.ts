@@ -13,7 +13,7 @@ export const FROST_TURNS = 5;
 /** Per beurt op de bank warmt hij zoveel op (tot FROST_TURNS). */
 export const FROST_WARM = 2;
 
-// ------------------------------------------------------------ Chao Blessing (Cream's ultimate)
+// ------------------------------------------------------------ Chao Army (Cream's nieuwe ultimate)
 /** Zoveel beurten liggen de slechte zone-effecten stil (de beurt van de ultimate zelf telt niet mee). */
 export const CALM_TURNS = 3;
 /** Welke effecten dat zijn: alleen de slechte. De gacha en de noten zijn (ook) goed voor je, die blijven. */

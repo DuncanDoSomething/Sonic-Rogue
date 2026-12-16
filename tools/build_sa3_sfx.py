@@ -23,6 +23,8 @@ SOUNDS = {
     'spikes':      (154, 'SE_SPIKES', None, 0, 1.0),
     'speedup':     (155, 'SE_SPEED_BOOSTER', 0.8, 0.3, 1.0),
     'freeze':      (586, 'SE_ICE_SPIKE', None, 0, 1.0),
+    'beamcharge':  (574, 'SE_574 (Super Sonic-eindbaas, energie opladen)', None, 0, 1.0),
+    'laser':       (543, 'SE_543', None, 0, 1.0),                    # gekozen op golfvorm: een harde inzet en dan een aanhoudende straal
 }
 
 

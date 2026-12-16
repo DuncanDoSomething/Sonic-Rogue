@@ -368,7 +368,7 @@ export class TestMenu {
   private cheatsTab() {
     const list: Array<[string, string, string]> = [
       ['3', 'WIN THIS WAVE', ''], ['4', 'HEAL + REVIVE TEAM', ''], ['7', 'KO ACTIVE', ''], ['2', 'TEAM +10 LEVELS', ''],
-      ['1', 'FULL BOOST + GAUGE', ''], ['r', 'RELIC CHOICE (1 OF 2)', ''], ['e', 'EGGMAN RELIC CHOICE', ''], ['5', 'JUMP TO ZONE BOSS', ''], ['9', 'NEXT ZONE', ''],
+      ['1', 'FULL BOOST + GAUGE', ''], ['r', 'RELIC CHOICE (1 OF 2)', ''], ['e', 'EGGMAN RELIC CHOICE', ''], ['u', 'MOVE UPGRADE (1 OF 3)', ''], ['5', 'JUMP TO ZONE BOSS', ''], ['9', 'NEXT ZONE', ''],
     ];
     list.forEach(([k, label], i) => {
       const x = PX + 14 + (i % 2) * 172, y = PY + 8 + Math.floor(i / 2) * 22;

@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { richLine } from './richText';
-import { BOSS_HEROES, FIGHTERS, Fighter, MAX_BOOST, MOVES, SPEED_POWER, ULTIMATE_LEVEL, type MoveDef } from '../data/fighters';
+import { BOSS_HEROES, CHAIN_MAX, FIGHTERS, Fighter, MAX_BOOST, MOVES, SPEED_POWER, ULTIMATE_LEVEL, fusionOf, polishStep, type MoveDef } from '../data/fighters';
 import { HERO_COLORS, KIT, bold, boldBar, bottomBar, medallion, slab, slant, text } from './uiKit';
 
 const W = 480;
@@ -37,23 +37,33 @@ export function wrap(text: string, n: number): string[] {
 }
 
 /** "PWR 55", "PWR 50-150", "HEAL 30%" ... */
-export function powerLabel(m: MoveDef) {
+export function powerLabel(m: MoveDef, f?: Fighter) {
+  const s = plainPower(m), add = f && m.power > 0 ? (f.polish[m.id] ?? 0) * polishStep(m) : 0, k = f ? fusionOf(f, m) : 1;
+  // (Move Polish en Chaos Fusion tellen mee in het getal)
+  if (!(add || k > 1) || !s.startsWith('PWR')) return s;
+  const [pw, hits] = s.split(' x');
+  return pw.replace(/(PWR |\/|-)(\d+)/g, (_all, a, n) => `${a}${Math.round((Number(n) + add) * k)}`) + (hits ? ` x${hits}` : '');
+}
+/** Hoe vaak een multi-hit slaat ("2-5", "3"); Homing Chain 1 tot CHAIN_MAX. */
+export const hitsLabel = (m: MoveDef) => m.chain ? `1-${CHAIN_MAX}` : `${m.hits ?? '2-5'}`;
+function plainPower(m: MoveDef) {
   if (m.teamHeal) return `HEAL ${Math.round(m.teamHeal * 100)}%`;
   if (m.heal) return `HEAL ${Math.round(m.heal * 100)}%`;
   if (m.boostAll) return `PWR ${m.boostAll.base + m.boostAll.per * m.boostAll.min}-${m.boostAll.base + m.boostAll.per * MAX_BOOST}`;
-  if (m.multiHit) return `PWR ${m.power} x2-5`;
+  if (m.multiHit && m.scaling !== 'speed') return `PWR ${m.power} x${hitsLabel(m)}`;
+  if (m.perDebuff) return `PWR ${m.power}+`;
   if (m.debuffDouble || m.thunder) return `PWR ${m.power}/${m.power * 2}`;
   if (m.boostRange) return 'STATUS';
   if (m.power === 0) return 'STATUS';
-  if (m.scaling === 'speed') { const t = m.speedTable ?? SPEED_POWER; return `PWR ${t[t.length - 1][1]}-${t[0][1]}`; }
+  if (m.scaling === 'speed') { const t = m.speedTable ?? SPEED_POWER; return `PWR ${t[t.length - 1][1]}-${t[0][1]}${m.multiHit ? ` x${hitsLabel(m)}` : ''}`; }
   if (m.scaling === 'stages' || m.scaling === 'atk') return `PWR ${m.power}+`;
   return `PWR ${m.power}`;
 }
 
 /** "+1 BOOST" voor gratis moves, anders wat hij kost. */
 export function costLabel(m: MoveDef, spinGain?: number) {
-  if (m.boostRange) return `+${m.boostRange[0]}-${m.boostRange[1]} BOOST`;
-  if (m.boostAll) return `ALL BOOST (${m.boostAll.min}+)`;
+  if (m.boostRange) return m.boostRange[0] === m.boostRange[1] ? 'FULL BOOST' : `+${m.boostRange[0]}-${m.boostRange[1]} BOOST`;
+  if (m.boostAll) return 'ALL BOOST';
   if (!m.cost) return `+${m.id === 'spinAttack' && spinGain ? spinGain : m.boostGain ?? 0} BOOST`;
   return m.cost >= MAX_BOOST ? 'ALL BOOST' : `${m.cost} BOOST`;
 }
@@ -144,15 +154,16 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
   type Row = { tag: string; tagCol: number; name: string; meta: string; desc: string; learned: boolean; ult?: boolean };
   const rows: Row[] = [];
   if (def.passive) rows.push({ tag: 'PASSIVE', tagCol: 0x4ade5a, name: def.passive.name, meta: '', desc: def.passive.desc, learned: true });
-  for (const mid of def.moves) {
+  for (const mid of f?.kit ?? def.moves) {
     const m = MOVES[mid];
-    rows.push({ tag: 'MOVE', tagCol: 0x4aa8ff, name: m.name, meta: `${powerLabel(m)}  ${costLabel(m, def.spinGain)}`, desc: m.desc, learned: true });
+    rows.push({ tag: 'MOVE', tagCol: f && !def.moves.includes(mid) ? 0xffd23a : 0x4aa8ff, name: m.name, meta: `${powerLabel(m, f)}  ${costLabel(m, def.spinGain)}`, desc: m.desc, learned: true });
   }
-  if (def.ultimate) {
-    const m = MOVES[def.ultimate];
+  const ult = f?.ultId ?? def.ultimate;
+  if (ult) {
+    const m = MOVES[ult];
     const learned = !f || f.level >= ULTIMATE_LEVEL;
     rows.push({ tag: 'ULT', tagCol: KIT.gold, name: m.name, ult: true,
-      meta: `${powerLabel(m)}  ${costLabel(m, def.spinGain)}  Lv.${ULTIMATE_LEVEL}`,
+      meta: `${powerLabel(m, f)}  ${costLabel(m, def.spinGain)}  Lv.${ULTIMATE_LEVEL}`,
       desc: m.desc.replace(/ Uses all Boost\.$/, '') + (learned ? '' : ` Learned at level ${ULTIMATE_LEVEL}.`), learned });
   }
 

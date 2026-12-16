@@ -4,10 +4,12 @@ import {
   calcHit, stageMultiplier, typeMultiplier, TYPE_STRONG, TYPE_WEAK, speedPower, movePower,
   speedBonus, critChance, BASE_CRIT, stagesPower, STAGES_POWER_MAX, RIVAL_SABOTAGE_CHANCE, FIGHTERS,
   SUPER_VULNERABLE, FREEZE_DMG, FREEZE_SPD, FREEZE_TURNS, HEROES, RIVAL_HEROES, ULT_CHAIN_MAX, LIFEFORM_KO_BOOST, dodgeChance, DODGE_CAP, DODGE_PER_RATIO, shieldCap, benchExpRate, BLESS_BONUS, CHAO_CARE_HEAL, chaoCareBench, isGuardian, GUARDIAN_SURVIVE_CHANCE, critMult, luckyExtraChance, luckyInfo, applyRival, RIVAL_SHIELDS, RIVAL_TRAITS, rivalOptions, ironWill, chaoRevival,
-  drainOf, banditCharge, stealBoost, BANDIT_START, stagesAfterSwitch, sabotageStat, isDebuffed, multiHitCount, MULTI_HIT_ODDS, applyFoeKit,
+  hitCount, meanHits, drainOf, banditCharge, stealBoost, BANDIT_START, shieldRage, stagesAfterSwitch, FORMS, sabotageStat, isDebuffed, drawCard, multiHitCount, MULTI_HIT_ODDS, applyFoeKit, HEAL_POWER_MAX, GUARDIAN_TURNS, GUARDIAN_TAKEN,
   shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, chaosControlled, chaosSpearSplash, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
+import { ALTS } from '../src/data/moveAlts';
 import { inhibitorDmg } from '../src/data/relics';
+import { fighterFromSave, fighterToSave } from '../src/data/save';
 import { mainBossFor, MAIN_BOSS_SHIELDS, SHADOW_BOSS_CHANCE, enemyScaling, rivalChance, rivalLevelBonus } from '../src/data/zones';
 
 /** Vaste "random": geeft steeds dezelfde waarde terug, zodat de uitkomst voorspelbaar is. */
@@ -246,7 +248,6 @@ describe('nieuwe moves en ultimates', () => {
   it('Chao Cheer kan op een teamgenoot; Chao Blessing geneest iedereen en doet geen schade', () => {
     expect(MOVES.chaoCheer.ally).toBe(true);
     expect(MOVES.chaoAttack.teamHeal).toBe(1);
-    expect(MOVES.chaoAttack.clearField).toBe(true);
     expect(MOVES.chaoAttack.power).toBe(0);
   });
   it('Maximum Heat: +25 power per stage, plus én min tellen allebei', () => {
@@ -367,6 +368,78 @@ describe('rework Tails, Shadow en Knuckles (9 dec)', () => {
     expect(sh.def.moves).toEqual(['spinAttack', 'chaosSpear', 'chaosControl']);
     expect(sh.def.ultimate).toBe('superBarrageClassic');
     expect(sh.def.passive?.id).toBe('lifeform');
+  });
+});
+
+describe('Move Upgrades zijn echt upgrades', () => {
+  // (Duncan: geen enkele nieuwe move mag gewoon slechter zijn dan de oude)
+  const of = (id: string) => MOVES[ALTS[id].of];
+  it('wie in dat slot een stat verhoogt, blijft dat doen', () => {
+    for (const id of ['homingChain', 'homingMark', 'blueTornado']) expect([id, MOVES[id].selfStages?.spd, MOVES[id].priority, MOVES[id].cost]).toEqual([id, 1, 1, 1]);
+    for (const id of ['cheerHammer', 'heavyHammer', 'roseBarrage']) expect(MOVES[id].selfStages?.atk ?? 0, id).toBeGreaterThanOrEqual(of(id).selfStages!.atk!);
+    for (const id of ['hammerStorm', 'dizzyTwirl']) expect(MOVES[id].selfHeal, id).toBe(0.2);
+  });
+  it('een nieuwe Attack bouwt net zoveel Boost op als de oude', () => {
+    for (const [id, a] of Object.entries(ALTS)) if (MOVES[id].basic) { const f = new Fighter(a.hero, 30); expect(f.gainOf(MOVES[id]), id).toBe(f.gainOf(of(id))); }
+  });
+});
+
+describe('Amy: nieuwe moves', () => {
+  it('Lucky Card geeft nooit een kaart die ze niet kan gebruiken', () => {
+    const a = new Fighter('amy', 20);
+    const all = () => new Set(Array.from({ length: 30 }, (_, i) => drawCard(a, () => i / 30)));
+    a.hp = 1; a.boost = 0;
+    expect(all()).toEqual(new Set(['atk', 'heal', 'boost']));
+    a.hp = a.maxHp; a.boost = MAX_BOOST;
+    expect(all()).toEqual(new Set(['atk']));
+    a.stages.atk = MAX_STAGE; a.boost = 2;
+    expect(all()).toEqual(new Set(['boost']));
+  });
+  it('de vijf nieuwe moves vervangen de goede move, en All In verdubbelt bij ATK +2', () => {
+    expect(['luckyCard', 'cheerHammer', 'hammerStorm', 'teamTwirl', 'allIn'].map(id => ALTS[id].of)).toEqual(['spinAttack', 'hammerSmash', 'hammerTwirl', 'hammerTwirl', 'tornadoHammer']);
+    const a = new Fighter('amy', 40), e = new Fighter('knuckles', 80);
+    const plain = calcHit(a, e, MOVES.allIn, () => 0.5).damage;
+    a.stages.atk = 2;
+    expect(calcHit(a, e, MOVES.allIn, () => 0.5).damage).toBeGreaterThan(plain * 2);
+  });
+});
+
+describe('Shadow: nieuwe moves', () => {
+  it('Chaos Focus: de volgende aanval is zeker een crit', () => {
+    const s = new Fighter('shadow', 30);
+    expect(critChance(s)).toBeLessThan(0.2);
+    s.focused = true;
+    expect(critChance(s)).toBe(1);
+  });
+  it('Super Shadow: zelfde vorm-regels als Super Sonic, maar met ATK en Chaos Nightmare', () => {
+    const s = new Fighter('shadow', 40);
+    s.enterForm('superShadow');
+    expect([s.formTurns, s.moves.join(), critChance(s), dodgeChance(s, new Fighter('sonic', 40)), s.anim('idle')]).toEqual([3, 'chaosNightmare', 1, 0.5, 'shadowss_idle']);
+    expect(FORMS.superShadow.stat).toBe('atk');
+    expect(s.canUse(MOVES.chaosNightmare)).toBe(true);
+  });
+  it('Shared Chaos geeft hem net zoveel als Chaos Boost, en de rest van het team ook wat', () => {
+    expect([MOVES.sharedChaos.boostRange, MOVES.sharedChaos.teamBoost]).toEqual([MOVES.chaosBoost.boostRange, 2]);
+    expect(['sharedChaos', 'chaosFocus', 'chaosRift', 'superShadow'].map(id => ALTS[id].of)).toEqual(['chaosBoost', 'chaosBoost', 'chaosControl', 'superBarrage']);
+  });
+});
+
+describe('Tails: nieuwe moves', () => {
+  it('Thunder Field: niks kan omhoog zolang hij onder stroom staat, omlaag wel', () => {
+    const e = new Fighter('sonic', 20);
+    e.stages.atk = 1;
+    e.shocked = 2;
+    expect(e.raise('atk', 2)).toContain("can't");
+    e.raise('atk', -1);
+    expect(e.stages.atk).toBe(0);
+    expect(isDebuffed(e)).toBe(true);
+    e.shocked = 0;
+    e.raise('atk', 2);
+    expect(e.stages.atk).toBe(2);
+  });
+  it('Spare Battery, Magic Hand en Thunder Field vervangen de goede move', () => {
+    expect([MOVES.spareBattery.benchBoost, MOVES.magicHand.pivot, MOVES.magicHand.stealRaises, MOVES.thunderField.shock]).toEqual([1, true, true, 4]);
+    expect(['spareBattery', 'magicHand', 'thunderField'].map(id => ALTS[id].of)).toEqual(['spinAttack', 'glovePunch', 'thunderShoot']);
   });
 });
 
@@ -496,6 +569,54 @@ describe('bosses', () => {
 });
 
 describe('boss-schilden (PokéRogue)', () => {
+  it('Homing Chain: elke klap 60% kans op nog een, hooguit 4', () => {
+    const seq = (...v: number[]) => { let i = 0; return () => v[i++] ?? 0.99; };
+    expect(hitCount(MOVES.homingChain, seq(0.9))).toBe(1);
+    expect(hitCount(MOVES.homingChain, seq(0.1, 0.5, 0.7))).toBe(3);
+    expect(hitCount(MOVES.homingChain, () => 0)).toBe(4);
+    expect(meanHits(MOVES.homingChain)).toBeCloseTo(2.176);
+  });
+  it('Bounce Attack: dubbele power na een ontwijking', () => {
+    const f = new Fighter('sonic', 30);
+    expect(movePower(MOVES.bounceAttack, f)).toBe(50);
+    f.dodged = true;
+    expect(movePower(MOVES.bounceAttack, f)).toBe(100);
+  });
+  it('Super Sonic: altijd crit, vaste 50% ontwijken (niet bij zijn passive op), maar één aanval; zijn eigen moves blijven bewaard', () => {
+    const f = new Fighter('sonic', 40), slow = new Fighter('knuckles', 5);
+    const own = f.learned;
+    f.enterForm('superSonic');
+    expect(critChance(f)).toBe(1);
+    expect(dodgeChance(f, slow)).toBe(0.5);
+    expect(f.moves).toEqual(['superDash']);
+    expect(f.learned).toEqual(own);
+    expect(f.anim('idle')).toBe('sonicss_idle');
+    expect(f.canUse(MOVES.superDash)).toBe(true);
+    const g = fighterFromSave(JSON.parse(JSON.stringify(fighterToSave(f))));
+    expect([g.form, g.formTurns]).toEqual(['superSonic', 3]);
+    f.leaveForm();
+    expect(f.moves).toEqual(own);
+    expect(f.anim('idle')).toBe('sonic_idle');
+  });
+  it('per gebroken schild een random stat +1; bij het laatste schild van een boss `last`; bij een KO niets', () => {
+    const f = new Fighter('eggman', 20);
+    f.segments = 4;
+    f.hp = Math.round(f.maxHp * 0.75);
+    expect(shieldRage(f, 1, () => 0)).toEqual({ raises: [['atk', 1]], last: false });
+    expect(shieldRage(f, 0)).toEqual({ raises: [], last: false });
+    f.hp = Math.round(f.maxHp / 4);
+    expect(shieldRage(f, 2, () => 0.99)).toEqual({ raises: [['spd', 1], ['spd', 1]], last: true });
+    // een stat op het max doet niet meer mee
+    f.stages.spd = 6;
+    expect(shieldRage(f, 1, () => 0.99).raises).toEqual([['def', 1]]);
+    f.hp = 0;
+    expect(shieldRage(f, 1).raises).toEqual([]);
+    // rival: 2 schilden, dus geen grote balk
+    const r = new Fighter('amy', 20); applyRival(r); r.hp = Math.round(r.maxHp / 2);
+    expect(shieldRage(r, 1, () => 0)).toEqual({ raises: [['atk', 1]], last: false });
+    const robo = new Fighter('eggrobo', 20); robo.segments = 6; robo.hp = Math.round(robo.maxHp / 2);
+    expect(shieldRage(robo, 1, () => 0).raises).toEqual([['atk', 1]]);
+  });
   const boss = () => {
     const f = new Fighter('eggman', 20);
     f.segments = 4;
@@ -599,6 +720,42 @@ describe('Knuckles: Guardian', () => {
     expect(movePower(MOVES.heatDive, k)).toBe(100);
     k.raise('atk', 4);
     expect(movePower(MOVES.heatDive, k)).toBe(200);
+  });
+});
+
+describe('Move Upgrades van Knuckles en Cream', () => {
+  it('elke Guard gaat eerst en kan nooit twee keer achter elkaar', () => {
+    const k = new Fighter('knuckles', 10);
+    k.boost = 6;
+    for (const id of ['guard', 'tagGuard', 'spikeGuard', 'teamGuard']) {
+      expect(MOVES[id].guard, id).toBe(true);
+      expect(MOVES[id].priority, id).toBeGreaterThan(0);
+      k.lastMove = '';
+      expect(k.canUse(MOVES[id]), id).toBe(true);
+      k.lastMove = id;
+      expect(k.canUse(MOVES[id]), id).toBe(false);
+    }
+  });
+  it('Cheese Missile: +10 power per heal, nooit meer dan +100', () => {
+    const f = new Fighter('cream', 10);
+    expect(movePower(MOVES.cheeseMissile, f)).toBe(45);
+    f.healCount = 3;
+    expect(movePower(MOVES.cheeseMissile, f)).toBe(75);
+    f.healCount = 99;
+    expect(movePower(MOVES.cheeseMissile, f)).toBe(45 + HEAL_POWER_MAX);
+  });
+  it('het hele team helen: Guardian Chao redt iedereen een keer, Chao Army raakt allebei', () => {
+    expect(MOVES.guardianChao.guardian).toBe(true);
+    expect([GUARDIAN_TURNS, GUARDIAN_TAKEN]).toEqual([5, 0.5]);
+    // alleen Chao Blessing zet iemand weer op de been (maar één), en alleen Chao Army legt het zone-effect stil
+    expect([MOVES.chaoAttack.reviveMax, MOVES.guardianChao.revive, MOVES.chaoArmy.revive]).toEqual([1, undefined, undefined]);
+    expect([MOVES.chaoAttack.clearField, MOVES.guardianChao.clearField, MOVES.chaoArmy.clearField]).toEqual([undefined, undefined, true]);
+    expect(MOVES.guardianChao.ultimate).toBe(MOVES.chaoAttack.ultimate);
+    expect(MOVES.chaoArmy.power).toBe(180);
+  });
+  it('Super Shadow slaat even hard als Super Sonic', () => {
+    expect(MOVES.chaosNightmare.power).toBe(100);
+    expect(FORMS.superSonic.turns).toBe(FORMS.superShadow.turns);
   });
 });
 

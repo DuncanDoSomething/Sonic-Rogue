@@ -7,10 +7,10 @@
 // De keuzes van de speler (welke move, wie erin, welke reward) maakt een `Policy` (zie policy.ts).
 // ---------------------------------------------------------------------------
 import {
-  BLESS_BONUS, BLESS_TURNS, BOOST_ON_HIT, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, FIGHTER_TYPES, FLINCH_CHANCE,
-  Fighter, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, rivalCounter, canStun, isDebuffed, type CounterId, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
+  BLESS_BONUS, BLESS_TURNS, GUARDIAN_TURNS, GUARDIAN_TAKEN, BOOST_ON_HIT, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, FIGHTER_TYPES, FLINCH_CHANCE,
+  Fighter, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, rivalCounter, canStun, hitCount, FORMS, MARK_BONUS, SUPER_VULNERABLE, isDebuffed, type CounterId, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
   benchExpRate, calcHit, emptyStages, expShareAfter, shieldCap, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase,
-  CHARGE_MULT, COUNTERS, stagesAfterSwitch, banditCharge, stealBoost, BANDIT_START, BANDIT_CHANCE, FREEZE_TURNS, chargeMult, luckyExtraChance, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, multiHitCount, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, PIGGY_MAX_DEF, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS,
+  CHARGE_MULT, COUNTERS, stagesAfterSwitch, shieldRage, banditCharge, stealBoost, BANDIT_START, BANDIT_CHANCE, FREEZE_TURNS, chargeMult, luckyExtraChance, drawCard, CARD_HEAL, CARD_BOOST, CHEER_MAX, ALL_IN_HEAL, SPIKE_TAKEN, TEAM_GUARD_HITS, HEAT_GIFT_MAX, HUG_SHIELD_MAX, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, PIGGY_MAX_DEF, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS,
 } from '../src/data/fighters';
 import {
   EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZoneEffect,
@@ -24,14 +24,17 @@ import { BOSS_TIER_ODDS, HAMMER_CRIT, MAGNET_BONUS, RewardCtx, RewardDef, RunBuf
 import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../src/data/duo';
 import { rewardRings, BAG_SIZE, ITEMS, ITEMS_PER_FIGHT, ItemDef, bagCount, shopStock, waveRings, HEAL_FACTOR } from '../src/data/items';
 import { STAR_POST_HEAL, DISCOUNT, FAKE_EMERALD_MONITORS, SCARF_HEAT, GOGGLES_DMG, SHIELD_RELIC_BOOST, SHIELD_RELIC_TAKEN, SHARD_NONE, SHARD_PER, SHARD_TAKEN, inhibitorDmg, RELICS, RELIC_LIST, RelicDef, rollEggman, rollRelics, rubySteps, rubyHit, RUBY_DMG, RUBY_GUARD, setLevel, startChoices } from '../src/data/relics';
-import { REWARDS } from '../src/data/rewards';
+import { CORE_BOOST, CRIT_LENS, ECHO_PART, EXP_CHARM, IMPACT_FLINCH, REWARDS, SIGNAL_DUO, SUPER_EXP, bossMoves, canEcho, echoOf, tickWaveBuffs } from '../src/data/rewards';
 
 export type Rng = () => number;
 /** Uit het veld: alle stages terug naar 0 (Amy houdt haar ATK). Stun, gif en ijs gaan mee naar de bank. */
 function dropStages(f: Fighter, keepRaises = false) {
   f.stages = stagesAfterSwitch(f, keepRaises);
   f.glovesDef = 0;
+  f.dodged = false;
+  f.leaveForm();
 }
+const raisesOf = (f: Fighter) => (Object.entries(f.stages) as Array<[StageKey, number]>).filter(([, v]) => v > 0);
 /** Kleine, snelle RNG met een seed, zodat een run te herhalen is. */
 export function seeded(seed: number): Rng {
   let a = seed >>> 0;
@@ -61,7 +64,7 @@ export interface Policy {
   /** Gratis wissel voor de wave (Battle Style "Switch"): wie erin (of dezelfde). */
   preWave(b: Battle): Fighter;
   /** Welke reward (index) en voor wie. */
-  reward(b: Battle, choices: RewardDef[]): { i: number; target?: Fighter };
+  reward(b: Battle, choices: RewardDef[]): { i: number; target?: Fighter; move?: string };
   /** Shop na de rewards: welke items kopen en voor wie (undefined = in de tas). */
   shop(b: Battle, stock: ItemDef[]): Array<{ item: ItemDef; target?: Fighter }>;
   /** Rival verslagen en hij wil meedoen: wie gaat er weg (index), of -1 = niet. */
@@ -118,7 +121,7 @@ export class Battle {
   expShare = 0;
   zoneOrder: string[];
   zoneBosses: string[];
-  /** Chao Blessing: nog zoveel beurten geen slecht zone-effect (`calmFresh`: de beurt van de ultimate telt niet mee) */
+  /** Chao Army: nog zoveel beurten geen slecht zone-effect (`calmFresh`: de beurt van de ultimate telt niet mee) */
   zoneCalm = 0;
   calmFresh = false;
   fieldEffect?: ZoneEffect;
@@ -157,7 +160,7 @@ export class Battle {
   log: RunLog;
   // relics (zie src/data/relics.ts en BattleScene)
   relics: string[] = [];
-  relicState: { lifeBelt?: number; melody?: number; flyDmg?: number; speedExtra?: number; chaoEgg?: number; timeAttack?: number; capsule?: number; lastBoss?: string; emerlMove?: string } = {};
+  relicState: { lifeBelt?: number; melody?: number; flyDmg?: number; speedExtra?: number; chaoEgg?: number; timeAttack?: number; capsule?: number; lastBoss?: string; heatGift?: number; emerlMove?: string } = {};
   emerlUses: Record<string, number> = {};
   emerlDrained = false;
   private emerlSafe() { return this.enemy?.def.id === EMERL && this.wave <= 10; }
@@ -172,7 +175,7 @@ export class Battle {
   itemsPerFight() { return ITEMS_PER_FIGHT + (this.has('tailsToolbox') ? 1 : 0); }
 
   /** Experimenten met regels die niet in src/data staan (zie run.ts --exp). */
-  static opts: { noCatch?: boolean; eggPick?: string; noRelics?: boolean; noEggman?: boolean; noStartRelic?: boolean; giveRelics?: string[]; randomRelics?: boolean; noCounters?: boolean; duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; introBoss?: string; introMods?: { hp: number; atk: number }; introCounter?: CounterId; noMachine?: boolean; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; noCap?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
+  static opts: { noCatch?: boolean; eggPick?: string; noRelics?: boolean; noEggman?: boolean; noStartRelic?: boolean; giveRelics?: string[]; randomRelics?: boolean; noCounters?: boolean; duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; introBoss?: string; introMods?: { hp: number; atk: number }; introCounter?: CounterId; noMachine?: boolean; noRage?: boolean; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; noCap?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
 
   constructor(partyIds: string[], private policy: Policy, seed: number, private maxWave = 200) {
     this.rng = seeded(seed);
@@ -227,6 +230,8 @@ export class Battle {
       if (f.glovesDef) { f.stages.def -= f.glovesDef; f.glovesDef = 0; }
     });
     this.stunUsed.clear();
+    this.gift = 0;
+    this.teamGuard = 0; this.tagged = false; this.treasure = false;
     this.itemsUsed = 0;
     this.waveShield = this.buffs.shieldWaves > 0;
     if (this.waveShield) this.buffs.shieldWaves--;
@@ -318,7 +323,7 @@ export class Battle {
       if (to !== this.player && !to.fainted) this.switchTo(to);
     }
     this.duo = false; this.partner = undefined; this.foes = []; this.teamBless = 0; this.skipUsed = false;
-    if (!boss && !ruby && !this.rival && !this.elite && !Battle.opts.noDuo && this.party.filter(f => !f.fainted).length >= 2 && this.rng() < duoChance(this.wave) * (Battle.opts.duoMult ?? 1)) {
+    if (!boss && !ruby && !this.rival && !this.elite && !Battle.opts.noDuo && this.party.filter(f => !f.fainted).length >= 2 && this.rng() < duoChance(this.wave) * (Battle.opts.duoMult ?? 1) * (this.buffs.signal > 0 ? SIGNAL_DUO : 1)) {
       this.startDuo(zone.enemies);
     }
     this.chaoCare();
@@ -358,6 +363,8 @@ export class Battle {
   }
   applyRelicStats() {
     for (const f of this.party) {
+      f.critFlat = CRIT_LENS * this.buffs.critLens;
+      f.core = Object.fromEntries((['atk', 'def', 'spd'] as const).map(k => [k, this.buffs.cores[k] > 0 ? 1 + CORE_BOOST : 1]));
       f.ultMinus = this.has('crystalRing') ? 1 : 0;
       f.basicGainPlus = this.has('badnikBattery') ? 1 : 0;
       f.chanceMult = this.has('airNecklace') ? 1.5 : 1;
@@ -485,6 +492,7 @@ export class Battle {
     const heal = cream === this.player || cream === this.partner ? CHAO_CARE_HEAL : chaoCareBench(this.rng);
     if (!this.party.some(f => !f.fainted && f.hp < f.maxHp)) return;
     for (const f of this.party) if (!f.fainted && f.hp < f.maxHp) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * heal * this.healFactor()));
+    cream.healCount++;
     if (this.has('chocolaRibbon') && !this.player.fainted) this.player.gainBoost(1);
   }
 
@@ -624,13 +632,20 @@ export class Battle {
       if (att.fainted || tgt.fainted) continue;
       this.act(att, tgt, move, att === this.player ? ally : undefined);
       const e = this.enemy;
+      if (side === 'e' && this.tagged) {
+        this.tagged = false;
+        const alive = this.party.filter(f => !f.fainted && f !== this.player);
+        if (!this.player.fainted && !e.fainted && alive.length) { this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]); this.tagHit(this.player, e); }
+      }
       if (side === 'p' && e.rivalTrait === 'copycat' && !e.fainted && !e.moves.includes(move.id) && (move.cost ?? 0) < MAX_BOOST && !move.ally && e.extraMoves.length < EMERL_COPY_MAX) e.extraMoves.push(move.id);
       if (this.emerlDrained && !e.fainted) e.hp = 0;
       if (side === 'p' && shoes && !att.fainted) att.gainBoost(1);
       // Glove Punch (Tails): raak = wisselen met een teamgenoot (U-turn)
       if (side === 'p' && move.pivot && this.lastLanded && !att.fainted && !this.enemy.fainted) {
         const alive = this.party.filter(f => !f.fainted && f !== att);
-        if (alive.length) { this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]); if (this.has('gloveSpring')) this.gloveSpringFor = this.player; }
+        const baton = move.baton ? raisesOf(att) : move.stealRaises ? this.stolen : [];
+        if (!alive.length && move.stealRaises) for (const [k, v] of baton) att.raise(k, v);
+        if (alive.length) { this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]); for (const [k, v] of baton) this.player.raise(k, v); for (const [k, v] of Object.entries(move.pivotStages ?? {})) this.player.raise(k as StageKey, v ?? 0); if (this.has('gloveSpring')) this.gloveSpringFor = this.player; }
       }
     }
     this.flinched.clear();
@@ -651,7 +666,7 @@ export class Battle {
       mv[move.id] = (mv[move.id] ?? 0) + 1;
       if (this.has('shield') && att.paysFor(move) >= SHIELD_RELIC_BOOST) this.rv.shield = true;
       this.player.spendBoost(move);
-      if (move.id === att.def.ultimate) this.stat(att).ults++;
+      if (move.id === att.ultId) this.stat(att).ults++;
     }
     const hammer = att === this.player && this.buffs.critTurns > 0;
     if (hammer) this.buffs.critTurns--;
@@ -662,6 +677,8 @@ export class Battle {
     let dmgBonus = blessed ? 1 + BLESS_BONUS : 1;
     if (this.duo && this.teamBless > 0 && this.party.includes(att)) dmgBonus *= 1 + TEAM_BLESS_BONUS;
     if (att !== this.player && att.charged && att.chargeReady && move.power > 0) { att.charged = false; dmgBonus *= chargeMult(att); }
+    if (att.soothed && isAttack(move)) { att.soothed = false; dmgBonus *= 0.5; }
+    if (tgt.markedBy && this.party.includes(att) && isAttack(move)) { tgt.markedBy = ''; dmgBonus *= 1 + MARK_BONUS; }
     if (this.party.includes(att)) {
       const aimed = this.has('ridersGoggles') && isAttack(move) && this.rv.goggles;
       dmgBonus *= this.relicDamage(att, tgt, move);
@@ -671,17 +688,21 @@ export class Battle {
     this.lastCrit = false;
     if (move.multiHit) {
       // Knuckle Punch: 2-5 klappen, stopt bij een KO of een misser
-      const n = multiHitCount(this.rng);
+      const n = hitCount(move, this.rng);
       let hits = 0;
       for (let i = 0; i < n; i++) {
         this.lastLanded = false;
-        this.doAttack(att, tgt, move, ally, critBonus, dmgBonus, freeUse);
+        // (een eigen verhoging maar één keer, na de eerste rake klap)
+        this.doAttack(att, tgt, hits ? { ...move, selfStages: undefined } : move, ally, critBonus, dmgBonus, freeUse);
         if (this.lastLanded) hits++;
         if (!this.lastLanded || att.fainted || tgt.fainted) break;
       }
       this.lastLanded = hits > 0;
     } else this.doAttack(att, tgt, move, ally, critBonus, dmgBonus, freeUse);
     att.ultSpent = 0;
+    att.dodged = false;
+    if (isAttack(move)) att.focused = false;
+    if (move.extraTurn && !att.fainted && this.party.includes(att)) for (const f of this.foesUp()) this.timeStopped.add(f);
     const extraHit = move.extraHit ? this.teamChance(att, move.extraHit) : 0;
     if (extraHit && this.lastLanded && !att.fainted && !tgt.fainted && this.rng() < extraHit) {
       // duo: de tweede Homing-klap kan naar de andere vijand
@@ -694,6 +715,7 @@ export class Battle {
     else if (this.lastLanded && !att.fainted && !tgt.fainted && this.rng() < this.luckyChance(att, move)) {
       this.doAttack(att, tgt, { ...move, selfStages: undefined }, ally, critBonus, dmgBonus, freeUse);
     }
+    if (this.buffs.echo && this.lastLanded && this.party.includes(att) && !att.fainted && !tgt.fainted && canEcho(att, move)) this.doAttack(att, tgt, echoOf(move), undefined, critBonus, dmgBonus * ECHO_PART, freeUse);
     if (this.party.includes(att) && isAttack(move) && !att.fainted) {
       if (this.has('flameRing') && !tgt.fainted && att.hp > 1) { att.hp -= Math.min(att.hp - 1, Math.max(1, Math.ceil(att.maxHp * 0.05))); this.hpTick(att); }
       if (this.has('eggAnchor') && move.priority > 0) att.raise('spd', -1);
@@ -706,14 +728,25 @@ export class Battle {
     const c = luckyExtraChance(att, move);
     return this.teamChance(att, c > 0 && this.party.includes(att) && this.has('longHammer') ? Math.max(c, 0.5) : c);
   }
+  private formFresh = new Set<Fighter>();
+  private tickForm(f: Fighter) {
+    if (!f?.form || this.formFresh.delete(f)) return;
+    const fm = FORMS[f.form];
+    f.formTurns--;
+    if (f.formTurns > 0 && !f.fainted) f.raise(fm.stat, fm.raise); else f.leaveForm();
+  }
   private lastLanded = false;
   private doAttack(att: Fighter, tgt: Fighter, move: MoveDef, ally: Fighter | undefined, critBonus: number, dmgBonus: number, freeUse: boolean) {
     const isPlayer = att === this.player;
     if (move.heal || move.teamHeal) return this.doHeal(att, move, ally ?? att);
     if (move.charge) { att.charged = true; return; }
-    if (move.guard) { att.guarding = true; return; }
+    if (move.guard) { att.guardMove = move.id; if (move.guardKind === 'team') this.teamGuard = TEAM_GUARD_HITS; else att.guarding = true; return; }
     if (move.windup) { att.windup = move.windup; return; }
-    if (move.boostRange) { att.gainBoost(move.boostRange[0] + Math.floor(this.rng() * (move.boostRange[1] - move.boostRange[0] + 1))); return; }
+    if (move.form) { att.enterForm(move.form); this.formFresh.add(att); att.raise(FORMS[move.form].stat, FORMS[move.form].raise); return; }
+    if (move.boostRange) { att.gainBoost(move.boostRange[0] + Math.floor(this.rng() * (move.boostRange[1] - move.boostRange[0] + 1))); if (move.recoil) { att.hp -= Math.min(att.hp - 1, Math.ceil(att.maxHp * move.recoil)); if (this.party.includes(att)) this.hpTick(att); } for (const [k, v] of Object.entries(move.selfStages ?? {})) att.raise(k as StageKey, v ?? 0);
+      if (move.teamBoost && this.party.includes(att)) for (const f of this.party) if (f !== att && !f.fainted) f.gainBoost(move.teamBoost);
+      if (move.focus) att.focused = true;
+      return; }
     const hpHighBefore = tgt.hp >= tgt.maxHp * THUNDER_SPLIT;
     let hit = calcHit(att, tgt, move, this.rng, isPlayer ? critBonus : 0, dmgBonus);
     const status = move.power === 0;
@@ -732,6 +765,7 @@ export class Battle {
     if (!hero && !hit.missed && !status && this.party.includes(tgt) && this.has('bubbleShield') && this.wave <= 10) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * 0.6)) };
     if (!hero && !hit.missed && !status && this.party.includes(tgt) && this.has('masterShard') && this.emeraldPower() === 0) hit = { ...hit, damage: Math.ceil(hit.damage * SHARD_TAKEN) };
     if (!hero && !hit.missed && !status && this.party.includes(tgt) && this.has('phantomRuby')) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * (1 - RUBY_GUARD * rubySteps(tgt.stages)))) };
+    if (!hero && !hit.missed && !status && this.party.includes(tgt) && this.buffs.guardTurns > 0) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * GUARDIAN_TAKEN)) };
     if (!isPlayer && !hit.missed && this.party.includes(tgt)) {
       if (this.dodgeFirst) {
         this.dodgeFirst = false;
@@ -743,12 +777,18 @@ export class Battle {
     }
     let dodged = false;
     if (tgt.evade > 0) { tgt.evade--; hit = { ...hit, missed: true, damage: 0, crit: false }; dodged = true; }
-    else if (!hit.missed && !status && !move.sure && (move.cost ?? 0) < MAX_BOOST && this.rng() < this.dodge(tgt, att) + (this.party.includes(tgt) && this.set('speed') >= 3 && !att.has('lockOn') ? 0.15 : 0)) { hit = { ...hit, missed: true, damage: 0, crit: false }; dodged = true; }
+    else if (!hit.missed && !status && !move.sure && (move.cost ?? 0) < MAX_BOOST && this.rng() < this.dodge(tgt, att) + (!tgt.form && this.party.includes(tgt) && this.set('speed') >= 3 && !att.has('lockOn') ? 0.15 : 0)) { hit = { ...hit, missed: true, damage: 0, crit: false }; dodged = true; }
+    if (dodged) tgt.dodged = true;
     if (dodged && this.party.includes(tgt) && this.has('bounceBracelet') && !tgt.fainted) tgt.gainBoost(1);
     if (dodged && this.party.includes(tgt) && tgt.def.id === 'sonic' && this.has('chiliDog') && !tgt.fainted && !att.fainted && !move.counter) this.doAttack(tgt, att, { ...MOVES.counterPunch, power: 80 }, undefined, 0, this.relicDamage(tgt, att, MOVES.counterPunch), false);
     // Guard (Knuckles): de klap wordt helemaal geblokt
-    let blocked = false;
-    if (tgt.guarding && !hit.missed && !status) { tgt.guarding = false; blocked = true; hit = { ...hit, damage: 0, crit: false }; }
+    let blocked = false, spiked = false, covered = false;
+    if (tgt.guarding && !hit.missed && !status) {
+      tgt.guarding = false;
+      const kind = MOVES[tgt.guardMove]?.guardKind;
+      if (kind === 'spike') { spiked = true; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * SPIKE_TAKEN)), crit: false }; }
+      else { blocked = true; hit = { ...hit, damage: 0, crit: false }; this.tagged = kind === 'tag' && this.party.includes(tgt) && this.party.some(x => x !== tgt && x !== this.partner && !x.fainted); }
+    } else if (this.teamGuard > 0 && !hit.missed && !status && this.party.includes(tgt)) { this.teamGuard--; blocked = covered = true; hit = { ...hit, damage: 0, crit: false }; }
     if (this.rv.shield && !isPlayer && !hit.missed && !blocked && !status && this.party.includes(tgt)) { this.rv.shield = false; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * SHIELD_RELIC_TAKEN)) }; }
     // strike
     let broken = 0;
@@ -758,15 +798,18 @@ export class Battle {
       const cap = shieldCap(tgt, hit.damage);
       hit = { ...hit, damage: cap.damage };
       broken = cap.broken;
+      const soak = Math.min(tgt.shieldHp, hit.damage);
+      if (soak > 0) { tgt.shieldHp -= soak; hit = { ...hit, damage: hit.damage - soak }; }
       const before = tgt.hp;
       tgt.hp = Math.max(0, tgt.hp - hit.damage);
+      if (tgt.hp === 0 && tgt.chaoGuard && this.buffs.guardTurns > 0) { tgt.hp = 1; tgt.chaoGuard = false; }
       if (tgt.hp === 0 && !tgt.sashUsed && !Battle.opts.noSash && ((isGuardian(tgt) && this.rng() < (Battle.opts.sashChance ?? GUARDIAN_SURVIVE_CHANCE)) || (tgt.def.passive?.id === 'flinch' && before > tgt.maxHp * (Battle.opts.sashMin ?? SASH_MIN_HP)))) { tgt.hp = 1; tgt.sashUsed = true; }
       ironWill(tgt);
       if (tgt.hp === 0 && this.party.includes(tgt) && this.emerlSafe() && !this.party.some(f => f !== tgt && !f.fainted)) { tgt.hp = 1; this.emerlDrained = true; }
       dealt = before - tgt.hp;
       if (dealt > 0 && !tgt.fainted) {
         if (tgt.has('hardening')) tgt.raise('def', 1);
-        if (tgt.has('enrage') && !tgt.enraged && tgt.hp < tgt.maxHp / 2) { tgt.enraged = true; tgt.raise('atk', 2); }
+        if (!this.party.includes(tgt) && !Battle.opts.noRage) for (const [k, v] of shieldRage(tgt, broken, this.rng).raises) tgt.raise(k, v);
       }
       if (broken && tgt.def.id === 'eggrobo' && !tgt.fainted) enterFinalPhase(tgt, finalPhaseFor(FINAL_BOSS_SHIELDS, tgt.hp, tgt.maxHp));
       if (isPlayer) {
@@ -794,19 +837,29 @@ export class Battle {
       if (this.set('power') >= 5) this.heal(att, Math.max(1, Math.ceil(dealt * 0.05)));
     }
     if (move.spendStages) att.stages = emptyStages();
+    if (move.shareAtk && this.party.includes(att)) this.relicState.heatGift = Math.min(HEAT_GIFT_MAX, Math.max(0, att.stages.atk));
     if (move.spendAtk) att.stages.atk = 0;
     if (move.recoil && !att.fainted) {
       att.hp = Math.max(0, att.hp - Math.ceil(att.maxHp * move.recoil));
       if (att.fainted && isPlayer) this.stat(att).downs++;
     }
-    if (move.evade && !att.fainted) att.evade = move.evade;
+    if (move.evade && !att.fainted) att.evade = Math.max(att.evade, move.evade);
     if (!hit.missed) {
       this.lastLanded = !status;
       if (hit.crit) this.lastCrit = true;
       if (hit.crit && hero && this.has('warriorFeather') && !att.fainted) this.heal(att, Math.ceil(att.maxHp * 0.1));
       if (move.selfHeal && !att.fainted && att.hp < att.maxHp) att.hp += Math.min(att.maxHp - att.hp, Math.ceil(att.maxHp * move.selfHeal * (isPlayer ? this.healFactor() : 1)));
+      if (move.leech && dealt > 0 && !att.fainted) this.heal(att, Math.max(1, Math.ceil(dealt * move.leech)));
+      if (move.nurse && isPlayer) { const f = this.party.filter(x => !x.fainted && x.hp < x.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; if (f) { this.heal(f, Math.ceil(f.maxHp * move.nurse)); att.healCount++; } }
+      if (move.treasure && isPlayer && tgt.fainted) this.treasure = true;
+      if (move.sapChance && !tgt.fainted && this.rng() < this.teamChance(att, move.sapChance)) { const k = sabotageStat(tgt, this.rng); if (k) tgt.raise(k, -1); }
+      if (move.soothe && !tgt.fainted) tgt.soothed = true;
+      if (move.clearField && isPlayer) this.calmZone();
+      if (move.teamTwirl && isPlayer) att.healCount++;
+      if (move.teamTwirl && isPlayer) for (const f of this.party) if (!f.fainted) f.hp += Math.min(f.maxHp - f.hp, Math.ceil(f.maxHp * move.teamTwirl * this.healFactor()));
+      if (move.critRefund && hit.crit && isPlayer && !att.fainted) att.gainBoost(move.critRefund);
       for (const [k, v] of Object.entries(move.selfStages ?? {})) {
-        if (!att.fainted) att.raise(k as StageKey, v ?? 0);
+        if (!att.fainted && !(move.stageCap && att.stages[k as StageKey] >= move.stageCap)) att.raise(k as StageKey, v ?? 0);
       }
       if (!move.targetChance || this.rng() < this.teamChance(att, move.targetChance)) {
         for (const [k, v] of Object.entries(move.targetStages ?? {})) if (!tgt.fainted) tgt.raise(k as StageKey, v);
@@ -818,8 +871,10 @@ export class Battle {
         tgt.frozen = this.statusTurns(tgt, FREEZE_TURNS);
       }
       if (att.def.passive?.id === 'flinch' && !tgt.fainted && this.rng() < FLINCH_CHANCE) this.flinched.add(tgt);
+      else if (move.flinch && !tgt.fainted && this.rng() < this.teamChance(att, move.flinch)) this.flinched.add(tgt);
+      else if (!move.flinch && this.buffs.impact > 0 && hero && isAttack(move) && !tgt.fainted && this.rng() < this.teamChance(att, IMPACT_FLINCH * this.buffs.impact)) this.flinched.add(tgt);
       const stunKey = isPlayer ? `p:${move.id}` : 'e:any';
-      const foeUlt = !isPlayer && move.id === att.def.ultimate;
+      const foeUlt = !isPlayer && move.id === att.ultId;
       const once = !foeUlt && (move.stunOnce || !isPlayer);
       if (move.stun && !tgt.fainted && canStun(tgt) && !(once && this.stunUsed.has(stunKey)) && (!move.stunChance || this.rng() < this.teamChance(att, move.stunChance))) {
         if (once) this.stunUsed.add(stunKey);
@@ -828,6 +883,7 @@ export class Battle {
       }
       if (move.thunder && hpHighBefore && !tgt.fainted) for (const [k, v] of Object.entries(move.thunder)) tgt.raise(k as StageKey, v ?? 0);
       if (move.refundOnKo && tgt.fainted && isPlayer && !isBossWave(this.wave) && !this.rival) att.gainBoost(move.cost ?? 0);
+      if (move.stealRaises) { this.stolen = tgt.fainted ? [] : raisesOf(tgt); for (const [k] of this.stolen) tgt.stages[k] = 0; }
       // Sabotage (Tails): random stat van het doelwit -1
       if (att.def.passive?.id === 'sabotage' && !status && !blocked && !tgt.fainted && (att.def.passive.chance === undefined || this.rng() < att.def.passive.chance)) {
         const k = sabotageStat(tgt, this.rng);
@@ -838,13 +894,29 @@ export class Battle {
       // Rhythm Badge: 30% kans per klap op een random stat -1
       if (hero && this.has('rhythmBadge') && !status && !blocked && !tgt.fainted && this.rng() < this.teamChance(att, 0.3)) { const k = sabotageStat(tgt, this.rng); if (k) tgt.raise(k, -1); }
     }
-    if (move.superTurns && !att.fainted && att.superTurns <= 0) att.superTurns = move.superTurns;
+    if (move.mark && !hit.missed && !tgt.fainted) tgt.markedBy = att.def.id;
+    if (move.blowRaises && !hit.missed && !tgt.fainted) for (const k of Object.keys(tgt.stages) as StageKey[]) tgt.stages[k] = Math.min(0, tgt.stages[k]);
+    if (move.shock && !hit.missed && !tgt.fainted) tgt.shocked = move.shock;
+    if (move.luckyCard && isPlayer && !att.fainted) {
+      const card = drawCard(att, this.rng);
+      if (card === 'atk') att.raise('atk', 1); else if (card === 'heal') this.heal(att, Math.ceil(att.maxHp * CARD_HEAL)); else att.gainBoost(CARD_BOOST);
+    }
+    if (move.cheer && !hit.missed && isPlayer) {
+      const mate = this.duo ? this.heroes().find(f => f !== att && !f.fainted) : undefined;
+      if (mate) mate.raise('atk', move.cheer); else this.gift = Math.min(CHEER_MAX, this.gift + move.cheer);
+    }
+    if (move.allIn && !att.fainted) {
+      if (att.hp > 1) { att.hp = 1; if (isPlayer) this.hpTick(att); }
+      if (tgt.fainted && isPlayer) this.heal(att, Math.ceil(att.maxHp * ALL_IN_HEAL));
+    }
+    if (move.benchBoost && this.party.includes(att)) { const open = this.party.filter(f => f !== att && !f.fainted && f.boost < MAX_BOOST), bench = open.filter(f => f !== this.partner), m = pick(this.rng, bench.length ? bench : open); if (m) m.gainBoost(move.benchBoost); }
+    if (move.superTurns && !att.fainted && att.superTurns <= 0) { att.superTurns = move.superTurns; att.superTaken = move.superTaken ?? SUPER_VULNERABLE; }
     this.shadowAfter(att, tgt, move, freeUse);
     if (!hero && this.party.includes(tgt) && !tgt.fainted && !att.fainted && tgt.hp < tgt.maxHp * 0.3 && this.has('timeStone') && this.rv.timeStone) { this.rv.timeStone = false; for (const f of this.foesUp()) this.timeStopped.add(f); }
     // Guardian (Knuckles): geraakt (of geblokt) = +1 ATK en meteen terugslaan
     if (isGuardian(tgt) && !move.counter && !status && !hit.missed && !tgt.fainted && !att.fainted) {
       if (tgt.stage('atk') < (Battle.opts.guardMax ?? GUARDIAN_MAX_ATK)) tgt.raise('atk', 1);
-      const cm = MOVES[blocked ? 'guardCounter' : 'counterPunch'];
+      const cm = MOVES[spiked ? 'spikeCounter' : blocked && !covered ? 'guardCounter' : 'counterPunch'];
       if (cm.power > 0) this.doAttack(tgt, att, cm, undefined, 0, 1, false);
     }
   }
@@ -856,12 +928,12 @@ export class Battle {
   }
 
   private shadowAfter(att: Fighter, tgt: Fighter, move: MoveDef, freeUse: boolean) {
-    const ult = move.id === att.def.ultimate;
+    const ult = move.id === att.ultId;
     const ko = tgt.fainted && !att.fainted;
     if (ult && !freeUse) att.ultChain = 0;
     if (!ko) return;
     let resets = 0;
-    if (att.moves.includes('chaosControl') && !att.chaosFree) { att.chaosFree = true; resets++; }
+    if (att.moves.some(m => MOVES[m].resets === 'anyKo') && !att.chaosFree) { att.chaosFree = true; resets++; }
     if (ult && move.resets === 'ownKo' && !att.ultFree && att.ultChain < ULT_CHAIN_MAX) { att.ultFree = true; att.ultChain++; resets++; }
     void resets;
     if (att.def.passive?.id === 'lifeform') att.gainBoost(LIFEFORM_KO_BOOST);
@@ -871,20 +943,26 @@ export class Battle {
     const isPlayer = att === this.player;
     if (move.teamHeal) {
       const team = isPlayer ? this.party.filter(f => !f.fainted) : [att];
-      const down = isPlayer && move.revive ? this.party.filter(f => f.fainted) : [];
+      // (Chao Blessing: maar één; de speler kiest de sterkste)
+      const down = (isPlayer && move.revive ? this.party.filter(f => f.fainted) : []).sort((a, b) => b.level - a.level).slice(0, move.reviveMax ?? 9);
       for (const f of team) f.hp += Math.min(f.maxHp - f.hp, Math.ceil(f.maxHp * move.teamHeal * (this.party.includes(f) ? this.healFactor() : 1)));
       for (const f of down) f.hp = Math.max(1, Math.ceil(f.maxHp * move.revive!));
+      att.healCount++;
+      if (move.guardian && isPlayer) { for (const f of team) f.chaoGuard = true; this.guardFresh = true; this.buffs.guardTurns = GUARDIAN_TURNS; }
       if (move.blessing) { if (isPlayer) this.buffs.blessTurns = BLESS_TURNS; else this.foeBless = BLESS_TURNS; }
-      const bad = zoneForWave(this.wave, this.zoneOrder).effect;
-      if (move.clearField && isPlayer && bad && CALM_KINDS.includes(bad.kind)) { this.applyZoneEffect(undefined); this.zoneCalm = CALM_TURNS; this.calmFresh = true; }
       return;
     }
-    target.hp += Math.min(target.maxHp - target.hp, Math.ceil(target.maxHp * (move.heal ?? 0) * (this.party.includes(target) ? this.healFactor() : 1)));
+    const full = Math.ceil(target.maxHp * (move.heal ?? 0) * (this.party.includes(target) ? this.healFactor() : 1)), h = Math.min(target.maxHp - target.hp, full);
+    target.hp += h;
+    if (h > 0) att.healCount++;
+    if (move.overheal) target.shieldHp = Math.max(target.shieldHp, Math.min(Math.ceil(target.maxHp * HUG_SHIELD_MAX), target.shieldHp + full - h));
+    for (const [k, v] of Object.entries(move.allyStages ?? {})) target.raise(k as StageKey, v ?? 0);
     if (move.allyBoost && target.boost < MAX_BOOST) target.gainBoost(move.allyBoost);
   }
 
   private tickSuper() {
     for (const f of [this.player, this.enemy]) if (f && f.superTurns > 0) f.superTurns--;
+    this.tickForm(this.player);
   }
 
   /** Gif, ijs en de Fly Set: één beurt verder (ook op de beurt waarin je wint; `safe`: dan laat het gif 1 HP over). */
@@ -899,18 +977,36 @@ export class Battle {
     if (p.frozen > 0) p.frozen--;
     if (p.healBuff > 0) p.healBuff--;
   }
-  /** Chao Blessing: na CALM_TURNS beurten komt het zone-effect terug. */
+  /** Chao Army: het slechte zone-effect ligt CALM_TURNS beurten stil. */
+  private calmZone() {
+    const bad = zoneForWave(this.wave, this.zoneOrder).effect;
+    if (bad && CALM_KINDS.includes(bad.kind)) { this.applyZoneEffect(undefined); this.zoneCalm = CALM_TURNS; this.calmFresh = true; }
+  }
+  /** De tellers aan het eind van een ronde: Guardian Chao, en na CALM_TURNS beurten komt het zone-effect terug. */
+  private guardFresh = false;
   private calmTick() {
+    if (this.guardFresh) this.guardFresh = false; else if (this.buffs.guardTurns > 0 && --this.buffs.guardTurns === 0) for (const f of this.party) f.chaoGuard = false;
     if (this.calmFresh) { this.calmFresh = false; return; }
     if (this.zoneCalm <= 0) return;
     this.zoneCalm--;
     if (!this.zoneCalm) this.applyZoneEffect(zoneForWave(this.wave, this.zoneOrder).effect);
   }
 
+  /** de verhoogde stats die Magic Hand net te pakken kreeg */
+  private stolen: ReturnType<typeof raisesOf> = [];
+  /** Thunder Field: elke beurt een random stat omlaag */
+  private shockTick(e: Fighter) {
+    if (e.shocked <= 0) return;
+    e.shocked--;
+    const k = sabotageStat(e, this.rng);
+    if (k) e.raise(k, -1);
+  }
+
   private endOfTurn() {
     if (this.ultStun) { if (this.ultStun.stun > 0) this.ultStun.stun--; this.ultStun = undefined; }
     const e = this.enemy;
     if (e && !e.fainted) {
+      this.shockTick(e);
       if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) e.raise('def', 1);
       if (e.has('nullField') && this.player && !this.player.fainted) for (const k of Object.keys(this.player.stages) as StageKey[]) if (this.player.stages[k] > 0) this.player.stages[k]--;
       if (!Battle.opts.noTraits) {
@@ -948,6 +1044,22 @@ export class Battle {
     prev.windup = '';
     prev.guarding = false;
     this.player = next;
+    this.openGift(next);
+  }
+  /** Cheer Hammer: zoveel ATK zit er in het cadeautje voor wie erin komt */
+  private gift = 0;
+  private openGift(f: Fighter) {
+    if (this.gift && !f.fainted) { f.raise('atk', this.gift); this.gift = 0; }
+    if (this.relicState.heatGift && !f.fainted && f.def.id !== 'knuckles') { f.raise('atk', this.relicState.heatGift); this.relicState.heatGift = 0; }
+  }
+  private teamGuard = 0;
+  private tagged = false;
+  private treasure = false;
+  /** Tag Guard: wie erin komt slaat gratis met een willekeurige move */
+  private tagHit(f: Fighter, e: Fighter) {
+    const moves = f.learned.map(id => MOVES[id]).filter(m => isAttack(m) && !m.windup && !m.pivot && (m.cost ?? 0) < MAX_BOOST);
+    const m = pick(this.rng, moves.length ? moves : [MOVES.spinAttack]), n = m.multiHit ? hitCount(m, this.rng) : 1;
+    for (let i = 0; i < n && !e.fainted; i++) this.doAttack(f, e, i ? { ...m, selfStages: undefined } : m, undefined, 0, 1, true);
   }
 
   private handleFaint(): boolean {
@@ -1095,12 +1207,13 @@ export class Battle {
         const other = this.aliveFoes().find(f => f !== target);
         if (a.move.spread && other && !a.who.fainted && a.who.stun === 0) {
           this.enemy = other;
-          this.doAttack(a.who, other, a.move, undefined, 0, 1, false);
+          this.doAttack(a.who, other, { ...a.move, selfStages: undefined, teamTwirl: undefined, clearField: undefined }, undefined, 0, 1, false);
         }
         // Glove Punch: wisselen met de bank (geen bank = geen wissel)
         if (a.move.pivot && this.lastLanded && !a.who.fainted) {
           const b = this.bench();
-          if (b.length) { const nx = b.length > 1 ? this.policy.next(this, b) : b[0]; this.swapActive(a.who, nx); if (this.has('gloveSpring')) this.gloveSpringFor = nx; }
+          if (b.length) { const nx = b.length > 1 ? this.policy.next(this, b) : b[0]; const baton = a.move.baton ? raisesOf(a.who) : a.move.stealRaises ? this.stolen : []; this.swapActive(a.who, nx); for (const [k, v] of baton) nx.raise(k, v); for (const [k, v] of Object.entries(a.move.pivotStages ?? {})) nx.raise(k as StageKey, v ?? 0); if (this.has('gloveSpring')) this.gloveSpringFor = nx; }
+          else if (a.move.stealRaises) for (const [k, v] of this.stolen) a.who.raise(k, v);
         }
         restore();
       } else {
@@ -1113,11 +1226,13 @@ export class Battle {
         const restore = this.ctx(target, a.who);
         this.act(a.who, target, a.move);
         restore();
+        if (this.tagged) { this.tagged = false; const b = this.bench(); if (b.length && !target.fainted && !a.who.fainted) { const nx = b.length > 1 ? this.policy.next(this, b) : b[0]; this.swapActive(target, nx); const back = this.ctx(nx, a.who); this.tagHit(nx, a.who); back(); } }
       }
     }
     this.flinched.clear();
     for (const h of [this.player, this.partner]) if (h) h.guarding = false;
     for (const f of [...this.heroes(), ...this.foes]) if (f.superTurns > 0) f.superTurns--;
+    for (const f of this.heroes()) this.tickForm(f);
   }
 
   /** Zet `player` en `enemy` tijdelijk op deze held en vijand (zo werkt alle bestaande logica). Geeft een herstel-functie. */
@@ -1168,6 +1283,7 @@ export class Battle {
     if (this.teamBless > 0) this.teamBless--;
     this.updateAuras();
     for (const e of this.aliveFoes()) {
+      this.shockTick(e);
       if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) e.raise('def', 1);
       if (!Battle.opts.noTraits) {
         const ev = traitEndOfTurn(e, this.rings);
@@ -1203,13 +1319,14 @@ export class Battle {
     const quick = this.has('timeAttack') && this.rv.turns <= 3;
     if (quick) this.relicState.timeAttack = (this.relicState.timeAttack ?? 0) + 1;
     if (this.has('animalCapsule') && !this.charFoe && !isBossWave(this.wave) && !this.rv.ruby) this.relicState.capsule = (this.relicState.capsule ?? 0) + 1 + extraFoes.length;
-    this.rings += Math.round(waveRings(this.wave, kind) * piggy * (this.waveMagnet ? 1 + MAGNET_BONUS : 1) * (this.has('shovelClaw') ? 1.2 : 1) * (this.has('lightShield') && this.wave > 10 ? 1.1 : 1) * (quick ? 2 : 1));
+    this.rings += Math.round(waveRings(this.wave, kind) * piggy * (this.treasure ? 2 : 1) * (this.waveMagnet ? 1 + MAGNET_BONUS : 1) * (this.has('shovelClaw') ? 1.2 : 1) * (this.has('lightShield') && this.wave > 10 ? 1.1 : 1) * (quick ? 2 : 1));
     if (this.enemy.stolen) this.rings += Math.round(this.enemy.stolen * THIEF_BONUS);
-    const exp = Math.round((this.enemy.def.expYield + this.enemy.level * 3) * (this.has('trainingWeights') && this.wave <= 30 ? 1.5 : 1) * (this.has('expScope') ? 1 + Math.min(0.5, Math.floor(this.rings / 10) / 100) : 1));
+    const exp = Math.round((this.enemy.def.expYield + this.enemy.level * 3) * (1 + (this.buffs.expCharm ? EXP_CHARM : 0) + (this.buffs.superExp ? SUPER_EXP : 0)) * (this.has('trainingWeights') && this.wave <= 30 ? 1.5 : 1) * (this.has('expScope') ? 1 + Math.min(0.5, Math.floor(this.rings / 10) / 100) : 1));
     this.player.gainExp(exp, this.cap());
     this.teamExp(exp);
     if (isBossWave(this.wave)) {
-      this.party.forEach(f => { f.stages = emptyStages(); f.cleanse(); f.glovesDef = 0; f.sashUsed = false; });
+      this.party.forEach(f => { f.stages = emptyStages(); f.cleanse(); f.glovesDef = 0; f.sashUsed = false; f.leaveForm(); f.healCount = 0; f.shieldHp = 0; f.chaoGuard = false; }); this.buffs.guardTurns = 0;
+      this.relicState.heatGift = 0;
       this.relicState.lifeBelt = 0;
       this.party.forEach(f => { f.boostMoved = 0; });
       this.relicState.speedExtra = 0;
@@ -1283,10 +1400,12 @@ export class Battle {
   }
 
   private rewards() {
-    const choices = rollRewards(this.rewardCtx(), this.has('deathEggBlueprint') ? 4 : 3, this.rng, this.minTier, isBossWave(this.wave) || this.rv.ruby ? BOSS_TIER_ODDS : TIER_ODDS);
+    // zone-boss verslagen: nieuwe moves om uit te kiezen in plaats van gewone rewards
+    const moves = isBossWave(this.wave) && !isMainBossWave(this.wave) ? bossMoves(this.rewardCtx(), this.rng) : [];
+    const choices = moves.length ? moves : rollRewards(this.rewardCtx(), this.has('deathEggBlueprint') ? 4 : 3, this.rng, this.minTier, isBossWave(this.wave) || this.rv.ruby ? BOSS_TIER_ODDS : TIER_ODDS);
     // Death Egg Blueprint: 20% twee, 60% één Eggman Monitor
     const egg = REWARDS.find(r => r.id === 'eggman');
-    if (this.has('deathEggBlueprint') && egg) {
+    if (this.has('deathEggBlueprint') && egg && !moves.length) {
       const roll = this.rng();
       let n = (roll < 0.2 ? 2 : roll < 0.8 ? 1 : 0) - choices.filter(r => r === egg).length;
       for (let i = choices.length - 1; i >= 0 && n > 0; i--) if (choices[i] !== egg) { choices[i] = egg; n--; }
@@ -1301,8 +1420,9 @@ export class Battle {
       if (target) item.use(target);
       else this.bag[item.id] = (this.bag[item.id] ?? 0) + 1;
     }
-    const { i, target } = this.policy.reward(this, choices);
-    choices[i].apply(this.rewardCtx(), target);
+    const { i, target, move } = this.policy.reward(this, choices);
+    tickWaveBuffs(this.buffs);
+    choices[i].apply(this.rewardCtx(), target, move);
     this.log.picks[choices[i].id] = (this.log.picks[choices[i].id] ?? 0) + 1;
     this.minTier = 'common';
   }

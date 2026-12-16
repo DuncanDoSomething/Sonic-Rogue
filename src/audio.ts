@@ -39,6 +39,8 @@ export const SFX_FILES = [
   'ringcollect', 'spindash', 'statup', 'statdown', 'whoosh', 'punch',
   // Sonic Advance 3 (tools/build_sa3_sfx.py)
   'spinrelease', 'dash', 'cheese', 'creamfly', 'shield', 'spikes', 'speedup', 'freeze',
+  // Super Sonics laser (Super Combo)
+  'beamcharge', 'laser',
   // crit van jouw team (Pokémon Gen 3 "super effective"-klap, stilte vooraan eraf)
   'crit',
 ] as const;

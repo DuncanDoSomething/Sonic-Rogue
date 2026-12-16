@@ -4,7 +4,7 @@
 // Een echte speler kan beter (of slechter); kijk dus vooral naar VERSCHILLEN tussen characters en
 // naar wat er verandert als je een getal aanpast, niet naar de precieze waves.
 // ---------------------------------------------------------------------------
-import { Fighter, isGuardian, MAX_BOOST, MOVES, MoveDef, ULTIMATE_LEVEL, calcHit, critChance, critMult, luckyExtraChance, dodgeChance, shieldCap, typeMultiplier } from '../src/data/fighters';
+import { Fighter, isGuardian, MAX_BOOST, MOVES, MoveDef, ULTIMATE_LEVEL, calcHit, critChance, critMult, luckyExtraChance, dodgeChance, meanHits, shieldCap, SPIKE_TAKEN, typeMultiplier } from '../src/data/fighters';
 import { isBossWave } from '../src/data/zones';
 import type { RewardDef } from '../src/data/rewards';
 import type { ItemDef } from '../src/data/items';
@@ -29,7 +29,7 @@ export function expDamage(att: Fighter, tgt: Fighter, m: MoveDef, b?: Battle): n
   const extra = 1 + (m.extraHit ?? 0) * (Battle.opts.extraMult ?? 1) + (m.extraHit ? 0 : luckyExtraChance(att, m));
   const cm = critMult(att);
   // Knuckle Punch: gemiddeld 3,1 klappen (en elke klap is +1 ATK voor de volgende)
-  const hits = m.multiHit ? 3.1 * (isGuardian(att) && att.stage('atk') < 6 ? 1.25 : 1) : 1;
+  const hits = m.multiHit ? meanHits(m) * (isGuardian(att) && att.stage('atk') < 6 ? 1.25 : 1) : 1;
   const raw = hit.damage * (m.alwaysCrit ? cm : 1 + (cm - 1) * crit) * acc * extra * hits;
   return shieldCap(tgt, Math.floor(raw)).damage;
 }
@@ -81,17 +81,19 @@ export const goodPlayer: Policy = {
     const p = b.player, e = b.enemy;
     const usable = p.moves.map(id => MOVES[id]).filter(m => p.canUse(m));
     const dmg = new Map(usable.map(m => [m, expDamage(p, e, m, b)]));
-    const best = Math.max(1, ...usable.filter(m => m.id !== p.def.ultimate).map(m => dmg.get(m)!));
+    const best = Math.max(1, ...usable.filter(m => m.id !== p.ultId).map(m => dmg.get(m)!));
     const turnsLeft = Math.max(1, e.hp / best);
     const foeHit = foeDamage(b, p);
     const foeFirst = e.spd > p.spd;
-    const ult = p.def.ultimate ? MOVES[p.def.ultimate] : undefined;
+    const ult = p.ultId ? MOVES[p.ultId] : undefined;
     const canUlt = !!ult && p.level >= ULTIMATE_LEVEL && p.canUse(ult);
 
-    // 1. Cream's Chao Blessing: iemand KO of het team flink geraakt
+    // 1. Cream's Chao Blessing: iemand KO of het team flink geraakt. Guardian Chao zet niemand overeind: die telt alleen wie nog staat,
+    //    en gaat ook aan als de volgende klap haar KO slaat
     if (canUlt && ult!.teamHeal) {
       const teamHp = b.party.reduce((n, f) => n + hpFrac(f), 0) / b.party.length;
-      if (b.party.some(f => f.fainted) || teamHp < 0.55) return { kind: 'move', move: ult! };
+      const big = b.isBoss || !!b.rival, up = b.party.filter(f => !f.fainted), liveHp = up.reduce((n, f) => n + hpFrac(f), 0) / up.length;
+      if (ult!.revive ? b.party.some(f => f.fainted) || teamHp < 0.55 : !b.buffs.guardTurns && (liveHp < (big ? 0.9 : 0.75) || (foeHit >= p.hp && hpFrac(p) < 0.75))) return { kind: 'move', move: ult! };
     }
     // 2. kan ik hem nu zeker KO slaan? Dan de goedkoopste move die dat doet (eerst slaan als hij sneller is)
     const kos = usable.filter(m => !m.heal && !m.teamHeal && !m.windup && minDamage(p, e, m, b) >= e.hp)
@@ -118,32 +120,57 @@ export const goodPlayer: Policy = {
       if (low && foeHit < p.hp * 0.5) return { kind: 'move', move: cheer, ally: low };
     }
     // 5. ultimate in een zwaar gevecht, of als het gevecht nog lang duurt
+    // Super Sonic: in een zwaar gevecht meteen, en ook als het gevecht nog even duurt
+    if (canUlt && ult!.form && (hard(b) || turnsLeft > 2.5)) return { kind: 'move', move: ult! };
     if (canUlt && !ult!.teamHeal) {
-      const safe = !ult!.recoil || p.hp > Math.ceil(p.maxHp * ult!.recoil) + foeHit;
+      // All In: alleen als hij er (bijna) zeker aan gaat, of als ze toch al op omvallen staat
+      const safe = ult!.allIn ? dmg.get(ult!)! >= e.hp * 0.95 || p.hp <= foeHit : !ult!.recoil || p.hp > Math.ceil(p.maxHp * ult!.recoil) + foeHit;
       // Super Barrage (alle Boost): pas met een (bijna) volle meter
       const full = !ult!.boostAll || p.boost >= MAX_BOOST - 1;
-      if (safe && full && (hard(b) || turnsLeft > 2.5) && (p.isFree(ult!) || dmg.get(ult!)! > best * (ult!.windup ? 2.2 : 1.4) || ult!.stun || (ult!.thunder && e.hp >= e.maxHp * 0.5 && hard(b)))) return { kind: 'move', move: ult! };
+      if (safe && full && (hard(b) || turnsLeft > 2.5) && (p.isFree(ult!) || dmg.get(ult!)! > best * (ult!.windup ? 2.2 : 1.4) || ult!.stun || (ult!.shock && e.shocked <= 0 && turnsLeft > 2.5) || (ult!.thunder && e.hp >= e.maxHp * 0.5 && hard(b)))) return { kind: 'move', move: ult! };
     }
     // 6. de rest: schade + wat de move later oplevert - wat de Boost waard is
-    const spin = dmg.get(MOVES.spinAttack) ?? best * 0.5;
+    // (altijd de gewone Attack als maat, ook met een andere Attack: anders spaart hij te veel met een sterke)
+    const spin = expDamage(p, e, MOVES.spinAttack, b);
     const boostValue = spin * (hard(b) ? 0.35 : 0.7);
     const later = Math.min(4, turnsLeft - 1);
     const score = (m: MoveDef) => {
       if (m.teamHeal || (m.heal && m.ally)) return -1e9;
-      if (m.id === p.def.ultimate) return -1e9;
+      if (m.id === p.ultId) return -1e9;
       let v = dmg.get(m)!;
       // Guard: de klap van de vijand valt weg en de counter is sterker
-      if (m.guard) v = e.stun > 0 ? 0 : foeHit + expDamage(p, e, MOVES.guardCounter) - expDamage(p, e, MOVES.counterPunch);
+      if (m.guard) {
+        const c = expDamage(p, e, MOVES.counterPunch), pal = mates.length ? mates.reduce((n, f) => n + expDamage(f, e, MOVES[f.moves[1]] ?? MOVES.spinAttack), 0) / mates.length : 0;
+        v = e.stun > 0 ? 0 : m.guardKind === 'spike' ? foeHit * (1 - SPIKE_TAKEN) + expDamage(p, e, MOVES.spikeCounter) - c
+          : m.guardKind === 'tag' && mates.length ? foeHit + pal + expDamage(p, e, MOVES.guardCounter) - c : m.guardKind === 'team' ? foeHit * 1.7 : foeHit + expDamage(p, e, MOVES.guardCounter) - c;
+      }
+      if (m.soothe && !e.soothed) v += foeHit * 0.5;
+      if (m.nurse) v += Math.min(...b.party.filter(f => !f.fainted).map(hpFrac)) < 0.95 ? p.maxHp * m.nurse * 0.6 : 0;
+      if (m.sapChance) v += best * 0.08 * later;
       if (m.selfStages?.atk && p.stage('atk') < 4) v += best * 0.25 * (p.def.passive?.id === 'flinch' ? 2 : 1) * later;
       if (m.selfStages?.spd && p.def.id === 'sonic' && p.spd < e.spd * 4) v += best * 0.15 * later;
       if (m.selfStages?.def) v -= foeHit * 0.2 * later;
       if (m.stun && e.stun === 0) v += foeHit * 2;
+      // Mirage Dash: de volgende klap mist; Homing Mark: de volgende van een teamgenoot doet meer; Sonic Wind: zijn verhogingen weg
+      if (m.evade && p.evade === 0) v += foeHit;
+      if (m.mark && !e.markedBy) v += best * (b.duo ? 0.4 : 0.25) * Math.min(1, later);
+      // Amy: Lucky Card is gemiddeld een halve Boost en wat HP/ATK, Cheer Hammer geeft ATK door, Team Twirl geneest iedereen, Hammer Storm krijgt Boost terug
+      if (m.luckyCard) v += boostValue * 0.6 + best * 0.1;
+      if (m.cheer && mates.length) v += best * 0.12 * later;
+      if (m.teamTwirl) v += b.party.reduce((n, f) => n + (f.fainted ? 0 : Math.min(f.maxHp - f.hp, f.maxHp * m.teamTwirl!)), 0) * 0.4;
+      if (m.critRefund) v += m.critRefund * boostValue * (m.alwaysCrit ? 1 : critChance(p));
+      // Magic Hand: zijn verhogingen weg en voor ons; Spare Battery: ook Boost voor de bank
+      if (m.stealRaises) v += best * 0.45 * Object.values(e.stages).reduce((n, x) => n + Math.max(0, x), 0);
+      if (m.benchBoost && b.party.some(f => f !== p && !f.fainted && f.boost < MAX_BOOST)) v += m.benchBoost * boostValue * 0.7;
+      if (m.blowRaises) v += best * 0.3 * Object.values(e.stages).reduce((n, x) => n + Math.max(0, x), 0);
       if (m.targetStages?.atk) v += foeHit * 0.2 * later;
       // Chaos Boost: Boost erbij; met Super Barrage is elke Boost 25 power (crit) waard
       if (m.boostRange) {
         const gain = Math.min((m.boostRange[0] + m.boostRange[1]) / 2, MAX_BOOST - p.boost);
         const per = ult?.boostAll && p.level >= ULTIMATE_LEVEL ? spin * 0.9 : boostValue;
         v += gain * per;
+        if (m.teamBoost) v += b.party.reduce((n, f) => n + (f === p || f.fainted ? 0 : Math.min(m.teamBoost!, MAX_BOOST - f.boost)), 0) * boostValue * 0.6;
+        if (m.focus && !p.focused) v += best * 0.45;
       }
       if (m.selfHeal) v += Math.min(p.maxHp - p.hp, p.maxHp * m.selfHeal) * 0.5;
       if (m.priority > 0 && foeFirst && foeHit >= p.hp) v += best;
@@ -210,17 +237,22 @@ export const goodPlayer: Policy = {
       switch (r.id) {
         case 'heal50': return low < 0.5 ? 9.5 : low < 0.8 ? 5 : 1;
         case 'heal20': return low < 0.4 ? 8 : low < 0.7 ? 4 : 1;
+        case 'echo': return 12;
+        case 'fusion': return 11;
+        case 'superExp': return 10;
         case 'shard': return 9;
-        case 'moveChip': return 8;
-        case 'chaosDrive': return 7;
-        case 'invincible2': return 6;
-        case 'shield2': return isBossWave(b.wave + 1) ? 7 : 5;
-        case 'boost2': return b.player.boost <= 3 ? 5.5 : 3;
-        case 'boost': return b.player.boost <= 3 ? 4 : 2;
-        case 'hammer': return 4;
-        case 'invincible': return 4;
+        case 'expCharm': case 'critLens': case 'impact': return 8;
+        case 'level': case 'ultUp': case 'moveUp': return 7;
+        case 'chaosDrive': return 6.5;
+        case 'polish': return 6;
+        case 'attackUp': return 5.5;
+        case 'core_atk': return isBossWave(b.wave + 1) ? 6 : 5;
+        case 'core_spd': case 'core_def': return 4.5;
+        case 'boostRing': return b.player.boost <= 3 ? 4.5 : 2.5;
+        case 'weather': return 4;
+        case 'keepMoves': return 0;
         case 'rings': return 3.5;
-        case 'magnet': return 3;
+        case 'signal': return teamHp > 0.7 ? 3 : 1;
         case 'alarm': return teamHp > 0.8 ? 3 : 0;
         case 'eggman': return teamHp > 0.85 ? 2.5 : 0;
         default: return 1;
@@ -232,18 +264,20 @@ export const goodPlayer: Policy = {
     let target: Fighter | undefined;
     if (r.target === 'pick') {
       const ok = b.party.filter(f => r.canTarget?.(f) ?? true);
-      if (r.id === 'chaosDrive') target = lowestLevel;
-      else if (r.id === 'moveChip') target = ok.includes(b.player) ? b.player : ok[0];
+      if (r.id === 'level') target = lowestLevel;
+      else if (['chaosDrive', 'polish', 'boostRing', 'fusion'].includes(r.id)) target = ok.includes(b.player) ? b.player : ok[0];
       else target = ok.sort((a, c) => hpFrac(a) - hpFrac(c))[0];
       target ??= b.party[0];
     }
-    return { i: bestI, target };
+    // (Move Polish en Chaos Fusion: de move met de meeste power)
+    const move = target && r.moves ? [...r.moves(target)].sort((x, y) => MOVES[y].power - MOVES[x].power)[0] : undefined;
+    return { i: bestI, target, move };
   },
 
   shop(b, stock: ItemDef[]) {
     const out: Array<{ item: ItemDef; target?: Fighter }> = [];
     let rings = b.rings;
-    const heals = stock.filter(i => !i.revive).sort((a, c) => a.price! - c.price!);
+    const heals = stock.filter(i => !i.revive && !i.cure).sort((a, c) => a.price! - c.price!);
     const revive = stock.find(i => i.revive);
     // KO's terughalen als je het kunt betalen (anders wacht je op de zone-boss)
     for (const f of b.party.filter(f => f.fainted)) {
@@ -251,8 +285,13 @@ export const goodPlayer: Policy = {
     }
     // wie onder de helft zit: het goedkoopste item dat hem weer boven 70% brengt
     for (const f of b.party.filter(f => !f.fainted && hpFrac(f) < 0.5).sort((a, c) => hpFrac(a) - hpFrac(c))) {
-      const it = heals.find(i => i.price! <= rings && healsTo(i, f) >= 0.7) ?? [...heals].reverse().find(i => i.price! <= rings);
-      if (it) { out.push({ item: it, target: f }); rings -= it.price!; }
+      // (het goedkoopste wat hem boven 70% brengt; kan dat niet in één keer, dan een paar kleine)
+      let hp = f.hp;
+      for (let n = 0; n < 4 && hp < f.maxHp * 0.7; n++) {
+        const it = heals.find(i => i.price! <= rings && healsTo(i, f, hp) >= 0.7) ?? [...heals].reverse().find(i => i.price! <= rings);
+        if (!it) break;
+        out.push({ item: it, target: f }); rings -= it.price!; hp = healsTo(it, f, hp) * f.maxHp;
+      }
     }
     // een reserve in de tas als er geld over is
     const bagged = Object.values(b.bag).reduce((n, v) => n + v, 0);
@@ -267,9 +306,8 @@ export const goodPlayer: Policy = {
 };
 
 /** Tot hoeveel % HP brengt dit item hem? */
-function healsTo(i: ItemDef, f: Fighter) {
-  const pct = i.id === 'chiliDog' ? 1 : i.id === 'hyperRing' ? 0.75 : i.id === 'superRing' ? 0.5 : 0.25;
-  const flat = i.id === 'hyperRing' ? 120 : i.id === 'superRing' ? 60 : i.id === 'healthRing' ? 25 : 0;
-  return Math.min(1, (f.hp + Math.max(flat, f.maxHp * pct)) / f.maxHp);
+function healsTo(i: ItemDef, f: Fighter, hp = f.hp) {
+  const [flat, pct] = i.heals ?? [0, 0];
+  return Math.min(1, (hp + Math.max(flat, f.maxHp * pct)) / f.maxHp);
 }
 

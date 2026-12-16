@@ -1,44 +1,56 @@
 # Rewards, money and bosses
 
-Design for the reward revamp. Rewards are for power, money and short buffs; healing mostly comes from the shop and costs rings. Status: **rewards, money and shop are built**; boss charms and the super boss come with the boss update.
+Rewards make your team stronger for the whole run; healing mostly comes from the shop and costs rings. Reworked in Dec 2026 (the old pool was mostly "half damage next wave"). Everything here is **built**, unless it says otherwise.
 
 ## Reward tiers
 
-After every wave you pick 1 of 3 free monitors. Each monitor rolls a tier first, then a reward from that tier. If nothing in that tier fits (all buffs already active, full HP...), it falls back to a lower tier.
+After every wave you pick 1 of 3 free rewards. Each card rolls a tier first, then a reward from that tier (by weight). If nothing in that tier fits, it falls back to a lower tier.
 
-| Tier | Chance | Card border |
-|---|---|---|
-| Common | 65% | grey |
-| Uncommon | 23% | green |
-| Rare | 9% | blue |
-| Super rare | 2.5% | purple |
-| Ultra rare | 0.5% | gold |
+| Tier | Chance | After a boss, and in Wild zones | Boss of a Wild zone |
+|---|---|---|---|
+| Common | 75% | 60% | 50% |
+| Uncommon | 19.04% | 26% | 28% |
+| Rare | 4.69% | 10% | 15% |
+| Super rare | 1.17% | 3.4% | 5.5% |
+| Ultra rare | 0.10% | 0.6% | 1.5% |
 
-PokéRogue uses 75 / 19 / 4.7 / 1.2 / 0.1%. Our runs are shorter (90 waves), so rares show up a bit more often. After a boss the odds shift up: 57 / 26 / 12 / 4 / 1%.
+The normal odds are exactly PokéRogue's.
 
 ## Rewards
 
-None of the buffs stack: while one is active, it isn't offered.
-
 | Tier | Reward | Effect |
 |---|---|---|
-| Common | Speed Shoes | Boost +1 |
+| Common | Power / Speed / Guard Core | Whole team +20% ATK / SPD / DEF for 5 waves (PokéRogue's X items). The same Core again only resets its counter to 5; different stats work together. |
 | Common | Ring Monitor | Rings (1x base value) |
-| Common | Magnet Shield | Double rings from the next 3 waves |
-| Uncommon | Ring Bundle | Heal 25 HP or 25%, whichever is more (pick a teammate) |
-| Uncommon | Super Boost | Boost +2 |
-| Uncommon | Invincibility | The first attack next wave misses |
-| Uncommon | Amy's Hammer | +20% crit chance for your next 3 turns |
-| Uncommon | Eggman Monitor | Lots of rings (4x base value), whole team -25% max HP (nobody goes down from it) |
-| Uncommon | Chaos Drive | +1 level for a teammate you pick |
-| Rare | 1-Up | Heal 60 HP or 50%, whichever is more (pick a teammate) |
-| Rare | Eggman Alarm | The next foe is an elite; beat it for uncommon-or-better rewards |
-| Rare | Emerald Shard | Whole team +1 level (a shard of the Master Emerald) |
-| Super rare | Shield+ | Half damage for the whole next wave |
-| Super rare | Invincibility+ | The first attack in each of the next 3 waves misses |
-| Ultra rare | Move Chip | Spin Attack +30 power for a teammate you pick; gone from the pool once the whole team has one |
+| Common | Boost Ring | +3 Boost for a teammate you pick |
+| Common | Ring Bundle | Heal 25 HP or 25% (pick a teammate) |
+| Common | Radio Signal | 2x duo battles for 10 waves |
+| Uncommon | Attack upgrade | One random new Attack for someone in your team, see [move-upgrades.md](move-upgrades.md) |
+| Uncommon | Chaos Drive | Red ATK +2, purple SPD +2, green DEF +2, yellow HP +4 for a teammate you pick. Flat points on top of the level stats. Max 5 per stat per character. |
+| Uncommon | Move Polish | +8 power (+3 per hit for multi-hits) for one move. Max 3 per move. |
+| Uncommon | 1-Up | Heal 60 HP or 50% (pick a teammate) |
+| Uncommon | Double or Nothing | Bet 25%, 50% or all your rings on a coin |
+| Rare | Move upgrade | One random new move |
+| Rare | Rouge's Trade | Swap a relic for a random one of the same rarity (never an Eggman relic) |
+| Rare | Level Capsule | +1 level for a teammate you pick |
+| Rare | Memory Chip | Get back a move you replaced (only offered when you replaced one) |
+| Rare | EXP Charm | +20% EXP, once per run |
+| Rare | Critical Lens | Team +10% crit chance, max 2 |
+| Rare | Weather Machine | Only in zones with an effect. Frostbite: everyone warm again. Winds: the clock back to 0. Heat and Mirror Ice: off for 5 turns. |
+| Super rare | Ultimate upgrade | One random new ultimate, only for characters of level 30 or higher |
+| Super rare | Emerald Shard | Whole team +1 level |
+| Super rare | Super EXP Charm | +50% EXP, once per run (adds up with the EXP Charm) |
+| Super rare | Impact Ring | All attacks +5% chance to flinch, max 3. Not on moves that already flinch. |
+| Ultra rare | Chaos Fusion | One of your new moves gets 1.5x power. Once per move, not on normal moves. |
+| Ultra rare | Chaos Echo | Every attack hits again for 25%, damage only. Not for ultimates and multi-hits. |
 
-There is no 100% heal reward anymore. Heals at full HP and Boost at a full meter aren't offered.
+- **Upgrade cards** are one fixed, random move for a random teammate, not a choice. Clicking one shows the old and the new move; BACK keeps the card.
+- **After a zone boss** (waves 10, 30, 50, 70) the cards are new moves instead of rewards: one for each teammate. Waves 10, 30 and 70: one card is always a normal move, the others are 75% an Attack, 20% a move, 5% an ultimate (level 30+). Wave 50: every card is a new **ultimate**, and a reroll shows the other ones. "Keep my moves" gives a Ring Monitor's rings instead. The shop and the reroll work as usual.
+- **Four cards** (Death Egg Blueprint) show the name and one short line; the full text is in the text box.
+- **Only via the Death Egg Blueprint:** Eggman Monitor (4x rings, team -25% HP).
+- **PokéRogue's vitamin cap** is the Pokémon's IV for that stat (0-31) at +10% each; ours is a flat 5. We tried +3% and +2 points per Drive: in the sim both reach wave 50 equally often (20% and 19%), so the clearer flat points won.
+- **Left the pool:** Speed Shoes, Super Boost, Magnet Shield, Invincibility, Invincibility+, Amy's Hammer, Shield+, Move Chip, Eggman Alarm.
+- **Idea for later:** learn a move of a character who is not in your team (was "Fifth Slot").
 
 ## Money
 
@@ -55,14 +67,15 @@ Everything is a multiple of B, rounded down to 5, so income and prices can't dri
 | Rings for winning a wave | 0.35 (elite x1.5, boss x2) | 10 | 25 | 50 | 90 |
 | Ring Monitor | 1 | 35 | 75 | 145 | 265 |
 | Eggman Monitor | 4 | 145 | 305 | 595 | 1065 |
-| Health Ring (25 HP or 25%) | 0.8 | 25 | 60 | 115 | 210 |
-| Super Ring (60 HP or 50%) | 1.8 | — | 135 | 265 | 475 |
-| Hyper Ring (120 HP or 75%) | 3 | — | 225 | 445 | 795 |
-| Chili Dog (100%) | 5 | — | — | 740 | 1330 |
-| Revive (50%) | 6 | — | 455 | 890 | 1595 |
+| Health Ring (20 HP or 10%) | 0.35 | 10 | 25 | 50 | 90 |
+| Super Ring (50 HP or 25%) | 0.8 | — | 60 | 115 | 210 |
+| Hyper Ring (100 HP or 50%) | 1.6 | — | — | 235 | 425 |
+| Chili Dog (100%) | 3 | — | — | — | 795 |
+| Revive (50%), in the shop after wave 30 | 4 | — | — | 595 | 1065 |
+| Cure Ring | 1 | 35 | 75 | 145 | 265 |
 | Reroll | 0.5, doubles every reroll | 15 | 35 | 70 | 130 |
 
-A Health Ring always costs about 2-3 won waves. Balancing an item is now one number. Heals bought in the shop or taken as a reward can go to any teammate, and in battle you can use one item per fight without losing your turn.
+Heal prices sit between our old prices and PokéRogue's (Dec 2026). Balancing an item is one number. Heals bought in the shop or taken as a reward can go to any teammate, and in battle you can use one item per fight without losing your turn.
 
 ## Boss schedule (next update)
 

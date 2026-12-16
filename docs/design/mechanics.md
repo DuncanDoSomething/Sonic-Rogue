@@ -39,7 +39,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - waves 30 / 50 / 70: **zone boss** (Chaos 0, Gamma, Gemerl);
   - waves 20 / 40 / 60 / 80: **main boss** (Eggman, 10% Shadow if he is not in your party);
   - wave 90: **final boss**, Super Egg Robo Z.
-  - An extra zone-boss fight can be added by the Eggman Alarm reward.
+  - An extra zone-boss fight can be added by the Eggman Alarm (currently not in the reward pool).
   - Elites are switched off in the code.
 - **Duo battles (2v2)** can happen on normal waves from wave 2 (see [13](#13-duo-battles)).
 - **World map:** at the start of every zone after the first (and before wave 90). From zone 3 it is where you pick the next zone (see [routes.md](routes.md)).
@@ -84,7 +84,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   3. Hammer Gloves ×1.1 on your crits and multi-hits
   4. Bubble Shield ×0.6
   5. Invincibility miss
-  6. Half Damage ×0.5 (Bubble Shield relic, Guardian Cheer, Shield+)
+  6. Guardian Chao ×0.5, Half Damage ×0.5 (Bubble Shield relic, Guardian Cheer, Shield+)
   7. Super Combo evade
   8. Sonic Speed / Speed set dodge
   9. Guard block, then the Shield relic ×0.7
@@ -139,6 +139,8 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - It also blocks the bomb.
   - It cannot be used twice in a row.
   - In a duo, a guarding Knuckles jumps in front of his partner.
+  - Move upgrades: **Tag Guard** swaps him out after the counter and gives the teammate a free hit, **Spike Guard** takes 35% of the hit, **Team Guard** blocks the next 2 hits on the whole team. See [move-upgrades.md](move-upgrades.md).
+- **Super Sonic and Super Shadow** (move upgrades of their ultimates): 3 turns. The turns go on in the next wave. Switching out, a KO or a new zone ends the form.
 - **Ultimates:** learned at **Lv 30** and cost a full Boost meter.
   - They never miss and cannot be dodged.
   - Lucky Swing gives no extra hit after an ultimate.
@@ -150,7 +152,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 
 ## 5. Statuses
 
-On the HUD, foes and your fighters show one status tag (priority STN > FRZ > PSN). The party screen shows **every** status and lowered stat of each character as tags on its card, bench included.
+On the HUD, foes and your fighters show one status tag (priority STN > FRZ > PSN > SHK). The party screen shows **every** status and lowered stat of each character as tags on its card, bench included.
 
 - **Statuses stick to the character.** Stun, freeze and poison stay when you switch out and carry over to the next wave. They only tick down while that character is on the field, one step per turn, **the winning turn included** (so one-shotting wave after wave doesn't keep you poisoned forever). On a winning turn poison and Frostbite can KO, but never your last standing hero. Stat stages do reset on a switch (see [2](#2-stats-types-and-damage)), but carry over to the next wave if you don't switch.
   - **Cleared by:** a **Cure Ring** (shop item, any teammate, also from the bench), beating the **zone boss** (every 10th wave), or a Revive / Chao Blessing revive.
@@ -164,6 +166,8 @@ On the HUD, foes and your fighters show one status tag (priority STN > FRZ > PSN
 - **Freeze (FRZ):** Snow Bot's Snowball, 25% chance, once per fight.
   - **3 turns:** SPD −3 (counts as a stage, still capped at −6) and the frozen fighter does **25% less damage**. It does **not** lose its turn.
   - The sprite turns ice blue; THAWED pops when it ends. Steady blocks it.
+- **Shocked (SHK)**, only on foes
+  - From Tails' Thunder Field: 4 turns. At the end of every turn a random stat (ATK, DEF or SPD) goes down by 1, and none of its stats can go up.
 - **Poison (PSN)**
   - 3 turns. Reapplying it refreshes the timer, it does not stack.
   - At the end of each turn the active hero loses **1/16** of max HP. Poison can KO.
@@ -171,6 +175,10 @@ On the HUD, foes and your fighters show one status tag (priority STN > FRZ > PSN
 - **Charged** (badniks with Charge): the next attack does ×2.
   - The charge is used up even on a miss ("WASTED").
 - **Shell** (Hard Shell): the first hit on the foe does 50%.
+- **From Cream's move upgrades** (Lullaby, Big Hug, Guardian Chao)
+  - **Sleepy:** the next attack of that foe does 50%.
+  - **Shield:** soaks up damage before HP, max half of max HP. It stays with the character until the next zone.
+  - **Guardian Chao:** 5 turns (the turn of the ultimate doesn't count; carries over waves, but not to a new zone). Your team takes 50% damage, and everyone who was standing survives one KO with 1 HP.
 - **Super** (Shadow's Super Barrage): 2 turns of 100% crit, but he takes +50% damage.
 - **A new wave clears** only evade, windup and Guard on your team.
 - **Switching out clears** windup, Guard and all stat stages (Amy keeps her ATK).
@@ -209,7 +217,7 @@ On the HUD, foes and your fighters show one status tag (priority STN > FRZ > PSN
 - **Level cap:** zone boss level + **3**.
   - Per zone: **14, 21, 27, 34, 40, 47, 53, 60, 66**.
   - EXP at the cap is lost, but Exp Share still feeds the bench.
-  - Level-up rewards (Chaos Drive, Emerald Shard) go past the cap.
+  - Level-up rewards (Level Capsule, Emerald Shard) go past the cap.
   - The tutorial has no cap.
 
 ## 8. Heroes
@@ -232,7 +240,7 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
 
 ### Tails (Fly)
 - **Passive: Sabotage:** every landed hit lowers a random foe stat (ATK/DEF/SPD) by 1.
-- **Copter Dive:** 50 power, cost 1, priority 1. Double power if the foe has a lowered stat, poison or freeze.
+- **Copter Dive:** 50 power, cost 1, priority 1. Double power if the foe has a lowered stat, poison, freeze or shock.
 - **Glove Punch:** 70 power, cost 3.
   - Stuns for 2 turns, once per fight.
   - If it lands, Tails swaps out for a teammate you pick, without giving the foe a free hit.
@@ -268,9 +276,10 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
 - **Chao Attack:** 45 power, cost 1, foe ATK −1.
 - **Chao Cheer:** heals 30% and gives +1 Boost to any teammate (bench too). Cost 2.
 - **Ultimate: Chao Blessing:** priority 1.
-  - The whole team is healed to full, and KO'd members revive at 50%.
-  - **Bad zone effects stop for 3 turns:** Heat, Frostbite, Mirror Ice and Winds (the turn of the ultimate doesn't count; using it again restarts the 3). Then the effect comes back with fresh counters. Gachapop and Groove are not affected.
+  - Everyone who is still standing is healed to full, and **one** KO'd teammate revives at 50%. With two down, you pick who comes back.
   - +50% team damage for 5 turns.
+  - It no longer stops zone effects (Dec 2026); of her ultimates only Chao Army does.
+- **Chao Army** (move upgrade) **stops bad zone effects for 3 turns:** Heat, Frostbite, Mirror Ice and Winds (the turn of the ultimate doesn't count; using it again restarts the count). Then the effect comes back with fresh counters. Gachapop and Groove are not affected.
 
 ### Shadow (Speed)
 - **Passive: Ultimate Lifeform**
@@ -337,7 +346,6 @@ Purple tags on the foe's HP box. Rivals from zone 2 get one, aimed at a random h
 | **Null Field** | Your raised stats drop 1 at the end of each of its turns | Gemerl |
 | **Boost Jammer** | Your moves costing 1–5 Boost cost +1 | Gemerl (rival vs Shadow) |
 | **Anti-Heal** | Healing on your team ×0.5 | rival vs Cream |
-| **Enrage** | Once per fight, hit below 50%: ATK +2 | Eggman |
 
 ## 11. Rivals, Emerl and bosses
 
@@ -385,7 +393,7 @@ Purple tags on the foe's HP box. Rivals from zone 2 get one, aimed at a random h
   - **Wave 85:** copies a random non-leader teammate and keeps the move he learned on wave 5.
   - **Gemerl:** uses Emerl's most-used move every 3rd turn.
 - **Zone bosses** (waves 10/30/50/70)
-  - **Wave 10 (intro boss):** always Dr. Eggman in the **Egg Hammer 3**, in Route 99 itself. His normal moves, Enrage, Lock-On and a random type, with +25% HP and +20% ATK on top of the zone-1 numbers, but zone-boss shields (4), rewards and recovery. Sim, team of 3: 32% HP lost and 7% of fights lost (Master Emerald Shard 48% / 24%, Mimic Chip 59% / 42%).
+  - **Wave 10 (intro boss):** always Dr. Eggman in the **Egg Hammer 3**, in Route 99 itself. His normal moves, Lock-On and a random type, with +25% HP and +20% ATK on top of the zone-1 numbers, but zone-boss shields (4), rewards and recovery. Sim, team of 3: 32% HP lost and 7% of fights lost (Master Emerald Shard 48% / 24%, Mimic Chip 59% / 42%).
   - **Waves 30 / 50 / 70:** Chaos 0, Gamma and Gemerl in a random order, one each.
   - **Level and shields:** level +2, **4 shields**.
   - **Bosses:**
@@ -394,7 +402,7 @@ Purple tags on the foe's HP box. Rivals from zone 2 get one, aimed at a random h
     - **Gemerl** (Fly): Null Field + Boost Jammer. Energy Blast can lower your ATK.
   - **Rewards:** better reward odds, ×2 rings, a Chaos Emerald and the zone-boss recovery.
 - **Main bosses** (waves 20/40/60/80): **5 shields**.
-  - **Eggman:** a random type per fight, Enrage plus the counter trait of his machine (`MACHINE_COUNTER`): Egg Hammer 3 Lock-On, Egg Hammer Tank II Crit Armor, Egg Ball Quick, Egg Totem Boost Jammer, Egg Cube Null Field, Egg Chaser Steady, Aero Egg Lock-On, Egg Bomber Tank Anti-Heal, Egg Saucer Hardening. Egg Missile, Egg Bomb, and Evil Laugh (ATK +1 while below +2).
+  - **Eggman:** a random type per fight, plus the counter trait of his machine (`MACHINE_COUNTER`): Egg Hammer 3 Lock-On, Egg Hammer Tank II Crit Armor, Egg Ball Quick, Egg Totem Boost Jammer, Egg Cube Null Field, Egg Chaser Steady, Aero Egg Lock-On, Egg Bomber Tank Anti-Heal, Egg Saucer Hardening. Egg Missile, Egg Bomb, and Evil Laugh (ATK +1 while below +2).
     - **His machine depends on the zone** (Sonic Advance 2/3 bosses, `src/scenes/eggBosses.ts`, atlas from `tools/eggbosses/build.py`):
 
       | Zone | Machine | Egg Missile | Egg Bomb |
@@ -411,7 +419,7 @@ Purple tags on the foe's HP box. Rivals from zone 2 get one, aimed at a random h
 
       The moves are still Eggman's own; machine-specific movesets that play with the zone effects come later.
     - **He fights in the zone itself** (its own backdrop), not in X-Zone/XX. Shadow as main boss still fights in XX.
-    - **Enrage (below 50% HP)** also switches the music to the Sonic Advance 2 pinch theme.
+    - **Below 50% HP** the music switches to the Sonic Advance 2 pinch theme.
     - **Defeat:** explosions over the machine, it goes dark and empty, and Eggman flees in his Egg Mobile.
   - **Boss Shadow** (10% if Shadow is not in your party): ×2 HP. Chaos Spear lowers your DEF (until you switch out, a Cure Ring or the zone boss); he uses Super Barrage once below 50%. Beating him unlocks Shadow.
   - **Rewards:** full team heal, at least 3 Boost each, and a choice of 1 of 3 Eggman relics (no skip).
@@ -419,7 +427,8 @@ Purple tags on the foe's HP box. Rivals from zone 2 get one, aimed at a random h
   - **6 shields**, no zone effect.
   - Every 2 broken shields: next phase, ATK +1 and a new type (Power → Speed → Fly).
   - Its moves get heavier each phase, ending with Missile Barrage every 2nd turn.
-- **Shields** (bosses and rivals): a single hit stops at the next shield line. A big hit can break extra shields only if its leftover damage is large enough.
+- **Shields** (bosses and rivals): a single hit stops at the next shield line. A big hit can break extra shields only if its leftover damage is large enough: 2x / 4x / 8x / 16x a shield's HP for 1 / 2 / 3 / 4 extra (same formula as PokéRogue).
+  - **Every broken shield** raises ATK, DEF or SPD of that boss or rival by 1 at random (not a maxed stat). Replaces the old Enrage trait. The last shield of a boss gets the ENRAGE! banner. Super Egg Robo Z gets it too, on top of his phases. Bosses are clearly harder because of it (Duncan wants to play it first); boss HP ×1.6 instead of ×1.8 would make them about as hard as before.
 - **Extra zone bosses**
   - **Source:** Eggman Alarm (the next eligible wave).
   - **Fight:** 4 shields, boss stats, level +2. Never the last zone boss, and never the one at the end of this zone.
@@ -440,11 +449,11 @@ Purple tags on the foe's HP box. Rivals from zone 2 get one, aimed at a random h
 - **Ways around a zone effect:**
   - the **Sunglasses** relic (your team ignores it; Gachapop and Winds don't happen at all);
   - **Shadow** (immune: no notes, no frostbite, the wind can't move him, no mirror);
-  - **Chao Blessing** (Heat, Frostbite, Mirror Ice and Winds stop for 3 turns).
+  - **Chao Army**, one of Cream's new ultimates (Heat, Frostbite, Mirror Ice and Winds stop for 3 turns).
 - **When it comes back:** the effect returns after every boss wave.
 - **HUD:** the chip under the wave title shows the effect (and the gacha ball / wind clock); hover it for a short summary. The **ZONE panel (B**, next to V enemy, `src/scenes/zonePanel.ts`) explains every rule of the effect and shows the live state (notes, frostbite counters, wind clock, gacha ball, Wild area). Music Plant shows a note box above every fighter, Twinkle Snow a snowflake with the turns left.
 - **Counters reset** when you enter a zone with another effect (frostbite, notes, wind clock).
-- **The winning turn** counts too: Frostbite (bench warm-up included), Heat, the wind clock and the Chao Blessing timer all tick. Heat and Frostbite never take your last standing hero. If the wind clock reaches a gust on that turn it stays at 4/4 and the gust comes at the start of the next wave. Exception: beating the zone boss ends the zone, so nothing ticks. Breather doesn't heal.
+- **The winning turn** counts too: Frostbite (bench warm-up included), Heat, the wind clock and the Guardian Chao and Chao Army timers all tick. Heat and Frostbite never take your last standing hero. If the wind clock reaches a gust on that turn it stays at 4/4 and the gust comes at the start of the next wave. Exception: beating the zone boss ends the zone, so nothing ticks. Breather doesn't heal.
 - **Party screen:** in Twinkle Snow every card shows that character's Frostbite counter, bench included.
 - **Code:** rules and numbers in `src/data/zoneFx.ts`, the HUD in `src/scenes/zoneHud.ts`. The sim does not model the new effects yet.
 - **Test menu (?test, T):** WAVE tab, ZONE row (play the wave in that zone) and GACHA row (force a ball).
@@ -582,7 +591,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Knuckles + Cream **Guardian Cheer**: the next hit on your team does 50%, and Knuckles gets ATK +2.
   - Knuckles + Shadow **Chaos Meteor**: 75 to both foes; once per fight both foes skip a turn (Steady blocks it).
   - Amy + Cream **Friendship Heart**: both heroes heal 30%, team +25% damage for 3 rounds.
-  - Amy + Shadow **Rose Barrage**: 150; double power if the attacker's crit chance is already 100%.
+  - Amy + Shadow **Chaos Hammer**: 150; double power if the attacker's crit chance is already 100%.
   - Cream + Shadow **Chao Control**: both heroes +3 Boost, both foes SPD −1.
 - **After the duo:**
   - a KO'd hero is replaced from the bench;
@@ -592,50 +601,36 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 ## 14. Rewards, rings, shop and items
 
 - **Reward cards**
-  - **Choice:** 3 monitors (4 with Death Egg Blueprint); pick 1. Buffs don't stack and aren't offered while active.
-  - **Tier odds:** common 65 / uncommon 23 / rare 9 / super rare 2.5 / ultra rare 0.5 %.
-    - After a boss or extra-boss fight: 57 / 26 / 12 / 4 / 1.
-  - **Common:**
-    - Speed Shoes: leader +1 Boost.
-    - Ring Monitor: rings.
-    - Magnet Shield: ×2 rings for 3 waves.
-  - **Uncommon:**
-    - Ring Bundle: heal 25 HP or 25%.
-    - Super Boost: leader +2 Boost.
-    - Invincibility: the first attack next wave misses.
-    - Amy's Hammer: +20% crit for 3 turns.
-    - Eggman Monitor: ×4 rings, but the whole team loses 25% HP (never below 1).
-  - **Rare:**
-    - Chaos Drive: +1 level for one teammate.
-    - 1-Up: heal 60 HP or 50%.
-  - **Super rare:**
-    - Emerald Shard: the whole team +1 level.
-    - Shield+: 50% damage for a whole wave.
-    - Invincibility+: the first attack misses in each of the next 3 waves.
-  - **Ultra rare:**
-    - Eggman Alarm: an extra zone boss next wave.
-    - Move Chip: +30 power to one teammate's basic Attack.
+  - **Choice:** 3 cards (4 with Death Egg Blueprint); pick 1. The full list with effects is in [rewards.md](rewards.md).
+  - **Tier odds:** PokéRogue's: common 75 / uncommon 19.04 / rare 4.69 / super rare 1.17 / ultra rare 0.1 %.
+    - After a boss or extra-boss fight, and in Wild zones: 60 / 26 / 10 / 3.4 / 0.6.
+  - **After a zone boss:** new moves instead of rewards, see rewards.md.
+  - **Order:** running Cores and the Radio Signal count down when you take your reward, before the new one is added. So a fresh Core lasts 5 full waves.
+  - **Stats:** (level stat + 2 per Chaos Drive, 4 for HP) × 1.2 with a Core.
+  - **Power:** (move power + Move Polish) × 1.5 with Chaos Fusion. The fight menu shows the total, and what Polish added.
+  - **Chaos Echo:** a second hit with 25% of the damage multiplier and no side effects of the move. It can crit, and passives that react to hits (Sabotage, Guardian) do trigger.
 - **Rings**
   - **Base value:** `(2 × wave + 35)^(1 + 0.005 × zone)`, rounded down to multiples of 5.
   - **Wave rings:** 35% of the base value; ×2 on boss waves.
   - **Multipliers:** Piggy Bank ×2, Magnet ×2, Shovel Claw ×1.2, Light Shield ×1.1 after wave 10, Time Attack ×2.
   - **Ring Thief:** steals rings, and you get them back ×1.5 if you beat it.
-- **Shop** (above the reward cards)
+- **Shop** (left of the reward cards)
   - **Price:** base value × item multiplier.
   - **Items:**
 
     | Item | Price × | From wave | Effect |
     |---|---|---|---|
-    | Health Ring | ×0.8 | 1 | heal 25 HP or 25% |
-    | Super Ring | ×1.8 | 11 | heal 60 HP or 50% |
-    | Revive | ×6 | 20 | bring a KO'd teammate back at 50% |
-    | Hyper Ring | ×3 | 21 | heal 120 HP or 75% |
-    | Chili Dog | ×5 | 31 | full heal |
-    | Cure Ring | ×1.2 | 1 | clears stun, freeze, poison and lowered stats of one teammate (bench too) |
+    | Health Ring | ×0.35 | 1 | heal 20 HP or 10% |
+    | Super Ring | ×0.8 | 11 | heal 50 HP or 25% |
+    | Hyper Ring | ×1.6 | 31 | heal 100 HP or 50% |
+    | Chili Dog | ×3 | 51 | full heal |
+    | Revive | ×4 | 30 | bring a KO'd teammate back at 50%. Before that, a KO lasts until the zone boss is beaten |
+    | Cure Ring | ×1 | 1 | clears stun, freeze, poison and lowered stats of one teammate (bench too) |
 
-    - At most 4 items are in stock: the best heals of the moment, the Revive from wave 20, and always a Cure Ring. From wave 21 the Health Ring drops out, from wave 31 the Super Ring too.
+    - Amounts are PokéRogue's potions and revive, with the waves scaled from 200 to 90. Prices are a middle ground between PokéRogue's and our old ones (Dec 2026). Only the Hyper Ring heals at least 100 HP instead of 200, because our characters have about half the HP.
+    - Nothing leaves the shop anymore: later waves only add items.
   - **Reroll:** costs 50% of the base value and doubles with every reroll on the same screen. Magic Gloves make the first one free.
-  - **Buying:** does not close the screen. Egg Mobile Core halves item prices.
+  - **Buying:** you first pick who gets it (or your bag) and can still go back; you pay when you pick. It does not close the screen. Egg Mobile Core halves item prices.
   - **Heal strength:** heals in battle are ×0.5 against Anti-Heal, ×0.75 with Egg Engine and ×1.2 with Jet Anklet.
 - **Bag:** 2 slots and 1 item per fight. Tails' Toolbox: +1 slot (+2 after wave 20) and 2 items per fight.
   - Using an item costs no turn.
@@ -711,7 +706,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Death Egg Blueprint: 4 monitors → 30% two Eggman Monitors, 50% one, 20% none.
   - Egg Mobile Core: shop −50% → no recovery after bosses.
   - Chaos Emerald Replica: counts as +1 emerald, +3% damage per emerald → bosses and rivals +1 shield and +1 random counter trait.
-  - Mimic Chip: in rival and boss fights your team copies their counter traits (a purple MIMIC CHIP! cut-in shows which) (Lock-On, Hardening, Steady, Quick, Crit Armor, Null Field, Enrage, ...) → the team's max HP ×0.5.
+  - Mimic Chip: in rival and boss fights your team copies their counter traits (a purple MIMIC CHIP! cut-in shows which) (Lock-On, Hardening, Steady, Quick, Crit Armor, Null Field, ...) → the team's max HP ×0.5.
   - Egg Anchor: +10% damage per SPD stage you are below the foe → priority moves lower your SPD by 1 (and that sticks).
   - Badnik Battery: Attack +1 Boost, other moves −1 cost → getting hit gives no Boost.
 - **Starter relics** (Tails' guide)
@@ -772,7 +767,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 
 **What blocks your effects**
 - **Steady** blocks stun from Glove Punch, Copter Hammer and Chaos Meteor, and freeze.
-- **Crit Armor** blocks Amy's crits, Tornado Hammer, Hammer Launch, Rose Barrage, Super Barrage crits, Air Shoes crits and the crit side of Hammer Gloves and Warrior Feather.
+- **Crit Armor** blocks Amy's crits, Tornado Hammer, Hammer Launch, Chaos Hammer, Super Barrage crits, Air Shoes crits and the crit side of Hammer Gloves and Warrior Feather.
 - **Boost Jammer** does not touch the basic Attack or ultimates.
 - **Anti-Heal** halves item heals in battle, Chao Care, Chao Cheer, Hammer Twirl and Chao Blessing, but not team-move heals.
 - **Hardening** punishes multi-hits (Knuckle Punch: each hit raises its DEF).
@@ -804,7 +799,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 
 Things that exist in the code but do nothing at the moment, and comments that disagree with the code:
 - `refundOnKo` (Boost back on a KO) is handled, but no move uses it.
-- The Shadow free-ultimate chain (`resets: 'ownKo'`, `ULT_CHAIN_MAX`) is handled, but no move uses it, so Super Barrage is never free.
+- The Shadow free-ultimate chain (`resets: 'ownKo'`, `ULT_CHAIN_MAX`) is only used by Chaos Rampage (a move upgrade). Super Barrage is never free.
 - `Fighter.basicPlus` and `critPlus` (old Power Gloves / Hammer Gloves) are always 0 now.
 - Mimic Chip copies counter traits only; Boost Jammer and Anti-Heal do nothing on your side (foes don't pay Boost and rarely heal).
 - The `shellUp` trait (Tank Slam) exists, but no badnik has it; Shell Tank has Hard Shell.

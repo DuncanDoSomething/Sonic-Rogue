@@ -63,6 +63,24 @@ import eggBossesAnims from '../assets/eggbosses_anims.json';
 import eggroboPng from '../assets/eggrobo.png';
 import eggroboAtlas from '../assets/eggrobo.json';
 import eggroboAnims from '../assets/eggrobo_anims.json';
+import sonicFxPng from '../assets/sonicfx.png';
+import sonicFxAtlas from '../assets/sonicfx.json';
+import sonicFxAnims from '../assets/sonicfx_anims.json';
+import tailsFxPng from '../assets/tailsfx.png';
+import tailsFxAtlas from '../assets/tailsfx.json';
+import tailsFxAnims from '../assets/tailsfx_anims.json';
+import amyFxPng from '../assets/amyfx.png';
+import amyFxAtlas from '../assets/amyfx.json';
+import amyFxAnims from '../assets/amyfx_anims.json';
+import shadowKitPng from '../assets/shadowkit.png';
+import shadowKitAtlas from '../assets/shadowkit.json';
+import shadowKitAnims from '../assets/shadowkit_anims.json';
+import knuxKitPng from '../assets/knuxkit.png';
+import knuxKitAtlas from '../assets/knuxkit.json';
+import knuxKitAnims from '../assets/knuxkit_anims.json';
+import creamKitPng from '../assets/creamkit.png';
+import creamKitAtlas from '../assets/creamkit.json';
+import creamKitAnims from '../assets/creamkit_anims.json';
 import sbMovesPng from '../assets/sbmoves.png';
 import sbMovesAtlas from '../assets/sbmoves.json';
 import sbMovesAnims from '../assets/sbmoves_anims.json';
@@ -168,6 +186,12 @@ const CHARACTERS: Array<[string, string, unknown, Record<string, CharAnim>]> = [
   ['emerl_shadow', emerlShadowPng, emerlShadowAtlas, emerlShadowAnims as Record<string, CharAnim>],
   // Sonic Battle-moves van het team en hun effecten ('knuckles_windmill', 'sbfx_kboom', ...; tools/build_sb_moves.py)
   ['sbmoves', sbMovesPng, sbMovesAtlas, sbMovesAnims as Record<string, CharAnim>],
+  ['sonicfx', sonicFxPng, sonicFxAtlas, sonicFxAnims as Record<string, CharAnim>],
+  ['tailsfx', tailsFxPng, tailsFxAtlas, tailsFxAnims as Record<string, CharAnim>],
+  ['amyfx', amyFxPng, amyFxAtlas, amyFxAnims as Record<string, CharAnim>],
+  ['shadowkit', shadowKitPng, shadowKitAtlas, shadowKitAnims as Record<string, CharAnim>],
+  ['knuxkit', knuxKitPng, knuxKitAtlas, knuxKitAnims as Record<string, CharAnim>],
+  ['creamkit', creamKitPng, creamKitAtlas, creamKitAnims as Record<string, CharAnim>],
   ['teamsonic', teamSonicPng, teamSonicAtlas, teamSonicAnims as Record<string, CharAnim>],
   ['teamtails', teamTailsPng, teamTailsAtlas, teamTailsAnims as Record<string, CharAnim>],
 ];
@@ -197,6 +221,9 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
+    // Cheese' hoofdje (12x12), voor de statussen van Cream in de HUD
+    const kit = this.textures.get('creamkit'), cheese = kit.get('chz_stand_0');
+    kit.add('cheese_icon', 0, cheese.cutX + 2, cheese.cutY + 3, 12, 12);
     // Character-animaties: 'sonic_idle', 'tails_punch', ...
     for (const [key, , , anims] of CHARACTERS) {
       for (const a of Object.values(anims)) {
@@ -308,15 +335,27 @@ export class BootScene extends Phaser.Scene {
     ], true);
     g.generateTexture('star', 7, 7);
     g.clear();
-    // Chaos Drive (Sonic Adventure 2): glazen capsule met groene energie, 14x24
-    g.fillStyle(0x10131c).fillRoundedRect(1, 0, 12, 24, 5);
-    g.fillStyle(0xd8f0ff).fillRoundedRect(2, 1, 10, 22, 4);
-    g.fillStyle(0x2ed85a).fillRoundedRect(3, 7, 8, 15, 3);
-    g.fillStyle(0x9affb0).fillRect(4, 8, 2, 10);
-    g.fillStyle(0x7a8090).fillRect(2, 2, 10, 4);
-    g.fillStyle(0xffffff).fillRect(3, 2, 2, 2);
-    g.generateTexture('chaosdrive', 14, 24);
-    g.clear();
+    // Chaos Drives (Sonic Adventure 2): glazen capsule met energie, 14x24; rood = ATK, paars = SPD, groen = DEF, geel = HP
+    for (const [key, col, light] of [['chaosdrive', 0x2ed85a, 0x9affb0], ['drive_atk', 0xf03a2a, 0xffa08a], ['drive_spd', 0x9a4af0, 0xd8b0ff], ['drive_hp', 0xf2c230, 0xfff0a0]] as const) {
+      g.fillStyle(0x10131c).fillRoundedRect(1, 0, 12, 24, 5);
+      g.fillStyle(0xd8f0ff).fillRoundedRect(2, 1, 10, 22, 4);
+      g.fillStyle(col).fillRoundedRect(3, 7, 8, 15, 3);
+      g.fillStyle(light).fillRect(4, 8, 2, 10);
+      g.fillStyle(0x7a8090).fillRect(2, 2, 10, 4);
+      g.fillStyle(0xffffff).fillRect(3, 2, 2, 2);
+      g.generateTexture(key, 14, 24);
+      g.clear();
+    }
+    // Cores (Sonic Heroes): een gloeiende bol in de kleur van Speed, Power of Fly, 20x20
+    for (const [key, dark, col, light] of [['core_spd', 0x0a2a9a, 0x2a7aff, 0x9ad0ff], ['core_atk', 0x8a1408, 0xf04a2a, 0xffb08a], ['core_def', 0x8a5a00, 0xf2c230, 0xfff0a0]] as const) {
+      g.fillStyle(0x10131c).fillCircle(10, 10, 10);
+      g.fillStyle(dark).fillCircle(10, 10, 9);
+      g.fillStyle(col).fillCircle(10, 9, 7);
+      g.fillStyle(light).fillCircle(8, 7, 4);
+      g.fillStyle(0xffffff).fillCircle(7, 6, 2);
+      g.generateTexture(key, 20, 20);
+      g.clear();
+    }
     // Move Chip: printplaatje met pootjes, 22x22
     g.fillStyle(0xb0b8c8);
     for (let i = 0; i < 4; i++) { g.fillRect(5 + i * 4, 0, 2, 3); g.fillRect(5 + i * 4, 19, 2, 3); g.fillRect(0, 5 + i * 4, 3, 2); g.fillRect(19, 5 + i * 4, 3, 2); }

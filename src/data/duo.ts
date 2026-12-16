@@ -74,7 +74,7 @@ export const TEAM_MOVES: TeamMoveDef[] = [
   { id: 'guardianCheer', name: 'Guardian Cheer', pair: ['knuckles', 'cream'], kind: 'support', power: 0, shield: true, buff: { who: 'knuckles', stages: { atk: 2 } }, desc: 'Shields the team: the next hit deals 50% less damage. Knuckles ATK +2.' },
   { id: 'chaosMeteor', name: 'Chaos Meteor', pair: ['knuckles', 'shadow'], kind: 'blast', power: 75, both: true, skipTurn: true, desc: 'Knuckles slams, Shadow stops time: both foes skip a turn (once per fight).' },
   { id: 'friendshipHeart', name: 'Friendship Heart', pair: ['amy', 'cream'], kind: 'support', power: 0, heal: 0.3, bless: 3, desc: 'Heals both 30%, and your team does 25% more damage for 3 turns.' },
-  { id: 'roseBarrage', name: 'Rose Barrage', pair: ['amy', 'shadow'], kind: 'finisher', power: 150, critDouble: true, desc: 'Shadow holds the foe still, Amy swings. Doubles once her crits are guaranteed.' },
+  { id: 'chaosHammer', name: 'Chaos Hammer', pair: ['amy', 'shadow'], kind: 'finisher', power: 150, critDouble: true, desc: 'Shadow holds the foe still, Amy swings. Doubles once her crits are guaranteed.' },
   { id: 'chaoControl', name: 'Chao Control', pair: ['cream', 'shadow'], kind: 'support', power: 0, boost: 3, targetStages: { spd: -1 }, both: true, desc: "Both teammates +3 Boost, both foes' SPD -1." },
 ];
 export function teamMoveFor(a: string, b: string): TeamMoveDef | undefined {

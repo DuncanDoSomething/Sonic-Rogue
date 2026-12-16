@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// Shadow: Chaos Spear, Chaos Control en zijn ultimate (Super Shadow: Super Barrage).
+// Chaos Spear, Chaos Control en Chaos Boost zoals Emerl ze doet als hij Shadow kopieert (met zijn eigen sprites), en de Chaos Spear
+// van Shadows passive in een duo. Shadow zelf: chaosMoves.ts en superShadow.ts.
 // Net als ultimates.ts alleen beeld en geluid; de schade gaat via `strike()` uit de BattleScene.
 // Sprites: 'shadow' (Sonic Battle) en 'shadowfx' (effecten en Super Shadow), zie tools/build_shadow.py.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { audio } from '../audio';
-import { EMERALDS } from '../data/zones';
 import { bigText, shockwave, type UltCtx } from './ultimates';
 
 const W = 480;
@@ -208,155 +208,6 @@ export async function chaosControl(c: ShadowCtx) {
   }
   c.restoreTarget();
   await sleep(scene, 380);
-}
-
-// ---------------------------------------------------------------- Super Barrage (ultimate)
-export async function superShadow(c: ShadowCtx) {
-  const { scene, s, target, home, dir } = c;
-  const tc = c.center(target);
-  const cam = scene.cameras.main;
-  const scale = s.scaleX;
-  const depth0 = s.depth;
-  const face = (right: boolean) => s.setFlipX(right);   // Super Shadow-frames kijken naar links
-  const groundY = target.y + 2;                          // voeten op de hoogte van het doelwit
-
-  // ------------------------------------------------ 1. transformatie
-  if (!c.quick) {
-    s.play(c.p.anim('charge'));
-    const ems = EMERALDS.map(col => scene.add.sprite(s.x, s.y, 'emeralds', `emerald_${col}_0`).setDepth(16).play(`emerald_${col}`));
-    const orbit = { a: 0, r: 90 };
-    audio.sfx('ringchime');
-    await tween(scene, {
-      targets: orbit, a: Math.PI * 4, r: 0, duration: 1200, ease: 'Sine.easeIn',
-      onUpdate: () => ems.forEach((e, i) => {
-        const a = orbit.a + (i / ems.length) * Math.PI * 2;
-        e.setPosition(s.x + Math.cos(a) * orbit.r, s.y - 24 + Math.sin(a) * orbit.r * 0.6);
-      }),
-    });
-    ems.forEach(e => e.destroy());
-    cam.flash(350, 255, 255, 255);
-    audio.sfx('explosion2', { volume: 0.6 });
-    shockwave(scene, s.x, s.y - 22, 0xffe14a, 130, 600);
-    await playDone(scene, s, 'ssh_transform', 1000);
-  } else {
-    // gratis vervolg (na een KO): geen emeralds, een gouden flits en een snelle transformatie
-    cam.flash(160, 255, 240, 160);
-    audio.sfx('ringchime', { volume: 0.7 });
-    shockwave(scene, s.x, s.y - 22, 0xffe14a, 80, 400);
-    s.anims.timeScale = 2.5;
-    await playDone(scene, s, 'ssh_transform', 600);
-    s.anims.timeScale = 1;
-  }
-  // opladen naar voren: gouden aura en vonken
-  face(dir > 0);
-  s.play('ssh_power');
-  const aura = scene.add.circle(s.x, s.y - 22, 26, 0xffd23a, 0.3).setDepth(s.depth - 1).setBlendMode(ADD);
-  scene.tweens.add({ targets: aura, scale: 1.3, alpha: 0.1, duration: 260, yoyo: true, repeat: -1 });
-  const sparks = scene.time.addEvent({ delay: 45, loop: true, callback: () => {
-    const p = scene.add.image(s.x + rnd(-16, 16), s.y - rnd(0, 44), 'px').setTint(0xfff6a0).setDepth(17).setBlendMode(ADD);
-    scene.tweens.add({ targets: p, y: p.y - 28, alpha: 0, duration: 420, onComplete: () => p.destroy() });
-  } });
-  cam.shake(300, 0.005);
-  await sleep(scene, c.quick ? 250 : 500);
-  aura.destroy();
-
-  const dark = scene.add.rectangle(0, 0, W, H, 0x1a0608, 0).setOrigin(0).setDepth(11);
-  scene.tweens.add({ targets: dark, fillAlpha: 0.5, duration: 200 });
-  const flick = (x: number, y: number) => { c.burst(x, y, 0xffe14a, 6); shockwave(scene, x, y, 0xffe14a, 30, 200); };
-
-  // ------------------------------------------------ 2. wegflitsen en vlak voor de vijand verschijnen
-  await playDone(scene, s, 'ssh_tpout', 300);
-  flick(s.x, s.y - 20);
-  s.setPosition(tc.x - dir * 36, groundY);
-  face(dir > 0);
-  audio.sfx('spindash', { volume: 0.5 });
-  await playDone(scene, s, 'ssh_tpin', 300);
-  flick(s.x, s.y - 20);
-
-  // ------------------------------------------------ 3. Chaos Nightmare: draaiende trappen met rode sporen
-  const hitOnce = (big = 1) => {
-    chaosHit(c, tc.x + rnd(-10, 10), tc.y + rnd(-14, 10), 0.8 * big);
-    target.setTintFill(0xffffff);
-    scene.time.delayedCall(50, () => target.clearTint());
-    cam.shake(70, 0.006);
-    audio.sfx('enemyhit', { volume: 0.4, throttle: 60 });
-  };
-  const trail = scene.time.addEvent({ delay: 30, loop: true, callback: () => c.ghost(s, 0xfff0a0) });
-  const kicks = new Promise<void>(r => {
-    s.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => r());
-    s.on(Phaser.Animations.Events.ANIMATION_UPDATE, (_a: unknown, f: Phaser.Animations.AnimationFrame) => {
-      if (s.anims.currentAnim?.key === 'ssh_nightmare' && f.index % 2 === 0) hitOnce();
-    });
-    s.play('ssh_nightmare');
-    scene.time.delayedCall(1200, () => r());
-  });
-  scene.tweens.add({ targets: s, x: tc.x - dir * 22, duration: 300, ease: 'Sine.easeOut' });
-  await kicks;
-  s.off(Phaser.Animations.Events.ANIMATION_UPDATE);
-  // stoten, snel achter elkaar
-  await playDone(scene, s, 'ssh_punch', 600);
-  hitOnce(1.3);
-  trail.remove();
-
-  // ------------------------------------------------ 4. omhoog flitsen: een regen van gouden chaos-speren
-  await playDone(scene, s, 'ssh_tpout', 300);
-  s.setPosition(tc.x - dir * 90, Math.max(70, tc.y - 70));
-  await playDone(scene, s, 'ssh_tpin', 300);
-  s.play('ssh_power');
-  const shots: Promise<void>[] = [];
-  const n = c.quick ? 6 : 12;
-  for (let i = 0; i < n; i++) {
-    shots.push(sleep(scene, i * 50).then(async () => {
-      audio.sfx('cursormove', { volume: 0.5, throttle: 40 });
-      const tx = tc.x + rnd(-18, 18), ty = tc.y + rnd(-20, 16);
-      await spear(scene, s.x + dir * 14, s.y - 26 + rnd(-8, 8), tx, ty, 'ssh_spear', 160, 0.9);
-      hitOnce(0.8);
-    }));
-  }
-  await Promise.all(shots);
-
-  // ------------------------------------------------ 5. Chaos... BLAST! vlak naast de vijand
-  await playDone(scene, s, 'ssh_tpout', 300);
-  s.setPosition(tc.x + dir * 4, groundY).setDepth(17);
-  await playDone(scene, s, 'ssh_tpin', 300);
-  void bigText(scene, W / 2, 46, 'CHAOS... BLAST!', '#ff5a3a');
-  audio.sfx('spindash');
-  const blast = new Promise<void>(r => {
-    let fired = false;
-    s.on(Phaser.Animations.Events.ANIMATION_UPDATE, (_a: unknown, f: Phaser.Animations.AnimationFrame) => {
-      // de koepel klapt open: dan pas de schade
-      if (!fired && s.anims.currentAnim?.key === 'ssh_blast' && f.index >= 4) {
-        fired = true;
-        c.strike();
-        cam.flash(320, 255, 140, 90);
-        cam.shake(650, 0.024);
-        audio.sfx('bigexplosion');
-        shockwave(scene, tc.x, tc.y, 0xff5a3a, 180, 650);
-        const boom = scene.add.sprite(tc.x, groundY + 8, 'shadowfx').setOrigin(0.5, 1).setScale(2.4).setDepth(16).play('ssh_boom');
-        boom.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => boom.destroy());
-      }
-    });
-    s.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => r());
-    s.anims.timeScale = 0.8;
-    s.play('ssh_blast');
-    scene.time.delayedCall(2000, () => r());
-  });
-  await blast;
-  s.off(Phaser.Animations.Events.ANIMATION_UPDATE);
-  s.anims.timeScale = 1;
-  await sleep(scene, 250);
-
-  // ------------------------------------------------ 6. terug naar huis en weer gewone Shadow
-  scene.tweens.add({ targets: dark, fillAlpha: 0, duration: 250, onComplete: () => dark.destroy() });
-  c.restoreTarget();
-  await playDone(scene, s, 'ssh_tpout', 300);
-  s.setPosition(home.x, home.y).setDepth(depth0);
-  sparks.remove();
-  face(dir > 0);
-  cam.flash(200, 255, 255, 255);
-  audio.sfx('confirm2', { volume: 0.5 });
-  s.play(c.p.anim('idle'));
-  s.setScale(scale);
 }
 
 // ---------------------------------------------------------------- Chaos Boost

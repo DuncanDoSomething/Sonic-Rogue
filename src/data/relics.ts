@@ -100,7 +100,7 @@ export const RELIC_LIST: RelicDef[] = [
   R('inhibitorRings', 'Inhibitor Rings', 'neutral', 'uncommon', "Switching keeps Shadow's raised stats. +2% DMG per Boost he gains or uses, free too (max +50% per zone).", ['ui', 'oneup_shadow'], { hero: 'shadow' }),
   // ---- Eggman-relics (na een main boss): sterk, altijd met een nadeel
   R('eggEngine', 'Egg Engine', 'eggman', 'eggman', 'Every 2 waves: 50% chance your Boost meter starts full.', ['mon_eggman'], { catch: 'All healing is 25% weaker.' }),
-  R('phantomRuby', 'Phantom Ruby', 'eggman', 'eggman', 'For every +1 your fighter has in a stat: +5% DMG and -3% damage taken.', ['mon_alert'], { catch: 'Start of a wave: 25% chance to reset all changes of 1 random stat (ATK, DEF or SPD).' }),
+  R('phantomRuby', 'Phantom Ruby', 'eggman', 'eggman', 'For every +1 in a stat: +5% DMG and -3% damage taken.', ['mon_alert'], { catch: 'Start of a wave: 25% chance that a random stat resets (ATK, DEF or SPD).' }),
   R('deathEggBlueprint', 'Death Egg Blueprint', 'eggman', 'eggman', '4 reward monitors instead of 3.', ['ui', 'head_eggman'], { catch: 'Often 1-2 are Eggman Monitors.' }),
   R('eggMobileCore', 'Egg Mobile Core', 'eggman', 'eggman', 'Shop prices -50%.', ['mon_eggman'], { catch: 'You no longer heal after bosses.' }),
   R('emeraldReplica', 'Chaos Emerald Replica', 'eggman', 'eggman', 'Counts as an extra Chaos Emerald. +3% DMG per emerald.', ['shard'], { catch: 'Bosses and rivals get 1 extra shield and trait.' }),

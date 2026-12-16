@@ -69,10 +69,10 @@ export function statTag(s: Phaser.Scene, stat: string, by: number, note?: string
 }
 
 // ---------------------------------------------------------------- vaste tags bij de HP-box
-export type StatusCode = 'STN' | 'FRZ' | 'PSN';
-export const STATUS_COL: Record<StatusCode, string> = { STN: '#ffe14a', FRZ: '#9ae8ff', PSN: '#c07aff' };
+export type StatusCode = 'STN' | 'FRZ' | 'PSN' | 'SHK';
+export const STATUS_COL: Record<StatusCode, string> = { STN: '#ffe14a', FRZ: '#9ae8ff', PSN: '#c07aff', SHK: '#a8f04a' };
 /** het woord dat even boven de sprite plopt voordat hij naar zijn vaste plek vliegt */
-export const STATUS_WORD: Record<StatusCode, string> = { STN: 'STUNNED', FRZ: 'FROZEN', PSN: 'POISONED' };
+export const STATUS_WORD: Record<StatusCode, string> = { STN: 'STUNNED', FRZ: 'FROZEN', PSN: 'POISONED', SHK: 'SHOCKED' };
 
 /** Linksboven = (0,0) van de tekst; het vlak loopt van x-6 tot x-6+w. data: w, off (= -6), num (het getal). */
 export function statusTag(s: Phaser.Scene, code: StatusCode, turns: number) {

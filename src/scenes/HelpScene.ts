@@ -203,8 +203,7 @@ export function categories(): Category[] {
             'After waves 20, 40, 60 and 80:',
             `full heal and ${MAIN_BOSS_BOOST}+ Boost each.`,
             '',
-            '    From wave 20 the shop sells a',
-            '    Revive (50% HP).',
+            '    Shop after wave 30: Revives.',
           ],
           icons: [{ row: 9, key: 'ui', frame: 'head_sonic' }],
         },
@@ -243,10 +242,11 @@ export function categories(): Category[] {
     {
       name: 'PASSIVES',
       pages: [
-        // twee per pagina, anders staan de regels te krap op elkaar
-        passivePage('PASSIVES 1/3', HEROES.slice(0, 2)),
-        passivePage('PASSIVES 2/3', HEROES.slice(2, 4)),
-        passivePage('PASSIVES 3/3', HEROES.slice(4), ['', 'Press I to see everything a', 'character can do.']),
+        // hooguit twee per pagina, en de langste twee apart: anders staan de regels te krap op elkaar
+        passivePage('SONIC & TAILS', HEROES.slice(0, 2)),
+        passivePage('KNUCKLES & CREAM', HEROES.slice(2, 4)),
+        passivePage('AMY', HEROES.slice(4, 5), ['', 'Press I to see everything a', 'character can do.']),
+        passivePage('SHADOW', HEROES.slice(5)),
       ],
     },
     {
@@ -256,7 +256,7 @@ export function categories(): Category[] {
           title: 'REWARDS',
           lines: [
             'After every wave: pick 1 of 3',
-            'free monitors. The border shows',
+            'free rewards. The colour shows',
             'how rare it is:',
             '',
             ...TIERS.map(t => `    ${TIER_NAME[t]}`),
@@ -266,22 +266,21 @@ export function categories(): Category[] {
           icons: TIERS.map((t, i) => ({ row: 4 + i, color: TIER_COLOR[t] })),
         },
         {
-          title: 'BUFFS',
+          title: 'POWER UPS',
           lines: [
-            '    Invincibility: dodge one hit',
-            '    Magnet Shield: double rings',
-            "    Amy's Hammer: more crits",
-            '    Eggman Alarm: elite foe, better',
-            '    loot',
+            '    Cores: whole team stronger for',
+            '    5 waves',
+            '    Chaos Drives: one stat up for',
+            '    the whole run',
+            '    Move Polish: more power for',
+            '    one move',
             '',
-            'Active buffs show on the left of',
-            'the battle screen. Hover or tap',
-            'them to see how long they last.',
+            'A card with a face on it is a new',
+            'move. It replaces an old one, and',
+            'you see both before you choose.',
           ],
           icons: [
-            { row: 0, key: 'ui', frame: 'monitor_power', scale: 0.55 },
-            { row: 1, key: 'ui', frame: 'monitor_thunder', scale: 0.55 }, { row: 2, key: 'mon_tornado', scale: 0.55 },
-            { row: 3, key: 'mon_alert', scale: 0.55 },
+            { row: 0, key: 'core_atk', scale: 0.7 }, { row: 2, key: 'drive_atk', scale: 0.6 }, { row: 4, key: 'movechip', scale: 0.6 },
           ],
         },
         {
@@ -311,8 +310,8 @@ export function categories(): Category[] {
             '',
             ...Object.values(EFFECTS).map(e => `${effectZones(e.name)}: ${ZONE_HELP[e.kind]}`),
             '',
-            'Hover the zone chip under the wave',
-            'title to see the details.',
+            'Press B in a fight to see what',
+            'the zone does.',
           ],
         },
         {
@@ -345,13 +344,8 @@ export function categories(): Category[] {
           ['turtle', 'Shell: 1st hit does half.'],
         ], ['Hover the label under a foe\'s', 'HP bar to see what it does.']),
         {
-          title: 'ELITES',
+          title: 'STATUSES',
           lines: [
-            'Elites (wave 5 of every zone, or',
-            'after an Eggman Alarm) are 2',
-            'levels higher and drop more',
-            'rings and better rewards.',
-            '',
             'Stat drops, poison, stun and ice',
             'stick to that character, also on',
             'the bench and in the next wave.',
@@ -511,9 +505,11 @@ export class HelpScene extends Phaser.Scene {
     this.tabs.forEach((tb, i) => {
       const sel = i === this.cat;
       tb.g.clear();
-      slant(tb.g, -2, -2, 140, step + 0, 6, sel ? KIT.paper : KIT.ink);
-      slant(tb.g, 0, 0, 136, step - 4, 6, tb.col[0], tb.col[1]);
-      tb.g.fillStyle(0xffffff, 0.3).fillRect(7, 1, 130, 1);
+      // (een lang onderwerp: de gekozen tab wordt iets breder, dan past de naam naast de ring)
+      const tw = Math.max(136, (sel ? 34 : 24) + this.listTexts[i].width);
+      slant(tb.g, -2, -2, tw + 4, step + 0, 6, sel ? KIT.paper : KIT.ink);
+      slant(tb.g, 0, 0, tw, step - 4, 6, tb.col[0], tb.col[1]);
+      tb.g.fillStyle(0xffffff, 0.3).fillRect(7, 1, tw - 6, 1);
       this.listTexts[i].setX(22 + (sel ? 16 : 0));
       tb.g.setX(sel ? 10 : 0);
     });

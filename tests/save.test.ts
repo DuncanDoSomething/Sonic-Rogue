@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { Fighter } from '../src/data/fighters';
+import { FIGHTERS, Fighter, MOVES } from '../src/data/fighters';
+import { ALTS, applyUpgrade, rollUpgrades, upgradesFor } from '../src/data/moveAlts';
 import { clearRun, fighterFromSave, fighterToSave, loadRun, saveRun } from '../src/data/save';
 
 // Vitest draait in Node: een simpele localStorage om de save te testen
@@ -10,6 +11,50 @@ Object.assign(globalThis, {
     setItem: (k: string, v: string) => { store.set(k, v); },
     removeItem: (k: string) => { store.delete(k); },
   },
+});
+
+describe('Move Upgrades', () => {
+  it('een upgrade vervangt de move, ook na opslaan en laden; onbekende moves vallen terug', () => {
+    const f = new Fighter('amy', 30);
+    expect(f.moves).toEqual(['spinAttack', 'hammerSmash', 'hammerTwirl', 'tornadoHammer']);
+    applyUpgrade({ f, from: 'hammerSmash', to: 'heavyHammer' });
+    f.focused = true;
+    expect(fighterFromSave(fighterToSave(f)).focused).toBe(true);
+    applyUpgrade({ f, from: 'tornadoHammer', to: 'roseTyphoon' });
+    expect(f.moves).toEqual(['spinAttack', 'heavyHammer', 'hammerTwirl', 'roseTyphoon']);
+    expect(f.ultId).toBe('roseTyphoon');
+    expect(fighterFromSave(JSON.parse(JSON.stringify(fighterToSave(f)))).moves).toEqual(f.moves);
+    const s = fighterToSave(f); s.swaps = { hammerSmash: 'bestaatNiet', spinAttack: 'heavyHammer' };
+    expect(fighterFromSave(s).moves).toEqual(['spinAttack', 'hammerSmash', 'hammerTwirl', 'tornadoHammer']);
+  });
+  it('Chaos Drives, Move Polish en Chaos Fusion blijven bewaard (ook de extra HP)', () => {
+    const f = new Fighter('amy', 30);
+    f.drives.hp = 5; f.drives.atk = 2; f.polish.hammerSmash = 2; f.fused.push('heavyHammer'); f.hp = f.maxHp;
+    const g = fighterFromSave(JSON.parse(JSON.stringify(fighterToSave(f))));
+    expect([g.drives, g.polish, g.fused, g.hp, g.stat('atk')]).toEqual([f.drives, f.polish, f.fused, f.maxHp, f.stat('atk')]);
+  });
+  it('wat Cream in deze zone deed blijft bewaard (heals, schild, Guardian Chao), en een vorm met zijn beurten', () => {
+    const f = new Fighter('cream', 30);
+    f.healCount = 4; f.shieldHp = 12; f.chaoGuard = true;
+    const g = fighterFromSave(JSON.parse(JSON.stringify(fighterToSave(f))));
+    expect([g.healCount, g.shieldHp, g.chaoGuard]).toEqual([4, 12, true]);
+    const s = new Fighter('sonic', 30);
+    s.enterForm('superSonic'); s.formTurns = 2;
+    const t = fighterFromSave(JSON.parse(JSON.stringify(fighterToSave(s))));
+    expect([t.form, t.formTurns]).toEqual(['superSonic', 2]);
+  });
+  it('elk alternatief hoort bij een move van dat character, en je krijgt nooit de move die je al hebt', () => {
+    for (const [id, a] of Object.entries(ALTS)) {
+      expect(MOVES[id], id).toBeTruthy();
+      const d = FIGHTERS[a.hero];
+      expect([...d.moves, d.ultimate], id).toContain(a.of);
+    }
+    const party = ['sonic', 'tails', 'amy'].map(h => new Fighter(h, 10));
+    const u = rollUpgrades(3, party);
+    expect(new Set(u.map(x => x.f)).size).toBe(3);
+    applyUpgrade(u[0]);
+    expect(upgradesFor(u[0].f).some(x => x.to === u[0].to)).toBe(false);
+  });
 });
 
 describe('auto-save', () => {

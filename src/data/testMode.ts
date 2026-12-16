@@ -23,4 +23,5 @@ export const TEST_KEYS: Array<[string, string]> = [
   ['0', 'Next wave is a duo'],
   ['R', 'Choose a relic (1 of 2)'],
   ['E', 'Choose an Eggman relic (1 of 3)'],
+  ['U', 'Move Upgrade (1 of 3)'],
 ];

@@ -34,8 +34,8 @@ export const EFFECTS = {
 
 /** Eén regel per effect voor How to Play. */
 export const ZONE_HELP: Record<ZoneEffect['kind'], string> = {
-  heat: 'burns 1/16 HP a turn', gacha: 'a gacha ball every wave', groove: 'notes; all 4 = Encore',
-  frostbite: '5 turns in = frozen', mirror: 'no repeats, stats mirror', wind: 'gusts swap you out',
+  heat: 'burns 1/16 HP a turn', gacha: 'gacha ball each wave', groove: 'notes; all 4 = Encore',
+  frostbite: '5 turns in = frozen', mirror: 'no move repeats', wind: 'gusts swap you out',
 };
 
 /** Uitleg bij het zone-chipje (met kleur-markup, zie richText.ts). */
@@ -84,7 +84,7 @@ export const EMERALDS = ['red', 'blue', 'yellow', 'green', 'white', 'cyan', 'pur
 export const INTRO_BOSS = 'eggman';
 /** Zone 1 is NORMAL, maar deze boss krijgt er HP en ATK bij: hij moet een starter relic met een nadeel echt riskant maken. */
 export const INTRO_BOSS_MODS = { hp: 1.25, atk: 1.2 };
-/** Eggman heeft naast Enrage een tweede counter-trait, die bij de machine van de zone past. */
+/** Eggman heeft een counter-trait die bij de machine van de zone past. */
 export const MACHINE_COUNTER: Record<string, CounterId> = {
   route99: 'lockOn', leafforest: 'critArmor', sunset: 'quick', musicplant: 'boostJammer', toy: 'nullField',
   twinkle: 'steady', iceparadise: 'lockOn', hotcrater: 'antiHeal', skycanyon: 'hardening',
@@ -217,6 +217,7 @@ export const NORMAL: Difficulty = { badnikHp: 1.3, badnikAtk: 1.5, badnikSpd: 1,
 // dec 2026: badniks slaan net zo hard als op NORMAL (ATK 1,5 en +8% per zone vanaf zone 3), maar met de HP van HARD.
 // Getuned MET relics (sim, 4000 runs): ~10% wint; dood in zone 2-4 ~45%, zone 5-8 ~42%. HP/DEF (en boss-ATK)
 // groeien 8% per zone vanaf zone 3. Opnieuw kijken als de rest van de relics erin zit (dan wordt het makkelijker).
+// (gebroken schilden maken bosses sterker, zie shieldRage; te zwaar? bossHp 1.6 was in de sim ongeveer even zwaar als ervoor)
 // HARD is de standaard; ?normal in de URL geeft het oude NORMAL (zone 1 is altijd NORMAL, zie foeMods).
 export const HARD: Difficulty = { badnikHp: 2.3, badnikAtk: 1.5, badnikSpd: 1.25, zoneScaling: 0.08, scalingFrom: 3, bossHp: 1.8, bossAtk: 1.3, rivalHp: 1.2, rivalAtk: 1,
   badnikAtkScaling: 0.08, badnikAtkFrom: 3 };

@@ -35,6 +35,9 @@ const pct = (m: number) => `${Math.round((m - 1) * 100)}%`;
 const mult = (m: number) => (m > 1 ? '1.5x' : m < 1 ? '0.67x' : '1x');
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
+/** Naam voor smalle koppen: Super Egg Robo Z past daar niet naast zijn rank en level. */
+export const shortName = (f: Fighter) => f.name.toUpperCase().replace('SUPER EGG ROBO', 'EGG ROBO');
+
 export class EnemyPanel {
   private layer?: Phaser.GameObjects.Container;
   private hidden: Array<[Phaser.GameObjects.Container, boolean]> = [];
@@ -138,7 +141,8 @@ export class EnemyPanel {
     if (f.charged) now.push({ name: 'CHARGED', col: '#ff9a3a', desc: `Its next attack does ${chargeMult(f)}x damage.` });
     const bless = this.host.foeBless();
     if (bless > 0) now.push({ name: `BLESSED ${bless}`, col: '#ffb8e0', desc: 'Does more damage for a few turns.' });
-    const status: [StatusCode, number] | undefined = f.stun > 0 ? ['STN', f.stun] : f.frozen > 0 ? ['FRZ', f.frozen] : f.poison > 0 ? ['PSN', f.poison] : undefined;
+    if (f.shocked > 0) now.push({ name: 'THUNDER FIELD', col: '#a8f04a', desc: `Loses a random stat every turn and cannot raise any. ${plural(f.shocked, 'turn')} left.` });
+    const status: [StatusCode, number] | undefined = f.stun > 0 ? ['STN', f.stun] : f.frozen > 0 ? ['FRZ', f.frozen] : f.poison > 0 ? ['PSN', f.poison] : f.shocked > 0 ? ['SHK', f.shocked] : undefined;
     const stages = (['atk', 'def', 'spd', 'acc'] as const).map(k => [k, f.stage(k)] as [string, number]).filter(([, v]) => v);
     // bom, dief en spiegel staan al bij RIGHT NOW (met de teller): niet nog eens als trait
     const live = trait === 'bomber' || trait === 'thief' || trait === 'mirror';
@@ -160,7 +164,7 @@ export class EnemyPanel {
   private head(c: Phaser.GameObjects.Container, f: Fighter, x: number, y: number, w: number) {
     const s = this.s;
     c.add(s.add.image(x + 6, y + 4, `type_${f.type}`));
-    this.t(c, x + 16, y, f.name.toUpperCase(), KIT.textGold);
+    this.t(c, x + 16, y, shortName(f), KIT.textGold);
     const lv = this.t(c, x + w - 2, y, `Lv.${f.level}`, '#ffffff').setOrigin(1, 0);
     const rank = this.host.rank();
     if (rank) this.t(c, lv.x - lv.width - 8, y, rank.text, rank.color).setOrigin(1, 0);

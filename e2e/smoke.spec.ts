@@ -264,7 +264,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     await startBattleWith(page, ['sonic', 'tails']);
     await setup(page, "s.wave = 10; s.relics = ['masterShard']; s.emeralds = 0; s.menu = 'busy'; s.startWave();");
     await noSwitch(page);
-    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.enemy.def.id, s.machine?.name, s.enemy.segments, s.relicDmgBonus(s.player), s.enemy.counters]; })).toEqual(['eggman', 'Egg Hammer 3', 4, 0.8, ['enrage', 'lockOn']]);
+    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.enemy.def.id, s.machine?.name, s.enemy.segments, s.relicDmgBonus(s.player), s.enemy.counters]; })).toEqual(['eggman', 'Egg Hammer 3', 4, 0.8, ['lockOn']]);
     // dezelfde klap met en zonder emerald (vaste schade: een deel van je max HP)
     const hurt = async (emeralds: number) => {
       await turn(page, `s.emeralds = ${emeralds}; s.dodgeRoll = () => 1; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.eggMissile, accuracy: 1000, fixedFrac: 0.5 }); s.runTurn({ ...window.MOVES.chaosControl, power: 0, accuracy: 0, cost: 0, priority: 9, selfStages: undefined });`);
@@ -492,7 +492,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('rewards: tiered monitors, a Chaos Drive asks who gets the level', async ({ page }) => {
+  test('rewards: tiered cards; a Level Capsule and a shop item ask who gets it, and you can go back', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
     await startRun(page);
@@ -501,13 +501,235 @@ test.describe('Sonic Rogue smoke tests', () => {
     await waitForMenu(page, 'reward');
     const tiers = await page.evaluate(() => (window as any).game.scene.getScene('Battle').rewardChoices.map((r: { tier: string }) => r.tier));
     expect(tiers).toHaveLength(3);
-    await setup(page, "s.rewardChoices[s.cursor] = window.REWARDS.find(r => r.id === 'chaosDrive');");
+    await setup(page, "s.rewardChoices[s.cursor] = window.REWARDS.find(r => r.id === 'level');");
+    const picking = () => page.evaluate(() => !!(window as any).game.scene.getScene('Battle').relicPick);
+    await page.waitForTimeout(1500);              // (de laatste rings uit de wave vliegen nog naar de teller)
+    // shop (links): Health Ring > terug kost niks, daarna naar Tails
+    await setup(page, 's.party[1].hp = 1; s.rings = 500; s.bag = {};');
+    const st = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { rings: s.rings, hp: s.party[1].hp, row: s.rewardRow }; });
+    await press(page, 'ArrowLeft', 'ArrowUp', 'ArrowUp');
+    await setup(page, 's.cursor = 0; s.refreshCursor();');
+    expect((await st()).row).toBe(1);
     await press(page, 'z');
-    await waitForMenu(page, 'choice');            // "Chaos Drive: for who?"
-    await press(page, 'ArrowDown', 'z');          // Tails
+    await expect.poll(picking).toBe(true);
+    await press(page, 'x');
+    await waitForMenu(page, 'reward');
+    expect(await st()).toMatchObject({ rings: 500, hp: 1 });
+    await press(page, 'z');
+    await expect.poll(picking).toBe(true);        // de cursor staat al op Tails (de rest is vol)
+    await press(page, 'z');
+    await waitForMenu(page, 'reward');
+    expect((await st()).hp).toBeGreaterThan(1);
+    expect((await st()).rings).toBeLessThan(500);
+    // de reward (rechts): Level Capsule voor Tails
+    await press(page, 'ArrowRight');
+    await setup(page, "s.rewardChoices[0] = window.REWARDS.find(r => r.id === 'level'); s.cursor = 0;");
+    await press(page, 'z');
+    await expect.poll(picking).toBe(true);        // "Who gets the Level Capsule?"
+    await press(page, 'ArrowRight', 'z');         // Tails
     await waitForMenu(page, 'choice');            // then the switch question of wave 2
     const lv = await page.evaluate(() => (window as any).game.scene.getScene('Battle').party.map((f: { level: number }) => f.level));
     expect(lv).toEqual([5, 6, 5]);
+    expect(errors).toEqual([]);
+  });
+
+  test('rewards: a new move card, a relic trade, and Chaos Echo hits again', async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startRun(page);
+    const get = <T,>(code: string) => page.evaluate(c => new Function('s', `return ${c}`)((window as any).game.scene.getScene('Battle')), code) as Promise<T>;
+    await setup(page, "s.relics = ['spring']; s.enemy.hp = 1;");
+    await press(page, 'z', 'ArrowRight', 'z');
+    await waitForMenu(page, 'reward');
+    // nieuwe move: X gaat terug, Z leert hem
+    await setup(page, "s.rewardChoices[s.cursor] = window.REWARDS.find(r => r.id === 'attackUp').roll(s.rewardCtx(), () => 0);");
+    const to = await get<string>('s.rewardChoices[s.cursor].upgrade.to');
+    await press(page, 'z');
+    await expect.poll(() => get<boolean>('!!s.relicPick')).toBe(true);
+    await press(page, 'x');
+    await waitForMenu(page, 'reward');
+    expect(await get<boolean>(`s.party[0].moves.includes('${to}')`)).toBe(false);
+    await press(page, 'z');
+    await expect.poll(() => get<boolean>('!!s.relicPick')).toBe(true);
+    await press(page, 'z');
+    await waitForMenu(page, 'choice');            // wissel-vraag van wave 2
+    expect(await get<boolean>(`s.party[0].moves.includes('${to}')`)).toBe(true);
+    // Chaos Echo: een gewone aanval raakt twee keer
+    await press(page, 'ArrowDown', 'z');
+    await waitForMenu(page, 'command');
+    await setup(page, "s.buffs.echo = true; s.enemy.level = 50; s.enemy.hp = s.enemy.maxHp; s.enemy.evade = 0; s.__hits = 0; const d = s.doAttack.bind(s); s.doAttack = (...a) => { if (a[0] === s.player) s.__hits++; return d(...a); }; s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000 });");
+    await waitForMenu(page, 'command');
+    expect(await get<number>('s.__hits')).toBe(2);
+    // Rouge's Trade
+    await setup(page, 's.enemy.hp = 1; s.enemy.segments = 0; s.buffs.echo = false; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000 });');
+    await waitForMenu(page, 'reward');
+    await setup(page, "s.rewardRow = 0; s.rewardChoices[s.cursor] = window.REWARDS.find(r => r.id === 'trade');");
+    await press(page, 'z');
+    await expect.poll(() => get<boolean>('!!s.relicPick')).toBe(true);
+    await press(page, 'z');
+    await waitForMenu(page, 'choice');
+    expect(await get<string[]>('s.relics')).toHaveLength(1);
+    expect(await get<string[]>('s.relics')).not.toContain('spring');
+    expect(errors).toEqual([]);
+  });
+
+  test('Sonic: Super Sonic lasts 3 turns after an extra turn; Homing Mark, Sonic Wind and Baton Dash do their thing', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'amy']);
+    const get = <T,>(code: string) => page.evaluate(c => new Function('s', `return ${c}`)((window as any).game.scene.getScene('Battle')), code) as Promise<T>;
+    const turn = async (id: string, pre = '') => {
+      await setup(page, `${pre}; s.__foeActs = 0; s.enemy.hp = s.enemy.maxHp; s.player.hp = s.player.maxHp; s.runTurn(window.MOVES['${id}']);`);
+      for (let i = 0; i < 200; i++) { const m = await get<string>('s.menu'); if (m === 'choice') await press(page, 'z'); else if (m === 'command' && i > 2) break; await page.waitForTimeout(150); }
+      await waitForMenu(page, 'command');
+    };
+    await setup(page, "s.player.level = 40; s.enemy.level = 80; s.player.swaps.lightSpeed = 'superSonic'; s.dodgeRoll = () => 1; const d = s.foeAttack.bind(s); s.foeAttack = (...a) => { s.__foeActs++; return d(...a); }; s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, power: 1 });");
+    // de transformatie: SPD +2 en de vijand komt er niet tussen
+    await turn('superSonic', 's.player.boost = 6');
+    expect(await get('[s.player.form, s.player.formTurns, s.player.stages.spd, s.player.moves.join(), s.__foeActs, s.player.boost]')).toEqual(['superSonic', 3, 2, 'superDash', 0, 0]);
+    await turn('superDash');
+    expect(await get('[s.player.formTurns, s.player.stages.spd, s.__foeActs]')).toEqual([2, 4, 1]);
+    await turn('superDash');
+    expect(await get('[s.player.formTurns, s.player.stages.spd]')).toEqual([1, 6]);
+    await turn('superDash');
+    expect(await get('[s.player.form, s.player.moves.length]')).toEqual(['', 4]);
+    // Sonic Wind blaast verhogingen weg, verlagingen blijven
+    await turn('sonicWind', 's.player.boost = 6; s.enemy.stages = { atk: 3, def: -1, spd: 0, acc: 0 }');
+    expect(await get('[s.enemy.stages.atk, s.enemy.stages.def]')).toEqual([0, -1]);
+    // Homing Mark: het vizier blijft staan, SPD +1
+    await turn('homingMark', 's.player.boost = 6; s.player.stages.spd = 0');
+    expect(await get('[s.enemy.markedBy, s.player.stages.spd]')).toEqual(['sonic', 1]);
+    // Baton Dash: Tails komt erin met Sonics verhogingen
+    await turn('batonDash', 's.player.boost = 6; s.player.stages = { atk: 1, def: -2, spd: 3, acc: 0 }');
+    expect(await get('[s.player.def.id, s.player.stages.atk, s.player.stages.def, s.player.stages.spd]')).toEqual(['tails', 1, 0, 3]);
+    // en zijn aanval gebruikt het vizier op
+    await turn('spinAttack', 's.enemy.evade = 0');
+    expect(await get('s.enemy.markedBy')).toBe('');
+    expect(errors).toEqual([]);
+  });
+
+  test('Tails: Spare Battery charges a teammate, Magic Hand hands over raises, Thunder Field wears the foe down', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['tails', 'sonic', 'amy']);
+    const get = <T,>(code: string) => page.evaluate(c => new Function('s', `return ${c}`)((window as any).game.scene.getScene('Battle')), code) as Promise<T>;
+    const turn = async (id: string, pre = '') => {
+      await setup(page, `${pre}; s.enemy.hp = s.enemy.maxHp; s.player.hp = s.player.maxHp; s.runTurn({ ...window.MOVES['${id}'], accuracy: 1000 });`);
+      for (let i = 0; i < 200; i++) { const m = await get<string>('s.menu'); if (m === 'choice') await press(page, 'z'); else if (m === 'command' && i > 2) break; await page.waitForTimeout(150); }
+      await waitForMenu(page, 'command');
+    };
+    await setup(page, "s.player.level = 40; s.enemy.level = 80; s.enemy.traits = []; s.dodgeRoll = () => 1; s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, accuracy: 0 });");
+    // Spare Battery: alleen Sonic heeft nog plek op zijn meter
+    await turn('spareBattery', 's.player.boost = 0; s.party[1].boost = 2; s.party[2].boost = 6');
+    expect(await get('[s.player.boost, s.party[1].boost, s.party[2].boost]')).toEqual([1, 3, 6]);
+    // Twin Tails: twee klappen, dus twee keer Sabotage
+    await turn('twinTails', 's.enemy.stages = { atk: 0, def: 0, spd: 0, acc: 0 }');
+    expect(await get('s.enemy.stages.atk + s.enemy.stages.def + s.enemy.stages.spd')).toBe(-2);
+    // Thunder Field: elke beurt een stat omlaag, en niks omhoog
+    await turn('thunderField', 's.player.boost = 6; s.enemy.stages = { atk: 0, def: 0, spd: 0, acc: 0 }');
+    expect(await get('[s.enemy.shocked, s.enemy.stages.atk + s.enemy.stages.def + s.enemy.stages.spd, s.fields.size]')).toEqual([3, -2, 1]);
+    expect(await get("(s.enemy.raise('atk', 3), s.enemy.stages.atk <= 0)")).toBe(true);
+    // Magic Hand: de verhogingen gaan naar wie erin komt (Sonic)
+    await turn('magicHand', 's.enemy.shocked = 0; s.player.boost = 6; s.enemy.stages = { atk: 2, def: 1, spd: -1, acc: 0 }');
+    expect(await get('[s.player.def.id, s.player.stages.atk, s.player.stages.def, s.enemy.stages.atk <= 0, s.enemy.stages.def <= 0, s.fields.size]')).toEqual(['sonic', 2, 1, true, true, 0]);
+    expect(errors).toEqual([]);
+  });
+
+  test('Amy: Lucky Card, the Cheer Hammer gift, Hammer Storm, Team Twirl and All In do their thing', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['amy', 'sonic', 'tails']);
+    const get = <T,>(code: string) => page.evaluate(c => new Function('s', `return ${c}`)((window as any).game.scene.getScene('Battle')), code) as Promise<T>;
+    const turn = async (id: string, pre = '') => {
+      await setup(page, `s.enemy.hp = s.enemy.maxHp; s.player.hp = s.player.maxHp; s.player.stages = { atk: 0, def: 0, spd: 0, acc: 0 }; ${pre}; s.runTurn({ ...window.MOVES['${id}'], accuracy: 1000 });`);
+      for (let i = 0; i < 200; i++) { const m = await get<string>('s.menu'); if (m === 'choice') await press(page, 'z'); else if (m === 'command' && i > 2) break; await page.waitForTimeout(150); }
+      await waitForMenu(page, 'command');
+    };
+    await setup(page, "s.player.level = 40; s.enemy.level = 99; s.enemy.traits = []; s.dodgeRoll = () => 1; s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, accuracy: 0 });");
+    // volle HP en volle Boost: dan blijft alleen de ATK-kaart over
+    await turn('luckyCard', 's.player.boost = 6');
+    expect(await get('[s.player.stages.atk, s.player.boost]')).toEqual([1, 6]);
+    // Hammer Storm: bij ATK +2 altijd een crit, dus 1 Boost terug
+    await turn('hammerStorm', 's.player.boost = 4; s.player.stages.atk = 2');
+    expect(await get('s.player.boost')).toBe(3);
+    // Team Twirl: de bank geneest ook
+    await turn('teamTwirl', 's.player.boost = 4; s.party[1].hp = 1; s.player.hp = 1');
+    expect(await get('[s.party[1].hp > 1, s.player.hp > 1, s.party[2].hp === s.party[2].maxHp]')).toEqual([true, true, true]);
+    // Cheer Hammer: het cadeautje wacht op de volgende teamgenoot
+    await turn('cheerHammer', 's.player.boost = 4');
+    expect(await get('[s.player.stages.atk, s.gift, !!s.giftBox]')).toEqual([1, 1, true]);
+    await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.switchTo(s.party[1]).then(() => s.switchTo(s.party[0])); });
+    expect(await get('[s.party[1].stages.atk, s.gift, !!s.giftBox, s.player.def.id]')).toEqual([0, 0, false, 'amy']);
+    // All In: 1 HP over, en een KO geeft de helft terug
+    await turn('allIn', 's.player.boost = 6; s.enemy.level = 100');
+    expect(await get('s.player.hp')).toBe(1);
+    await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); s.enemy.hp = 1; s.player.hp = s.player.maxHp; return s.doAttack(s.player, s.enemy, (window as any).MOVES.allIn); });
+    expect(await get('s.player.hp >= s.player.maxHp * 0.5 && s.player.hp < s.player.maxHp * 0.6')).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('Shadow: Shared Chaos, Chaos Focus, Blood Chaos, Chaos Snap, Chaos Rift and Super Shadow do their thing', async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['shadow', 'sonic', 'tails']);
+    const get = <T,>(code: string) => page.evaluate(c => new Function('s', `return ${c}`)((window as any).game.scene.getScene('Battle')), code) as Promise<T>;
+    const turn = async (id: string, pre = '') => {
+      await setup(page, `s.enemy.hp = s.enemy.maxHp; s.player.hp = s.player.maxHp; s.player.stages = { atk: 0, def: 0, spd: 0, acc: 0 }; ${pre}; s.runTurn({ ...window.MOVES['${id}'], accuracy: 1000 });`);
+      for (let i = 0; i < 200; i++) { const m = await get<string>('s.menu'); if (m === 'choice') await press(page, 'z'); else if (m === 'command' && i > 2) break; await page.waitForTimeout(150); }
+      await waitForMenu(page, 'command');
+    };
+    await setup(page, "s.player.level = 40; s.enemy.level = 99; s.enemy.traits = []; s.dodgeRoll = () => 1; s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, accuracy: 0 });");
+    // Shared Chaos: 3-6 voor hem, 2 voor de bank
+    await turn('sharedChaos', 's.player.boost = 0; s.party[1].boost = 1; s.party[2].boost = 5');
+    expect(await get('[s.player.boost >= 3, s.party[1].boost, s.party[2].boost]')).toEqual([true, 3, 6]);
+    // Chaos Focus: blijft staan tot zijn volgende aanval
+    await turn('chaosFocus', 's.player.boost = 0');
+    expect(await get('[s.player.focused, s.player.boost >= 4]')).toEqual([true, true]);
+    await turn('spinAttack');
+    expect(await get('[s.player.focused, s.lastCrit]')).toEqual([false, true]);
+    // Blood Chaos: volle meter, ATK +2, kost 10% HP
+    await turn('bloodChaos', 's.player.boost = 0');
+    expect(await get('[s.player.boost, s.player.stages.atk, s.player.maxHp - s.player.hp === Math.ceil(s.player.maxHp * 0.1)]')).toEqual([6, 2, true]);
+    // Chaos Snap: de vijand verliest zijn beurt (en geen fouten)
+    await turn('chaosSnap', 's.player.boost = 6');
+    expect(await get('s.player.boost')).toBe(2);
+    // Chaos Rift: Shadow wisselt, en de vijand blijft gemarkeerd voor de volgende
+    await turn('chaosRift', 's.player.boost = 6; s.enemy.evade = 0');
+    expect(await get('[s.player.def.id !== "shadow", s.enemy.markedBy]')).toEqual([true, 'shadow']);
+    await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.switchTo(s.party[0]); });
+    // Super Shadow: drie beurten, elke keer een andere aanval, en ATK erbij
+    await turn('superShadow', "s.player.swaps.superBarrage = 'superShadow'; s.player.boost = 6");
+    expect(await get('[s.player.form, s.player.formTurns, s.player.stages.atk, s.player.moves.join()]')).toEqual(['superShadow', 3, 2, 'chaosNightmare']);
+    const nightmare = () => turn('chaosNightmare', 'const keep = s.player.stages.atk; s.player.stages.atk = keep');
+    await nightmare();
+    expect(await get('s.player.formTurns')).toBe(2);
+    await nightmare();
+    await nightmare();
+    expect(await get('[s.player.form, s.player.moves.length, s.hero.texture.key]')).toEqual(['', 4, 'shadow']);
+    expect(errors).toEqual([]);
+  });
+
+  test('after a zone boss you pick a new move (one per teammate) or keep your moves', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startRun(page);
+    const get = <T,>(code: string) => page.evaluate(c => new Function('s', `return ${c}`)((window as any).game.scene.getScene('Battle')), code) as Promise<T>;
+    await setup(page, "s.menu = 'busy'; s.wave = 10; s.cmdLayer.setVisible(false); s.openRewards();");
+    await waitForMenu(page, 'reward');
+    expect(await get<string[]>('s.rewardChoices.map(r => r.upgrade ? r.upgrade.f.def.id : r.id)')).toEqual(['sonic', 'tails', 'amy', 'keepMoves']);
+    expect(await get<boolean>("s.rewardChoices.some(r => r.id === 'ultUp')")).toBe(false);
+    const to = await get<string>('s.rewardChoices[0].upgrade.to');
+    await press(page, 'z');
+    await expect.poll(() => get<boolean>('!!s.relicPick')).toBe(true);
+    await press(page, 'z');
+    await waitForMenu(page, 'choice');
+    expect(await get<string[]>('s.party[0].moves')).toContain(to);
+    expect(await get<number>('s.wave')).toBe(11);
     expect(errors).toEqual([]);
   });
 
@@ -687,8 +909,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     await expect.poll(() => activeScenes(page)).toContain('Help');
     await press(page, 'z');                     // TUTORIAL is selected: start
     await expect.poll(() => activeScenes(page)).toContain('Battle');
-    // geen toeval in de begeleide fight (een extra Homing-klap kan de vijand te vroeg verslaan)
-    await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); s.extraRoll = () => 1; s.dodgeRoll = () => 1; });
+    // geen toeval in de begeleide fight (een extra Homing-klap kan de vijand te vroeg verslaan, en Attack kan 5% missen)
+    await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); (window as any).MOVES.spinAttack.accuracy = 1000; s.extraRoll = () => 1; s.dodgeRoll = () => 1; });
     const tut = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { step: s.tut?.index, shown: s.tut?.shown, talking: s.tut?.talking, menu: s.menu, active: s.player?.def.id }; });
     // pas als het spel echt op invoer wacht (niet 'busy'), anders valt een toetsdruk weg als de pc het druk heeft
     const atStep = async (step: number) => expect.poll(async () => { const t = await tut(); return t.shown && t.menu !== 'busy' ? t.step : -1; }, { timeout: 30_000 }).toBe(step);
@@ -999,7 +1221,27 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Chao Blessing stops Frostbite for 3 turns, then it comes back; Gachapop stays', async ({ page }) => {
+  test('Guardian Chao: watches over everyone who still stands for 5 turns, and does not revive', async ({ page }) => {
+    await openGame(page);
+    await startBattleWith(page, ['cream', 'sonic', 'tails']);
+    await inZone(page, 'sunset');
+    const turn = async (move: string) => {
+      await setup(page, `s.enemy.hp = 9999; s.player.boost = 6; s.runTurn(window.MOVES.${move});`);
+      await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
+      await waitForMenu(page, 'command');
+    };
+    const guard = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.buffs.guardTurns, ...s.party.map((f: any) => f.chaoGuard)]; });
+    await setup(page, 's.party[2].hp = 0;');
+    await turn('guardianChao');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').party[2].hp)).toBe(0);
+    expect(await guard()).toEqual([5, true, true, false]);
+    for (let i = 0; i < 4; i++) await turn('spinAttack');
+    expect(await guard()).toEqual([1, true, true, false]);
+    await turn('spinAttack');
+    expect(await guard()).toEqual([0, false, false, false]);
+  });
+
+  test('Chao Army stops Frostbite for 3 turns, then it comes back; Gachapop stays', async ({ page }) => {
     await openGame(page);
     await startBattleWith(page, ['cream', 'sonic', 'tails']);
     await inZone(page, 'twinkle');
@@ -1009,7 +1251,7 @@ test.describe('Sonic Rogue smoke tests', () => {
       await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
       await waitForMenu(page, 'command');
     };
-    await turn('chaoAttack');
+    await turn('chaoArmy');
     expect(await zone()).toEqual([3, 'none']);
     await turn('spinAttack');
     await turn('spinAttack');
@@ -1018,7 +1260,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await zone()).toEqual([0, 'frostbite']);
     expect(await colds(page)).toEqual([5, 5, 5]);
     await inZone(page, 'toy');
-    await turn('chaoAttack');
+    await turn('chaoArmy');
     expect(await zone()).toEqual([0, 'gacha']);
   });
 

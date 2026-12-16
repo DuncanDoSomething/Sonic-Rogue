@@ -2,7 +2,8 @@
 // Auto-save: aan het begin van elke wave wordt de run opgeslagen in localStorage.
 // Bij Game Start kun je dan verder waar je was. Game over = save weg.
 // ---------------------------------------------------------------------------
-import { Fighter, type Stages } from './fighters';
+import { FORMS, Fighter, MOVES, type DriveStat, type FormId, type Stages } from './fighters';
+import { ALTS } from './moveAlts';
 import { TEST_MODE } from './testMode';
 import type { RunBuffs } from './rewards';
 import { FROST_TURNS, NOTES, type Note } from './zoneFx';
@@ -18,7 +19,7 @@ export interface SavedFighter { id: string; level: number; exp: number; hp: numb
   /** statussen blijven aan je character hangen (ook tussen waves), tot een Cure Ring of de zone-boss */
   stun?: number; poison?: number; frozen?: number;
   /** zone-tellers: Frostbite (beurten tot hij bevriest), Music Plant (verzamelde noten, vorige noot, Encore klaar) */
-  cold?: number; notes?: string[]; lastNote?: string; encore?: boolean; /** Inhibitor Rings */ boostMoved?: number; }
+  cold?: number; notes?: string[]; lastNote?: string; encore?: boolean; /** Inhibitor Rings */ boostMoved?: number; /** Chaos Focus */ focused?: boolean; /** Cheese Missile, Big Hug, Guardian Chao */ healCount?: number; shieldHp?: number; chaoGuard?: boolean; /** Move Upgrades */ swaps?: Record<string, string>; drives?: Partial<Record<DriveStat, number>>; polish?: Record<string, number>; fused?: string[]; /** Super Sonic: de vorm en hoeveel beurten nog */ form?: [FormId, number]; }
 
 export interface RunSave {
   v: number;
@@ -34,7 +35,7 @@ export interface RunSave {
    * relic-tellers: Life Belt (% schade deze zone), Chao Egg waves, Mystic Melody (keer gebruikt),
    * Fly Set 5 (% schade voor de hele run), Speed Set 5 (extra beurten deze zone)
    */
-  relicState?: { fakeRings?: number; lifeBelt?: number | boolean; chaoEgg?: number; timeAttack?: number; capsule?: number; lastBoss?: string; emerlShare?: boolean; emerlMove?: string;
+  relicState?: { fakeRings?: number; lifeBelt?: number | boolean; chaoEgg?: number; timeAttack?: number; capsule?: number; lastBoss?: string; heatGift?: number; emerlShare?: boolean; emerlMove?: string;
     melody?: number; flyDmg?: number; speedExtra?: number;
     /** Sky Canyon: beurten op de windklok (loopt door over waves) */
     wind?: number };
@@ -71,12 +72,19 @@ export function fighterToSave(f: Fighter): SavedFighter {
     dmg: f.runDmg || undefined, kos: f.runKos || undefined, downs: f.runDowns || undefined,
     stun: f.stun || undefined, poison: f.poison || undefined, frozen: f.frozen || undefined,
     cold: f.cold !== FROST_TURNS ? f.cold : undefined, notes: f.notes.length ? [...f.notes] : undefined, lastNote: f.lastNote, encore: f.encore || undefined,
-    boostMoved: f.boostMoved || undefined };
+    boostMoved: f.boostMoved || undefined, swaps: Object.keys(f.swaps).length ? { ...f.swaps } : undefined,
+    drives: Object.values(f.drives).some(n => n) ? { ...f.drives } : undefined, polish: Object.keys(f.polish).length ? { ...f.polish } : undefined, fused: f.fused.length ? [...f.fused] : undefined,
+    form: f.form ? [f.form, f.formTurns] : undefined, focused: f.focused || undefined,
+    healCount: f.healCount || undefined, shieldHp: f.shieldHp || undefined, chaoGuard: f.chaoGuard || undefined };
 }
 
 export function fighterFromSave(s: SavedFighter): Fighter {
   const f = new Fighter(s.id, s.level);
   f.exp = s.exp;
+  // (vóór de HP: een HP-drive maakt het maximum hoger)
+  f.drives = { ...f.drives, ...(s.drives ?? {}) };
+  f.polish = { ...(s.polish ?? {}) };
+  f.fused = [...(s.fused ?? [])];
   f.hp = Math.max(0, Math.min(f.maxHp, s.hp));
   f.boost = s.boost;
   f.stages = { ...f.stages, ...s.stages };
@@ -96,6 +104,13 @@ export function fighterFromSave(s: SavedFighter): Fighter {
   f.lastNote = s.lastNote && (NOTES as string[]).includes(s.lastNote) ? s.lastNote as Note : undefined;
   f.encore = !!s.encore;
   f.boostMoved = s.boostMoved ?? 0;
+  f.focused = !!s.focused;
+  f.healCount = s.healCount ?? 0;
+  f.shieldHp = s.shieldHp ?? 0;
+  f.chaoGuard = !!s.chaoGuard;
+  if (s.form && FORMS[s.form[0]] && f.hp > 0) { f.enterForm(s.form[0]); f.formTurns = s.form[1]; }
+  // (een move die niet meer bestaat valt gewoon terug op de oude)
+  for (const [from, to] of Object.entries(s.swaps ?? {})) if (MOVES[to] && ALTS[to]?.of === from) f.swaps[from] = to;
   return f;
 }
 
