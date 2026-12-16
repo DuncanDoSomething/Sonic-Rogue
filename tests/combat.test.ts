@@ -415,7 +415,7 @@ describe('Shadow: nieuwe moves', () => {
     const s = new Fighter('shadow', 40);
     s.enterForm('superShadow');
     expect([s.formTurns, s.moves.join(), critChance(s), dodgeChance(s, new Fighter('sonic', 40)), s.anim('idle')]).toEqual([3, 'chaosNightmare', 1, 0.5, 'shadowss_idle']);
-    expect(FORMS.superShadow.stat).toBe('atk');
+    expect(FORMS.superShadow.raises).toEqual({ atk: 2 });
     expect(s.canUse(MOVES.chaosNightmare)).toBe(true);
   });
   it('Shared Chaos geeft hem net zoveel als Chaos Boost, en de rest van het team ook wat', () => {
@@ -753,9 +753,16 @@ describe('Move Upgrades van Knuckles en Cream', () => {
     expect(MOVES.guardianChao.ultimate).toBe(MOVES.chaoAttack.ultimate);
     expect(MOVES.chaoArmy.power).toBe(180);
   });
-  it('Super Shadow slaat even hard als Super Sonic', () => {
-    expect(MOVES.chaosNightmare.power).toBe(100);
-    expect(FORMS.superSonic.turns).toBe(FORMS.superShadow.turns);
+  it('Super Sonic en Super Shadow: de aanval wordt elke beurt harder (80, 100, 150), altijd een crit, 50% ontwijken', () => {
+    const foe = new Fighter('frog', 30);
+    for (const [hero, form] of [['sonic', 'superSonic'], ['shadow', 'superShadow']] as const) {
+      const f = new Fighter(hero, 30), m = MOVES[FORMS[form].attack], seen: number[] = [];
+      f.enterForm(form);
+      for (; f.formTurns > 0; f.formTurns--) seen.push(movePower(m, f, foe));
+      expect(seen, form).toEqual([80, 100, 150]);
+      expect([m.alwaysCrit, m.sure, FORMS[form].dodge], form).toEqual([true, true, 0.5]);
+    }
+    expect(FORMS.superSonic.raises).toEqual({ spd: 2, atk: 1 });
   });
 });
 

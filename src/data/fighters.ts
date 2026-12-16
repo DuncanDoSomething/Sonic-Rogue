@@ -145,15 +145,21 @@ export const HEAL_POWER_MAX = 100;
 export const HUG_SHIELD_MAX = 0.5;
 /**
  * Vormen van een transform-ultimate: zoveel beurten altijd crit, `dodge` kans om te ontwijken (in plaats van zijn passive),
- * elke beurt een stat omhoog, en maar één aanval.
+ * elke beurt een stat omhoog, en maar één aanval, die elke beurt harder wordt (`powers`: beurt 1, 2 en 3).
  */
 export type FormId = 'superSonic' | 'superShadow';
-export interface FormDef { name: string; turns: number; attack: string; dodge: number; stat: StageKey; raise: number; prefix: string }
+export interface FormDef { name: string; turns: number; attack: string; powers: number[]; dodge: number; /** wat er elke beurt omhoog gaat */ raises: Partial<Record<StageKey, number>>; prefix: string }
 /** animaties van een vorm (de rest is 'idle') */
 const FORM_ANIMS: Record<string, string> = { run: 'run', spin: 'spin', dashfire: 'spin', hurt: 'hurt', victory: 'pose', charge: 'charge' };
+/** power van de aanval per beurt: de laatste is de finisher */
+export const FORM_POWERS = [80, 100, 150];
+/** welke beurt van zijn vorm dit is (0, 1, 2) */
+export const formTurn = (f: Fighter) => f.form ? Math.max(0, Math.min(FORMS[f.form].powers.length - 1, FORMS[f.form].turns - f.formTurns)) : 0;
+/** "SPD +2 and ATK +1" */
+export const formRaises = (fm: FormDef) => Object.entries(fm.raises).map(([k, v]) => `${k.toUpperCase()} +${v}`).join(' and ');
 export const FORMS: Record<FormId, FormDef> = {
-  superSonic: { name: 'Super Sonic', turns: 3, attack: 'superDash', dodge: 0.5, stat: 'spd', raise: 2, prefix: 'sonicss' },
-  superShadow: { name: 'Super Shadow', turns: 3, attack: 'chaosNightmare', dodge: 0.5, stat: 'atk', raise: 2, prefix: 'shadowss' },
+  superSonic: { name: 'Super Sonic', turns: 3, attack: 'superDash', powers: FORM_POWERS, dodge: 0.5, raises: { spd: 2, atk: 1 }, prefix: 'sonicss' },
+  superShadow: { name: 'Super Shadow', turns: 3, attack: 'chaosNightmare', powers: FORM_POWERS, dodge: 0.5, raises: { atk: 2 }, prefix: 'shadowss' },
 };
 /** Copter Drill: hoeveel stappen dit doelwit in totaal verlaagd is (gif en ijs tellen als 1). */
 export const PER_DEBUFF_MAX = 160;
@@ -612,8 +618,8 @@ export const MOVES: Record<string, MoveDef> = {
   homingMark:   { id: 'homingMark', animOf: 'homingAttack', info: "Strikes first, SPD +1. 50%: a second hit. Your team's next attack on the foe does +40%.", name: 'Homing Mark', power: 50, scaling: 'speed', speedTable: [[4, 80], [3, 70], [2, 60], [1, 50], [0, 40]], accuracy: 100, priority: 1, anim: 'homing', cost: 1, selfStages: { spd: 1 }, extraHit: 0.5, mark: true, desc: "Strikes first and raises SPD by 1. Hits harder the faster Sonic is (40-80), with a 50% chance of a second hit. Leaves a target on the foe: your team's next attack on it does 40% more damage." },
   sonicWind:    { id: 'sonicWind', animOf: 'spinDash', info: 'Hits harder the faster Sonic is. Blows away all raised stats of the foe.', name: 'Sonic Wind', power: 70, scaling: 'speed', accuracy: 100, priority: 0, anim: 'dash', cost: 2, ignoreDefBoost: true, blowRaises: true, desc: "Spins up a blast of wind that blows away every raised stat of the foe. The faster Sonic is than the foe, the harder it hits (50-150). Ignores the foe's DEF boosts." },
   batonDash:    { id: 'batonDash', animOf: 'spinDash', info: 'Hits harder the faster Sonic is. Then he swaps out and hands over his raised stats.', name: 'Baton Dash', power: 70, scaling: 'speed', accuracy: 100, priority: 0, anim: 'dash', cost: 2, ignoreDefBoost: true, pivot: true, baton: true, desc: "Hits and throws the baton: Sonic swaps out, and the teammate gets all his raised stats. The faster Sonic is than the foe, the harder it hits (50-150). Ignores the foe's DEF boosts." },
-  superSonic:   { id: 'superSonic', info: '3 turns Super and an extra turn: always crits, 50% dodge, SPD +2 every turn, 1 attack.', name: 'Super Sonic', power: 0, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, form: 'superSonic', extraTurn: true, desc: 'The power of the Chaos Emeralds! Super Sonic for 3 turns, and an extra turn right away. Always crits, dodges 50% of all attacks and gets SPD +2 every turn, but he only has Super Dash.' },
-  superDash:    { id: 'superDash', info: 'Always crits. Hits harder the faster Super Sonic is.', name: 'Super Dash', power: 70, scaling: 'speed', accuracy: 100, priority: 1, anim: 'dash', alwaysCrit: true, sure: true, desc: 'Flies right through the foe in a golden flash. Always crits and cannot miss. The faster he is than the foe, the harder it hits (50-150).' },
+  superSonic:   { id: 'superSonic', info: '3 turns Super and an extra turn: crits, 50% dodge, SPD +2 and ATK +1 every turn.', name: 'Super Sonic', power: 0, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, form: 'superSonic', extraTurn: true, desc: 'The power of the Chaos Emeralds! Super Sonic for 3 turns, and an extra turn. Always crits, dodges 50% of all attacks, SPD +2 and ATK +1 every turn. He only has Super Dash: 80, 100, then 150 power.' },
+  superDash:    { id: 'superDash', info: 'Always crits, never misses. 80 power, then 100, then 150.', name: 'Super Dash', power: 80, accuracy: 100, priority: 1, anim: 'dash', alwaysCrit: true, sure: true, desc: 'A different attack every turn: 80 power, then 100, and a finisher of 150. Always crits and never misses. Free.' },
   superTempo:   { id: 'superTempo', info: 'Raises SPD by 2 and gives 2 Boost. Sonic gets another turn right away.', name: 'Super Tempo', power: 120, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, boostGain: 2, selfStages: { spd: 2 }, extraTurn: true, desc: 'Dances so fast that time slows down around him. Raises SPD by 2, gives 2 Boost, and Sonic gets another turn right away.' },
   powerGlove:   { id: 'powerGlove', animOf: 'glovePunch', info: 'A hard hit. No stun, and Tails stays in.', name: 'Power Glove', power: 120, accuracy: 100, priority: 0, anim: 'punch', cost: 2, desc: 'A bigger glove with a bigger spring. No stun, and Tails stays in.' },
   thunderCannon: { id: 'thunderCannon', info: 'Foe below half HP: 2x damage. Does not lower DEF.', name: 'Thunder Cannon', power: 150, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, spread: true, thunder: {}, desc: 'His hand cannon at full power: one giant ball of lightning. 2x damage below half HP. Does not lower DEF.' },
@@ -649,8 +655,8 @@ export const MOVES: Record<string, MoveDef> = {
   sharedChaos:  { id: 'sharedChaos', animOf: 'chaosBoost', info: 'Gains 3-6 Boost. Everyone else on the team gets 2, also on the bench.', name: 'Shared Chaos', power: 0, accuracy: 100, priority: 0, anim: 'chaos', boostRange: [3, 6], teamBoost: 2, desc: 'Shares the power of the Chaos Emeralds: 3-6 Boost for Shadow and 2 for everyone else on the team, also on the bench. Costs nothing.' },
   chaosFocus:   { id: 'chaosFocus', animOf: 'chaosBoost', info: 'Gains 4-6 Boost, and his next attack always crits.', name: 'Chaos Focus', power: 0, accuracy: 100, priority: 0, anim: 'chaos', boostRange: [4, 6], focus: true, desc: 'Takes a breath and aims: gains 4-6 Boost, and his next attack always crits. Costs nothing.' },
   chaosRift:    { id: 'chaosRift', animOf: 'chaosControl', info: "Shadow swaps out. Your team's next attack on the foe does +40%. Free again after a KO.", name: 'Chaos Rift', power: 120, accuracy: 100, priority: 0, anim: 'chaos', cost: 3, resets: 'anyKo', mark: true, pivot: true, desc: "Tears open a rift: Shadow swaps out, and your team's next attack on this foe does 40% more damage. Becomes free once after every KO Shadow lands." },
-  superShadow:  { id: 'superShadow', info: '3 turns Super and an extra turn: always crits, 50% dodge, ATK +2 every turn, 1 attack.', name: 'Super Shadow', power: 0, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, form: 'superShadow', extraTurn: true, desc: 'Lets go of all control! Super Shadow for 3 turns, and an extra turn right away. Always crits, dodges 50% of all attacks and gets ATK +2 every turn, but he only has Chaos Nightmare.' },
-  chaosNightmare: { id: 'chaosNightmare', info: 'Always crits. Hits harder with every ATK raise.', name: 'Chaos Nightmare', power: 100, accuracy: 100, priority: 1, anim: 'chaos', alwaysCrit: true, sure: true, desc: 'A storm of kicks, spears and blasts. Always crits and never misses. Free.' },
+  superShadow:  { id: 'superShadow', info: '3 turns Super and an extra turn: always crits, 50% dodge, ATK +2 every turn.', name: 'Super Shadow', power: 0, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, form: 'superShadow', extraTurn: true, desc: 'Lets go of all control! Super Shadow for 3 turns, and an extra turn right away. Always crits, dodges 50% of all attacks and gets ATK +2 every turn. He only has Chaos Nightmare: 80, 100, then 150 power.' },
+  chaosNightmare: { id: 'chaosNightmare', info: 'Always crits, never misses. 80 power, then 100, then 150.', name: 'Chaos Nightmare', power: 80, accuracy: 100, priority: 1, anim: 'chaos', alwaysCrit: true, sure: true, desc: 'A storm of kicks, then spears, then a blast: 80 power, then 100, and a finisher of 150. Always crits and never misses. Free.' },
   chaosSnap:    { id: 'chaosSnap', animOf: 'chaosControl', info: 'The foe loses its next turn (once per fight). Free again after every KO.', name: 'Chaos Snap', power: 140, accuracy: 100, priority: 0, anim: 'chaos', cost: 4, resets: 'anyKo', stun: [1, 1], stunOnce: true, desc: 'Blinks to the foe and back before it can react: it loses its next turn (once per fight). Becomes free once after every KO Shadow lands.' },
   tagGuard:     { id: 'tagGuard', animOf: 'guard', info: 'Goes first, blocks and counters. Then he swaps out, and the teammate gets a free hit.', name: 'Tag Guard', power: 0, accuracy: 100, priority: 3, anim: 'glide', cost: 2, guard: true, guardKind: 'tag', desc: 'Goes first, blocks the next hit and counters hard. Then Knuckles swaps out, and the teammate who comes in gets a free hit with a random move. Not twice in a row.' },
   spikeGuard:   { id: 'spikeGuard', animOf: 'guard', info: 'Goes first. Takes 35% of the next hit, but counters with 150 power.', name: 'Spike Guard', power: 0, accuracy: 100, priority: 3, anim: 'glide', cost: 2, guard: true, guardKind: 'spike', desc: 'Goes first and shows his spikes: takes 35% of the next hit, but counters with 150 power. Not twice in a row.' },
@@ -1148,7 +1154,8 @@ export class Fighter {
   get name() { return this.def.name; }
   anim(name: string) {
     // Super Sonic: zijn eigen set (zweven, vliegen, geraakt); wat er niet is wordt zweven
-    if (this.form && this.hp > 0) return `${FORMS[this.form].prefix}_${FORM_ANIMS[name] ?? 'idle'}`;
+    // (de klap die hem KO slaat ziet hij nog als Super; daarna neemt superKO het over)
+    if (this.form && (this.hp > 0 || name === 'hurt')) return `${FORMS[this.form].prefix}_${FORM_ANIMS[name] ?? 'idle'}`;
     // eindbaas: in de laatste fase het kapotte hoofd
     if (name === 'idle' && this.def.id === 'eggrobo' && this.phase >= 3) name = 'broken';
     // Mirror Shine: zolang hij glimt staat hij open (zijn 'attack'-frames)
@@ -1321,6 +1328,7 @@ export function polishLabel(f: Fighter, m: MoveDef) {
   return [n ? `POLISH +${n * polishStep(m)}` : '', f.fused.includes(m.id) ? (n ? `x${FUSION}` : `FUSED x${FUSION}`) : ''].filter(Boolean).join(' ');
 }
 function rawPower(m: MoveDef, user: Fighter, target?: Fighter) {
+  if (user.form && m.id === FORMS[user.form].attack) return FORMS[user.form].powers[formTurn(user)];
   if (m.scaling === 'speed' && target) return speedPower(user.spd, target.spd, m.speedTable);
   if (m.scaling === 'stages') return stagesPower(m.power, user);
   if (m.scaling === 'atk') return Math.min(STAGES_POWER_MAX, m.power + (m.atkStep ?? STAGES_POWER_STEP) * Math.max(0, user.stage('atk')));

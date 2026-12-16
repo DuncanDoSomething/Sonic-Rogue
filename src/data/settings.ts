@@ -15,16 +15,20 @@ export const TALK_OPTIONS = ['On', 'Off'] as const;
 export const FLASH_OPTIONS = ['On', 'Off'] as const;
 export const VOLUMES = Array.from({ length: 11 }, (_, i) => (i === 0 ? 'Off' : '|'.repeat(i)));
 
-export interface Settings { textSpeed: number; battleSpeed: number; musicVolume: number; sfxVolume: number; battleStyle: number; tips: number; talk: number; flashes: number; }
+export interface Settings { textSpeed: number; battleSpeed: number; musicVolume: number; sfxVolume: number; voiceVolume: number; battleStyle: number; tips: number; talk: number; flashes: number; }
 
 const KEY = 'sonic-rogue-settings';
 // (volume: zacht beginnen; wie meer wil zet het hoger in de instellingen)
-const DEFAULTS: Settings = { textSpeed: 1, battleSpeed: 0, musicVolume: 2, sfxVolume: 2, battleStyle: 0, tips: 0, talk: 0, flashes: 0 };
+const DEFAULTS: Settings = { textSpeed: 1, battleSpeed: 0, musicVolume: 2, sfxVolume: 2, voiceVolume: 2, battleStyle: 0, tips: 0, talk: 0, flashes: 0 };
 
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const old = JSON.parse(raw) as Partial<Settings>;
+      // (stemmen zaten eerst vast aan Sound FX: wie al speelde begint op dat volume)
+      return { ...DEFAULTS, voiceVolume: old.sfxVolume ?? DEFAULTS.voiceVolume, ...old };
+    }
   } catch { /* geen storage beschikbaar: defaults */ }
   return { ...DEFAULTS };
 }

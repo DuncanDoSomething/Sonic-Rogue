@@ -60,6 +60,8 @@ Most moves work the same. Some get a duo twist, so the characters feel different
 | Amy | Unchanged: she hits hard. |
 | Shadow | Chaos Control's free use after a KO counts both foes, so a duo is great for him. |
 
+While a hero attacks, the HP cards of the foes are see-through (they hang in front of the action); they come back at the moment the hit lands.
+
 Ultimates that hit **both foes**: Super Combo (Sonic) and Thunder Shoot (Tails). The others hit one target, or help the team (Chao Blessing).
 
 ## Team moves

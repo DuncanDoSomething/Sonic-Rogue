@@ -90,9 +90,9 @@ function target(c: MachineCtx, ground = false) {
   void c.tween({ targets: c.hero, y: c.heroHome.y - 34, duration: 170, yoyo: true, ease: 'Quad.easeOut' });
   return { x: c.heroC.x - 46, y };
 }
-function impact(c: MachineCtx, x: number, y: number, big = false) {
+function impact(c: MachineCtx, x: number, y: number, big = false, sound: 'explosion' | 'rockethit' = 'explosion') {
   fx(c, x, y, big ? 'eb_fx_boom' : 'eb_fx_pop', big ? 1.2 : 1.4);
-  audio.sfx('explosion', { volume: big ? 0.6 : 0.45 });
+  audio.sfx(sound, { volume: big ? 0.6 : 0.45 });
   c.scene.cameras.main.shake(big ? 220 : 140, big ? 0.008 : 0.005);
 }
 
@@ -323,7 +323,7 @@ export async function machineAttack(c: MachineCtx, m: MachineDef, heavy: boolean
       foe.play(`eb_${m.key}_open`);
       const from = at(c, m, 0, -70);
       const up = scene.add.sprite(from.x, from.y, 'eggbosses').setScale(m.scale * 1.1).setDepth(DEPTH).play('eb_fx_rocketup');
-      audio.sfx('jump', { volume: 0.6 });
+      audio.sfx('rocketup', { volume: 0.8 });
       await c.tween({ targets: up, y: -40, duration: 420, ease: 'Quad.easeIn' });
       up.destroy();
       idle(c, m);
@@ -336,9 +336,9 @@ export async function machineAttack(c: MachineCtx, m: MachineDef, heavy: boolean
       const down = scene.add.sprite(hit.x, -40, 'eggbosses').setScale(m.scale * 1.1).setDepth(DEPTH).play('eb_fx_rocket');
       await c.tween({ targets: down, y: c.heroHome.y - 10, duration: 300, ease: 'Quad.easeIn' });
       down.destroy();
-      impact(c, hit.x, c.heroHome.y - 22, true);
+      impact(c, hit.x, c.heroHome.y - 22, true, 'rockethit');
       c.strike();
-      if (heavy) { await c.wait(160); impact(c, hit.x - 18, c.heroHome.y - 12); }
+      if (heavy) { await c.wait(160); impact(c, hit.x - 18, c.heroHome.y - 12, false, 'rockethit'); }
       await c.wait(350);
       return;
     }

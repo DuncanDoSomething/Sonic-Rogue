@@ -108,7 +108,7 @@ See [ROADMAP.md](ROADMAP.md).
 Sonic the Hedgehog and all related characters, sprites and music are owned by SEGA and Sonic Team.
 This project uses community sprite rips from [The Spriters Resource](https://www.spriters-resource.com/):
 
-- **Characters:** Ren "Foxx" Ramos (Sonic Advance 3, Cheese and the Chao), Bonzai (Super Sonic), Ice (Sonic Advance 2 Sonic, Super Sonic and Tails), AsuharaMoon (Super Sonic, Sonic Advance), Daniel Sidney (Amy, Sonic Advance 2), QuadFactor (Shadow and the team's big moves, Sonic Battle), Shadow Mastah (Super Shadow, Pixeltendo Sonic Battle Project)
+- **Characters:** Ren "Foxx" Ramos (Sonic Advance 3, Cheese and the Chao), Bonzai (Super Sonic), Ice (Sonic Advance 2 Sonic, Super Sonic and Tails), AsuharaMoon (Super Sonic, Sonic Advance), Daniel Sidney (Amy, Sonic Advance 2), QuadFactor (Shadow and the team's big moves, Sonic Battle), Shadow Mastah (Super Shadow, Pixeltendo Sonic Battle Project), Joe T.E. (Super Sonic's attacks, fan sprites "Super Sonic: Battle Style Version 3", based on rips by Arsenic)
 - **Portraits:** Bacon (Sonic Battle story portraits)
 - **Super Sonic artwork (transformation):** SkyLights (Sonic Advance 2 Story Scenes)
 - **Eggman:** SkyLights (rip), Dinoshi 64 (organization), QuadFactor (palette)
@@ -122,7 +122,7 @@ This project uses community sprite rips from [The Spriters Resource](https://www
 - **Title, menus and intro:** raidlandguy
 - **Character select:** Random Talking Bush, EternalLight
 - **Objects, monitors and shields:** Spitfya, Roj, Flare, Techokami, Gussprint
-- **Sound effects:** Mr Lange ("Sonic Sounds Complete", Sonic Advance 3 rips); the names of the numbered sounds come from the [SAT-R Sonic Advance 3 decompilation](https://github.com/SAT-R/sa3) (`tools/build_sa3_sfx.py`)
+- **Sound effects:** Mr Lange ("Sonic Sounds Complete", Sonic Advance 1, 2 and 3 rips); the names of the numbered sounds come from the [SAT-R Sonic Advance 3 decompilation](https://github.com/SAT-R/sa3) (`tools/build_sa3_sfx.py`)
 
 Gameplay inspired by [PokéRogue](https://pokerogue.net).
 

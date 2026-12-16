@@ -141,6 +141,8 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - In a duo, a guarding Knuckles jumps in front of his partner.
   - Move upgrades: **Tag Guard** swaps him out after the counter and gives the teammate a free hit, **Spike Guard** takes 35% of the hit, **Team Guard** blocks the next 2 hits on the whole team. See [move-upgrades.md](move-upgrades.md).
 - **Super Sonic and Super Shadow** (move upgrades of their ultimates): 3 turns. The turns go on in the next wave. Switching out, a KO or a new zone ends the form.
+  - Both always crit, dodge a flat 50% (not moves that can't miss, and not foes with Lock-On) and have one free attack that hits harder every turn: **80, 100, then 150 power**.
+  - Every turn Sonic gets SPD +2 and ATK +1, Shadow ATK +2. That makes them equally strong (level 50: 626 and 617 damage over three turns).
 - **Ultimates:** learned at **Lv 30** and cost a full Boost meter.
   - They never miss and cannot be dodged.
   - Lucky Swing gives no extra hit after an ultimate.

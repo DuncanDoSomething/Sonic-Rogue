@@ -585,15 +585,21 @@ test.describe('Sonic Rogue smoke tests', () => {
       for (let i = 0; i < 200; i++) { const m = await get<string>('s.menu'); if (m === 'choice') await press(page, 'z'); else if (m === 'command' && i > 2) break; await page.waitForTimeout(150); }
       await waitForMenu(page, 'command');
     };
-    await setup(page, "s.player.level = 40; s.enemy.level = 80; s.player.swaps.lightSpeed = 'superSonic'; s.dodgeRoll = () => 1; const d = s.foeAttack.bind(s); s.foeAttack = (...a) => { s.__foeActs++; return d(...a); }; s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, power: 1 });");
+    // (veel HP: de finisher van Super Sonic slaat hem anders KO)
+    await setup(page, "s.player.level = 40; s.enemy.level = 80; Object.defineProperty(s.enemy, 'maxHp', { get: () => 9999 }); s.player.swaps.lightSpeed = 'superSonic'; s.dodgeRoll = () => 1; const d = s.foeAttack.bind(s); s.foeAttack = (...a) => { s.__foeActs++; return d(...a); }; s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, power: 1 });");
     // de transformatie: SPD +2 en de vijand komt er niet tussen
     await turn('superSonic', 's.player.boost = 6');
-    expect(await get('[s.player.form, s.player.formTurns, s.player.stages.spd, s.player.moves.join(), s.__foeActs, s.player.boost]')).toEqual(['superSonic', 3, 2, 'superDash', 0, 0]);
-    await turn('superDash');
-    expect(await get('[s.player.formTurns, s.player.stages.spd, s.__foeActs]')).toEqual([2, 4, 1]);
-    await turn('superDash');
-    expect(await get('[s.player.formTurns, s.player.stages.spd]')).toEqual([1, 6]);
-    await turn('superDash');
+    expect(await get('[s.player.form, s.player.formTurns, s.player.stages.spd, s.player.stages.atk, s.player.moves.join(), s.__foeActs, s.player.boost]')).toEqual(['superSonic', 3, 2, 1, 'superDash', 0, 0]);
+    // elke beurt harder: de schade loopt op
+    const damage: number[] = [];
+    const dash = async () => { await turn('superDash'); damage.push(await get('s.enemy.maxHp - s.enemy.hp')); };
+    await dash();
+    expect(await get('[s.player.formTurns, s.player.stages.spd, s.player.stages.atk, s.__foeActs]')).toEqual([2, 4, 2, 1]);
+    await dash();
+    expect(await get('[s.player.formTurns, s.player.stages.spd, s.player.stages.atk]')).toEqual([1, 6, 3]);
+    await dash();
+    expect(damage[1]).toBeGreaterThan(damage[0]);
+    expect(damage[2]).toBeGreaterThan(damage[1]);
     expect(await get('[s.player.form, s.player.moves.length]')).toEqual(['', 4]);
     // Sonic Wind blaast verhogingen weg, verlagingen blijven
     await turn('sonicWind', 's.player.boost = 6; s.enemy.stages = { atk: 3, def: -1, spd: 0, acc: 0 }');

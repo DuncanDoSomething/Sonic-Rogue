@@ -15,9 +15,12 @@ const ROWS = [
   { label: 'Screen Flashes', key: 'flashes' as const, options: FLASH_OPTIONS },
   { label: 'Music', key: 'musicVolume' as const, options: VOLUMES },
   { label: 'Sound FX', key: 'sfxVolume' as const, options: VOLUMES },
+  { label: 'Voices', key: 'voiceVolume' as const, options: VOLUMES },
 ];
 
-const ROW_Y = 46, ROW_STEP = 23, ROW_X = 40, ROW_W = 390, ROW_H = 17;
+const VOLUME_KEYS = ['musicVolume', 'sfxVolume', 'voiceVolume'];
+
+const ROW_Y = 46, ROW_STEP = 21, ROW_X = 40, ROW_W = 390, ROW_H = 17;
 /** waarde-vak in de regel: links-pijl, venster, rechts-pijl */
 const VAL = { x: 236, w: 124 };
 
@@ -95,7 +98,7 @@ export class SettingsScene extends Phaser.Scene {
 
   private change(dir: number) {
     const r = ROWS[this.row];
-    if (r.key === 'musicVolume' || r.key === 'sfxVolume') {
+    if (VOLUME_KEYS.includes(r.key)) {
       settings[r.key] = Phaser.Math.Clamp(settings[r.key] + dir, 0, r.options.length - 1);
     } else {
       settings[r.key] = Phaser.Math.Wrap(settings[r.key] + dir, 0, r.options.length);
@@ -103,6 +106,7 @@ export class SettingsScene extends Phaser.Scene {
     saveSettings();
     audio.refreshVolume();
     if (r.key === 'sfxVolume') audio.sfx('ringcollect');
+    else if (r.key === 'voiceVolume') audio.voice('sonicyeah');
     else audio.sfx('cursormove');
     this.refresh();
   }
@@ -117,7 +121,7 @@ export class SettingsScene extends Phaser.Scene {
         // donker venster voor de waarde
         slant(r.g, VAL.x, 2, VAL.w, ROW_H - 4, 4, KIT.empty);
         const key = ROWS[i].key, v = settings[key];
-        if (key === 'musicVolume' || key === 'sfxVolume') {
+        if (VOLUME_KEYS.includes(key)) {
           // volume als blokjes: cyaan, en goud als hij op vol staat
           r.val.setText(v === 0 ? 'Off' : '');
           for (let k = 0; k < 10; k++) {

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Sonics nieuwe ultimates (Move Upgrades): Super Tempo, en Super Sonic als vorm waar hij een paar beurten in blijft (met Super Dash).
+// Sonics nieuwe ultimates (Move Upgrades): Super Tempo, en Super Sonic als vorm waar hij een paar beurten in blijft (zijn aanvallen: superTurns.ts, de laatste hier).
 // Ook de grote laser, die zijn gewone ultimate gebruikt (Super Combo, sonicBasics.ts).
 // Alleen beeld en geluid; de regels staan bij FORMS in fighters.ts. Sprites: 'sonicfx' (tools/build_sonic_moves.py).
 // ---------------------------------------------------------------------------
@@ -107,7 +107,7 @@ export function beam(scene: Phaser.Scene, x: number, y: number, rot: number, col
 }
 
 /** Een gouden golf die over de grond wegloopt. */
-function groundWave(scene: Phaser.Scene, x: number, ground: number, size = 4.5) {
+export function groundWave(scene: Phaser.Scene, x: number, ground: number, size = 4.5) {
   const g = scene.add.sprite(x, ground + 12, 'sonicfx').setOrigin(0.5, 1).setScale(0.8, 1).setDepth(18).play('sfx_goldwave');
   scene.tweens.add({ targets: g, scaleX: size, scaleY: 0.5, alpha: 0, duration: 420, ease: 'Quad.easeOut', onComplete: () => g.destroy() });
 }
@@ -346,7 +346,7 @@ export async function flyThrough(c: HeroCtx, cx: number, cy: number, rot: number
 }
 
 /**
- * Super Dash, de aanval van Super Sonic: zo snel dat zijn nabeelden blijven hangen. Hij vliegt acht keer door het doelwit, en elke keer
+ * Super Dash in de laatste beurt van Super Sonic (de andere beurten: superTurns.ts): zo snel dat zijn nabeelden blijven hangen. Hij vliegt acht keer door het doelwit, en elke keer
  * blijft er een gouden Super Sonic in de lucht staan, tot ze hem omsingelen. Dan wijst hij, en duiken ze er een voor een op; zelf maakt
  * hij het af met de grote laser, en glijdt dan met zijn nabeelden achter zich aan terug naar zijn plek.
  */

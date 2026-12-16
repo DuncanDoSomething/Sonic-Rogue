@@ -56,6 +56,8 @@ for (const spec of moves) {
     if (id === 'cheeseMissile' && variant === 'raised') f.healCount = 10;
     // formend = terugveranderen uit de Super-vorm
     if (id === 'formend') { const sh = f.def.id === 'shadow'; f.enterForm(sh ? 'superShadow' : 'superSonic'); f.formTurns = 1; s.hero.play(f.anim('idle')); s.setBox(s.pBox, f, false); s.menu = 'busy'; s.cmdLayer.setVisible(false); setTimeout(async () => { rec.start(); await new Promise(r => setTimeout(r, 900)); await s.tickForm(f); end(900); }, 400); return; }
+    // ko = neergaan (ko:form = in de Super-vorm)
+    if (id === 'ko') { if (variant === 'form') { f.enterForm(f.def.id === 'shadow' ? 'superShadow' : 'superSonic'); s.hero.play(f.anim('idle')); } s.setBox(s.pBox, f, false); s.menu = 'busy'; s.cmdLayer.setVisible(false); setTimeout(async () => { rec.start(); await new Promise(r => setTimeout(r, 500)); await act(s.enemy, f, { ...window.MOVES.bodyCheck, power: 999, accuracy: 1000, sure: true }); await s.goDown(f, s.hero); end(900); }, 400); return; }
     // <move>:swap = de move, en daarna wisselen naar de eerste teamgenoot;  <move>:hurt = het team begint met halve HP
     if (variant === 'swap') { setTimeout(async () => { rec.start(); s.menu = 'busy'; s.cmdLayer.setVisible(false); await act(f, s.enemy, window.MOVES[id]); await s.switchTo(s.party[1]); end(700); }, 400); return; }
     if (variant === 'hurt') { for (const m of s.party) m.hp = Math.ceil(m.maxHp * 0.5); s.setBox(s.pBox, f, false); }

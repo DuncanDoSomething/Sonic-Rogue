@@ -78,6 +78,9 @@ import shadowKitAnims from '../assets/shadowkit_anims.json';
 import knuxKitPng from '../assets/knuxkit.png';
 import knuxKitAtlas from '../assets/knuxkit.json';
 import knuxKitAnims from '../assets/knuxkit_anims.json';
+import superKitPng from '../assets/superkit.png';
+import superKitAtlas from '../assets/superkit.json';
+import superKitAnims from '../assets/superkit_anims.json';
 import creamKitPng from '../assets/creamkit.png';
 import creamKitAtlas from '../assets/creamkit.json';
 import creamKitAnims from '../assets/creamkit_anims.json';
@@ -191,6 +194,7 @@ const CHARACTERS: Array<[string, string, unknown, Record<string, CharAnim>]> = [
   ['amyfx', amyFxPng, amyFxAtlas, amyFxAnims as Record<string, CharAnim>],
   ['shadowkit', shadowKitPng, shadowKitAtlas, shadowKitAnims as Record<string, CharAnim>],
   ['knuxkit', knuxKitPng, knuxKitAtlas, knuxKitAnims as Record<string, CharAnim>],
+  ['superkit', superKitPng, superKitAtlas, superKitAnims as Record<string, CharAnim>],
   ['creamkit', creamKitPng, creamKitAtlas, creamKitAnims as Record<string, CharAnim>],
   ['teamsonic', teamSonicPng, teamSonicAtlas, teamSonicAnims as Record<string, CharAnim>],
   ['teamtails', teamTailsPng, teamTailsAtlas, teamTailsAnims as Record<string, CharAnim>],

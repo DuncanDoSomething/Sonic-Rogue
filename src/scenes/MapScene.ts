@@ -327,7 +327,7 @@ export class MapScene extends Phaser.Scene {
     // even de kaart laten zien, dan lopen
     this.time.delayedCall(pts.length * 45 + 250, () => {
       if (this.arrived) return;
-      audio.sfx('jump', { volume: 0.5 });
+      audio.sfx('mapmove', { volume: 0.8 });
       const prog = { t: 0 };
       const hops = Math.max(2, Math.round(pts.length / 6));
       this.travel = this.tweens.add({

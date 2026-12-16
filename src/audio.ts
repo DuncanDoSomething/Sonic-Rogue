@@ -41,6 +41,8 @@ export const SFX_FILES = [
   'spinrelease', 'dash', 'cheese', 'creamfly', 'shield', 'spikes', 'speedup', 'freeze',
   // Super Sonics laser (Super Combo)
   'beamcharge', 'laser',
+  // gekozen op de luisterpagina (tools/build_voices.py)
+  'countdone', 'mapmove', 'rocketup', 'rockethit', 'tailstip', 'relicget', 'emeraldget', 'timer', 'spring', 'note1', 'note2', 'note3', 'note4',
   // crit van jouw team (Pokémon Gen 3 "super effective"-klap, stilte vooraan eraf)
   'crit',
 ] as const;
@@ -53,7 +55,13 @@ export const VOICE_FILES = [
   'sonicult', 'tailsult', 'knucklesult', 'amyult', 'creamult', 'tailsbosswin', 'amybosswin', 'creambosswin',
   'eggmanlaugh', 'eggmantake', 'eggmanhows', 'eggmandefeat',
   'call_sonic', 'call_tails', 'call_knuckles', 'call_cream', 'call_amy',
+  // iemand gaat KO, en iemand komt erin
+  'ko_sonic', 'ko_tails', 'ko_knuckles', 'ko_amy', 'ko_cream', 'in_sonic', 'in_tails', 'in_knuckles', 'in_amy', 'in_cream',
+  // de omroeper: begin van de run, en gewonnen
+  'count3', 'count2', 'count1', 'countgo', 'congrats',
+  'eggmanlittle', 'eggmanpay', 'rougehi', 'rougesee', 'rougegiggle', 'rougewell', 'rougehmm', 'tailshehe', 'knucklesha', 'chaohappy', 'chaohuh',
 ] as const;
+export type VoiceKey = typeof VOICE_FILES[number];
 
 /** Laadt alle korte geluiden in de BootScene. */
 export function preloadSounds(scene: Phaser.Scene) {
@@ -80,6 +88,7 @@ class AudioManager {
 
   private get musicVol() { return settings.musicVolume / 10 * 0.6; }
   private get sfxVol() { return settings.sfxVolume / 10; }
+  private get voiceVol() { return settings.voiceVolume / 10; }
 
   /** Start een track (met korte crossfade). Zelfde track = niks doen. */
   playMusic(key: MusicKey, loop = true) {
@@ -161,15 +170,23 @@ class AudioManager {
   }
 
   /** Stemmen onderbreken elkaar (snel door het select-scherm scrollen = geen koor). */
-  voice(key: typeof VOICE_FILES[number], volume = 1) {
+  voice(key: VoiceKey, volume = 1) {
     const k = `voice_${key}`;
-    if (!this.game || !this.game.cache.audio.exists(k) || this.sfxVol <= 0) return;
+    if (!this.game || !this.game.cache.audio.exists(k) || this.voiceVol <= 0) return;
     try {
       this.lastVoice?.stop();
       this.lastVoice?.destroy();
-      this.lastVoice = this.game.sound.add(k, { volume: volume * this.sfxVol });
+      this.lastVoice = this.game.sound.add(k, { volume: volume * this.voiceVol });
       this.lastVoice.play();
     } catch { /* negeren */ }
+  }
+  /** Een paar stemmen achter elkaar (de omroeper, en dan het character zelf). Praat iemand anders ertussendoor, dan stopt de rest. */
+  voices(keys: VoiceKey[], volume = 1) {
+    const [first, ...rest] = keys;
+    if (!first) return;
+    this.voice(first, volume);
+    const mine = this.lastVoice;
+    if (rest.length && this.voiceVol > 0) mine?.once('complete', () => { if (this.lastVoice === mine) this.voices(rest, volume); });
   }
   private lastVoice?: Phaser.Sound.BaseSound;
 

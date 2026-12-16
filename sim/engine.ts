@@ -733,7 +733,7 @@ export class Battle {
     if (!f?.form || this.formFresh.delete(f)) return;
     const fm = FORMS[f.form];
     f.formTurns--;
-    if (f.formTurns > 0 && !f.fainted) f.raise(fm.stat, fm.raise); else f.leaveForm();
+    if (f.formTurns > 0 && !f.fainted) for (const [k, v] of Object.entries(fm.raises)) f.raise(k as StageKey, v); else f.leaveForm();
   }
   private lastLanded = false;
   private doAttack(att: Fighter, tgt: Fighter, move: MoveDef, ally: Fighter | undefined, critBonus: number, dmgBonus: number, freeUse: boolean) {
@@ -742,7 +742,7 @@ export class Battle {
     if (move.charge) { att.charged = true; return; }
     if (move.guard) { att.guardMove = move.id; if (move.guardKind === 'team') this.teamGuard = TEAM_GUARD_HITS; else att.guarding = true; return; }
     if (move.windup) { att.windup = move.windup; return; }
-    if (move.form) { att.enterForm(move.form); this.formFresh.add(att); att.raise(FORMS[move.form].stat, FORMS[move.form].raise); return; }
+    if (move.form) { att.enterForm(move.form); this.formFresh.add(att); for (const [k, v] of Object.entries(FORMS[move.form].raises)) att.raise(k as StageKey, v); return; }
     if (move.boostRange) { att.gainBoost(move.boostRange[0] + Math.floor(this.rng() * (move.boostRange[1] - move.boostRange[0] + 1))); if (move.recoil) { att.hp -= Math.min(att.hp - 1, Math.ceil(att.maxHp * move.recoil)); if (this.party.includes(att)) this.hpTick(att); } for (const [k, v] of Object.entries(move.selfStages ?? {})) att.raise(k as StageKey, v ?? 0);
       if (move.teamBoost && this.party.includes(att)) for (const f of this.party) if (f !== att && !f.fainted) f.gainBoost(move.teamBoost);
       if (move.focus) att.focused = true;

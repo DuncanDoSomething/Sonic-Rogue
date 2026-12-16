@@ -71,6 +71,7 @@ export class EndingScene extends Phaser.Scene {
       else if (['z', 'Z', 'Enter', ' '].includes(e.key)) this.talk?.next();
     });
 
+    this.time.delayedCall(900, () => audio.voice('congrats'));
     void this.run(art);
   }
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { shieldRage, type FighterDef, BLESS_BONUS, BLESS_TURNS, GUARDIAN_TURNS, GUARDIAN_TAKEN, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, LIFEFORM_KO_BOOST, chaosControlled, chaosSpearSplash, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, stagesAfterSwitch, banditCharge, BANDIT_LOOT, BANDIT_START, BANDIT_CHANCE, stealBoost, applyFoeKit, sabotageStat, hitCount, FORMS, SPIKE_TAKEN, TEAM_GUARD_HITS, HEAT_GIFT_MAX, HEAL_POWER_MAX, HUG_SHIELD_MAX, MARK_BONUS, SUPER_VULNERABLE, THUNDER_SPLIT, FREEZE_TURNS, FREEZE_DMG, FREEZE_SPD, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, polishLabel, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, PIGGY_MAX_DEF, SHELL_FACTOR, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, COUNTERS, rivalCounter, canStun, isDebuffed, type CounterId, type Card, drawCard, CARD_HEAL, CARD_BOOST, CHEER_MAX, ALL_IN_HEAL } from '../data/fighters';
+import { formRaises, shieldRage, type FighterDef, BLESS_BONUS, BLESS_TURNS, GUARDIAN_TURNS, GUARDIAN_TAKEN, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, LIFEFORM_KO_BOOST, chaosControlled, chaosSpearSplash, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, stagesAfterSwitch, banditCharge, BANDIT_LOOT, BANDIT_START, BANDIT_CHANCE, stealBoost, applyFoeKit, sabotageStat, hitCount, FORMS, SPIKE_TAKEN, TEAM_GUARD_HITS, HEAT_GIFT_MAX, HEAL_POWER_MAX, HUG_SHIELD_MAX, MARK_BONUS, SUPER_VULNERABLE, THUNDER_SPLIT, FREEZE_TURNS, FREEZE_DMG, FREEZE_SPD, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, polishLabel, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, PIGGY_MAX_DEF, SHELL_FACTOR, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, COUNTERS, rivalCounter, canStun, isDebuffed, type CounterId, type Card, drawCard, CARD_HEAL, CARD_BOOST, CHEER_MAX, ALL_IN_HEAL } from '../data/fighters';
 import { INTRO_BOSS, INTRO_BOSS_MODS, MACHINE_COUNTER, ZONE_TIP, DEFAULT_ZONE_ORDER, EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZONES, mainBossFor, foeMods, START_RINGS, isBossWave, isEliteWave, isMainBossWave, rivalChance, rivalLevelBonus, foeLevelFor, levelCap, rollZoneOrder, waveInZone, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK, ZONE_BOSSES, rollZoneBosses, zoneBossFor, extraZoneBoss, FIRST_RIVAL_LEVEL_DOWN } from '../data/zones';
 import { buildSummary } from '../data/summary';
 import { isUnlocked, unlock } from '../data/unlocks';
@@ -23,10 +23,11 @@ import { batonCatch, batonDash, blueTornado, bounceAttack, homingChain, homingMa
 import { homingAttack, lightSpeedCombo, sonicAttack, superCombo } from './sonicBasics';
 import { allIn, amyAttack, cheerHammer, dizzyTwirl, giftOpen, giftStand, hammerStorm, hammerTwirl, heartThrob, heavyHammer, luckyCard, pikoHammer, risingTwirl, roseBarrage, roseTyphoon, teamTwirl, tornadoHammer } from './amyMoves';
 import { airLift, copterDive, copterDrill, dummyRing, fieldZap, glovePunch, magicGift, magicHand, powerGlove, spareBattery, tailsAttack, thunderCannon, thunderField, thunderPoles, thunderShoot, twinTails } from './tailsMoves';
-import { superAura, superBoost, superDash, superSonicEnd, superSonicTransform, superTempo } from './superSonic';
+import { superAttack, superKO } from './superTurns';
+import { superAura, superBoost, superSonicEnd, superSonicTransform, superTempo } from './superSonic';
 import { ZonePanel, type ZoneInfo, type ZoneRow } from './zonePanel';
 import { addTypeButton, buildTypeChart } from './typeChart';
-import { audio, MusicKey } from '../audio';
+import { type VoiceKey, audio, MusicKey } from '../audio';
 import { glideAttack, type HeroCtx } from './heroMoves';
 import { bigHug, blessing, braveCheer, chaoArmy, chaoAttack, chaoCheer, chaoSwarm, cheeseMissile, creamAttack, earWhip, flowerToss, lullaby, pepRally } from './creamMoves';
 import { pickTalk, pickFinalTalk } from '../data/dialogue';
@@ -120,7 +121,9 @@ const CARD_X0_FOE = 6, CARD_Y_FOE = 24;
 /** het portret-vak op een kaart */
 const CARD_FACE_X = 7, CARD_FACE_W = 42;
 /** textures van de speelbare characters (zie bodyHeight) */
-const CHARACTER_TEXTURES = new Set(['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow', 'shadowfx', 'knucklesball', 'shadowball', 'sonicidle', 'amyidle', 'tailssit', 'amyvictory', 'sonicbosswin', 'sbmoves', 'sonicfx', 'tailsfx', 'amyfx', 'shadowkit', 'knuxkit', 'creamkit']);
+/** Creams moves waarbij Cheese of een Chao het werk doet */
+const CHAO_MOVES = new Set(['spinAttack', 'cheeseAttack', 'cheeseMissile', 'chaoSwarm', 'lullaby']);
+const CHARACTER_TEXTURES = new Set(['superkit', 'sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow', 'shadowfx', 'knucklesball', 'shadowball', 'sonicidle', 'amyidle', 'tailssit', 'amyvictory', 'sonicbosswin', 'sbmoves', 'sonicfx', 'tailsfx', 'amyfx', 'shadowkit', 'knuxkit', 'creamkit']);
 /** lichaamshoogte van een character in sprite-pixels */
 const CHARACTER_BODY = 38;
 /** De gewone Attack van elk character. */
@@ -196,7 +199,7 @@ const HERO_MOVES: Record<string, [string, (c: HeroCtx) => Promise<void>]> = {
   sonicWind: ['sonic', sonicWind],
   batonDash: ['sonic', batonDash],
   superTempo: ['sonic', superTempo],
-  superDash: ['sonic', superDash],
+  superDash: ['sonic', superAttack],
   copterDive: ['tails', copterDive],
   copterDiveClassic: ['tails', copterDive],
   glovePunchClassic: ['tails', glovePunch],
@@ -760,10 +763,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.refreshRelicRow();
     this.refreshSetIcons();
     // nieuwe run: eerst de start-relic kiezen (niet in de tutorial, en niet als je een run voortzet)
-    if (!sv && !this.tutorialMode && !(window as unknown as { __skipStartRelic?: boolean }).__skipStartRelic) void this.runStartRelic().then(() => this.startWave());
+    if (!sv && !this.tutorialMode && !(window as unknown as { __skipStartRelic?: boolean }).__skipStartRelic) void this.runStartRelic().then(() => { this.freshRun = true; return this.startWave(); });
     else this.startWave();
   }
 
+  /** net begonnen: de omroeper telt af bij de eerste wave */
+  private freshRun = false;
   /**
    * Battle speed geldt alleen tijdens een aanval: tweens, timers en de animatie van de
    * aanvaller. Idle-animaties, de ring en de rest van de HUD blijven op normale snelheid.
@@ -903,7 +908,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (b.eliteNext) out.push({ key: 'alarmN', icon: 'mon_alert', name: 'Eggman Alarm', desc: 'The next foe is a zone boss. Beat it for boss loot.' });
     const p = this.player;
     if (p?.superTurns > 0) out.push({ key: 'super', icon: 'shadowfx:ssh_idle_0', name: 'Super power', desc: `100% crit, but ${p.name} takes ${superRisk(p)}. ${n(p.superTurns, 'turn')} left, this one included.`, count: p.superTurns });
-    if (p?.form) { const fm = FORMS[p.form]; out.push({ key: 'form', icon: 'emeralds:emerald_yellow_0', name: fm.name, desc: `Always crits, dodges ${Math.round(fm.dodge * 100)}% of all attacks and gets ${fm.stat.toUpperCase()} +${fm.raise} every turn. ${n(p.formTurns, 'turn')} left.`, count: p.formTurns }); }
+    if (p?.form) { const fm = FORMS[p.form]; out.push({ key: 'form', icon: 'emeralds:emerald_yellow_0', name: fm.name, desc: `Always crits, dodges ${Math.round(fm.dodge * 100)}% of all attacks and gets ${formRaises(fm)} every turn. ${n(p.formTurns, 'turn')} left.`, count: p.formTurns }); }
     if (this.teamGuard > 0) out.push({ key: 'teamGuard', icon: 'head_knuckles', name: 'Team Guard', desc: `The next ${n(this.teamGuard, 'hit')} on your team ${this.teamGuard === 1 ? 'is' : 'are'} blocked.`, count: this.teamGuard });
     if (this.relicState.heatGift) out.push({ key: 'heatGift', icon: 'head_knuckles', tint: 0xffa060, name: 'Shared Heat', desc: `The next teammate who comes in gets ATK +${this.relicState.heatGift}.`, count: this.relicState.heatGift });
     if (p?.shieldHp > 0) out.push({ key: 'hug', icon: 'head_cream', name: 'Big Hug', desc: `A shield that soaks up ${p.shieldHp} more damage for ${p.name}.` });
@@ -3207,7 +3212,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.setBox(this.pBox, this.player, false);
     this.hero.play(this.player.anim('idle'));
 
+    if (this.rival && id === 'rouge') audio.voice('rougehi');
+    const counting = this.freshRun ? this.raceCount() : undefined;
+    this.freshRun = false;
     await this.tween({ targets: this.foe, x: this.foeHome.x, duration: 700, ease: 'Cubic.easeOut' });
+    await counting;
     // daarna de opkomst zelf, dan pas de idle
     if (hasIntro) {
       await this.playOnce(this.foe, this.enemy.anim('intro'));
@@ -3217,7 +3226,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.tweens.add({ targets: this.eBox.root, alpha: 1, duration: 250 });
     if (boss) this.cameras.main.shake(300, 0.006);
     // (rivals: de Heroes-titelkaart RIVAL! staat er al; de oude rode banner niet meer)
-    if (this.rival) await this.rivalTalk('intro');
+    if (this.rival) { await this.rivalTalk('intro'); if (id === 'rouge') audio.voice('rougesee'); }
     else if (id === 'eggrobo') { await this.rivalBanner('FINAL BOSS!'); await this.finalTalk(); }
     else if (mainBoss) await this.rivalBanner('BOSS!');
     if (id === 'shadow' && boss) audio.voice('shadowlaugh');
@@ -3628,7 +3637,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (!kept) { slot2.box.root.setAlpha(0); this.tweens.add({ targets: slot2.box.root, alpha: 1, duration: 260, delay: 200 }); }
     this.waveFighters.add(partner);
     if (!kept) {
-      audio.voice(`call_${partner.def.id}` as Parameters<typeof audio.voice>[0], 0.8);
+      this.callIn(partner.def.id);
       await this.hopIn(spr2, partner, pos);
     } else this.tween({ targets: spr2, x: pos.x, y: pos.y, duration: 250, ease: 'Quad.easeOut' });
     this.updateShield();
@@ -3942,7 +3951,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         }
         this.focus(hs, a.slot);
         await this.act(a.who, hs.f, a.move);
-        if (hs.f.fainted) hs.spr.play(hs.f.anim('ko'));
+        if (hs.f.fainted) await this.goDown(hs.f, hs.spr);
         if (this.tagged) {
           this.tagged = false;
           const bench = this.benchFighters();
@@ -4066,8 +4075,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (sl.gone || !sl.f.fainted) continue;
       sl.f.runDowns++;
       this.defeatedBy = this.who(this.aliveFoeSlots()[0]?.f ?? this.foeSlots[0].f);
-      sl.spr.play(sl.f.anim('ko'));
       this.focus(sl);
+      await this.goDown(sl.f, sl.spr);
       this.setBox(sl.box, sl.f, false);
       await this.say(`${sl.f.name} is down!`, 400);
       const bench = this.benchFighters();
@@ -4583,6 +4592,17 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.dmgBonus = base;
   }
 
+  private cardsFaded: Phaser.GameObjects.Container[] = [];
+  /** Duo: de HP-kaarten van de vijanden doorzichtig maken (false) of weer terughalen (true). */
+  private foeCards(show: boolean) {
+    if (show) {
+      if (this.cardsFaded.length) this.tweens.add({ targets: this.cardsFaded.filter(r => r.active), alpha: 1, duration: 90 });
+      this.cardsFaded = [];
+    } else if (this.duo) {
+      this.cardsFaded = this.aliveFoeSlots().map(sl => sl.box.root);
+      this.tweens.add({ targets: this.cardsFaded, alpha: 0.16, duration: 140 });
+    }
+  }
   /** Hoe ver in een multi-hit we zijn (voor de animatie: alleen de eerste is de grote aanloop). */
   private combo?: 'first' | 'mid' | 'last';
   /** de eigen verhoging van deze reeks is al geweest (Homing Chain, Rose Barrage) */
@@ -4675,6 +4695,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.player.boost <= 0) return;
     const e = this.enemy, who = this.player;
     const n = stealBoost(e, who, BANDIT_START);
+    audio.voice('rougegiggle');
     // dezelfde grote balk als de Mimic Chip, met Rouge zelf erop; je Boost-meter loopt leeg zodra hij staat
     await this.foeBanner('BOOST BANDIT!', `ROUGE STOLE ${n} BOOST FROM ${who.name.toUpperCase()}!`, 'victory', '#6ad8ff', () => {
       audio.sfx('statdown', { volume: 0.7 });
@@ -4911,6 +4932,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (hit.missed && dodged && !dodgeAnim) dodgeAnim = this.dodgeFx(dodgeSpr, tgt, isPlayer ? 1 : -1);
       if (hit.missed || struck) return;
       struck = true;
+      this.foeCards(true);
       // (een move die alleen de gebruiker zelf sterker maakt, zoals Harden, laat het doelwit niet flitsen)
       if (status) { if (!move.selfStages || move.targetStages) this.hitFlash(isPlayer ? this.foe : this.hero); return; }
       if (blocked) { this.blockFx(isPlayer ? this.foe : this.hero); return; }
@@ -4965,7 +4987,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         // crit: het crit-geluid in plaats van de gewone klap (valt samen met het impact-frame)
         if (hit.crit) audio.sfx('crit', { volume: 0.85 });
         else audio.sfx(isBossWave(this.wave) ? 'bosshit' : 'enemyhit', { volume: 0.8 });
-        if (tgt.def.id === 'eggman' && Math.random() < 0.4) audio.voice('eggmanow', 0.8);
+        if (tgt.def.id === 'eggman' && shieldsBroken && !tgt.fainted) audio.voice('eggmanlittle');
+        else if (tgt.def.id === 'eggman' && Math.random() < 0.4) audio.voice('eggmanow', 0.8);
       } else {
         // een vijand crit jou: ook het crit-geluid
         if (hit.crit) audio.sfx('crit', { volume: 0.85 });
@@ -4989,13 +5012,16 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.setActionSpeed(isPlayer ? this.hero : this.foe);
     // Super Barrage die gratis is na een KO: geen cut-in, hij is nog super en gaat meteen door
     if (move.id === att.ultId && (isPlayer || this.charFoe) && !(this.freeUse && move.resets) && !this.staccatoSecond) await cutIn(this, att.def.id, move.name);
+    // duo: de kaarten van de vijanden hangen voor de actie, dus die zijn doorzichtig tot de klap raakt (daarna zie je de HP zakken)
+    if (isPlayer && !anim && this.combo !== 'mid' && this.combo !== 'last') this.foeCards(false);
     if (anim) await anim(strike);
     else if (isPlayer) await this.charAttack(this.hero, this.player, this.foe, this.heroHome, 1, move, strike, hit.missed);
     else if (this.charFoe) await this.charAttack(this.foe, this.enemy, this.hero, this.foeHome, -1, move, strike, hit.missed);
     else await this.foeAttack(move, strike, hit.missed);
+    this.foeCards(true);
 
     if (!isPlayer && !hit.missed && !blocked) { await this.wait(350); if (!this.player.fainted) this.hero.play(this.player.anim('idle')); }
-    if (blocked) { this.callout(this.sprOf(tgt), 'BLOCK!', CALLOUT.block); await this.wait(350); }
+    if (blocked) { if (tgt.def.id === 'knuckles' && Math.random() < 0.5) audio.voice('knucklesha'); this.callout(this.sprOf(tgt), 'BLOCK!', CALLOUT.block); await this.wait(350); }
     // Homing Chain: tussen de klappen door geen pauzes
     const chained = FLOWING.has(move.id) && !hit.missed && !!this.combo && this.combo !== 'last' && !tgt.fainted;
     if (isPlayer && (this.charFoe || this.anims.exists(this.enemy.anim('hurt'))) && !hit.missed) { await this.wait(chained ? 60 : 350); if (!this.enemy.fainted) this.foe.play(this.enemy.anim('idle')); }
@@ -5009,9 +5035,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         dodgeAnim ??= this.dodgeFx(dodgeSpr, tgt, isPlayer ? 1 : -1);
         await dodgeAnim;
       } else this.popMiss(spr.x + (isPlayer ? -30 : 34), spr.y - this.bodyHeight(spr) * 0.7);
+      // (Cheese of een Chao die mist kijkt je vragend aan)
+      if (att.def.id === 'cream' && isPlayer && CHAO_MOVES.has(move.id)) audio.voice('chaohuh');
       // DODGE! boven wie ontweek; Air Shoes / Light Shield laten hun relic zien, Invincibility een pop
       if (dodged) this.callout(spr, 'DODGE!', CALLOUT.dodge);
-      if (guard === 'Spring!') this.relicToast('spring', 'MISSED!', RICH.good);
+      if (guard === 'Spring!') { audio.sfx('spring'); this.relicToast('spring', 'MISSED!', RICH.good); }
       else if (guard === 'Light Shield!') this.relicToast('lightShield', 'MISSED!', RICH.good);
       else if (guard === 'Invincibility!') this.popWord(tgt, 'INVINCIBLE', '#ffd23a');
       await this.wait(400);
@@ -5197,6 +5225,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // Shark Jet en Rouge: stelen Boost
       if (drain && !tgt.fainted && tgt.boost > 0 && this.party.includes(tgt)) {
         const n = stealBoost(att, tgt, drain);
+        if (att.def.id === 'rouge') audio.voice('rougegiggle');
         this.setBox(this.pBox, tgt, false);
         audio.sfx('statdown', { volume: 0.6 });
         this.popWord(tgt, `-${n} BOOST`, '#6ad8ff');
@@ -5223,7 +5252,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       }
       if (ironWilled) await this.foeBanner('IRON WILL!', `${tgt.name.toUpperCase()} HANGS ON WITH 1 HP!`, 'victory', '#ffffff', undefined, tgt);
       else if (hungOn) { this.popWord(tgt, 'HUNG ON!', '#ffd23a'); await this.wait(450); }
-      if (chaoSaved) { this.popWord(tgt, 'CHAO SAVED YOU!', '#7cf07c'); audio.sfx('heal1', { volume: 0.7 }); hearts(this, this.sprOf(tgt).x, this.sprOf(tgt).y - 40, 8, 0x7cf07c); await this.wait(500); }
+      if (chaoSaved) { audio.voice('chaohappy'); this.popWord(tgt, 'CHAO SAVED YOU!', '#7cf07c'); audio.sfx('heal1', { volume: 0.7 }); hearts(this, this.sprOf(tgt).x, this.sprOf(tgt).y - 40, 8, 0x7cf07c); await this.wait(500); }
       // Iron Fists (Knuckles): kans dat het doelwit zijn beurt verliest
       if (att.def.passive?.id === 'flinch' && !tgt.fainted && this.luckRoll(this.party.includes(att)) < FLINCH_CHANCE) this.flinched.add(tgt);
       // Impact Ring (reward): elke aanval van je team kan laten schrikken
@@ -5249,7 +5278,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // (Mimic Chip: jouw team kan het ook hebben)
       if (!hit.missed && !status && tgt.has('hardening') && !tgt.fainted && tgt.stage('def') < 6) await this.changeStage(tgt, 'def', 1, 'Hardening! ');
       // Eggman in het nauw (onder de helft): de pinch-muziek van Sonic Advance 2
-      if (tgt.def.id === 'eggman' && !tgt.enraged && !tgt.fainted && tgt.hp < tgt.maxHp / 2) { tgt.enraged = true; audio.playMusic('eggmanpinch'); }
+      if (tgt.def.id === 'eggman' && !tgt.enraged && !tgt.fainted && tgt.hp < tgt.maxHp / 2) { tgt.enraged = true; audio.playMusic('eggmanpinch'); audio.voice('eggmanpay'); }
       // gebroken schilden maken een boss of rival kwaad: per schild een random stat omhoog (bij het laatste schild van een boss met een balk)
       if (shieldsBroken && !this.party.includes(tgt)) {
         const rage = shieldRage(tgt, shieldsBroken, this.rageRoll);
@@ -5277,7 +5306,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (move.stealRaises && !tgt.fainted) {
         this.stolen = raisesOf(tgt);
         for (const [k] of this.stolen) tgt.stages[k] = 0;
-        if (this.stolen.length) { this.statArrows(this.sprOf(tgt), false); this.popWord(tgt, 'GOTCHA!', '#ffd23a'); this.setBox(this.boxOf(tgt), tgt, false); await this.wait(450); }
+        if (this.stolen.length) { this.statArrows(this.sprOf(tgt), false); audio.voice('tailshehe'); this.popWord(tgt, 'GOTCHA!', '#ffd23a'); this.setBox(this.boxOf(tgt), tgt, false); await this.wait(450); }
       }
       // Sabotage (Tails): elke klap verlaagt een random stat van het doelwit (ATK, DEF of SPD)
       // (rival-Tails: maar 50% kans)
@@ -5914,7 +5943,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       for (let i = 0; i < 3; i++) {
         flights.push(new Promise<void>(done => this.time.delayedCall(i * 140, () => {
           const m = this.add.sprite(sx, sy, 'eggman', 'eggman_missile_0').setScale(2).setDepth(15);
-          audio.sfx('jump', { volume: 0.4 });
+          audio.sfx('rocketup', { volume: 0.7 });
           const tx = missed ? heroC.x - 70 : heroC.x + Phaser.Math.Between(-8, 8);
           const ty = missed ? heroC.y - 50 : heroC.y + Phaser.Math.Between(-10, 10);
           const arc = { t: 0 };
@@ -5927,6 +5956,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
             },
             onComplete: () => {
               m.destroy();
+              audio.sfx('rockethit', { volume: 0.7 });
               const puff = this.add.sprite(tx, ty, 'eggman').setScale(2).setDepth(16).play('eggman_puff');
               puff.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => puff.destroy());
               if (i === 0) strike(); else if (!missed) this.burst(tx, ty, 0xffa040, 6);
@@ -6124,7 +6154,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     for (let i = 0; i < count; i++) {
       flights.push(new Promise<void>(done => this.time.delayedCall(i * 120, () => {
         const m = this.add.sprite(sx, sy, 'eggrobo', 'eggrobo_missile_0').setDepth(15).play('eggrobo_missile');
-        audio.sfx('jump', { volume: 0.4 });
+        audio.sfx('rocketup', { volume: 0.7 });
         const tx = missed ? heroC.x - 70 : heroC.x + Phaser.Math.Between(-10, 10);
         const ty = missed ? heroC.y - 50 : heroC.y + Phaser.Math.Between(-12, 12);
         const arc = { t: 0 };
@@ -6139,7 +6169,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
             m.destroy();
             const boom = this.add.sprite(tx, ty + 16, 'badniks').setOrigin(0.5, 1).setScale(1.2).setDepth(16).play('explosion');
             boom.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => boom.destroy());
-            audio.sfx('explosion', { volume: 0.4 });
+            audio.sfx('rockethit', { volume: 0.7 });
             if (i === 0) strike(); else if (!missed) { this.burst(tx, ty, 0xffa040, 6); this.cameras.main.shake(90, 0.004); }
             done();
           },
@@ -6246,6 +6276,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async winRival() {
     const c = this.center(this.foe);
     this.foe.play(this.enemy.anim('ko'));
+    this.koVoice(this.enemy.def.id);
     this.burst(c.x, c.y, 0xffffff, 12);
     audio.sfx('bosshit', { volume: 0.7 });
     this.tween({ targets: this.eBox.root, alpha: 0, duration: 300 });
@@ -6501,7 +6532,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
           r.destroy();
           added++;
           this.rings += added === n ? amount - Math.round(per) * (n - 1) : Math.round(per);
-          audio.sfx('ringcollect', { volume: 0.5, throttle: 70 });
+          if (added === n) audio.sfx('countdone', { volume: 0.8 });
+          else audio.sfx('ringcollect', { volume: 0.5, throttle: 70 });
           this.ringText.setText(`${this.rings}`);
         },
       });
@@ -6516,7 +6548,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const e = this.add.sprite(x, y, 'emeralds').setDepth(26).setScale(0);
     e.play(`emerald_${color}`);
     await this.tween({ targets: e, scale: 3, y: y - 20, duration: 400, ease: 'Back.easeOut' });
-    audio.sfx('confirm2', { volume: 0.7 });
+    audio.sfx('emeraldget');
     this.burst(e.x, e.y, 0xffffff, 16);
     await this.say(`${this.player.name} got the ${color[0].toUpperCase() + color.slice(1)} Chaos Emerald!`, 300);
     await this.tween({ targets: e, x: slot.x, y: slot.y, scale: 1, duration: 500, ease: 'Cubic.easeInOut' });
@@ -6855,7 +6887,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       .setPosition(-60, this.heroHome.y).setAlpha(1).play(next.anim('idle'));
     void this.goalSign(next.def.id);
     this.setBox(this.pBox, next, false);
-    audio.voice(`call_${next.def.id}` as Parameters<typeof audio.voice>[0], 0.8);
+    this.callIn(next.def.id);
     await this.tween({ targets: this.hero, x: this.heroHome.x, duration: 260, ease: 'Quad.easeOut' });
     await this.say(`Go, ${next.name}!`, 300);
     await this.openGift(next);
@@ -6986,7 +7018,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     await (move.form === 'superShadow' ? superShadowTransform : superSonicTransform)({ scene: this, s: spr, home, dir: isPlayer ? 1 : -1, onSuper: () => { att.enterForm(move.form!); this.formFresh.add(att); } });
     this.setActionSpeed(null);
     spr.play(att.anim('idle'));
-    await this.changeStage(att, form.stat, form.raise);
+    for (const [k, v] of Object.entries(form.raises)) await this.changeStage(att, k as StageKey, v);
     this.setBox(this.boxOf(att), att, false);
   }
   /** wie deze ronde pas veranderde (die ronde telt niet mee) */
@@ -6997,7 +7029,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.formFresh.delete(f)) return;
     const form = FORMS[f.form];
     f.formTurns--;
-    if (f.formTurns > 0 && !f.fainted) { await this.changeStage(f, form.stat, form.raise); return; }
+    if (f.formTurns > 0 && !f.fainted) { for (const [k, v] of Object.entries(form.raises)) await this.changeStage(f, k as StageKey, v); return; }
     await this.endForm(f);
   }
   /** De Super-vorm is voorbij (beurten op, of een nieuwe zone): terug naar zijn gewone zelf. */
@@ -7007,6 +7039,50 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     f.leaveForm();
     this.formFresh.delete(f);
     if (shown) await (shadow ? superShadowEnd : superSonicEnd)(this, spr, f.anim('idle'));
+  }
+
+  /** De omroeper roept wie erin komt, en die antwoordt zelf (Shadow heeft geen omroeper, alleen zijn "hmph"). */
+  private callIn(id: string) {
+    if (id === 'shadow') audio.voice('shadowhmph');
+    else if (TAB_ICONS.includes(id) && id !== 'rouge') audio.voices([`call_${id}`, `in_${id}`] as VoiceKey[], 0.9);
+  }
+  /** De kreet van wie er KO gaat, ook van een rival (Rouge blijft cool). */
+  private koVoice(id: string) {
+    if (id === 'rouge') audio.voice('rougewell');
+    else if (id !== 'shadow' && TAB_ICONS.includes(id)) audio.voice(`ko_${id}` as VoiceKey);
+  }
+  /** Het begin van een run: de omroeper telt af, met de cijfers groot in beeld. */
+  private async raceCount() {
+    if ((window as unknown as { __noInputLock?: boolean }).__noInputLock) return;
+    for (const [word, key] of [['3', 'count3'], ['2', 'count2'], ['1', 'count1'], ['GO!', 'countgo']] as Array<[string, VoiceKey]>) {
+      const go = key === 'countgo';
+      audio.voice(key);
+      if (go) audio.sfx('spinrelease', { volume: 0.6 });
+      const t = markHud(text(this, W / 2, 104, word, go ? KIT.textGold : '#ffffff', 48, '#0a0a30', 12).setOrigin(0.5).setDepth(45).setScale(2.4).setAlpha(0));
+      this.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 130, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: t, alpha: 0, scale: go ? 1.7 : 0.8, delay: go ? 480 : 360, duration: go ? 260 : 110, onComplete: () => t.destroy() });
+      await this.wait(go ? 420 : 490);
+    }
+  }
+
+  /** wie al neerging (in een duo komt de KO soms twee keer langs) */
+  private downed = new WeakSet<Fighter>();
+  /** Iemand van jouw team gaat neer: zijn kreet en zijn KO-animatie; in zijn Super-vorm breekt eerst alle kracht uit hem. */
+  private async goDown(f: Fighter, spr: Phaser.GameObjects.Sprite) {
+    const key = f.anim('ko');
+    if (this.downed.has(f) && spr.anims.currentAnim?.key === key) return;
+    this.downed.add(f);
+    this.koVoice(f.def.id);
+    if (f.form) {
+      const shadow = f.form === 'superShadow';
+      f.leaveForm();
+      this.formFresh.delete(f);
+      await superKO(this, spr, shadow);
+      // (hij ligt al: meteen het laatste frame)
+      spr.play(f.anim('ko'));
+      spr.anims.setProgress(1);
+      await this.wait(250);
+    } else spr.play(key);
   }
 
   /** Glove Punch: Tails wisselt meteen na zijn klap; wie erin komt vangt de rest van de beurt op. */
@@ -7078,7 +7154,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async handleFaint(): Promise<boolean> {
     this.player.runDowns++;
     if (this.enemy) this.defeatedBy = this.who(this.enemy);
-    this.hero.play(this.player.anim('ko'));
+    await this.goDown(this.player, this.hero);
     // het bord draait naar Eggman
     void this.goalSign('egg');
     this.refreshPartyHeads();
@@ -7162,7 +7238,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
   /** Grote balk met een Chao: een (Mystery) Chao Egg dat uitkomt, of de jackpot van de gachapop. */
   private async chaoBanner(title: string, sub: string, anim: string, colors: [number, number], relic?: string) {
-    audio.sfx('confirm2', { volume: 0.7 });
+    audio.sfx(relic ? 'relicget' : 'confirm2', { volume: 0.8 });
+    if (title === 'IT HATCHED!') audio.voice('chaohappy');
     await bigBanner(this, {
       title, sub, colors, subColor: RICH.num, timeScale: battleTimeScale(), hold: 1600,
       art: (x, mid, floor) => this.add.container(0, 0, [
@@ -7228,7 +7305,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       await this.say(`Bye, ${gone.name}! Thanks for everything.`, 400);
     }
     this.refreshPartyHeads();
-    audio.voice(`call_${id}` as Parameters<typeof audio.voice>[0], 0.8);
+    this.callIn(id);
     await this.heroCard(newbie, 'NEW TEAMMATE!', [name.toUpperCase(), `Lv ${newbie.level}`], { wide: true, sound: 'confirm2' });
   }
 
@@ -7572,7 +7649,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // (gewonnen: je laatste held blijft op 1 staan en bevriest pas in de volgende wave)
       f.cold = Math.max(won && this.lastStanding() ? 1 : 0, f.cold - 1);
       if (f.cold > 0) {
-        if (f.cold <= 2) { this.popWord(f, f.cold === 1 ? 'FREEZING!' : 'BRRR...', '#9ad8ff'); await this.wait(300); }
+        if (f.cold <= 2) { if (f.cold === 1) audio.sfx('timer'); this.popWord(f, f.cold === 1 ? 'FREEZING!' : 'BRRR...', '#9ad8ff'); await this.wait(300); }
         continue;
       }
       // bevroren: KO (ook je laatste teamlid)
@@ -7587,6 +7664,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       await this.setBox(this.boxOf(f), f, true);
       await this.say(`${f.name} froze solid!`, 500);
       spr.clearTint();
+      f.leaveForm();
       if (this.duo) spr.play(f.anim('ko'));
     }
   }
@@ -7777,6 +7855,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (!f.note) continue;
       if (f.noteOff) { this.popWord(f, 'HARMONY!', '#ffffff'); continue; }
       this.popWord(f, NOTE_INFO[f.note].name, NOTE_INFO[f.note].hex);
+      // elke noot zijn eigen toon; de valse noot klinkt ook vals
+      if (heroes.includes(f)) audio.sfx((['note1', 'note2', 'note3', 'note4'] as const)[NOTES.indexOf(f.note)], { rate: f.note === 'wrong' ? 0.62 : 1 });
       if (!f.notes.includes(f.note)) f.notes.push(f.note);
       if (f.notes.length >= 4) f.encore = true;
       // Wrong Note: verdoofd deze beurt (Steady: kan niet)
@@ -7857,7 +7937,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // (1v1) neergegaan bij het winnen: finishWin vraagt straks wie er verder gaat
     if (!this.duo && this.player.fainted) {
       this.player.runDowns++;
-      this.hero.play(this.player.anim('ko'));
+      await this.goDown(this.player, this.hero);
       this.refreshPartyHeads();
       await this.say(`${this.player.name} is down!`, 400);
     }
@@ -9057,7 +9137,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.relicFlash(id);
     if (banner) await banner();
     else await this.heroCard(undefined, 'NEW RELIC!', this.relicCardLines(r), {
-      colors: relicColors(r), gold: r.tier === 'rare' || r.tier === 'eggman', wide: true, sound: 'confirm2', icon: (x, y) => this.relicIcon(r, x, y, 24),
+      colors: relicColors(r), gold: r.tier === 'rare' || r.tier === 'eggman', wide: true, sound: 'relicget', icon: (x, y) => this.relicIcon(r, x, y, 24),
     });
     for (const t of SET_TYPES) {
       const lv = setLevel(this.relics, t);
@@ -9966,6 +10046,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.relics = this.relics.filter(r => r !== id);
     this.applyRelicStats();
     this.refreshRelicRow(); this.refreshSetIcons();
+    audio.voice('rougehmm');
+    audio.sfx('relicget', { volume: 0.8 });
     await this.gainRelic(got.id, () => bigBanner(this, {
       title: 'NICE DOING BUSINESS!', sub: `${RELICS[id].name.toUpperCase()} > ${got.name.toUpperCase()}`, colors: HERO_COLORS.rouge, subColor: KIT.textGold, timeScale: battleTimeScale(),
       art: (x, _mid, floor) => { const d = FIGHTERS.rouge; return this.add.sprite(x + 4, floor, d.atlas).setOrigin(0.5, 1).setScale(d.scale).setFlipX(!d.facesRight).play(new Fighter('rouge', 1).anim('idle')); },

@@ -222,7 +222,7 @@ export function tailsTip(scene: Phaser.Scene, text: string, serious = false) {
   c.add([g, t, tag, z, scene.add.image(-8, bh, serious ? 'guide_tails_serious' : 'guide_tails').setOrigin(1, 1)]);
   c.setScale(0.9).setAlpha(0);
   scene.tweens.add({ targets: c, alpha: 1, scale: 1, duration: 160, ease: 'Back.easeOut' });
-  audio.sfx('confirm');
+  audio.sfx('tailstip');
   let resolve!: () => void;
   const done = new Promise<void>(r => { resolve = r; });
   let closed = false;
