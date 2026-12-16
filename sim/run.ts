@@ -7,6 +7,7 @@ import { HEROES } from '../src/data/fighters';
 import { Battle, RunLog } from './engine';
 import { goodPlayer } from './policy';
 import { RELICS } from '../src/data/relics';
+import { PRICES } from '../src/data/items';
 
 const args = process.argv.slice(2);
 const arg = (k: string, d: number) => { const i = args.indexOf(`--${k}`); return i >= 0 ? Number(args[i + 1]) : d; };
@@ -129,6 +130,13 @@ const EXPERIMENTS: Record<string, () => void> = {
   team200: () => { Battle.opts.teamPower = 2; },
   team75: () => { Battle.opts.teamPower = 0.75; },
   team50: () => { Battle.opts.teamPower = 0.5; },
+  // shopprijzen
+  shop125: () => { PRICES.shop = 1.25; }, shop150: () => { PRICES.shop = 1.5; }, shop175: () => { PRICES.shop = 1.75; },
+  // team-moves in solo-gevechten
+  noSolo: () => { Battle.opts.noSoloTeam = true; },
+  soloFree: () => { Battle.opts.soloFree = true; },
+  gauge16: () => { Battle.opts.gaugeMax = 16; },
+  gauge18: () => { Battle.opts.gaugeMax = 18; },
   gauge20: () => { Battle.opts.gaugeMax = 20; },
   noTeam: () => { Battle.opts.gaugeMax = 9999; },
   // --- Tails na de rework (9 dec): wat maakt hem weer sterker?
@@ -291,6 +299,7 @@ for (const l of logs) for (const [k, n] of Object.entries(l.duo.teamMoves)) team
 const duo = {
   wavesPerRun: Math.round((duoWaves / logs.length) * 10) / 10,
   winPct: pct(duoWon, duoWaves),
+  soloTeamMovesPerRun: Math.round(logs.reduce((a, l) => a + (l.duo.soloMoves ?? 0), 0) / logs.length * 10) / 10,
   teamMovesPerDuo: Math.round((Object.values(teamTot).reduce((a, v) => a + v, 0) / Math.max(1, duoWaves)) * 100) / 100,
   teamMoves: Object.fromEntries(Object.entries(teamTot).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, n])),
   lostInDuoPct: pct(logs.filter(l => l.lostKind === 'duo').length, logs.length),
@@ -325,6 +334,8 @@ console.table(teamRows.slice(0, 6));
 console.table(teamRows.slice(-6));
 console.table(bossRows);
 console.table(fightRows);
+// gewone badniks per zone: gemiddeld aantal beurten, hoe vaak langer dan 3, en hoeveel % van de team-HP zo'n gevecht kost
+console.log('badniks per zone:', [1, 2, 3, 4, 5, 6, 7, 8, 9].map(z => { const a = logs.map(l => l.byZone[z]).filter(Boolean), n = a.reduce((q, x) => q + x.n, 0) || 1; return `z${z} ${(a.reduce((q, x) => q + x.turns, 0) / n).toFixed(1)}b ${Math.round(a.reduce((q, x) => q + x.long, 0) / n * 100)}%>3 -${(a.reduce((q, x) => q + x.hpLost, 0) / n * 100).toFixed(1)}%hp`; }).join(' | '));
 console.table(levelRows);
 console.log('moves', moveUse);
 console.log('economie', economy);

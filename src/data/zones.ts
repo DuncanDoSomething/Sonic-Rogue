@@ -207,6 +207,8 @@ export interface Difficulty {
   bossHp: number; bossAtk: number;
   /** rivals (characters): HP en ATK keer dit */
   rivalHp: number; rivalAtk: number;
+  /** badnik-HP groeit zoveel per zone, vanaf zone `badnikHpFrom` (tot hoogstens `badnikHpMax`) */
+  badnikHpGrow?: number; badnikHpFrom?: number; badnikHpMax?: number;
   /** badnik-ATK met een eigen groei per zone (anders: zoneScaling) */
   badnikAtkScaling?: number; badnikAtkFrom?: number;
 }
@@ -219,7 +221,9 @@ export const NORMAL: Difficulty = { badnikHp: 1.3, badnikAtk: 1.5, badnikSpd: 1,
 // groeien 8% per zone vanaf zone 3. Opnieuw kijken als de rest van de relics erin zit (dan wordt het makkelijker).
 // (gebroken schilden maken bosses sterker, zie shieldRage; te zwaar? bossHp 1.6 was in de sim ongeveer even zwaar als ervoor)
 // HARD is de standaard; ?normal in de URL geeft het oude NORMAL (zone 1 is altijd NORMAL, zie foeMods).
-export const HARD: Difficulty = { badnikHp: 2.3, badnikAtk: 1.5, badnikSpd: 1.25, zoneScaling: 0.08, scalingFrom: 3, bossHp: 1.8, bossAtk: 1.3, rivalHp: 1.2, rivalAtk: 1,
+// 16 dec 2026, na een testrun van Duncan: gewone badniks duurden te lang (zone 2: 3,4 beurten, 36% langer dan 3). Nu hebben ze in elke
+// zone de HP van zone 1 (1,3; vanaf zone 5 +0,04 per zone) en slaan ze harder (1,9 in plaats van 1,5). Een gevecht duurt 2 a 3 beurten.
+export const HARD: Difficulty = { badnikHp: 1.3, badnikHpGrow: 0.04, badnikHpFrom: 5, badnikAtk: 1.9, badnikSpd: 1.25, zoneScaling: 0.08, scalingFrom: 3, bossHp: 1.8, bossAtk: 1.3, rivalHp: 1.2, rivalAtk: 1,
   badnikAtkScaling: 0.08, badnikAtkFrom: 3 };
 const normalFlag = () => { try { return new URLSearchParams(window.location.search).has('normal'); } catch { return false; } };
 /** de actieve moeilijkheid (de sim zet hier zijn experimenten in) */
@@ -234,7 +238,8 @@ export function foeMods(wave: number, kind: FoeKind, d: Difficulty = DIFF) {
   if (kind === 'badnik') {
     // eigen ATK-groei: zo dat ATK (= stat x atk) groeit met badnikAtkScaling in plaats van zoneScaling
     const atkGrow = dd.badnikAtkScaling === undefined ? stat : 1 + dd.badnikAtkScaling * Math.max(0, zone - (dd.badnikAtkFrom ?? dd.scalingFrom) + 1);
-    return { stat, hp: dd.badnikHp, atk: dd.badnikAtk * atkGrow / stat, spd: dd.badnikSpd };
+    const hp = Math.min(dd.badnikHpMax ?? Infinity, dd.badnikHp + (dd.badnikHpGrow ?? 0) * Math.max(0, zone - (dd.badnikHpFrom ?? 2) + 1));
+    return { stat, hp, atk: dd.badnikAtk * atkGrow / stat, spd: dd.badnikSpd };
   }
   if (kind === 'boss') return { stat, hp: dd.bossHp, atk: dd.bossAtk, spd: 1 };
   return { stat, hp: dd.rivalHp, atk: dd.rivalAtk, spd: 1 };

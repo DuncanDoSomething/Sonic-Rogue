@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Testmenu (alleen met ?test): T opent het in een gevecht. Tabs links, knoppen rechts.
-// Relics aan/uit, team en statussen instellen, een wave/vijand/rival kiezen, items en rings, en de oude sneltoetsen.
+// Relics aan/uit, team, moves en statussen instellen, een wave/vijand/rival kiezen, items en rings, en de oude sneltoetsen.
 // Muis of toetsen: pijltjes bewegen, Z drukt, X terug (naar de tabs, dan dicht).
 // ---------------------------------------------------------------------------
 import { BALL_INFO, type Ball } from '../data/zoneFx';
@@ -9,7 +9,8 @@ import Phaser from 'phaser';
 import { KIT, relicColors, bold, text, titleBanner, bottomBar } from './uiKit';
 import { markHud } from './battleCamera';
 import { audio } from '../audio';
-import { FIGHTERS, HEROES, RIVAL_HEROES, MAX_BOOST, Fighter, type StageKey } from '../data/fighters';
+import { FIGHTERS, HEROES, MOVES, RIVAL_HEROES, MAX_BOOST, ULTIMATE_LEVEL, Fighter, type StageKey } from '../data/fighters';
+import { ALTS, ROLE_LABEL } from '../data/moveAlts';
 import { RELIC_LIST, TIER_LABEL, type RelicDef } from '../data/relics';
 import { ITEMS } from '../data/items';
 
@@ -47,7 +48,9 @@ export interface TestHost {
 interface Btn { x: number; y: number; w: number; h: number; act: () => void; info?: string; on?: boolean }
 
 const W = 480, H = 270;
-const TABS = ['RELICS', 'TEAM', 'STATUS', 'WAVE', 'FOE', 'ITEMS', 'CHEATS'] as const;
+const TABS = ['RELICS', 'TEAM', 'MOVES', 'STATUS', 'WAVE', 'ENEMY', 'ITEMS', 'CHEATS'] as const;
+/** afstand tussen de tabs */
+const TAB_H = 22;
 const PX = 112, PY = 40, PW = 360, PH = 186;
 const TYPE_FILTERS: Array<[string, string, number]> = [
   ['ALL', 'all', 0x6a7090], ['SPD', 'speed', 0x1a4ad8], ['FLY', 'fly', 0xe8b020], ['PWR', 'power', 0xe8443a],
@@ -69,6 +72,9 @@ export class TestMenu {
   private focus: 'tabs' | 'panel' = 'tabs';
   private filter = 'all';
   private cfg: WaveCfg;
+  /** MOVES: van wie, en welke plek */
+  private moveHero = 0;
+  private moveSlot = 0;
 
   constructor(private host: TestHost) {
     const s = this.s = host.scene;
@@ -80,8 +86,8 @@ export class TestMenu {
     this.root.add(text(s, W - 10, 14, '?test   T / X: close', '#8af0a0', 8, '#000000', 3).setOrigin(1, 0));
     TABS.forEach((t, i) => {
       const g = s.add.graphics();
-      const tt = text(s, 54, 48 + i * 25, t, KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
-      const z = s.add.zone(8, 42 + i * 25, 96, 20).setOrigin(0).setInteractive({ useHandCursor: true });
+      const tt = text(s, 54, 47 + i * TAB_H, t, KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
+      const z = s.add.zone(8, 42 + i * TAB_H, 96, 19).setOrigin(0).setInteractive({ useHandCursor: true });
       z.on('pointerover', () => { if (this.tab !== i || this.focus !== 'tabs') { this.focus = 'tabs'; this.setTab(i); } });
       z.on('pointerdown', () => { this.focus = 'tabs'; this.setTab(i); });
       this.tabG.push(g); this.tabT.push(tt);
@@ -155,7 +161,7 @@ export class TestMenu {
     this.body = this.s.add.container(0, 0);
     this.root.add(this.body);
     this.btns = [];
-    [this.relicsTab, this.teamTab, this.statusTab, this.waveTab, this.foeTab, this.itemsTab, this.cheatsTab][this.tab].call(this);
+    [this.relicsTab, this.teamTab, this.movesTab, this.statusTab, this.waveTab, this.foeTab, this.itemsTab, this.cheatsTab][this.tab].call(this);
     this.root.bringToTop(this.sel);
     this.root.bringToTop(this.info);
     this.cursor = Math.max(0, Math.min(this.cursor, this.btns.length - 1));
@@ -167,20 +173,22 @@ export class TestMenu {
       const on = i === this.tab;
       const g = this.tabG[i];
       g.clear();
-      bold(g, 8, 42 + i * 25, 92, 20, on ? KIT.gold : 0x2a3a8a, on ? KIT.goldDark : 0x10184a, 8, on && this.focus === 'tabs' ? KIT.paper : KIT.ink);
+      bold(g, 8, 42 + i * TAB_H, 92, 18, on ? KIT.gold : 0x2a3a8a, on ? KIT.goldDark : 0x10184a, 8, on && this.focus === 'tabs' ? KIT.paper : KIT.ink);
       this.tabT[i].setColor(on ? '#000000' : KIT.text).setStroke(on ? '#ffe680' : '#000000', 3);
     });
     this.sel.clear();
     const b = this.btns[this.cursor];
     if (this.focus === 'panel' && b) this.sel.lineStyle(2, KIT.paper).strokeRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4);
     this.info.setText(this.focus === 'panel' && b?.info ? b.info : this.tabHelp());
+    // (een lange uitleg groeit naar boven)
+    this.info.setY(PY + PH - 6 - Math.max(18, this.info.height));
     const l = this.root.getData('bar') as Phaser.GameObjects.Text;
     l.setText(this.focus === 'tabs' ? '> PICK A TAB' : `> ${TABS[this.tab]}`);
   }
 
   private tabHelp() {
-    return ['Click a relic to add or remove it (no card, no set pop-up).', 'Levels, HP and Boost per teammate.', 'Statuses and stat stages per teammate.',
-      'Pick a wave and what comes next, then START.', 'Pick the foe of the next wave, or change the current one.', 'Rings, bag items and the team gauge.',
+    return ['Click a relic to add or remove it (no card, no set pop-up).', 'Levels, HP and Boost per teammate.', 'Pick a teammate and a move, then what it should be.', 'Statuses and stat stages per teammate.',
+      'Pick a wave and what comes next, then START.', 'Pick the enemy of the next wave, or change the current one.', 'Rings, bag items and the team gauge.',
       'The old hotkeys (1-9, 0, R, E) still work in a fight.'][this.tab];
   }
 
@@ -264,6 +272,33 @@ export class TestMenu {
     }
   }
 
+  /** Wat elke teamgenoot kan: links zijn moves (de basis en zijn ultimate), rechts alles wat op die plek past. */
+  private movesTab() {
+    const party = this.host.party();
+    this.moveHero = Math.min(this.moveHero, party.length - 1);
+    let x = PX + 14;
+    party.forEach((f, i) => { x += this.btn(x, PY + 8, f.name.toUpperCase(), () => { this.moveHero = i; this.moveSlot = 0; }, { on: i === this.moveHero, info: `The moves of ${f.name}.` }) + 3; });
+    const f = party[this.moveHero];
+    this.btn(PX + PW - 66, PY + 8, 'RESET', () => { for (const k of Object.keys(f.swaps)) delete f.swaps[k]; }, { col: 0x6a7090, w: 52, info: `${f.name} gets all original moves back.` });
+    const slots = [...f.def.moves, ...(f.def.ultimate ? [f.def.ultimate] : [])];
+    this.moveSlot = Math.min(this.moveSlot, slots.length - 1);
+    const about = (id: string) => {
+      const m = MOVES[id], alt = ALTS[id], late = id === f.def.ultimate || alt?.of === f.def.ultimate;
+      const num = [m.power ? `PWR ${m.power}` : 'STATUS', m.cost ? `${m.cost} BOOST` : 'FREE', alt ? ROLE_LABEL[alt.role][0] : 'ORIGINAL', ...(late && f.level < ULTIMATE_LEVEL ? [`FROM LV ${ULTIMATE_LEVEL}`] : [])];
+      return `${m.name.toUpperCase()}  ${num.join('  ')}\n${m.info ?? m.desc}`;
+    };
+    const L = PX + 12, R = PX + 186, y0 = PY + 42, cw = 160;
+    this.label(L, PY + 29, 'HAS NOW'); this.label(R, PY + 29, 'CHANGE TO');
+    slots.forEach((of, i) => {
+      const id = f.swaps[of] ?? of;
+      this.btn(L, y0 + i * 18, MOVES[id].name, () => { this.moveSlot = i; }, { on: i === this.moveSlot, w: cw, info: about(id), col: id === of ? undefined : 0x9a2a8a });
+    });
+    const of = slots[this.moveSlot], now = f.swaps[of] ?? of;
+    [of, ...Object.keys(ALTS).filter(a => ALTS[a].hero === f.def.id && ALTS[a].of === of)].forEach((id, i) => {
+      this.btn(R, y0 + i * 18, MOVES[id].name, () => { if (id === of) delete f.swaps[of]; else f.swaps[of] = id; }, { on: id === now, w: cw, info: about(id) });
+    });
+  }
+
   private statusTab() {
     const active = this.host.active();
     this.host.party().forEach((f, i) => {
@@ -300,8 +335,8 @@ export class TestMenu {
     x = row(PY + 52, 'NEXT');
     x += this.btn(x, PY + 52, 'RIVAL', () => { c.rival = !c.rival; }, { on: c.rival }) + 3;
     x += this.btn(x, PY + 52, 'DUO', () => { c.duo = !c.duo; }, { on: c.duo, info: 'A duo battle (if this wave can be one).' }) + 3;
-    this.btn(x, PY + 52, 'WILD', () => { c.wild = !c.wild; }, { on: !!c.wild, info: 'Make the zone of this wave a Wild zone (tougher foes, more rewards).' });
-    this.btn(PX + PW - 92, PY + 49, 'START!', () => this.start(), { col: KIT.green, w: 78, h: 22, info: c.rivalId ? `Next: rival ${c.rivalId}. Close the menu and start this wave.` : c.foe ? `Next foe: ${FIGHTERS[c.foe]?.name}. Close the menu and start this wave.` : 'Close the menu and start this wave.' });
+    this.btn(x, PY + 52, 'WILD', () => { c.wild = !c.wild; }, { on: !!c.wild, info: 'Make the zone of this wave a Wild zone (tougher enemies, more rewards).' });
+    this.btn(PX + PW - 92, PY + 49, 'START!', () => this.start(), { col: KIT.green, w: 78, h: 22, info: c.rivalId ? `Next: rival ${c.rivalId}. Close the menu and start this wave.` : c.foe ? `Next enemy: ${FIGHTERS[c.foe]?.name}. Close the menu and start this wave.` : 'Close the menu and start this wave.' });
     x = row(PY + 74, 'RIVAL');
     x += this.btn(x, PY + 74, 'ANY', () => { c.rivalId = undefined; }, { on: !c.rivalId }) + 3;
     for (const h of RIVAL_HEROES.filter(r => !this.host.party().some(f => f.def.id === r))) x += this.btn(x, PY + 74, h.slice(0, 5).toUpperCase(), () => { c.rivalId = h; c.rival = true; }, { on: c.rivalId === h }) + 3;
@@ -342,7 +377,7 @@ export class TestMenu {
       x += this.btn(x, y, 'FULL HP', () => { f.hp = f.maxHp; }) + 3;
       this.btn(x, y, 'STUN 2', () => { f.stun = 2; });
     }
-    this.btn(PX + PW - 100, PY + 116, 'START!', () => this.start(), { col: KIT.green, w: 86, h: 22, info: 'Close the menu and fight the picked foe (wave from the WAVE tab).' });
+    this.btn(PX + PW - 100, PY + 116, 'START!', () => this.start(), { col: KIT.green, w: 86, h: 22, info: 'Close the menu and fight the picked enemy (wave from the WAVE tab).' });
   }
 
   private itemsTab() {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DUO_CHANCE_END, DUO_CHANCE_START, DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_GAUGE_MAX, TEAM_MOVES, duoChance, teamMoveFor } from '../src/data/duo';
+import { DUO_CHANCE_END, DUO_CHANCE_START, DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_GAUGE_MAX, TEAM_MOVES, duoChance, soloParts, soloPower, teamMoveFor } from '../src/data/duo';
 import { HEROES } from '../src/data/fighters';
 
 describe('duo battles', () => {
@@ -24,5 +24,20 @@ describe('duo battles', () => {
     }
     expect(new Set(TEAM_MOVES.map(t => t.id)).size).toBe(15);
     expect(teamMoveFor('sonic', 'sonic')).toBeUndefined();
+  });
+  it('solo: alle stats gaan naar wie er staat, en een blast legt zijn kracht op één vijand', () => {
+    const toss = teamMoveFor('sonic', 'tails')!, race = teamMoveFor('sonic', 'knuckles')!, lone = teamMoveFor('shadow', 'knuckles')!;
+    expect(soloParts(toss)).toEqual([['sonic', 'SPD +1'], ['tails', 'ENEMY: RANDOM STAT -1']]);
+    expect(soloParts(race)).toEqual([['sonic', 'SPD +1'], ['knuckles', 'ATK +1']]);
+    expect(soloParts(lone)).toEqual([['shadow', 'ENEMY SKIPS A TURN'], ['knuckles', 'ATK +2']]);
+    expect(soloPower(toss)).toBe(110);
+    expect(soloPower(race)).toBe(race.power);
+    expect(TEAM_MOVES.filter(t => t.pair.includes('shadow')).every(t => t.name === 'Lone Wolf' && t.skipTurn)).toBe(true);
+  });
+  it('elke team-move heeft van allebei iets (uitleg per character, kort genoeg voor de titelkaart)', () => {
+    for (const tm of TEAM_MOVES) {
+      expect(tm.parts?.map(([who]) => who).sort(), tm.name).toEqual([...tm.pair].sort());
+      expect(tm.parts!.reduce((n, [, what]) => n + what.length * 8 + 20, 14), tm.name).toBeLessThanOrEqual(480);
+    }
   });
 });

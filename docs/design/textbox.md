@@ -76,7 +76,7 @@ Voorstel: **TOAST**, één vorm voor alle relics: klein balkje met het relic-ico
 
 | Tekst | Voorstel |
 |---|---|
-| X was defeated! / Foe X was destroyed! / Rival X was defeated! | HOUDEN (1 regel) of WEG bij gewone badniks |
+| X was defeated! / Enemy X was destroyed! / Rival X was defeated! | HOUDEN (1 regel) of WEG bij gewone badniks |
 | X got 45 EXP and 120 rings! | KAART "RESULTS": `+45 EXP` `+120 RINGS` (ringen tellen al op in de HUD) |
 | Got your 30 rings back, plus a bonus! | in diezelfde results-kaart |
 | Time Attack! Won in 3 turns ... | TOAST |

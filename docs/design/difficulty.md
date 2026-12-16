@@ -1,6 +1,6 @@
 # Difficulty
 
-Design for making the game hard enough for relics. Status: **design, nothing built**. Comes before relics (see `relics.md`): relics may be broken, so foes have to push back. Duncan's notes are worked in.
+Design for making the game hard enough for relics. Status: **design, nothing built**. Comes before relics (see `relics.md`): relics may be broken, so enemies have to push back. Duncan's notes are worked in.
 
 ## Summary
 
@@ -29,8 +29,8 @@ From the balance sim (comments in `src/data/zones.ts`, 1,000 runs per team):
 What makes it easy:
 
 - **Almost every badnik has one move** and always just attacks.
-- **Foes pick moves at random.** Rivals don't save Boost for their ultimate; only boss Shadow uses his, once, below half HP.
-- **Foes are slower than you** in most matchups, so you nearly always hit first.
+- **Enemies pick moves at random.** Rivals don't save Boost for their ultimate; only boss Shadow uses his, once, below half HP.
+- **Enemies are slower than you** in most matchups, so you nearly always hit first.
 - **Every zone boss is Shell Tank.**
 - **The elites** only have a label and don't play differently (they are removed, see `relics.md`).
 
@@ -82,7 +82,7 @@ Rivals and bosses get a real AI:
 
 **Built (not committed yet).** Every badnik (except the ones whose trait already sets the rhythm: Kiki, Hanabii, Piggy Bank, Slot, Top Hat Pengu, Mirror) and every zone boss has a rhythm. Two new status moves make them readable: **Harden** (DEF +2) and **Rev Up** (ATK and SPD +1). Charge Up shows the "!" as before. Harden is skipped once its DEF is maxed.
 
-Zone bosses break their rhythm to finish you off when one of their attacks can KO you (after a Charge Up that counts double). Rivals (and boss Shadow) now pick with a small AI instead of at random: go for the KO when a move can finish you, use their stat moves early in the fight, heal when low (Cream), and otherwise prefer their strongest move. Rival ultimates are not in yet (their animations still need a foe-side version).
+Zone bosses break their rhythm to finish you off when one of their attacks can KO you (after a Charge Up that counts double). Rivals (and boss Shadow) now pick with a small AI instead of at random: go for the KO when a move can finish you, use their stat moves early in the fight, heal when low (Cream), and otherwise prefer their strongest move. Rival ultimates are not in yet (their animations still need an enemy-side version).
 
 <details><summary>All rhythms</summary>
 
@@ -189,7 +189,7 @@ Zone bosses break their rhythm to finish you off when one of their attacks can K
 
 ## 3. Counter traits
 
-Foes that punish one-sided builds. **Mainly for rivals and bosses.** Badniks only get the milder ones (marked "badnik ok"). Each one is visible on the info box.
+Enemies that punish one-sided builds. **Mainly for rivals and bosses.** Badniks only get the milder ones (marked "badnik ok"). Each one is visible on the info box.
 
 | Counter trait | Effect | Counters | Badnik ok |
 |---|---|---|---|
@@ -215,7 +215,7 @@ The existing traits (Hard Shell, Spikes, Mirror Shine, Ring Thief, Bomb Toss, Ch
 
 ## 4. Stats and scaling
 
-- Badniks get more HP, ATK and above all **SPD**, so a normal foe goes first more often. Sonic's speed should feel like an advantage, not a guarantee.
+- Badniks get more HP, ATK and above all **SPD**, so a normal enemy goes first more often. Sonic's speed should feel like an advantage, not a guarantee.
 - Zone scaling starts from zone 2 instead of zone 3, and grows faster. Zone 1 stays as it is.
 - Numbers for the sim to try:
 
@@ -422,3 +422,27 @@ High and low rolls (HARD, 4000 runs) are something to keep watching:
 
 - Elke run heeft een seed (in de save). Vijand, rival, Phantom Ruby/Alarm, duo, Emerl-kopie, counter trait, relic-kansjes aan het begin/eind van een wave, relic-keuzes en rewards komen uit seed + wave (`src/data/rng.ts`).
 - Save & Quit en terugkomen geeft dus dezelfde wave en dezelfde rewards. Geluk in het gevecht (crits, ontwijken) blijft vrij.
+
+## Shorter badnik fights (2026-12-16)
+
+Duncan's test run: normal badnik waves took 4-5 turns in the early game. Goal: **1 to 3 turns**. They stay a threat because they hit harder, and the shop got more expensive.
+
+| Knob | Before | Now |
+|---|---|---|
+| Badnik HP | x2.3 from zone 2 | x1.3, +0.04 per zone from zone 5 (`badnikHpGrow`, `badnikHpFrom`) |
+| Badnik ATK | x1.5 | x1.9 from zone 2 |
+| Shop items | x1 | x1.4 (`PRICES.shop` in items.ts; rerolls stay the same) |
+
+Sim (5000 runs, HARD, with relics and team moves in solo battles): 8.8% wins, mean wave 47. Before: 9.9% and 48. With only the lower HP it was 18%.
+
+| Zone | Turns before | Turns now | Longer than 3 turns: before | Now |
+|---|---|---|---|---|
+| 1 | 1.7 | 1.7 | 5% | 5% |
+| 2 | 3.4 | 2.3 | 36% | 15% |
+| 3 | 2.9 | 2.0 | 25% | 8% |
+| 4 | 3.1 | 2.2 | 28% | 13% |
+| 5 | 2.9 | 2.1 | 27% | 11% |
+| 6 | 3.5 | 2.6 | 37% | 20% |
+| 7 | 3.6 | 2.7 | 37% | 21% |
+| 8 | 4.2 | 3.2 | 44% | 32% |
+| 9 | 4.3 | 3.3 | 43% | 33% |

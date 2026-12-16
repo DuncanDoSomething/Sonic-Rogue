@@ -84,9 +84,9 @@ describe('run summary', () => {
   it('neemt team, tas en run-statistieken over', () => {
     const a = new Fighter('sonic', 30), b = new Fighter('amy', 28);
     a.runDmg = 1234; a.runKos = 40; a.runDowns = 1; b.hp = 0;
-    const s = buildSummary({ victory: false, wave: 57, rings: 321, emeralds: 3, bag: { healthRing: 2, revive: 0 }, timeMs: 3_725_000, defeatedBy: 'Foe Buzz Bomber', party: [a, b] });
+    const s = buildSummary({ victory: false, wave: 57, rings: 321, emeralds: 3, bag: { healthRing: 2, revive: 0 }, timeMs: 3_725_000, defeatedBy: 'Enemy Buzz Bomber', party: [a, b] });
     expect(s.bag).toEqual({ healthRing: 2 });
-    expect(s.defeatedBy).toBe('Foe Buzz Bomber');
+    expect(s.defeatedBy).toBe('Enemy Buzz Bomber');
     expect(s.party[0]).toMatchObject({ id: 'sonic', level: 30, dmg: 1234, kos: 40, downs: 1, fainted: false });
     expect(s.party[1].fainted).toBe(true);
     expect(s.party[0].moves.length).toBeGreaterThanOrEqual(3);

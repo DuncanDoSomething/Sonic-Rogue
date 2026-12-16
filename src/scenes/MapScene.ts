@@ -264,12 +264,12 @@ export class MapScene extends Phaser.Scene {
     para(e ? `{s}${e.name}{/}: ${ZONE_TIP[e.kind]}` : 'No zone effect here.');
     head(o.wild ? 'WILD AREA' : 'CALM AREA');
     if (o.wild) {
-      para(`- Foes {b}+${Math.round((WILD.foeHp - 1) * 100)}% HP{/} and {b}ATK{/}`);
+      para(`- Enemies {b}+${Math.round((WILD.foeHp - 1) * 100)}% HP{/} and {b}ATK{/}`);
       para(`- {b}${WILD.duo}x duo battles{/}, rival {b}+${WILD.rivalShields} shield{/}`);
       para(`- Rings {n}x${WILD.rings}{/}, {g}better reward cards{/}`);
       para('- The zone boss drops a {g}relic{/}');
     } else {
-      para('- Normal foes');
+      para('- Normal enemies');
       para(`- Team {g}heals ${Math.round(CALM_HEAL * 100)}%{/} on arrival`);
     }
     const bh = y - y0 + 14;

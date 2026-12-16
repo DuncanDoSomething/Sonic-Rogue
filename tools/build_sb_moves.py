@@ -154,7 +154,7 @@ CHAR_ANIMS = {
                                    (18, 7, 90), (18, 8, 200)], None, 0),
 }
 FX_ANIMS = {
-    'sbfx_kboom':        ('knuckles', [(31, c) for c in range(0, 12)], 22, 0, False),
+    'sbfx_kboom':        ('knuckles', [(31, c) for c in range(0, 11)], 22, 0, False),  # (kolom 11 is het woord "Ground" op de sheet)
     'sbfx_pinktornado':  ('amy', [(23, c) for c in range(0, 15)], 18, 0, False),
     'sbfx_cheese_in':    ('cream', [(34, c) for c in range(0, 4)], 14, 0, True),
     'sbfx_cheese_fly':   ('cream', [(41, c) for c in range(0, 7)], 12, -1, True),

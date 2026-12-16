@@ -4,7 +4,7 @@ Design for 2-vs-2 battles. Status: **designed, nothing built yet**. The numbers 
 
 ## In short
 
-Sometimes a wave is a duo battle: two of your team on the field against two foes, like double battles in Pokémon. Every pair of characters has its own **team move**: a combo attack that both of them do together.
+Sometimes a wave is a duo battle: two of your team on the field against two enemies, like double battles in Pokémon. Every pair of characters has its own **team move**: a combo attack that both of them do together.
 
 ## When
 
@@ -21,18 +21,18 @@ The "Eggman Alarm" reward could get a sister: a monitor that makes the next wave
 ## The field
 
 - **Your side:** the first two of your team (the leader and the partner). The team stays at 3, so the third is the whole bench.
-- **Their side:** two foes. Each one has **75% of its normal HP**, so a duo isn't twice as long as a normal wave. EXP and rings: the first foe in full, the second **25%** (full EXP for both made the game far too easy, see the simulation below).
+- **Their side:** two enemies. Each one has **75% of its normal HP**, so a duo isn't twice as long as a normal wave. EXP and rings: the first enemy in full, the second **25%** (full EXP for both made the game far too easy, see the simulation below).
 - **Switching:** Party swaps one of your two with the bench and costs that character's turn. Before a duo wave you choose which two start (like the free switch before a wave now).
 - **KO:** if one of yours goes down, the bench comes in. With an empty bench, you fight on with one.
 
 ## A turn
 
-1. For each of your two: pick a move, then a target (foe left or right; heals pick a teammate).
-2. The foes each pick a move and a target.
+1. For each of your two: pick a move, then a target (enemy left or right; heals pick a teammate).
+2. The enemies each pick a move and a target.
 3. All four act in order of priority, then speed.
-4. Is the target already down? The move goes to the other foe.
+4. Is the target already down? The move goes to the other enemy.
 
-Foes target mostly at random, with a preference for type advantage and low HP.
+Enemies target mostly at random, with a preference for type advantage and low HP.
 
 **Boost** stays per character. Getting hit still gives Boost.
 
@@ -42,8 +42,16 @@ Team moves don't cost Boost: some characters need their Boost to do well, and sp
 
 - It fills by **1 for every hit your duo lands or takes** (counters and multi-hit punches count per hit). Full at **12**.
 - Full = the team move of the duo on the field is ready. You release it **whenever you like, as a free bonus**: it costs no turn, it goes off right away, and then both still pick their own move. Using it empties the gauge.
-- It only fills in duo battles, and it **stays between duo battles** (and in the save), so a full gauge can open the next duo.
-- It shows only in duo battles, between the two HP boxes of your side.
+- It **stays between battles** (and in the save), so a full gauge can open the next duo or wait for a boss.
+
+### In a solo battle
+
+- The same gauge fills by **1 for every attack you do**. Getting hit gives nothing.
+- When it is full, **Team** opens a pick screen: one card per teammate, with their duo art, the move and what it does. The teammate comes from the bench for the film and goes back afterwards.
+- It **takes your turn** (after the film the enemy acts). As a free bonus it made the game far too easy: 13-16% wins instead of 7%. Taking the turn lands at about 10%, and you still see about 9 team moves per run.
+- There is only one fighter on the field, so **all stat changes go to them**. HP and Boost go to both.
+- Blasts (70-75 power on each enemy in a duo) put all their power on the one enemy: x1.6.
+- The gauge sits between your HP box and the buttons, and shows as soon as you have a teammate.
 
 Rough count: a round in a duo is about 4 hits (2 yours, 2 theirs), so about one team move every 3 rounds, or about every other duo battle.
 
@@ -53,16 +61,16 @@ Most moves work the same. Some get a duo twist, so the characters feel different
 
 | Who | In a duo |
 |---|---|
-| Sonic | Homing Attack's second hit can go to the other foe. |
+| Sonic | Homing Attack's second hit can go to the other enemy. |
 | Tails | Glove Punch swaps him with the bench (no bench = no swap). Sabotage works on whoever he hits. |
 | Knuckles | **Guard also catches a hit aimed at his partner** and counters it. A real bodyguard. |
 | Cream | Chao Cheer can already heal a teammate. Chao Care heals the whole team, bench included. |
 | Amy | Unchanged: she hits hard. |
-| Shadow | Chaos Control's free use after a KO counts both foes, so a duo is great for him. |
+| Shadow | Chaos Control's free use after a KO counts both enemies, so a duo is great for him. |
 
-While a hero attacks, the HP cards of the foes are see-through (they hang in front of the action); they come back at the moment the hit lands.
+While a hero attacks, the HP cards of the enemies are see-through (they hang in front of the action); they come back at the moment the hit lands.
 
-Ultimates that hit **both foes**: Super Combo (Sonic) and Thunder Shoot (Tails). The others hit one target, or help the team (Chao Blessing).
+Ultimates that hit **both enemies**: Super Combo (Sonic) and Thunder Shoot (Tails). The others hit one target, or help the team (Chao Blessing).
 
 ## Team moves
 
@@ -70,27 +78,59 @@ Every pair has its own team move. It is available right away (no unlock), needs 
 
 There are 15 pairs. Three kinds, so the pairs feel different:
 
-- **Blast:** hits both foes.
-- **Finisher:** one very hard hit on one foe.
+- **Blast:** hits both enemies.
+- **Finisher:** one very hard hit on one enemy.
 - **Support:** heals, shields or buffs, plus a hit.
 
-| Pair | Team move | Kind | Effect (draft) |
-|---|---|---|---|
-| Sonic + Tails | Tornado Toss | Blast | Tails throws Sonic, who homes in on both foes. 70 power each. |
-| Sonic + Knuckles | Double Spin Dash | Finisher | Two spin dashes at the same time. 160 power, ignores DEF boosts. |
-| Sonic + Amy | Hammer Launch | Finisher | Amy's hammer launches Sonic. 140 power, always crits. |
-| Sonic + Cream | Cheese Dash | Support | Cheese heals both 20%, then Sonic dashes in. 80 power. |
-| Sonic + Shadow | Rival Rush | Blast | Blue and black, hit after hit. 80 power each, the foes' DEF -1. |
-| Tails + Knuckles | Sky Drop | Finisher | Tails flies Knuckles up, Knuckles meteor-dives. 150 power. |
-| Tails + Amy | Copter Hammer | Blast | Amy rides along and hammers down from above. 70 each, 30% stun. |
-| Tails + Cream | Flight Formation | Support | Both foes ACC -1, and both teammates heal 15%. |
-| Tails + Shadow | Thunder Spear | Finisher | Tails charges a chaos spear with lightning. 130 power, lowers the foe's DEF by 1. |
-| Knuckles + Amy | Power Smash | Finisher | Fist and hammer at once. 170 power, recoil 15% for both. |
-| Knuckles + Cream | Guardian Cheer | Support | Shield on both (next hit half damage), Knuckles ATK +2. |
-| Knuckles + Shadow | Chaos Meteor | Blast | Knuckles slams, Shadow freezes time. 75 each, both foes skip 1 turn (once per fight). |
-| Amy + Cream | Friendship Heart | Support | Heals both 30%, and the team does 25% more damage for 3 turns. |
-| Amy + Shadow | Chaos Hammer | Finisher | Shadow holds the foe in place, Amy swings. 150 power, crit doubles like Tornado Hammer. |
-| Cream + Shadow | Chao Control | Support | Chaos energy and Chao: both teammates +3 Boost, the foes SPD -1. |
+Every team move has something of **both** characters: Sonic is speed and Boost, Tails sabotages and finds weak spots, Knuckles is strength and protection, Amy is crits and stuns, and Cream takes care of the team.
+
+| Pair | Team move | Kind | Power | First character | Second character |
+|---|---|---|---|---|---|
+| Sonic + Tails | Tornado Toss | Blast | 70 each | Team SPD +1 | Lowers a random stat of both enemies |
+| Sonic + Knuckles | Double Spin Dash | Finisher | 160 | Sonic SPD +1 | Ignores DEF raises, Knuckles ATK +1 |
+| Sonic + Amy | Hammer Launch | Finisher | 140 | Sonic dodges the next attack (he runs from her hug) | Always crits |
+| Sonic + Cream | Cheese Dash | Support | 80 | Both +2 Boost | Heals both 20% |
+| Tails + Knuckles | Sky Drop | Finisher | 150 | Finds the weak spot: the enemy's DEF -2 | Knuckles ATK +1 |
+| Tails + Amy | Copter Hammer | Blast | 70 each | Lowers a random stat of both enemies | 40% chance to stun each enemy |
+| Tails + Cream | Flight Formation | Support | - | Both enemies' ACC -1, both +2 Boost | Heals both 15% |
+| Knuckles + Amy | Power Smash | Finisher | 170 | Knuckles ATK +1 | Amy ATK +1 (both lose 15% HP) |
+| Knuckles + Cream | Guardian Cheer | Support | - | The next hit deals half damage | Heals both 15%, Knuckles ATK +2 |
+| Amy + Cream | Friendship Heart | Support | - | +25% team damage for 3 turns | Heals both 30% |
+| Sonic + Shadow | Lone Wolf | Blast | 75 each | Sonic SPD +2 (he wants to outdo him) | Both enemies skip a turn (once per fight) |
+| Tails + Shadow | Lone Wolf | Blast | 75 each | Both enemies' DEF -1 (he takes notes) | Both enemies skip a turn |
+| Knuckles + Shadow | Lone Wolf | Blast | 75 each | Knuckles ATK +2 (he is furious) | Both enemies skip a turn |
+| Amy + Shadow | Lone Wolf | Blast | 75 each | Both ATK +1 (she cheers him on anyway) | Both enemies skip a turn |
+| Cream + Shadow | Lone Wolf | Blast | 75 each | Heals both 20% | Both enemies skip a turn |
+
+With the cursor on **Team**, the text box shows the move, its power and what each of the two adds, in their own colour. The same two lines are on the title card.
+
+### Cutscenes
+
+All fifteen pairs have their own cutscene of about 20 seconds (`src/scenes/films/`). Every film is about how those two get along, with a joke that ends it:
+
+| Pair | The film |
+|---|---|
+| Sonic + Tails | Tails has a plan in three steps: hit Sonic like a baseball, make a tornado together, sit down dizzy. |
+| Sonic + Knuckles | Not teamwork but a race. Nobody gives in, and afterwards they argue about who hit first. |
+| Sonic + Amy | Amy chases Sonic, he hides in a ball, and she sees a golf ball. She hugs his dust cloud at the end. |
+| Sonic + Cream | Cream and Cheese may run along. Cheese rides on Sonic's head, and Cream thanks him very politely. |
+| Tails + Knuckles | "Do NOT drop me." Tails drops him. Knuckles comes down burning with anger. |
+| Tails + Amy | Tails is the helicopter, Amy's hammer is the rotor blade. Amy wants to go again, Tails does not. |
+| Tails + Cream | Flying lessons: a looping, a heart in the sky, and Cheese who goes the wrong way. |
+| Knuckles + Amy | Who hits harder? First on a high striker, then with the enemy as the puck. Then their hands hurt. |
+| Knuckles + Cream | Cream and a Chao choir made a cheer for Knuckles. He is not crying, there is dust in here. |
+| Amy + Cream | A dance on stage with a Chao audience that ends in one big heart. |
+| Shadow + anyone | **Lone Wolf.** His partner asks for a team move, he says no and pushes them off the title card. He raises the green Chaos Emerald, stops time, and does a whole combo on enemies that stand still. Every blow stays in the air as a flash, and when he raises the emerald again they all go off at once. He walks away without looking back. |
+| ... + Sonic | Sonic wants to get there first. Shadow turns him around while time stands still. |
+| ... + Tails | Tails shows his charts. Shadow grades them: B-. |
+| ... + Knuckles | Knuckles counts to three. Shadow moves him out of the way at two. |
+| ... + Amy | She wants to hug him, and later hugs him because she thinks he is Sonic. "Wrong hedgehog." |
+| ... + Cream | Cheese flies into danger. Shadow brings him back and denies it. |
+
+- **Z, Enter, Space or a click on "Z: SKIP" skips the film at any moment:** the damage and effects happen right away.
+- A film always plays at normal speed, also with battle speed 2x or 3x.
+- The art is official: story scenes, the sky and the Leaf Forest level tiles from Sonic Advance 2, portraits from Sonic Advance 3 and Sonic Battle (`tools/build_film_art.py`).
+- `tools/record_team.mjs` films a team move (`SKIP=3000` presses Z after 3 seconds, `SOLO=1 WAVE=20` films it in a solo battle).
 
 Power is a first guess; the simulation decides.
 
@@ -98,11 +138,11 @@ Power is a first guess; the simulation decides.
 
 ![Duo battle HUD mockup](duo-hud.png)
 
-- **Both sides on one big platform:** your two on the left (the leader a bit further back), the two foes on the right.
-- **Foes:** two compact boxes top-left (name, level, type, HP bar).
+- **Both sides on one big platform:** your two on the left (the leader a bit further back), the two enemies on the right.
+- **Enemies:** two compact boxes top-left (name, level, type, HP bar).
 - **Your side:** two compact boxes bottom-right (head, name, level, HP, Boost, HP numbers). The big Advance 3 portraits don't fit in a duo.
 - **Team gauge:** a strip right above your two boxes, 10 gold blocks.
-- **Choosing a target:** a gold ring pulses under the target's feet and an arrow points at it from the left, well away from the bag slots top-right. The text box says what you're aiming ("Homing Attack: which foe?").
+- **Choosing a target:** a gold ring pulses under the target's feet and an arrow points at it from the left, well away from the bag slots top-right. The text box says what you're aiming ("Homing Attack: which enemy?").
 - **Later (polish):** a small zoom towards the character whose turn it is.
 
 ## What changes elsewhere
@@ -119,24 +159,24 @@ Power is a first guess; the simulation decides.
 - **Team moves use a separate team gauge**, not Boost: +1 per hit landed or taken, full at 12, kept between duo battles.
 - **Team moves are a free bonus:** they cost no turn and you release them whenever you like.
 - **Duo bosses: later**, after duos with badniks and rivals are built and balanced.
-- **Duo rewards:** the second foe gives 25% of its EXP and rings. That keeps the difficulty where it is now.
+- **Duo rewards:** the second enemy gives 25% of its EXP and rings. That keeps the difficulty where it is now.
 - **Rival fights stay 1 vs 1.** No duo rivals.
 
 - **HUD:** layout A, see the mockup above.
 
 ## Simulation, first pass (9 December)
 
-The sim plays duo waves now (`sim/engine.ts`, data in `src/data/duo.ts`): random duos, the team gauge, all 15 team moves, Guard covering the partner, Homing Attack's second hit on the other foe, Super Combo and Thunder Shoot hitting both foes, and Glove Punch swapping with the bench. 1,000 runs per team (20,000 runs) per line:
+The sim plays duo waves now (`sim/engine.ts`, data in `src/data/duo.ts`): random duos, the team gauge, all 15 team moves, Guard covering the partner, Homing Attack's second hit on the other enemy, Super Combo and Thunder Shoot hitting both enemies, and Glove Punch swapping with the bench. 1,000 runs per team (20,000 runs) per line:
 
 | Version | Mean wave | Wins classic | Spread | Duo battles won | Team moves per duo |
 |---|---|---|---|---|---|
 | No duos (live now) | 63.2 | 10.1% | 11.1 | | |
-| Duos, 2nd foe gives full EXP and rings | 71.6 | 23.6% | 16.2 | 96.9% | 0.58 |
-| Duos, 2nd foe gives 50% | 66.1 | 14.3% | 15.3 | 96.7% | 0.59 |
-| Duos, 2nd foe gives 25% | 63.2 | 10.1% | 14.2 | 96.5% | 0.59 |
-| Duos, 2nd foe gives nothing | 60.1 | 7.4% | 13.0 | 96.4% | 0.59 |
+| Duos, 2nd enemy gives full EXP and rings | 71.6 | 23.6% | 16.2 | 96.9% | 0.58 |
+| Duos, 2nd enemy gives 50% | 66.1 | 14.3% | 15.3 | 96.7% | 0.59 |
+| Duos, 2nd enemy gives 25% | 63.2 | 10.1% | 14.2 | 96.5% | 0.59 |
+| Duos, 2nd enemy gives nothing | 60.1 | 7.4% | 13.0 | 96.4% | 0.59 |
 
-- **EXP is the big lever.** Two foes with full EXP makes the team about 5 levels higher by wave 90, and the game much easier.
+- **EXP is the big lever.** Two enemies with full EXP makes the team about 5 levels higher by wave 90, and the game much easier.
 - **A duo is about twice as heavy as a normal wave** (14% HP lost against 7%), and about 9% of runs end in one.
 - **Team moves that cost both turns hardly changed the outcome**, even at 2x power. So they became a free bonus instead (below).
 - **Cream gets stronger in duos** (Chao Care at full strength when she is one of the two on the field, Chao Cheer on her partner), **Amy weaker**.
@@ -161,11 +201,10 @@ Team moves cost no turn: they go off at the start of the round, and both still a
 
 ## Build status
 
-**Built (branch `duo-battles`):** random duo waves, both sides on one big platform, the compact boxes and the team gauge, choosing a move and then a target for each of your two, everything acting in order of priority and speed, Guard covering the partner, Super Combo and Thunder Shoot hitting both foes, Glove Punch swapping with the bench, KOs (the bench comes in, or you fight on with one), winning with 25% extra from the second foe, and team moves as a free bonus (Team in the command menu, with a generic animation for now). Test mode: key 0 makes the next wave a duo.
+**Built (branch `duo-battles`):** random duo waves, both sides on one big platform, the compact boxes and the team gauge, choosing a move and then a target for each of your two, everything acting in order of priority and speed, Guard covering the partner, Super Combo and Thunder Shoot hitting both enemies, Glove Punch swapping with the bench, KOs (the bench comes in, or you fight on with one), winning with 25% extra from the second enemy, and team moves as a free bonus (Team in the command menu, with a cutscene for every pair). Test mode: key 0 makes the next wave a duo.
 
 **Still to do:**
-1. An own animation for each of the 15 team moves.
 2. Tips the first time you meet a duo battle and a team move.
 3. Smooth transitions between the 1 vs 1 and the duo layout (platforms, sprites).
 
-Done since: unit and e2e tests, the picker highlight (a small zoom, the other one dimmed, a gold outline on the box), the charge warning above every foe, a type hint when you pick a target, shields on both heroes, both heroes cheering, and the partner staying on the field between back-to-back duos.
+Done since: unit and e2e tests, the picker highlight (a small zoom, the other one dimmed, a gold outline on the box), the charge warning above every enemy, a type hint when you pick a target, shields on both heroes, both heroes cheering, and the partner staying on the field between back-to-back duos.

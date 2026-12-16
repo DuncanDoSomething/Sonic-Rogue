@@ -91,7 +91,7 @@ Permanent effects for the whole team, like relics. After a main boss you pick 1 
 |---|---|
 | Common | +10% crit chance |
 | Common | Start every zone with a Shield |
-| Common | Foes drop 10% more rings |
+| Common | Enemies drop 10% more rings |
 | Common | +1 DEF stage while your bag is empty |
 | Uncommon | Active character heals 5% after every wave |
 | Uncommon | Active character gains 1 Boost at the start of each wave |
@@ -109,7 +109,7 @@ Only for one character.
 | Character | Reward |
 |---|---|
 | Sonic | Sonic Speed damage cap goes from +50% to +100% |
-| Tails | The whole team deals 2x damage to stunned foes |
+| Tails | The whole team deals 2x damage to stunned enemies |
 | Knuckles | Can't lose more than 33% of his max HP in one turn |
 | Cream | Chao Care works even when she's on the bench |
 | Amy | Crits do 2x damage instead of 1.5x |
@@ -117,4 +117,4 @@ Only for one character.
 ## Balance notes for after the revamp
 
 - Check whether ring income vs prices feels right after a few runs; tune `WAVE_RINGS` and the price multipliers in `src/data/items.ts`.
-- If dying is still too rare, make foes hit harder, but only after the reward changes have been played for a while.
+- If dying is still too rare, make enemies hit harder, but only after the reward changes have been played for a while.

@@ -284,7 +284,7 @@ export const REWARDS: RewardDef[] = [
   { id: 'superExp', name: 'Super EXP Charm', tier: 'superRare', icon: 'monitor_ring10', weight: 1.5, desc: () => `+${Math.round(SUPER_EXP * 100)}% EXP for the whole run`, short: () => `+${Math.round(SUPER_EXP * 100)}% EXP, whole run`,
     available: c => !c.buffs.superExp, apply: c => { c.buffs.superExp = true; return `The team gets ${Math.round(SUPER_EXP * 100)}% more EXP for the rest of the run!`; } },
   { id: 'impact', name: 'Impact Ring', tier: 'superRare', icon: 'monitor_power', weight: 1.5, desc: c => `All attacks: +${Math.round(IMPACT_FLINCH * 100)}% chance to flinch (${c.buffs.impact}/${IMPACT_MAX})`, short: () => `+${Math.round(IMPACT_FLINCH * 100)}% flinch on all attacks`,
-    available: c => c.buffs.impact < IMPACT_MAX, apply: c => { c.buffs.impact++; return `Your attacks have a ${Math.round(IMPACT_FLINCH * c.buffs.impact * 100)}% chance to make the foe flinch!`; } },
+    available: c => c.buffs.impact < IMPACT_MAX, apply: c => { c.buffs.impact++; return `Your attacks have a ${Math.round(IMPACT_FLINCH * c.buffs.impact * 100)}% chance to make the enemy flinch!`; } },
   { id: 'alarm', name: 'Eggman Alarm', tier: 'superRare', icon: 'mon_alert', weight: 0, desc: () => 'Zone boss fight next',
     available: c => !c.buffs.eliteNext && !c.nextIsBoss,
     apply: c => { c.buffs.eliteNext = true; return 'Eggman sounded the alarm! A zone boss is coming. Beat it for boss loot.'; } },

@@ -188,6 +188,8 @@ class AudioManager {
     const mine = this.lastVoice;
     if (rest.length && this.voiceVol > 0) mine?.once('complete', () => { if (this.lastVoice === mine) this.voices(rest, volume); });
   }
+  /** Wie er praat houdt op (een film overgeslagen). */
+  hush() { try { this.lastVoice?.stop(); this.lastVoice?.destroy(); } catch { /* negeren */ } this.lastVoice = undefined; }
   private lastVoice?: Phaser.Sound.BaseSound;
 
   private playKey(key: string, opts: { volume?: number; rate?: number; throttle?: number }) {

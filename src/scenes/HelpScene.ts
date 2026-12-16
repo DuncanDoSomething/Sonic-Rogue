@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio';
 import { EMERALD_EXP_BONUS, EXP_SHARE_STEPS, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MAX_STAGE, type PassiveDef, START_BOOST, TYPE_STRONG, TYPE_WEAK, ULTIMATE_LEVEL } from '../data/fighters';
+import { TEAM_GAUGE_MAX } from '../data/duo';
 import { EFFECTS, FIRST_RIVAL_WAVE, MAIN_BOSS_BOOST, RIVAL_CHANCE, ZONE_BOSS_HEAL, ZONES, ZONE_HELP } from '../data/zones';
 import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT } from '../data/items';
 import { TIER_COLOR, TIER_NAME, TIERS } from '../data/rewards';
@@ -185,10 +186,26 @@ export function categories(): Category[] {
             'for free (Battle Style "Switch"',
             'in Settings).',
             'PARTY in battle also switches,',
-            'but the foe gets a free turn.',
+            'but the enemy gets a free turn.',
             '',
             'The party list shows the HP and',
             'Boost of every teammate.',
+          ],
+        },
+        {
+          title: 'TEAM MOVES',
+          lines: [
+            'Every pair of characters has its',
+            'own team move, with its own film',
+            '(Z or Space skips it).',
+            '',
+            'Each attack you do fills the team',
+            `gauge. At ${TEAM_GAUGE_MAX}, pick TEAM and choose`,
+            'who joins in. It takes your turn.',
+            '',
+            'In a duo battle every hit counts,',
+            'also on you, and the team move is',
+            'a free bonus.',
           ],
         },
         {
@@ -342,7 +359,7 @@ export function categories(): Category[] {
           ['penguin', 'Always first, gets faster.'],
           ['snowman', 'Freeze: SPD -3, -25% damage.'],
           ['turtle', 'Shell: 1st hit does half.'],
-        ], ['Hover the label under a foe\'s', 'HP bar to see what it does.']),
+        ], ['Hover the label under an enemy\'s', 'HP bar to see what it does.']),
         {
           title: 'STATUSES',
           lines: [

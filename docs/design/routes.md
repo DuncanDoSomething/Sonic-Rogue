@@ -31,7 +31,7 @@ The 7 zones after Leaf Forest are in 3 tiers, so the heavy zones still come late
 | 3 (end) | Hot Crater, Sky Canyon |
 
 - **Offer:** 2 open zones from the lowest tier that still has open zones. You can never jump to a higher tier early: if the tier has only 1 open zone left, that zone is the only option (e.g. after Sunset Hill and Music Plant you go to Toy Kingdom).
-- **Order matters:** foes get 8% stronger per zone *slot* (not per zone), so a hard zone early is harder for your weaker team, but gives its rewards sooner.
+- **Order matters:** enemies get 8% stronger per zone *slot* (not per zone), so a hard zone early is harder for your weaker team, but gives its rewards sooner.
 - **Zone effects make it a real choice:** they counter certain teams.
   - Twinkle Snow (Frostbite) is rough with a small team.
   - Ice Paradise and Sky Canyon punish stat stacking.
@@ -50,7 +50,7 @@ The 7 zones after Leaf Forest are in 3 tiers, so the heavy zones still come late
 
 | | 🔵 Calm | 🔴 Wild |
 |---|---|---|
-| Foes | normal | +15% HP and ATK |
+| Enemies | normal | +15% HP and ATK |
 | 2v2 duo battles | normal chance | 2x chance |
 | Rival (wave 5) | normal | +1 shield |
 | Rings | normal | x1.5 |

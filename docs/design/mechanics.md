@@ -43,7 +43,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - Elites are switched off in the code.
 - **Duo battles (2v2)** can happen on normal waves from wave 2 (see [13](#13-duo-battles)).
 - **World map:** at the start of every zone after the first (and before wave 90). From zone 3 it is where you pick the next zone (see [routes.md](routes.md)).
-- **Saving:** the run auto-saves at the start of every wave, and after a win before the rewards (as wave + 1). Save & Quit goes back to the title. The run has a seed: the foe, rival, duo roll and rewards of a wave are the same after reloading. In-fight luck (damage roll, crits, accuracy, dodges, multi-hit counts) is not seeded.
+- **Saving:** the run auto-saves at the start of every wave, and after a win before the rewards (as wave + 1). Save & Quit goes back to the title. The run has a seed: the enemy, rival, duo roll and rewards of a wave are the same after reloading. In-fight luck (damage roll, crits, accuracy, dodges, multi-hit counts) is not seeded.
 - **End:** losing (nobody left alive) deletes the save and shows the Summary. Winning wave 90 shows the Ending, then the Summary.
 - **Battle Style "Switch"** (default): before every wave after wave 1 the game asks whether you want to switch characters (free).
 
@@ -97,12 +97,12 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 
 - **1v1 order:**
   1. Speed Shoes relic: your first attack of the wave goes first
-  2. a **Quick** foe always goes first, even before Guard (with Mimic Chip you can be Quick too)
+  2. a **Quick** enemy always goes first, even before Guard (with Mimic Chip you can be Quick too)
   3. higher priority goes first
   4. higher SPD goes first; **you win speed ties**
-- **Duo order:** switches first, then Quick foes, then priority, then SPD. Ties are random.
+- **Duo order:** switches first, then Quick enemies, then priority, then SPD. Ties are random.
 - **Priorities:** Guard 3. Priority 1: Homing Attack, Knuckle Punch, Copter Dive, Super Combo, Chao Blessing, Belly Slide, Chaos Dolphin, Bunny Hop. Everything else 0.
-- **Accuracy:** a hit lands if `random × 100 < accuracy × ACC-stage multiplier`. Ultimates and foes with **Lock-On** never miss.
+- **Accuracy:** a hit lands if `random × 100 < accuracy × ACC-stage multiplier`. Ultimates and enemies with **Lock-On** never miss.
 - **Crits:**
   - **Chance:** base **6.25%** (1/16).
     - Amy's Hammer buff: +20% for 3 turns.
@@ -124,7 +124,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 - **Boost:** max **6**, start **3**. It carries over between waves.
 - **Gaining Boost:**
   - basic **Attack**: +1 (Shadow +2), plus relic bonuses;
-  - **getting hit** by a foe: +1. Not if the hit misses or is blocked, not for status or Boost-drain moves, and not with Badnik Battery. Landing hits does not give Boost;
+  - **getting hit** by an enemy: +1. Not if the hit misses or is blocked, not for status or Boost-drain moves, and not with Badnik Battery. Landing hits does not give Boost;
   - Chaos Boost: +3 to +6. Chao Cheer: +1. Shadow: +1 per KO;
   - after a main boss: everyone has at least 3.
 - **Costs:**
@@ -132,7 +132,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - **Other moves:** their cost, with these changes:
     - Boost Jammer: +1;
     - Badnik Battery: −1.
-  - **Foes:** never pay Boost.
+  - **Enemies:** never pay Boost.
 - **Free uses:** Chaos Control becomes free once after any KO Shadow lands.
 - **Guard** (Knuckles): cost 2, priority 3.
   - It fully blocks the next hit that turn: 0 damage, no crit, no Boost.
@@ -141,7 +141,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - In a duo, a guarding Knuckles jumps in front of his partner.
   - Move upgrades: **Tag Guard** swaps him out after the counter and gives the teammate a free hit, **Spike Guard** takes 35% of the hit, **Team Guard** blocks the next 2 hits on the whole team. See [move-upgrades.md](move-upgrades.md).
 - **Super Sonic and Super Shadow** (move upgrades of their ultimates): 3 turns. The turns go on in the next wave. Switching out, a KO or a new zone ends the form.
-  - Both always crit, dodge a flat 50% (not moves that can't miss, and not foes with Lock-On) and have one free attack that hits harder every turn: **80, 100, then 150 power**.
+  - Both always crit, dodge a flat 50% (not moves that can't miss, and not enemies with Lock-On) and have one free attack that hits harder every turn: **80, 100, then 150 power**.
   - Every turn Sonic gets SPD +2 and ATK +1, Shadow ATK +2. That makes them equally strong (level 50: 626 and 617 damage over three turns).
 - **Ultimates:** learned at **Lv 30** and cost a full Boost meter.
   - They never miss and cannot be dodged.
@@ -154,13 +154,13 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 
 ## 5. Statuses
 
-On the HUD, foes and your fighters show one status tag (priority STN > FRZ > PSN > SHK). The party screen shows **every** status and lowered stat of each character as tags on its card, bench included.
+On the HUD, enemies and your fighters show one status tag (priority STN > FRZ > PSN > SHK). The party screen shows **every** status and lowered stat of each character as tags on its card, bench included.
 
 - **Statuses stick to the character.** Stun, freeze and poison stay when you switch out and carry over to the next wave. They only tick down while that character is on the field, one step per turn, **the winning turn included** (so one-shotting wave after wave doesn't keep you poisoned forever). On a winning turn poison and Frostbite can KO, but never your last standing hero. Stat stages do reset on a switch (see [2](#2-stats-types-and-damage)), but carry over to the next wave if you don't switch.
   - **Cleared by:** a **Cure Ring** (shop item, any teammate, also from the bench), beating the **zone boss** (every 10th wave), or a Revive / Chao Blessing revive.
 - **Stun (STN)**
   - The stunned fighter skips its turns while the counter runs.
-  - A player move with "once" stuns only once per fight, and any foe can stun you only once per fight.
+  - A player move with "once" stuns only once per fight, and any enemy can stun you only once per fight.
   - **Glove Punch** (Tails, also rival Tails): only a **50%** chance to stun. A failed roll does not use up the once-per-fight stun.
   - Air Necklace: your stun chances ×1.5.
   - Steady makes a fighter immune.
@@ -168,7 +168,7 @@ On the HUD, foes and your fighters show one status tag (priority STN > FRZ > PSN
 - **Freeze (FRZ):** Snow Bot's Snowball, 25% chance, once per fight.
   - **3 turns:** SPD −3 (counts as a stage, still capped at −6) and the frozen fighter does **25% less damage**. It does **not** lose its turn.
   - The sprite turns ice blue; THAWED pops when it ends. Steady blocks it.
-- **Shocked (SHK)**, only on foes
+- **Shocked (SHK)**, only on enemies
   - From Tails' Thunder Field: 4 turns. At the end of every turn a random stat (ATK, DEF or SPD) goes down by 1, and none of its stats can go up.
 - **Poison (PSN)**
   - 3 turns. Reapplying it refreshes the timer, it does not stack.
@@ -176,20 +176,20 @@ On the HUD, foes and your fighters show one status tag (priority STN > FRZ > PSN
 - **Flinch:** 20% per hit, only from rival Knuckles (Iron Fists). The target loses its action if it has not acted yet.
 - **Charged** (badniks with Charge): the next attack does ×2.
   - The charge is used up even on a miss ("WASTED").
-- **Shell** (Hard Shell): the first hit on the foe does 50%.
+- **Shell** (Hard Shell): the first hit on the enemy does 50%.
 - **From Cream's move upgrades** (Lullaby, Big Hug, Guardian Chao)
-  - **Sleepy:** the next attack of that foe does 50%.
+  - **Sleepy:** the next attack of that enemy does 50%.
   - **Shield:** soaks up damage before HP, max half of max HP. It stays with the character until the next zone.
   - **Guardian Chao:** 5 turns (the turn of the ultimate doesn't count; carries over waves, but not to a new zone). Your team takes 50% damage, and everyone who was standing survives one KO with 1 HP.
 - **Super** (Shadow's Super Barrage): 2 turns of 100% crit, but he takes +50% damage.
 - **A new wave clears** only evade, windup and Guard on your team.
 - **Switching out clears** windup, Guard and all stat stages (Amy keeps her ATK).
-- **Removed:** Shocked and Pierced. Thunder Shoot, Chaos Spear and Thunder Spear now lower the foe's DEF by 1 instead (same ×1.5 damage, but for the rest of the fight).
+- **Removed:** Shocked and Pierced. Thunder Shoot, Chaos Spear and Thunder Spear now lower the enemy's DEF by 1 instead (same ×1.5 damage, but for the rest of the fight).
 
 ## 6. Switching, KO, healing
 
 - **Switching in battle** (Party):
-  - It costs your turn and the foe gets a free hit.
+  - It costs your turn and the enemy gets a free hit.
   - The Mystic Melody relic makes this free once per fight, for 5 fights.
   - Glove Punch swaps Tails out for free when it lands.
 - **KO:** you pick the next fighter. KO'd members stay down until the next zone boss is beaten, or until a Revive or Chao Blessing.
@@ -207,10 +207,10 @@ On the HUD, foes and your fighters show one status tag (priority STN > FRZ > PSN
 
 ## 7. EXP, levels and the level cap
 
-- **EXP per foe:** `round((expYield + foe level × 3) × multipliers)`.
+- **EXP per enemy:** `round((expYield + foe level × 3) × multipliers)`.
   - Training Weights: ×1.5 until wave 30.
   - A Ring Thief that fled gives 0.
-  - The second duo foe gives 25%.
+  - The second duo enemy gives 25%.
 - **Next level:** `6 + level × 5` EXP. A level-up adds the growth per stat; HP goes up by the max-HP increase.
 - **Who gets EXP:**
   - everyone who was on the field this wave gets the full EXP;
@@ -224,7 +224,7 @@ On the HUD, foes and your fighters show one status tag (priority STN > FRZ > PSN
 
 ## 8. Heroes
 
-Unlocked from the start: Sonic, Tails, Amy. Knuckles and Cream unlock when you beat them as a rival; Shadow unlocks when you beat him as a main boss. When you beat a playable rival who is not in your party, they offer to join at their level; with a full party you pick who leaves. Rouge and Emerl are foes only.
+Unlocked from the start: Sonic, Tails, Amy. Knuckles and Cream unlock when you beat them as a rival; Shadow unlocks when you beat him as a main boss. When you beat a playable rival who is not in your party, they offer to join at their level; with a full party you pick who leaves. Rouge and Emerl are enemies only.
 
 Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shadow +2). Move Chip adds +30 power.
 
@@ -237,16 +237,16 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
   - Power 40/50/60/70/80 by SPD ratio (<1 / ≥1 / ≥2 / ≥3 / ≥4).
   - Cost 1, priority 1, SPD +1.
   - 50% chance of a second hit (no extra SPD); 100% with Chili Dog.
-- **Light Speed Combo:** power 50/70/90/120/150 by SPD ratio. Cost 2. Ignores the foe's DEF boosts.
-- **Ultimate: Super Combo:** 150 power, priority 1, SPD +3. The next 2 attacks on Sonic miss. Hits both foes in a duo.
+- **Light Speed Combo:** power 50/70/90/120/150 by SPD ratio. Cost 2. Ignores the enemy's DEF boosts.
+- **Ultimate: Super Combo:** 150 power, priority 1, SPD +3. The next 2 attacks on Sonic miss. Hits both enemies in a duo.
 
 ### Tails (Fly)
-- **Passive: Sabotage:** every landed hit lowers a random foe stat (ATK/DEF/SPD) by 1.
-- **Copter Dive:** 50 power, cost 1, priority 1. Double power if the foe has a lowered stat, poison, freeze or shock.
+- **Passive: Sabotage:** every landed hit lowers a random enemy stat (ATK/DEF/SPD) by 1.
+- **Copter Dive:** 50 power, cost 1, priority 1. Double power if the enemy has a lowered stat, poison, freeze or shock.
 - **Glove Punch:** 70 power, cost 3.
   - Stuns for 2 turns, once per fight.
-  - If it lands, Tails swaps out for a teammate you pick, without giving the foe a free hit.
-- **Ultimate: Thunder Shoot:** 80 power. Foe at or above 50% HP: DEF −1. Below 50%: double power. Hits both foes in a duo.
+  - If it lands, Tails swaps out for a teammate you pick, without giving the enemy a free hit.
+- **Ultimate: Thunder Shoot:** 80 power. Enemy at or above 50% HP: DEF −1. Below 50%: double power. Hits both enemies in a duo.
 
 ### Knuckles (Power)
 - **Passive: Guardian**
@@ -275,7 +275,7 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
 
 ### Cream (Fly)
 - **Passive: Chao Care:** at the start of every wave, hurt teammates heal **5%** if Cream is on the field, or a random **1–5%** if she is on the bench. Chocola's Ribbon: +1 Boost for the active fighter.
-- **Chao Attack:** 45 power, cost 1, foe ATK −1.
+- **Chao Attack:** 45 power, cost 1, enemy ATK −1.
 - **Chao Cheer:** heals 30% and gives +1 Boost to any teammate (bench too). Cost 2.
 - **Ultimate: Chao Blessing:** priority 1.
   - Everyone who is still standing is healed to full, and **one** KO'd teammate revives at 50%. With two down, you pick who comes back.
@@ -285,7 +285,7 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
 
 ### Shadow (Speed)
 - **Passive: Ultimate Lifeform**
-  - **Chaos Spear:** in duo battles every hit he lands also strikes the other foe for 50% of the damage (not on moves that already hit both). A KO with the spear also gives +1 Boost.
+  - **Chaos Spear:** in duo battles every hit he lands also strikes the other enemy for 50% of the damage (not on moves that already hit both). A KO with the spear also gives +1 Boost.
   - **Chaos Control:** the zone clocks stop for him, and only for him (his duo partner gets the zone as usual):
     - Twinkle Snow: his Frostbite counter doesn't go down on the field.
     - Sky Canyon: the wind can't blow him out. Alone on the field (1v1), the wind clock stands still; in a duo it only targets his partner.
@@ -308,7 +308,7 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
   - **Spikes:** you take back 1/8 of the damage you deal (min 1). Never a KO.
   - **Piggy Bank:** DEF +1 per turn (max +2). Drops ×2 rings.
   - **Bomb Toss** (Kiki, Hanabii):
-    - The fuse starts at 3 and ticks every foe turn.
+    - The fuse starts at 3 and ticks every enemy turn.
     - At 0 the bomb deals **35%** of your max HP, ignoring DEF and type, then the fuse resets.
     - Guard blocks it.
   - **Mirror Shine:** shines every other turn. While it shines, 50% of your damage bounces back to you. Never a KO.
@@ -336,7 +336,7 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
 
 ## 10. Counter traits
 
-Purple tags on the foe's HP box. Rivals from zone 2 get one, aimed at a random hero in your party, never the same as the previous rival's.
+Purple tags on the enemy's HP box. Rivals from zone 2 get one, aimed at a random hero in your party, never the same as the previous rival's.
 
 | Counter | Effect | Who has it (rival: aimed at) |
 |---|---|---|
@@ -479,7 +479,7 @@ At the start of every wave (also rival and boss waves) the gacha machine is play
 | Eggman 1 | Remove all stat changes | common |
 | Eggman 2 | The whole team (bench included) takes 10% max HP damage; it can't KO | common |
 | Chao (jackpot) | A random common relic, or a lot of rings (scales with zone/wave) | rare |
-| Eggman 3 (worst) | Reverse the stat changes of every character on the field, foes included (+2 becomes −2), and you can't switch for 3 turns | rare |
+| Eggman 3 (worst) | Reverse the stat changes of every character on the field, enemies included (+2 becomes −2), and you can't switch for 3 turns | rare |
 
 - **Odds:** common 90%, rare 10% (so 22.5% per common ball, 5% per rare ball).
 - **Eggman 3** can't roll on the first wave of Toy Kingdom.
@@ -498,7 +498,7 @@ Your active character is cold and gets a countdown of 5. If they are still on th
 
 #### Music Plant: Feel the Groove (decided by Duncan)
 
-At the start of every turn you gain 1 of 4 notes, and so does the foe. Each note lasts that turn:
+At the start of every turn you gain 1 of 4 notes, and so does the enemy. Each note lasts that turn:
 
 | Note | Effect (this turn) |
 |---|---|
@@ -507,8 +507,8 @@ At the start of every turn you gain 1 of 4 notes, and so does the foe. Each note
 | **Breather!** | Heal 1/8 of your max HP |
 | **Wrong Note!** | You are stunned (can't roll this note twice in a row) |
 
-- **Encore!** After getting every note at least once without switching, you gain an extra turn. This works for the foe too. You get no note during the Encore turn. Encore uses up all your notes at once: the box is empty from the Encore turn on, so a new Encore needs 4 fresh notes (at least 4 turns).
-- **Harmony!** You and the foe roll the same note: they cancel each other out. Cancelled notes don't count toward Encore.
+- **Encore!** After getting every note at least once without switching, you gain an extra turn. This works for the enemy too. You get no note during the Encore turn. Encore uses up all your notes at once: the box is empty from the Encore turn on, so a new Encore needs 4 fresh notes (at least 4 turns).
+- **Harmony!** You and the enemy roll the same note: they cancel each other out. Cancelled notes don't count toward Encore.
 - **Collected notes carry over** to the next wave (collecting all 4 takes ~8 turns on average).
 - **2v2:** both characters on the field get notes and have their own note box.
 - **HUD:** a rectangular box above each character with all 4 notes, greyed out / see-through. When you gain a note a little effect plays and that note fills in. All 4 filled: "ENCORE!". The note of this turn has a white line under it. Hovering over a box shows only that fighter's note right now and what it does. The full rules (all notes, Harmony, Encore) are in the ZONE panel (B).
@@ -518,7 +518,7 @@ Staccato details:
 - **Once per move:** costs and side effects happen once: Boost cost, Amy's Tornado Hammer recoil (50% HP), Maximum Heat spending ATK, damage scaling (calculated once, then split).
 - **Per hit:** crit rolls and on-hit effects (Chaos Spear DEF −1 ×2, Chao Attack ATK −1 ×2, Thunder Shoot DEF −1 ×2).
 - Knuckle Punch (2-5 hits) becomes 4-10 hits.
-- In the way: a foe with Hardening gets DEF +2 (once per hit); Crit Armor blocks both crit rolls.
+- In the way: an enemy with Hardening gets DEF +2 (once per hit); Crit Armor blocks both crit rolls.
 
 Syncope details:
 - Helps slow hitters (Knuckles, Amy, Cream) and anyone hit by Freeze or SPD drops.
@@ -526,7 +526,7 @@ Syncope details:
 
 Kit interactions of Breather and Wrong Note:
 - **Breather** triggers healing relics (Healing Ring, onHealed set bonuses) and is halved by the Anti-Heal counter trait.
-- **Wrong Note** would cancel a Guard turn and could break Maximum Heat's charge turn (to decide). A foe with Steady can't be stunned, so Wrong Note does nothing to it. You must eat one Wrong Note to reach Encore.
+- **Wrong Note** would cancel a Guard turn and could break Maximum Heat's charge turn (to decide). An enemy with Steady can't be stunned, so Wrong Note does nothing to it. You must eat one Wrong Note to reach Encore.
 
 Backup notes (not picked, kept for later, e.g. relics or other zones):
 - **Crescendo:** +20% damage for every note collected toward Encore (up to +60%).
@@ -536,8 +536,8 @@ Backup notes (not picked, kept for later, e.g. relics or other zones):
 #### Ice Paradise: Slippery Mirror Ice (decided by Duncan)
 
 - **Slippery:** you can't use the same move twice in a row.
-- **Mirror:** only stat changes from moves are mirrored. When a move changes the user's own stats, the other side gets the same change, drops included (Glide Attack: the foe gets ATK +1 and DEF −1).
-- **Both sides:** foes follow both rules too, so a foe's Harden or Rev Up gives you the raise.
+- **Mirror:** only stat changes from moves are mirrored. When a move changes the user's own stats, the other side gets the same change, drops included (Glide Attack: the enemy gets ATK +1 and DEF −1).
+- **Both sides:** enemies follow both rules too, so an enemy's Harden or Rev Up gives you the raise.
 - **Basic Attack:** stays usable twice in a row when the character has no Boost, so nobody gets stuck.
 - **No loops:** only stat changes from a move's own self-effect are mirrored. A mirrored change is never mirrored back, and changes from passives, counter traits (Hardening), relics, items and the gacha are not mirrored.
 - Counters setup stackers like Amy and Shadow hard.
@@ -561,14 +561,14 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **When:** from wave 2, with a chance of **10%** that rises to **30%** at wave 90.
   - Only with 2 or more living party members.
   - Never on boss, extra-boss, rival or tutorial waves.
-- **Foes:**
+- **Enemies:**
   - both have ×**0.75** HP;
-  - the second foe is from the zone pool at the same level;
-  - the second foe gives 25% of its EXP and rings.
+  - the second enemy is from the zone pool at the same level;
+  - the second enemy gives 25% of its EXP and rings.
 - **Setup:** you pick the partner (with 3 in the party you can switch your leader first).
-  - Each foe attacks a random hero.
+  - Each enemy attacks a random hero.
   - You pick targets for single-target moves.
-  - Super Combo and Thunder Shoot hit both foes.
+  - Super Combo and Thunder Shoot hit both enemies.
 - **Team gauge:**
   - +1 per landed hit your duo deals or takes (not status or team moves), full at **12**;
   - it carries over between duos and is saved;
@@ -580,21 +580,21 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - the hero with the higher ATK attacks.
   - The Team button glows gold and blinks when it is ready. It is greyed out in 1v1.
 - **Team moves:**
-  - Sonic + Tails **Tornado Toss**: 70 to both foes.
+  - Sonic + Tails **Tornado Toss**: 70 to both enemies.
   - Sonic + Knuckles **Double Spin Dash**: 160, ignores DEF boosts.
   - Sonic + Amy **Hammer Launch**: 140, always crits.
   - Sonic + Cream **Cheese Dash**: 80, both heroes heal 20%.
-  - Sonic + Shadow **Rival Rush**: 80 to both foes, both DEF −1.
+  - Sonic + Shadow **Rival Rush**: 80 to both enemies, both DEF −1.
   - Tails + Knuckles **Sky Drop**: 150.
-  - Tails + Amy **Copter Hammer**: 70 to both foes, 30% stun each.
-  - Tails + Cream **Flight Formation**: foes ACC −1, both heroes heal 15%.
-  - Tails + Shadow **Thunder Spear**: 130, the foe's DEF −1.
+  - Tails + Amy **Copter Hammer**: 70 to both enemies, 30% stun each.
+  - Tails + Cream **Flight Formation**: enemies ACC −1, both heroes heal 15%.
+  - Tails + Shadow **Thunder Spear**: 130, the enemy's DEF −1.
   - Knuckles + Amy **Power Smash**: 170, both heroes lose 15% HP (this can KO them).
   - Knuckles + Cream **Guardian Cheer**: the next hit on your team does 50%, and Knuckles gets ATK +2.
-  - Knuckles + Shadow **Chaos Meteor**: 75 to both foes; once per fight both foes skip a turn (Steady blocks it).
+  - Knuckles + Shadow **Chaos Meteor**: 75 to both enemies; once per fight both enemies skip a turn (Steady blocks it).
   - Amy + Cream **Friendship Heart**: both heroes heal 30%, team +25% damage for 3 rounds.
   - Amy + Shadow **Chaos Hammer**: 150; double power if the attacker's crit chance is already 100%.
-  - Cream + Shadow **Chao Control**: both heroes +3 Boost, both foes SPD −1.
+  - Cream + Shadow **Chao Control**: both heroes +3 Boost, both enemies SPD −1.
 - **After the duo:**
   - a KO'd hero is replaced from the bench;
   - the surviving partner stays for the next wave if it is also a duo;
@@ -653,7 +653,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **Rival relic pool:** common 60 / uncommon 30 / rare 10 %. It never offers relics you already own.
 - **Set bonuses** count your Speed / Fly / Power relics, starters and the Gizoid Core included. The column on the left of the HUD shows the counts: grey = inactive, green = 3–4, gold = 5.
   - **Speed 3:** the whole team +15% dodge (not against Lock-On, ultimates or "sure" moves).
-  - **Speed 5:** at the start of a turn, if one of your fighters is faster than the foe: 10% chance of an extra turn (the foes skip their next action). Max 3 times per zone.
+  - **Speed 5:** at the start of a turn, if one of your fighters is faster than the enemy: 10% chance of an extra turn (the enemies skip their next action). Max 3 times per zone.
   - **Fly 3:** a healed teammate does +10% damage for 2 turns (refreshes, does not stack).
   - **Fly 5:** at the start of every turn each fighter on the field gets a random stat −1 (ATK/DEF/SPD/ACC, not past −6). Every drop gives the team **+2% damage for the rest of the run**. The drops stick like any other debuff.
   - **Power 3:** every attack on your team has a 15% chance to do 30% less damage ("-30%" pops).
@@ -663,13 +663,13 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Bounce Bracelet (common): +1 Boost per dodge.
   - Air Shoes (uncommon): +5% crit chance per raised SPD stage.
   - Speed Shoes (uncommon): your first attack each wave goes first and gives +1 Boost.
-  - Time Stone (rare): once per fight, when a hit leaves you below 30% HP: an extra turn (all foes skip their next action).
+  - Time Stone (rare): once per fight, when a hit leaves you below 30% HP: an extra turn (all enemies skip their next action).
 - **Fly relics:**
-  - Rhythm Badge (common): each of your hits has a 30% chance to lower a random foe stat by 1.
+  - Rhythm Badge (common): each of your hits has a 30% chance to lower a random enemy stat by 1.
   - Jet Anklet (common): healing on your team ×1.2.
-  - Mystic Melody (uncommon): once per fight a switch gives the foe no free turn. Works in 5 fights, then it is used up (it still counts for the Fly set).
+  - Mystic Melody (uncommon): once per fight a switch gives the enemy no free turn. Works in 5 fights, then it is used up (it still counts for the Fly set).
   - Air Necklace (uncommon): your chances ×1.5: crits, stat drops (Rhythm Badge, Trumpet-style chances), stuns (Glove Punch 75%, team moves), Homing Attack's second hit, Lucky Swing. Not dodge.
-  - Thunder Shield (rare): at the start of every turn, the lowered stats of your fighters jump to the foe (yours go back to 0).
+  - Thunder Shield (rare): at the start of every turn, the lowered stats of your fighters jump to the enemy (yours go back to 0).
 - **Power relics:**
   - Power Gloves (common): the first time your team takes damage each wave, 25% of that damage is healed back.
   - Hammer Gloves (common): your crits and every hit of a multi-hit do +10%, but each such hit costs the attacker 2% max HP (never a KO).
@@ -694,11 +694,11 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Sunglasses (rare): no zone effects.
   - Crystal Ring (rare): ultimates −1 Boost.
   - Ancient Light (rare): at the start of a rival or boss fight, pick a stance on two big cards (STANCE screen) for the fighter(s) on the field: Attack (ATK +3) or Defend (DEF +3).
-  - Healing Ring (rare): every heal on your team in a fight hits the foe for 2% of your rings (needs 50+ rings) (never a KO; replaces Emerald Radar).
+  - Healing Ring (rare): every heal on your team in a fight hits the enemy for 2% of your rings (needs 50+ rings) (never a KO; replaces Emerald Radar).
 - **Character relics** (only offered with that hero in the party):
   - Chili Dog (Sonic): when Sonic dodges, he counterattacks with 80 power (a blue "COUNTER!").
   - Glove Spring (Tails): after Glove Punch the incoming teammate's next attack +30%.
-  - Fighting Gloves (Knuckles): after Guard his counter does 2x, and his next attack ignores the foe's DEF boosts and half its DEF.
+  - Fighting Gloves (Knuckles): after Guard his counter does 2x, and his next attack ignores the enemy's DEF boosts and half its DEF.
   - Long Hammer (Amy): LUCKY! 30% → 50%.
   - Chocola's Ribbon (Cream): Chao Care gives +1 Boost.
   - Inhibitor Rings (Shadow): he keeps his raised stats when he switches out (not when KO'd), and every Boost he gains, spends or gets free (a free Chaos Control counts 4) gives him +2% DMG, max +50%. Both reset after the zone boss. Boost gained above the max doesn't count, stolen Boost neither.
@@ -709,7 +709,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Egg Mobile Core: shop −50% → no recovery after bosses.
   - Chaos Emerald Replica: counts as +1 emerald, +3% damage per emerald → bosses and rivals +1 shield and +1 random counter trait.
   - Mimic Chip: in rival and boss fights your team copies their counter traits (a purple MIMIC CHIP! cut-in shows which) (Lock-On, Hardening, Steady, Quick, Crit Armor, Null Field, ...) → the team's max HP ×0.5.
-  - Egg Anchor: +10% damage per SPD stage you are below the foe → priority moves lower your SPD by 1 (and that sticks).
+  - Egg Anchor: +10% damage per SPD stage you are below the enemy → priority moves lower your SPD by 1 (and that sticks).
   - Badnik Battery: Attack +1 Boost, other moves −1 cost → getting hit gives no Boost.
 - **Starter relics** (Tails' guide)
   - **The screen:** one random Speed, Fly and Power starter, plus one random Eggman relic, plus RANDOM (any of the 12 starters). No skip.
@@ -739,7 +739,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **Exp Share** (bench EXP), unlocked automatically:
   - **30%** after wave 10, **50%** after wave 20;
   - beating wave-5 Emerl normally gives 30% early.
-- **Unlocks:** Sonic, Tails, Amy from the start. Knuckles and Cream: beat them as a rival. Shadow: beat him as a main boss. Test mode (`?test`) unlocks everything and never saves. In a fight, **T** opens the test menu: relics on/off, team levels/HP/Boost, statuses and stat stages, wave/rival/duo/foe for the next fight, LUCK (always/never: all your chances hit or miss), rings, bag items and the old hotkeys (1-9, 0, R, E still work).
+- **Unlocks:** Sonic, Tails, Amy from the start. Knuckles and Cream: beat them as a rival. Shadow: beat him as a main boss. Test mode (`?test`) unlocks everything and never saves. In a fight, **T** opens the test menu: relics on/off, team levels/HP/Boost, statuses and stat stages, wave/rival/duo/enemy for the next fight, LUCK (always/never: all your chances hit or miss), rings, bag items and the old hotkeys (1-9, 0, R, E still work).
 
 ## 17. Difficulty
 
@@ -758,7 +758,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **Special cases:**
   - Boss Shadow: ×2 HP.
   - Final boss: HP ×0.55, ATK ×1.3.
-  - Duo foes: HP ×0.75.
+  - Duo enemies: HP ×0.75.
 
 ## 18. Interaction cheat sheet
 
@@ -783,7 +783,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **Lifeform** (Shadow) no longer ignores zone effects or stat drops; only the zone clocks stop for him (see Shadow).
 
 **Damage combos**
-- **Statuses stick, stat drops don't survive a switch.** Poison, freeze and stun stay on the bench and into the next wave; a stat drop lasts until you switch out, a Cure Ring or the zone boss. Thunder Shield turns that around: your drops jump to the foe every turn. Fly 5 + Thunder Shield = a free debuff on the foe every turn, and +2% run damage each time.
+- **Statuses stick, stat drops don't survive a switch.** Poison, freeze and stun stay on the bench and into the next wave; a stat drop lasts until you switch out, a Cure Ring or the zone boss. Thunder Shield turns that around: your drops jump to the enemy every turn. Fly 5 + Thunder Shield = a free debuff on the enemy every turn, and +2% run damage each time.
 - **Copter Dive** doubles against any lowered stat, poison or freeze (Rhythm Badge and Thunder Shield set it up).
 - **Heal chains:** one heal can trigger Fly 3 (+10% for 2 turns), Life Belt (+1%) and Healing Ring (a ring hit) at once. Power 5 lifesteal and Power Gloves count as heals.
 - **Chao Blessing** (×1.5) and **Friendship Heart** (×1.25) stack.
@@ -803,7 +803,7 @@ Things that exist in the code but do nothing at the moment, and comments that di
 - `refundOnKo` (Boost back on a KO) is handled, but no move uses it.
 - The Shadow free-ultimate chain (`resets: 'ownKo'`, `ULT_CHAIN_MAX`) is only used by Chaos Rampage (a move upgrade). Super Barrage is never free.
 - `Fighter.basicPlus` and `critPlus` (old Power Gloves / Hammer Gloves) are always 0 now.
-- Mimic Chip copies counter traits only; Boost Jammer and Anti-Heal do nothing on your side (foes don't pay Boost and rarely heal).
+- Mimic Chip copies counter traits only; Boost Jammer and Anti-Heal do nothing on your side (enemies don't pay Boost and rarely heal).
 - The `shellUp` trait (Tank Slam) exists, but no badnik has it; Shell Tank has Hard Shell.
 - Elites are off (`elite = false`); the elite ring and relic branches are dead.
 - The Chao Care comment says 10%; the code uses 5% (field) and 1–5% (bench).

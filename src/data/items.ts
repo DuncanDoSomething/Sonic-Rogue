@@ -91,8 +91,10 @@ export function waveRings(wave: number, kind: 'normal' | 'elite' | 'boss' = 'nor
 export function rewardRings(wave: number, mult: number) {
   return round5(baseValue(wave) * mult);
 }
+/** Alles in de shop kost zoveel keer de prijs uit PokéRogue (je houdt anders te veel rings over). */
+export const PRICES = { shop: 1.4 };
 export function priceAt(item: ItemDef, wave: number) {
-  return round5(baseValue(wave) * item.priceMult);
+  return round5(baseValue(wave) * item.priceMult * PRICES.shop);
 }
 /** Reroll van de rewards: wordt elke keer dubbel zo duur. */
 export function rerollCost(wave: number, rerolls: number) {

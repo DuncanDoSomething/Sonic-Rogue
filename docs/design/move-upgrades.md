@@ -31,29 +31,29 @@ Faster = more damage and dodging. Ultimate: SPD +3 and 2 sure dodges.
 | S1a ✔ | Attack (uncommon) | **Quick Step** | more utility | 40 power, always goes first, SPD +1, +1 Boost. |
 | S1b ✔ | Attack (uncommon) | **Bounce Attack** | plays different | 50 power, +1 Boost. If Sonic dodged since his last turn: 2x damage. * |
 | S2a ✔ | Homing Attack (rare) | **Homing Chain** | more damage | 1 Boost. Like Homing Attack (first, SPD +1, 40-80 power by speed), but every hit has a 60% chance of another (max 4). * |
-| S2b ✔ | Homing Attack (rare) | **Blue Tornado** | plays different | 1 Boost. A full Homing Attack, and SPD -1 for the foe: the gap grows twice as fast. |
-| S2c ✔ | Homing Attack (rare) | **Homing Mark** | more utility | 1 Boost. A full Homing Attack, and it marks the foe: your team's next attack on it (his own too) does +40%. * |
-| S3a ✔ | Light Speed Combo (rare) | **Mirage Dash** | more utility | 2 Boost. 70 power. The foe's next attack on Sonic misses. |
-| S3b ✔ | Light Speed Combo (rare) | **Sonic Wind** | more utility | 2 Boost. A full Light Speed Combo (50-150 power by speed), and it blows away all stat raises of the foe. * |
+| S2b ✔ | Homing Attack (rare) | **Blue Tornado** | plays different | 1 Boost. A full Homing Attack, and SPD -1 for the enemy: the gap grows twice as fast. |
+| S2c ✔ | Homing Attack (rare) | **Homing Mark** | more utility | 1 Boost. A full Homing Attack, and it marks the enemy: your team's next attack on it (his own too) does +40%. * |
+| S3a ✔ | Light Speed Combo (rare) | **Mirage Dash** | more utility | 2 Boost. 70 power. The enemy's next attack on Sonic misses. |
+| S3b ✔ | Light Speed Combo (rare) | **Sonic Wind** | more utility | 2 Boost. A full Light Speed Combo (50-150 power by speed), and it blows away all stat raises of the enemy. * |
 | S3c ✔ | Light Speed Combo (rare) | **Baton Dash** | more utility | 2 Boost. A full Light Speed Combo, then Sonic swaps out and hands his stat raises to the teammate. * |
 | S4a ✔ | Super Combo (super rare) | **Super Sonic** | plays different | No damage, but he transforms for 3 turns and gets an extra turn right away. Always crits, a flat 50% chance to dodge (his passive and the Speed Set don't add up with it), SPD +2 and ATK +1 now and after every turn. He only has Super Dash: 80 power, then 100, then 150, free, never misses. The form goes on over waves, but switching, a KO or a new zone ends it. * |
 | S4b ✔ | Super Combo (super rare) | **Super Tempo** | plays different | 120 power, SPD +2, +2 Boost, and Sonic gets another turn right away. * |
 
 ### Tails
 
-Every hit lowers a random foe stat. Ultimate: DEF down, or 2x below half HP.
+Every hit lowers a random enemy stat. Ultimate: DEF down, or 2x below half HP.
 
 | Code | Replaces | New move | Role | Effect |
 |---|---|---|---|---|
 | T1a ✔ | Attack (uncommon) | **Twin Tails** | plays different | Hits twice for 18 power, +1 Boost. Two hits = two lowered stats. |
 | T1b ✔ | Attack (uncommon) | **Spare Battery** | more utility | 40 power, +1 Boost for Tails and +1 for a random benched teammate (who still has room), also on a miss. * |
-| T2a ✔ | Copter Dive (rare) | **Copter Drill** | more damage | 1 Boost. 80 power, first, +20 for every stat step the foe is down (max +160). |
-| T2b ✔ | Copter Dive (rare) | **Air Lift** | more utility | 1 Boost. 50 power, first, 2x on a lowered foe (like Copter Dive). Tails swaps out; the teammate comes in with SPD +1. |
+| T2a ✔ | Copter Dive (rare) | **Copter Drill** | more damage | 1 Boost. 80 power, first, +20 for every stat step the enemy is down (max +160). |
+| T2b ✔ | Copter Dive (rare) | **Air Lift** | more utility | 1 Boost. 50 power, first, 2x on a lowered enemy (like Copter Dive). Tails swaps out; the teammate comes in with SPD +1. |
 | T3a ✔ | Glove Punch (rare) | **Power Glove** | more damage | 2 Boost. 120 power. No stun, and Tails stays in. |
 | T3b ✔ | Glove Punch (rare) | **Dummy Ring** | more utility | 2 Boost. 70 power, 100% stun for 1 turn (once per fight). Tails stays in. |
-| T3c ✔ | Glove Punch (rare) | **Magic Hand** | plays different | 3 Boost. 50 power. Tails swaps out right away, like with Glove Punch, and takes all stat raises of the foe with him for the teammate who comes in. * |
+| T3c ✔ | Glove Punch (rare) | **Magic Hand** | plays different | 3 Boost. 50 power. Tails swaps out right away, like with Glove Punch, and takes all stat raises of the enemy with him for the teammate who comes in. * |
 | T4a ✔ | Thunder Shoot (super rare) | **Thunder Cannon** | more damage | 150 power, 2x below half HP. No DEF drop. |
-| T4b ✔ | Thunder Shoot (super rare) | **Thunder Field** | more utility | 80 power, 2x below half HP. For 4 turns (SHK) the foe loses a random stat at the end of every turn and cannot raise any, not even by a shield break. Hits both foes. * |
+| T4b ✔ | Thunder Shoot (super rare) | **Thunder Field** | more utility | 80 power, 2x below half HP. For 4 turns (SHK) the enemy loses a random stat at the end of every turn and cannot raise any, not even by a shield break. Hits both enemies. * |
 
 ### Knuckles
 
@@ -68,7 +68,7 @@ ATK +1 for every hit he lands or takes, and he hits back. Ultimate scales with A
 | K2c ✔ | Guard (rare) | **Team Guard** | more utility | 3 Boost. Blocks the next 2 hits on your team, also after a switch. Only his small counter, no hard one. * |
 | K3a ✔ | Knuckle Punch (rare) | **Megaton Hook** | more damage | 3 Boost. One punch of 100 power, first, ignores DEF raises. |
 | K3b ✔ | Knuckle Punch (rare) | **Deep Impact** | more utility | 3 Boost. 20 power x2-5, first. Every hit has a 50% chance of DEF -1. * |
-| K3c ✔ | Knuckle Punch (rare) | **Treasure Dig** | plays different | 2 Boost. 80 power, first. If it KOs the foe: 2x rings from this wave. * |
+| K3c ✔ | Knuckle Punch (rare) | **Treasure Dig** | plays different | 2 Boost. 80 power, first. If it KOs the enemy: 2x rings from this wave. * |
 | K4a ✔ | Maximum Heat (super rare) | **Instant Heat** | plays different | No charge turn. 80 power +20 per ATK raise. |
 | K4b ✔ | Maximum Heat (super rare) | **Shared Heat** | more utility | A full Maximum Heat (100 power, +25 per ATK raise), and his ATK raises go to the next teammate who comes in (max +4). * |
 
@@ -78,7 +78,7 @@ ATK raises = crits (ATK +2 is 100%). Keeps her ATK when she switches. Ultimate c
 
 | Code | Replaces | New move | Role | Effect |
 |---|---|---|---|---|
-| A1a ✔ | Attack (uncommon) | **Heart Throb** | more utility | 45 power, +1 Boost. 20% chance the foe flinches. |
+| A1a ✔ | Attack (uncommon) | **Heart Throb** | more utility | 45 power, +1 Boost. 20% chance the enemy flinches. |
 | A1b ✔ | Attack (uncommon) | **Lucky Card** | plays different | 35 power, +1 Boost. Draws a card: ATK +1, heal 10%, or +2 Boost. Never one she cannot use (no heal at full HP, no ATK at +6), and also on a miss. * |
 | A2a ✔ | Piko Hammer (rare) | **Heavy Hammer** | more damage | Duncan's idea. 2 Boost. 80 power, ATK +2: guaranteed crits after one swing. |
 | A2b ✔ | Piko Hammer (rare) | **Cheer Hammer** | more utility | 1 Boost. 60 power. ATK +1 for Amy, and a gift box next to her: the next teammate who comes in this fight gets ATK +1 too (max +2). In a duo her partner gets it right away. * |
@@ -87,7 +87,7 @@ ATK raises = crits (ATK +2 is 100%). Keeps her ATK when she switches. Ultimate c
 | A3b ✔ | Hammer Twirl (rare) | **Team Twirl** | more utility | 2 Boost. 80 power, heals the whole team 20%. * |
 | A3c ✔ | Hammer Twirl (rare) | **Dizzy Twirl** | more utility | 2 Boost. 90 power, heals 20%, 50% chance to stun for 1 turn (once per fight). |
 | A3d ✔ | Hammer Twirl (rare) | **Rising Twirl** | plays different | 2 Boost. 80 power, ATK +1, heals 10%. |
-| A4a ✔ | Tornado Hammer (super rare) | **Rose Typhoon** | more utility | 100 power, always crits, 2x at ATK +2, hits both foes and lowers their DEF by 3. Costs no HP. |
+| A4a ✔ | Tornado Hammer (super rare) | **Rose Typhoon** | more utility | 100 power, always crits, 2x at ATK +2, hits both enemies and lowers their DEF by 3. Costs no HP. |
 | A4b ✔ | Tornado Hammer (super rare) | **All In** | more damage | 180 power, crits, 2x at ATK +2. Leaves Amy at 1 HP; a KO heals her 50%. * |
 
 ### Cream
@@ -100,11 +100,11 @@ Heals the team at the start of waves. Ultimate: full heal, revive, team +50% dam
 | C1b ✔ | Attack (uncommon) | **Ear Whip** | more damage | 60 power, +1 Boost. |
 | C2a ✔ | Chao Attack (rare) | **Cheese Missile** | more damage | 1 Boost. 45 power, ATK -1, +10 power for every time Cream healed someone this zone (max +100). * |
 | C2b ✔ | Chao Attack (rare) | **Chao Swarm** | plays different | 1 Boost. Hits 3 times for 22 power, every hit lowers a random stat 50% of the time. * |
-| C2c ✔ | Chao Attack (rare) | **Lullaby** | more utility | 1 Boost. 45 power, ATK -1. The foe's next attack does half damage. * |
+| C2c ✔ | Chao Attack (rare) | **Lullaby** | more utility | 1 Boost. 45 power, ATK -1. The enemy's next attack does half damage. * |
 | C3a ✔ | Chao Cheer (rare) | **Pep Rally** | more utility | 3 Boost. Heals 20% and gives a teammate 4 Boost: ready for an ultimate. |
 | C3b ✔ | Chao Cheer (rare) | **Brave Cheer** | plays different | 2 Boost. Heals 30%, ATK +1 and DEF +1 for who you pick. * |
 | C3c ✔ | Chao Cheer (rare) | **Big Hug** | more utility | 2 Boost. Heals 45% and gives 1 Boost. Whatever is too much becomes a shield (max half of max HP, lasts until the next zone). * |
-| C4a ✔ | Chao Blessing (super rare) | **Chao Army** | more damage | 180 power, hits both foes. Heals the whole team 40%, and zone effects stop for 3 turns. No revive. * |
+| C4a ✔ | Chao Blessing (super rare) | **Chao Army** | more damage | 180 power, hits both enemies. Heals the whole team 40%, and zone effects stop for 3 turns. No revive. * |
 | C4b ✔ | Chao Blessing (super rare) | **Guardian Chao** | more utility | Full heal. For 5 turns: half damage for the team, and every teammate survives one KO with 1 HP. No revive, no damage bonus. * |
 
 ### Shadow
@@ -118,9 +118,9 @@ KOs give Boost and free Chaos Controls. Ultimate spends all his Boost.
 | Sh2a ✔ | Chaos Boost (rare) | **Blood Chaos** | more damage | Full Boost and ATK +2, but costs 10% of his HP. |
 | Sh2b ✔ | Chaos Boost (rare) | **Shared Chaos** | more utility | +3 to 6 Boost for Shadow (like Chaos Boost), and +2 for everyone else on the team, bench too. * |
 | Sh2c ✔ | Chaos Boost (rare) | **Chaos Focus** | plays different | +4 to 6 Boost. His next attack always crits. * |
-| Sh3a ✔ | Chaos Control (rare) | **Chaos Spear** | plays different | 2 Boost. 100 power, DEF -2 on the foe. Also free after a KO. |
-| Sh3b ✔ | Chaos Control (rare) | **Chaos Snap** | more utility | 4 Boost. 140 power. The foe loses its next turn (once per fight). Also free after a KO. |
-| Sh3c ✔ | Chaos Control (rare) | **Chaos Rift** | more utility | 3 Boost. 120 power, then he swaps out. The team's next attack on this foe does +40%. Also free after a KO. * |
+| Sh3a ✔ | Chaos Control (rare) | **Chaos Spear** | plays different | 2 Boost. 100 power, DEF -2 on the enemy. Also free after a KO. |
+| Sh3b ✔ | Chaos Control (rare) | **Chaos Snap** | more utility | 4 Boost. 140 power. The enemy loses its next turn (once per fight). Also free after a KO. |
+| Sh3c ✔ | Chaos Control (rare) | **Chaos Rift** | more utility | 3 Boost. 120 power, then he swaps out. The team's next attack on this enemy does +40%. Also free after a KO. * |
 | Sh4a ✔ | Super Barrage (super rare) | **Chaos Rampage** | more damage | 150 power, always crits, free again after a KO (max 2 times). 3 turns Super: 100% crit, but he takes 2x damage. |
 | Sh4b ✔ | Super Barrage (super rare) | **Super Shadow** | plays different | Transforms for 3 turns and gets an extra turn right away. Always crits, a flat 50% chance to dodge, ATK +2 now and after every turn. He only has Chaos Nightmare: 80 power, then 100, then 150, free, never misses. A berserk mode. The form goes on over waves, but switching, a KO or a new zone ends it. * |
 
@@ -134,7 +134,7 @@ Sonic and Shadow are Speed, Tails and Cream are Fly, Knuckles and Amy are Power.
 | Speed | Chili Dog (Sonic counters when he dodges) | Mirage Dash: the dodge becomes an 80 power hit |
 | Speed | Air Shoes (+5% crit per SPD raise) | Blue Tornado, Super Tempo |
 | Speed | Speed Shoes (first attack goes first) | Light Speed moves and Chaos Spear, which have no priority |
-| Fly | Rhythm Badge (30% per hit: foe stat -1) | Twin Tails and Chao Swarm (more hits), Copter Drill (+20 power per step) |
+| Fly | Rhythm Badge (30% per hit: enemy stat -1) | Twin Tails and Chao Swarm (more hits), Copter Drill (+20 power per step) |
 | Fly | Air Necklace (chances x1.5) | Chao Swarm, and for teammates Dizzy Twirl (40% > 60%) and Heart Throb (20% > 30%) |
 | Fly | Mystic Melody, Glove Spring | Air Lift and Magic Hand: Tails as a switch specialist |
 | Fly | Jet Anklet, Healing Ring | Flower Toss, Big Hug, Chao Army |

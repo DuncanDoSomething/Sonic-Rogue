@@ -48,8 +48,9 @@ import { CALM_KINDS, CALM_TURNS, FROST_TURNS, FROST_WARM, BREATHER_HEAL, NOTES, 
 import { FrostBadge, NoteBox, gachaPop, makeZoneIcons } from './zoneHud';
 import { TestMenu, type Luck, type WaveCfg } from './testMenu';
 import { STAR_POST_HEAL, DISCOUNT, FAKE_EMERALD_MONITORS, SCARF_TURNS, SCARF_HEAT, GOGGLES_DMG, SHIELD_RELIC_BOOST, SHIELD_RELIC_TAKEN, SHARD_NONE, SHARD_PER, SHARD_TAKEN, inhibitorDmg, RELICS, RELIC_RENAMED, RELIC_LIST, RELIC_COLOR, SET_TYPES, SET_NAMES, SET_BONUS, TIER_LABEL, setLevel, setCount, SET_SHORT, rubySteps, rubyHit, RUBY_DMG, RUBY_GUARD, rollRelics, rollEggman, startChoices, randomStarter, type RelicDef } from '../data/relics';
-import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../data/duo';
-import { spinCross, tailRally, teamCutIn, type TeamCombo } from './teamMoves';
+import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, soloParts, soloPower, teamMoveFor, type TeamMoveDef } from '../data/duo';
+import { Film, artOf } from './films/film';
+import { FILMS } from './films';
 import { BattleCamera, markField, markHud } from './battleCamera';
 import { HERO_COLORS, relicColors, KIT, bold, checker, darkGlass, glass, plate, bottomBar, boldBar, medallion, slab, slant, text, titleBanner } from './uiKit';
 import { startAmbience } from './ambience';
@@ -237,6 +238,12 @@ type MenuState = 'busy' | 'command' | 'fight' | 'bag' | 'reward' | 'gameover' | 
 interface Slot { f: Fighter; spr: Phaser.GameObjects.Sprite; box: InfoBox; home: { x: number; y: number }; hover?: Phaser.Tweens.Tween; gone?: boolean }
 /** Wat een held in een duo deze ronde doet. `auto` = niet zelf gekozen (verdoofd, Maximum Heat-duik). */
 interface DuoPick { slot: number; move: MoveDef; target: number; ally?: Fighter; swap?: Fighter; auto?: boolean }
+
+/** De aanval achter een team-move. */
+const teamMoveDef = (tm: TeamMoveDef): MoveDef => ({ id: tm.id, name: tm.name, power: tm.power, accuracy: 100, priority: 0, anim: 'spin', cost: MAX_BOOST, team: true, sure: true,
+  alwaysCrit: tm.alwaysCrit, critDouble: tm.critDouble, ignoreDefBoost: tm.ignoreDefBoost, desc: tm.desc });
+/** Naamkleur van een held op een donker vlak. */
+const HERO_TEXT: Record<string, string> = { sonic: '#7aa8ff', tails: '#ffc050', knuckles: '#ff7a6a', amy: '#ff9ac8', cream: '#ffe0a0', shadow: '#c0c0d8' };
 
 /** Een regel in een keuze-lijstje (ja/nee, wie wissel je in, ...). */
 interface ChoiceRow { label: string; /** pas te kiezen na een korte pauze (donker tot dan), zoals "Yes" bij wisselen */ hold?: boolean; right?: string; head?: string; disabled?: boolean; /** Boost-meter van een teamgenoot */ boost?: number; /** een teamgenoot: dan toont de keuze het party-scherm met kaarten */ fighter?: Fighter; }
@@ -461,6 +468,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private keptPartner?: { f: Fighter; spr: Phaser.GameObjects.Sprite };
   private gaugePips: Phaser.GameObjects.Rectangle[] = [];
   private gaugeLabel?: Phaser.GameObjects.Text;
+  private soloGauge: Phaser.GameObjects.GameObject[] = [];
   private targetFx: Phaser.GameObjects.GameObject[] = [];
   private turnMarker?: Phaser.GameObjects.Triangle;
   /** de boxen en sprites van een gewone wave (die van een duo worden erover gezet) */
@@ -473,6 +481,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private msg!: Phaser.GameObjects.Text;
   /** tekst met kleur-markup ({e}45 EXP{/}): losse tekst-objecten over het tekstvak heen */
   private msgRich!: Phaser.GameObjects.Container;
+  private cmdHints!: Phaser.GameObjects.Container;
+  /** staat de uitleg van de team move in het tekstvak? */
+  private teamInfoOn = false;
   private waveText!: Phaser.GameObjects.Text;
   private ringText!: RingCounter;
   private ringIcon!: Phaser.GameObjects.Sprite;
@@ -623,7 +634,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.duoPicks = []; this.duoPicking = 0;
     this.duoUi = []; this.duoSprites = [];
     this.keptPartner = undefined;
-    this.gaugePips = []; this.gaugeLabel = undefined;
+    this.gaugePips = []; this.gaugeLabel = undefined; this.soloGauge = [];
     this.targetFx = []; this.turnMarker = undefined;
     this.teamBless = 0;
     this.machine = undefined;
@@ -883,9 +894,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** Actieve reward-effecten, voor de icoontjes links in beeld. */
-  private activeBuffs(): Array<{ key: string; icon: string; name: string; desc: string; count?: number; tint?: number }> {
+  private activeBuffs(): Array<{ key: string; icon: string; name: string; desc: string; count?: number; pct?: number; tint?: number }> {
     const b = this.buffs;
-    const out: Array<{ key: string; icon: string; name: string; desc: string; count?: number; tint?: number }> = [];
+    const out: Array<{ key: string; icon: string; name: string; desc: string; count?: number; /** een schade-bonus: het percentage staat naast het icoontje */ pct?: number; tint?: number }> = [];
     const n = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`;
     if (this.waveShield) out.push({ key: 'shieldW', icon: 'monitor_shield', name: 'Shield+', desc: 'All damage to your team is halved this wave.' });
     if (b.shieldWaves) out.push({ key: 'shieldN', icon: 'monitor_shield', name: 'Shield+', desc: `Half damage in the next ${n(b.shieldWaves, 'wave')}.`, count: b.shieldWaves });
@@ -901,11 +912,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const exp = (b.expCharm ? EXP_CHARM : 0) + (b.superExp ? SUPER_EXP : 0);
     if (exp) out.push({ key: 'expCharm', icon: 'monitor_ring5', name: b.superExp ? 'Super EXP Charm' : 'EXP Charm', desc: `+${Math.round(exp * 100)}% EXP for the whole run.` });
     if (b.critLens) out.push({ key: 'critLens', icon: 'mon_tornado', name: 'Critical Lens', desc: `Team +${Math.round(CRIT_LENS * b.critLens * 100)}% crit chance for the whole run.`, count: b.critLens });
-    if (b.impact) out.push({ key: 'impact', icon: 'monitor_power', name: 'Impact Ring', desc: `Your attacks have a ${Math.round(IMPACT_FLINCH * b.impact * 100)}% chance to make the foe flinch.`, count: b.impact });
+    if (b.impact) out.push({ key: 'impact', icon: 'monitor_power', name: 'Impact Ring', desc: `Your attacks have a ${Math.round(IMPACT_FLINCH * b.impact * 100)}% chance to make the enemy flinch.`, count: b.impact });
     if (b.echo) out.push({ key: 'echo', icon: 'mon_swap', name: 'Chaos Echo', desc: `Your attacks hit again for ${Math.round(ECHO_PART * 100)}% (not ultimates or multi-hits).` });
     if (b.critTurns) out.push({ key: 'crit', icon: 'mon_tornado', name: "Amy's Hammer", desc: `+${Math.round(HAMMER_CRIT * 100)}% crit chance for your next ${n(b.critTurns, 'turn')}.`, count: b.critTurns });
-    if (this.alarmWave) out.push({ key: 'alarm', icon: 'mon_alert', name: 'Eggman Alarm', desc: 'This foe is an elite. Beat it for uncommon-or-better rewards.' });
-    if (b.eliteNext) out.push({ key: 'alarmN', icon: 'mon_alert', name: 'Eggman Alarm', desc: 'The next foe is a zone boss. Beat it for boss loot.' });
+    if (this.alarmWave) out.push({ key: 'alarm', icon: 'mon_alert', name: 'Eggman Alarm', desc: 'This enemy is an elite. Beat it for uncommon-or-better rewards.' });
+    if (b.eliteNext) out.push({ key: 'alarmN', icon: 'mon_alert', name: 'Eggman Alarm', desc: 'The next enemy is a zone boss. Beat it for boss loot.' });
     const p = this.player;
     if (p?.superTurns > 0) out.push({ key: 'super', icon: 'shadowfx:ssh_idle_0', name: 'Super power', desc: `100% crit, but ${p.name} takes ${superRisk(p)}. ${n(p.superTurns, 'turn')} left, this one included.`, count: p.superTurns });
     if (p?.form) { const fm = FORMS[p.form]; out.push({ key: 'form', icon: 'emeralds:emerald_yellow_0', name: fm.name, desc: `Always crits, dodges ${Math.round(fm.dodge * 100)}% of all attacks and gets ${formRaises(fm)} every turn. ${n(p.formTurns, 'turn')} left.`, count: p.formTurns }); }
@@ -920,7 +931,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // vijand-effecten: in een duo van béíde vijanden (this.enemy is daar de vijand die net aan de beurt was)
     const foes = this.duo ? this.aliveFoeSlots().map(sl => sl.f) : this.enemy && !this.enemy.fainted ? [this.enemy] : [];
     if (b.blessTurns) out.push({ key: 'blessing', icon: 'creamkit:cheese_icon', name: 'Chao Blessing', desc: `Your team does ${Math.round(BLESS_BONUS * 100)}% more damage for ${n(b.blessTurns, 'more turn')}.`, count: b.blessTurns });
-    if (this.foeBless) out.push({ key: 'foeBless', icon: 'creamkit:cheese_icon', name: 'Chao Blessing', desc: `The foe does ${Math.round(BLESS_BONUS * 100)}% more damage for ${n(this.foeBless, 'more turn')}.`, count: this.foeBless });
+    if (this.teamBless > 0) out.push({ key: 'teamBless', icon: 'head_amy', name: 'Friendship Heart', desc: `Your team does ${Math.round(TEAM_BLESS_BONUS * 100)}% more damage for ${n(this.teamBless, 'more turn')}.`, count: this.teamBless });
+    if (this.foeBless) out.push({ key: 'foeBless', icon: 'creamkit:cheese_icon', name: 'Chao Blessing', desc: `The enemy does ${Math.round(BLESS_BONUS * 100)}% more damage for ${n(this.foeBless, 'more turn')}.`, count: this.foeBless });
     if (this.zoneCalm > 0) out.push({ key: 'bless', icon: 'head_cream', name: 'Calm Zone', desc: `No ${zoneForWave(this.wave, this.zoneOrder).effect?.name ?? 'zone effect'} for ${n(this.zoneCalm, 'more turn')}.`, count: this.zoneCalm });
     // badnik-effecten op jou
     if (p?.poison > 0 && !p.fainted) out.push({ key: 'poison', icon: 'badniks:bee_idle_0', tint: 0xc07aff, name: 'Poisoned', desc: `${p.name} loses ${poisonDamage(p)} HP at the end of every turn. ${n(p.poison, 'turn')} left.`, count: p.poison });
@@ -928,19 +940,22 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // relics en sets die meetellen
     if (p?.healBuff > 0 && !p.fainted) out.push({ key: 'flyHeal', icon: 'type_fly', name: 'Fly Set', desc: `${p.name} was healed: +10% damage for ${n(p.healBuff, 'more turn')}.`, count: p.healBuff });
     const belt = this.lifeBeltPct();
-    if (this.hasRelic('lifeBelt') && belt > 0) out.push({ key: 'lifeBelt', icon: 'monitor_shield', name: 'Life Belt', desc: `Your team does +${belt}% damage (max 50%). Resets after the zone boss.`, count: belt });
+    if (this.hasRelic('lifeBelt') && belt > 0) out.push({ key: 'lifeBelt', icon: 'monitor_shield', name: 'Life Belt', desc: `Your team does +${belt}% damage (max 50%). Resets after the zone boss.`, pct: belt });
     const steps = p && !p.fainted && this.hasRelic('phantomRuby') ? rubySteps(p.stages) : 0;
-    if (steps > 0) out.push({ key: 'ruby', icon: 'mon_alert', name: 'Phantom Ruby', desc: `${p.name}'s raised stats (${steps} steps) give +${Math.round(steps * RUBY_DMG * 100)}% DMG and -${Math.round(steps * RUBY_GUARD * 100)}% damage taken.`, count: steps });
+    if (steps > 0) out.push({ key: 'ruby', icon: 'mon_alert', name: 'Phantom Ruby', desc: `${p.name}'s raised stats (${steps} steps) give +${Math.round(steps * RUBY_DMG * 100)}% DMG and -${Math.round(steps * RUBY_GUARD * 100)}% damage taken.`, pct: Math.round(steps * RUBY_DMG * 100) });
     const rings = p && p.def.id === 'shadow' && this.hasRelic('inhibitorRings') ? Math.round(inhibitorDmg(p.boostMoved) * 100) : 0;
-    if (rings > 0) out.push({ key: 'inhibitor', icon: 'oneup_shadow', name: 'Inhibitor Rings', desc: `Shadow gets +${rings}% DMG (max 50%). Resets after the zone boss.`, count: rings });
-    if ((this.relicState.flyDmg ?? 0) > 0) out.push({ key: 'flyDmg', icon: 'type_fly', name: 'Fly Set', desc: `Your team does +${this.relicState.flyDmg}% damage for the rest of the run.`, count: this.relicState.flyDmg });
+    if (rings > 0) out.push({ key: 'inhibitor', icon: 'oneup_shadow', name: 'Inhibitor Rings', desc: `Shadow gets +${rings}% DMG (max 50%). Resets after the zone boss.`, pct: rings });
+    // Ring Energy: hoeveel je rings nu waard zijn
+    const energy = this.hasRelic('ringEnergy') ? Math.round(this.ringEnergyDmg() * 100) : 0;
+    if (energy > 0) out.push({ key: 'ringEnergy', icon: 'ring_0', name: 'Ring Energy', desc: `Your ${this.rings} rings give your team +${energy}% DMG (max +50%).`, pct: energy });
+    if ((this.relicState.flyDmg ?? 0) > 0) out.push({ key: 'flyDmg', icon: 'type_fly', name: 'Fly Set', desc: `Your team does +${this.relicState.flyDmg}% damage for the rest of the run.`, pct: this.relicState.flyDmg });
     for (const e of foes) {
       if (e.def.trait === 'bomber') out.push({ key: 'bomb', icon: 'badniks:bomb_idle_0', tint: 0xffffff, name: e.fuse === 0 ? 'Bomb incoming!' : 'Lit bomb', desc: e.fuse === 0 ? `The bomb goes off on its next turn, for 35% of your fighter's max HP. Beat it, switch, or Guard it!` : `The bomb goes off in ${n(e.fuse, 'turn')}, then it lights a new one.`, count: e.fuse });
       if (e.shining) out.push({ key: 'shine', icon: 'badniks:mirror_attack_0', tint: 0xffffff, name: 'Shining!', desc: 'Hits on it this turn bounce half of the damage back at you. It stops shining after its turn.' });
       if (e.def.trait === 'thief') out.push({ key: 'thief', icon: 'badniks:slot_idle_0', tint: 0xffffff, name: 'Ring thief', desc: `It has ${e.stolen} of your rings and flies off in ${n(e.thiefTurns, 'turn')}. Beat it to get them back with a bonus!`, count: e.thiefTurns });
       if (e.rivalTrait === 'boostBandit' && e.loot > 0) out.push({ key: 'loot', icon: `${e.def.atlas}:${e.def.animPrefix}_idle_0`, tint: 0xffffff, name: 'Boost Bandit', desc: `Rouge has ${e.loot}/${BANDIT_LOOT} of your Boost. Her hits steal 1 more ${Math.round(BANDIT_CHANCE * 100)}% of the time. At ${BANDIT_LOOT} she charges up for a 2x attack.`, count: e.loot });
-      if (e.charged) out.push({ key: 'charged', icon: `${e.def.atlas}:${e.def.animPrefix}_idle_0`, tint: 0xff9a3a, name: 'Charged up!', desc: `The foe's next attack does ${chargeMult(e)}x damage. Dodge it, switch, or finish it first!` });
-      if (e.shell) out.push({ key: 'shell', icon: `${e.def.atlas}:${e.def.animPrefix}_idle_0`, tint: 0x8ad8ff, name: 'Shell', desc: `The next hit on the foe only does ${Math.round(SHELL_FACTOR * 100)}% damage.` });
+      if (e.charged) out.push({ key: 'charged', icon: `${e.def.atlas}:${e.def.animPrefix}_idle_0`, tint: 0xff9a3a, name: 'Charged up!', desc: `The enemy's next attack does ${chargeMult(e)}x damage. Dodge it, switch, or finish it first!` });
+      if (e.shell) out.push({ key: 'shell', icon: `${e.def.atlas}:${e.def.animPrefix}_idle_0`, tint: 0x8ad8ff, name: 'Shell', desc: `The next hit on the enemy only does ${Math.round(SHELL_FACTOR * 100)}% damage.` });
     }
     return out;
   }
@@ -1091,7 +1106,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.setIcons?.setVisible(!this.duo);
     // (statussen en vijand-effecten staan bij de HP-boxen, niet hier)
     const buffs = this.rewardLayer ? [] : this.activeBuffs().filter(b => !HUD_HIDDEN_BUFFS.has(b.key) || (this.duo && DUO_SHOWN_BUFFS.has(b.key)));
-    const sig = JSON.stringify([buffs.map(b => b.key + (b.count ?? '')), this.bag, this.itemsUsed, this.menu === 'reward', this.duo, !!this.rewardLayer, !!this.fieldText?.text]);
+    const sig = JSON.stringify([buffs.map(b => b.key + (b.count ?? '') + (b.pct ?? '')), this.bag, this.itemsUsed, this.menu === 'reward', this.duo, !!this.rewardLayer, !!this.fieldText?.text]);
     if (sig === this.hudSig) return;
     this.hudSig = sig;
     this.hideHudTip();
@@ -1101,19 +1116,26 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const bx = W - 24 - RingCounter.W - (this.duo ? RingCounter.W + 4 : 0), byTop = (this.duo ? 17 : 17 + RingCounter.H + 4) + 28 + (this.menu === 'reward' && Object.values(this.bag).some(n => n > 0) ? 16 : 0)
       // in een duo staat het zone-chipje onder de tas: de buff-icoontjes daaronder
       + (this.duo && this.fieldText?.text ? 18 : 0);
+    // van rechts naar links; een schade-bonus is een brede tegel met het percentage ernaast
+    let right = bx + RingCounter.W, row = 0;
     this.buffIcons = buffs.map((b, i) => {
-      const x = bx + RingCounter.W - 16 - (i % 4) * 18, y = byTop + Math.floor(i / 4) * 18;
+      const w = b.pct ? 21 + `${b.pct}%`.length * 8 : 16, edge = bx + RingCounter.W;
+      if (right < edge && edge - (right - w) > 72) { right = edge; row++; }
+      const x = right - w, y = byTop + row * 18;
+      right = x - 2;
       const c = markHud(this.add.container(x + 8, y + 8).setDepth(20));
       const g = this.add.graphics();
-      g.fillStyle(0x0a0a30, 0.85).fillRect(-8, -8, 16, 16);
-      g.lineStyle(1, 0x6ad8ff, 1).strokeRect(-7.5, -7.5, 15, 15);
+      g.fillStyle(0x0a0a30, 0.85).fillRect(-8, -8, w, 16);
+      g.lineStyle(1, b.pct ? KIT.gold : 0x6ad8ff, 1).strokeRect(-7.5, -7.5, w - 1, 15);
       const icon = this.hudIcon(b.icon);
       icon.setScale(Math.min(12 / icon.width, 12 / icon.height));
       if (b.tint) icon.setTint(b.tint);
       c.add([g, icon]);
+      if (b.pct) c.add(text(this, 9, -4, `${b.pct}%`, KIT.textGold, 8, '#000000', 3));
       if (b.count && b.count > 1) c.add(this.add.text(9, 9, `${b.count}`, { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(1, 1));
-      c.setSize(16, 16).setInteractive({ useHandCursor: true });
-      this.hoverTip(c, x + 16, y + 20, b.name, () => b.desc, undefined, true);
+      c.setSize(16, 16).setInteractive(new Phaser.Geom.Rectangle(0, 0, w, 16), Phaser.Geom.Rectangle.Contains);
+      if (c.input) c.input.cursor = 'pointer';
+      this.hoverTip(c, x + w, y + 20, b.name, () => b.desc, undefined, true);
       c.setScale(0);
       this.tweens.add({ targets: c, scale: 1, duration: 220, ease: 'Back.easeOut', delay: i * 40 });
       return c;
@@ -1365,7 +1387,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
     // Stats (C ingedrukt houden, of tik op je HP-box): twee grote kaarten, jij en de vijand (zie toggleStats)
     this.statsLayer = this.add.container(0, 0).setDepth(34).setVisible(false);
-    this.cmdLayer.add(this.keyHints(12, PANEL_Y + 31));
+    this.cmdHints = this.keyHints(12, PANEL_Y + 31);
+    this.cmdLayer.add(this.cmdHints);
     // naamtabje boven het tekstvak: wie er nu kiest (in een duo wisselt het per held)
     this.nameTabs.push(this.makeNameTab(this.cmdLayer));
     // (net onder de box: anders vangt dit vlak de muis weg van het notenkastje dat erin staat)
@@ -1374,7 +1397,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.statsHit = statsHit;
 
     // Tas (Items)
-    this.bagLayer = this.add.container(0, 0).setDepth(32).setVisible(false);
+    this.bagLayer = this.add.container(0, 0).setDepth(33).setVisible(false);
     // Sonic Advance-stijl: glanzend blauwe schuine platen over het gevecht heen, links je items als grote
     // tegels (lege plekken in je tas ook), rechts wat het gekozen item doet
     const dim = this.add.rectangle(0, 0, W, H, 0x05061a, 0.72).setOrigin(0).setInteractive();
@@ -1407,8 +1430,60 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.cmdIcons[3]?.setAlpha(0.4);
   }
 
+  /** Met wie kun je in een solo-gevecht een team-move doen? */
+  private teamMates() { return this.duo || this.tutorialMode ? [] : this.party.filter(f => f !== this.player && !f.fainted && teamMoveFor(this.player.def.id, f.def.id)); }
+  private soloReady() { return this.teamGauge >= TEAM_GAUGE_MAX && this.teamMates().length > 0; }
+  /** Team-knop in een solo-gevecht: grijs zonder teamgenoot, en goud (knipperend) als de meter vol is. */
+  private teamButtonSolo() {
+    this.teamButtonOff();
+    const t = this.cmdItems[3];
+    if (!t || !this.teamMates().length) return;
+    const ready = this.soloReady(), col = ready ? '#ffd23a' : '#8a94e0';
+    t.setColor(col).setData('col', col);
+    this.cmdIcons[3]?.setAlpha(1);
+    if (ready) this.tweens.add({ targets: t, alpha: 0.45, duration: 380, yoyo: true, repeat: -1 });
+  }
+
   /** De commando-knoppen: glas, de gekozen goud en iets naar boven; de tekstkleur van buiten (Team klaar = goud) blijft. */
   private drawCmdButtons() {
+    this.drawCommandRow();
+  }
+
+  /** Duo, cursor op Team: in het tekstvak wat de team move van deze twee doet, met wat elk van hen toevoegt in zijn eigen kleur. */
+  private teamInfo() {
+    const heroes = this.duo ? this.aliveHeroSlots() : [];
+    const tm = this.cursor === 3 && heroes.length === 2 ? teamMoveFor(heroes[0].f.def.id, heroes[1].f.def.id) : undefined;
+    const mates = this.cursor === 3 ? this.teamMates() : [];
+    this.cmdHints.setVisible(!tm && !mates.length);
+    if (mates.length) {
+      // solo: de meter, en met wie je straks kunt
+      this.teamInfoOn = true;
+      this.msg.setText('');
+      const full = this.soloReady(), put = (x: number, i: number, t: string, col: string) => { const o = text(this, x, this.msg.y - 1 + i * 12, t, col).setShadow(1, 1, '#0a0a30', 0); this.msgRich.add(o); return x + o.width + 8; };
+      put(put(this.msg.x, 0, 'TEAM MOVE', KIT.textGold), 0, full ? 'READY!' : `${this.teamGauge}/${TEAM_GAUGE_MAX}`, full ? RICH.good : '#b8c0ff');
+      put(this.msg.x, 1, full ? 'It takes your turn. With:' : 'Every attack you do adds 1. With:', KIT.text);
+      let x = this.msg.x;
+      for (const m of mates) x = put(x, 2, m.name.toUpperCase(), HERO_TEXT[m.def.id]);
+      return;
+    }
+    if (!tm) {
+      if (this.teamInfoOn) this.msg.setText(`What will ${(this.heroSlots[this.duoPicking]?.f ?? this.player).name} do?`);
+      this.teamInfoOn = false;
+      return;
+    }
+    this.teamInfoOn = true;
+    this.msg.setText('');
+    const row = (i: number, bits: Array<[string, string]>) => {
+      let x = this.msg.x;
+      for (const [t, col] of bits) { const o = text(this, x, this.msg.y - 1 + i * 12, t, col).setShadow(1, 1, '#0a0a30', 0); this.msgRich.add(o); x += o.width + 8; }
+    };
+    const full = this.teamGauge >= TEAM_GAUGE_MAX;
+    row(0, [[tm.name.toUpperCase(), KIT.textGold], full ? [tm.power ? `PWR ${tm.power}${tm.both ? ' BOTH' : ''}` : 'SUPPORT', RICH.good] : [`${this.teamGauge}/${TEAM_GAUGE_MAX}`, '#b8c0ff']]);
+    if (tm.parts) tm.parts.forEach(([who, what], i) => row(i + 1, [[FIGHTERS[who].name.toUpperCase(), HERO_TEXT[who]], [what, KIT.text]]));
+    else { const c = this.colorize(tm.desc), r = richMsg(this, this.msgRich, this.msg.x, this.msg.y + 11, c, 272, 11); r.show(r.total); }
+  }
+
+  private drawCommandRow() {
     const g = this.cmdButtons;
     g.clear();
     this.cmdItems.forEach((t, i) => {
@@ -1921,6 +1996,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.menu === 'command' || this.menu === 'fight') this.updateNameTabs();
     if (this.menu === 'command') {
       this.drawCmdButtons();
+      this.teamInfo();
     } else if (this.menu === 'fight') {
       const t = this.fightItems[this.cursor];
       // gekozen move: dezelfde gouden glas-balk als de commando-knoppen, de tekst donker (in een donkere tint van zijn eigen kleur)
@@ -2011,7 +2087,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.menu === 'command' && !this.tutOk(`cmd:${this.cursor}`)) return;
     if (this.menu === 'fight' && this.player.moves[this.cursor] && !this.tutOk(`move:${this.player.moves[this.cursor]}`)) return;
     // (Team kan in 1v1 niet: dan alleen het fout-geluid van het labeltje)
-    const noTeam = this.menu === 'command' && this.cursor === 3 && !this.duo;
+    const noTeam = this.menu === 'command' && this.cursor === 3 && !this.duo && !this.soloReady();
     if ((this.menu === 'command' && !noTeam) || this.menu === 'fight' || this.menu === 'bag') audio.sfx('confirm');
     if (this.menu === 'command') {
       if (this.cursor === 0) this.openFight();
@@ -2019,7 +2095,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       else if (this.cursor === 1) this.switchInBattle();
       else if (this.cursor === 2) this.openBag();
       else if (this.duo) this.teamCommand();
-      else this.errorTag('Duo battles only');
+      else void this.soloTeamCommand();
     } else if (this.menu === 'fight') {
       const id = this.player.moves[this.cursor];
       if (!id) return;
@@ -2073,7 +2149,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.menu = 'command';
     this.cursor = cursor;
     // 1v1: de Team-knop is grijs en doet niks (team-moves zijn alleen in een duo); niet knipperen
-    this.teamButtonOff();
+    this.teamButtonSolo();
     this.fightLayer.setVisible(false);
     this.bagLayer.setVisible(false);
     this.infoLayer.setVisible(false);
@@ -2134,7 +2210,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private closeTossBag(tossed?: string) {
     this.tossMode = false;
     this.bagHint.setText('Z use   C toss   X back');
-    this.bagLayer.setVisible(false).setDepth(32);
+    this.bagLayer.setVisible(false).setDepth(33);
     this.pointer.setDepth(35);
     this.msg.setVisible(true);
     this.menu = 'reward';
@@ -2990,6 +3066,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async startWave() {
     this.enemyPanel.reset();
     this.autoSave();
+    this.skipUsed = false;
+    this.showSoloGauge();
     // zelfde seed + wave = zelfde vijand na Save & Quit
     this.wr = this.rng(STREAM.wave);
     this.sr = this.rng(STREAM.waveStart);
@@ -3316,6 +3394,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   private startHover() {
     this.foeHover?.stop();
+    // Wat hem tijdens een move nog verplaatst of draait stopt hier. (Op 2x/3x snelheid kon zo'n beweging door het stilstaan bij een
+    // klap later klaar zijn dan de move zelf: dan bleef hij scheef of op zijn kop staan.)
+    for (const t of this.tweens.getTweensOf(this.foe)) if ((t.data as Array<{ key?: string }>).some(d => ['x', 'y', 'angle', 'rotation'].includes(d.key ?? ''))) t.remove();
+    this.foe.setAngle(0);
     this.foe.setPosition(this.foeHome.x, this.foeHome.y);
     if (this.enemy.def.hover) {
       this.foeHover = this.tweens.add({ targets: this.foe, y: this.foeHome.y - 4, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -3530,15 +3612,22 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** Team-meter: strook boven je twee boxen, goud gevulde blokjes. */
-  private drawGauge() {
-    // gouden strook boven de twee kaarten (Star Rail-stijl)
-    const x = CARD_X0_HERO + 2, y = CARD_Y_HERO - 16, w = 2 * CARD_W;
-    const g = markHud(this.add.graphics().setDepth(20));
+  private drawGauge(solo = false) {
+    // gouden strook boven de twee kaarten (Star Rail-stijl); in een solo-gevecht tussen je box en de knoppen
+    const x = solo ? 300 : CARD_X0_HERO + 2, y = solo ? 217 : CARD_Y_HERO - 16, w = solo ? 168 : 2 * CARD_W, d = solo ? 32.5 : 20;
+    const g = markHud(this.add.graphics().setDepth(d));
     bold(g, x, y, w, 11, 0xffd23a, 0xb06a00, 5);
-    this.gaugeLabel = markHud(this.add.text(x + 10, y + 2, 'TEAM', { fontFamily: FONT, fontSize: '8px', color: '#3a1a00' }).setDepth(21));
-    this.gaugePips = Array.from({ length: TEAM_GAUGE_MAX }, (_, i) => markHud(this.add.rectangle(x + 52 + i * 9, y + 2, 7, 7, HUD.pipEmpty).setOrigin(0).setStrokeStyle(1, 0x3a1a00).setDepth(21)));
-    this.duoUi.push(g, this.gaugeLabel, ...this.gaugePips);
+    this.gaugeLabel = markHud(this.add.text(x + 10, y + 2, 'TEAM', { fontFamily: FONT, fontSize: '8px', color: '#3a1a00' }).setDepth(d + 0.1));
+    this.gaugePips = Array.from({ length: TEAM_GAUGE_MAX }, (_, i) => markHud(this.add.rectangle(x + 52 + i * 9 + 3.5, y + 5.5, 7, 7, HUD.pipEmpty).setStrokeStyle(1, 0x3a1a00).setDepth(d + 0.1)));
+    (solo ? this.soloGauge : this.duoUi).push(g, this.gaugeLabel, ...this.gaugePips);
     this.updateGauge();
+  }
+  /** De team-meter in een solo-gevecht: alleen als er iemand is om een team-move mee te doen. */
+  private showSoloGauge(on = !this.duo && !this.tutorialMode && this.party.length > 1) {
+    for (const o of this.soloGauge) { this.tweens.killTweensOf(o); o.destroy(); }
+    if (this.soloGauge.length) { this.gaugePips = []; this.gaugeLabel = undefined; }
+    this.soloGauge = [];
+    if (on) { this.drawGauge(true); this.updateGauge(); }
   }
   private updateGauge() {
     const full = this.teamGauge >= TEAM_GAUGE_MAX;
@@ -3553,6 +3642,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (this.teamGauge >= TEAM_GAUGE_MAX) return;
     this.teamGauge++;
     this.updateGauge();
+    const pip = this.gaugePips[this.teamGauge - 1];
+    if (pip) this.tweens.add({ targets: pip, scale: { from: 2, to: 1 }, duration: 220, ease: 'Back.easeOut' });
     if (this.teamGauge >= TEAM_GAUGE_MAX) audio.sfx('ringchime', { volume: 0.6 });
   }
 
@@ -3602,6 +3693,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const lead: Slot = { f: this.player, spr: this.hero, box: this.makeCardBox(CARD_X0_HERO, CARD_Y_HERO, true), home: { ...DUO_HERO_POS[0] } };
     this.heroSlots = [lead];
     this.focus(lead, this.foeSlots[0]);
+    this.showSoloGauge(false);
     this.drawGauge();
     // de camera niet zo ver omlaag dat de vijanden achter de ringteller en de tas verdwijnen
     this.cam.capY = H / 2;
@@ -3658,7 +3750,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.turnMarker = this.add.triangle(top.x, y, 0, 0, 12, 0, 6, 8, 0xffffff).setStrokeStyle(2, HUD.outline).setDepth(22);
     this.tweens.add({ targets: this.turnMarker, y: y + 3, duration: 300, yoyo: true, repeat: -1 });
   }
-  private hideTurnMarker() { this.turnMarker?.destroy(); this.turnMarker = undefined; }
+  private hideTurnMarker() { if (this.turnMarker) this.tweens.killTweensOf(this.turnMarker); this.turnMarker?.destroy(); this.turnMarker = undefined; }
   /** Per frame: welk deel echt pixels heeft (de bovenste rij, en het midden van het bovenste stuk = het hoofd). */
   private frameTops = new Map<string, { cx: number; y0: number }>();
   /** Midden en bovenkant van het zichtbare deel van een sprite, in de wereld. */
@@ -3683,6 +3775,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private pickerOutline?: Phaser.GameObjects.Graphics;
   private pickTweens = new Map<Phaser.GameObjects.Sprite, Phaser.Tweens.Tween>();
   private highlightPicker(sl?: Slot) {
+    if (this.pickerOutline) this.tweens.killTweensOf(this.pickerOutline);
     this.pickerOutline?.destroy();
     this.pickerOutline = undefined;
     // de camera schuift een klein stukje naar wie er kiest
@@ -3818,12 +3911,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     audio.sfx('cursormove');
     const tf = this.targetFor;
     if (tf?.team) {
-      this.msg.setVisible(true).setText(`${tf.team.name}: which foe?\n> ${sl.f.name}`);
+      this.msg.setVisible(true).setText(`${tf.team.name}: which enemy?\n> ${sl.f.name}`);
       return;
     }
     // een move richten: rechts in het movepaneel wie je kiest; de pijltjes bij de moves gelden voor hem
     this.msg.setVisible(false);
-    this.setMoveInfo(`WHICH FOE?\n> ${sl.f.name}`);
+    this.setMoveInfo(`WHICH ENEMY?\n> ${sl.f.name}`);
     this.refreshFightArrows();
   }
   private clearTargetFx() { this.targetFx.forEach(o => o.destroy()); this.targetFx = []; }
@@ -3855,6 +3948,75 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const alive = this.foeSlots.map((sl, i) => (sl.gone || sl.f.fainted ? -1 : i)).filter(i => i >= 0);
     if (!tm.both && tm.power > 0 && alive.length > 1) { this.openTarget({ team: tm }); return; }
     void this.doTeamMoveGame(tm, alive[0] ?? 0);
+  }
+
+  /** Team in een solo-gevecht: meter vol = kies met wie je de team-move doet. Dit kost je beurt. */
+  private async soloTeamCommand() {
+    if (this.tutorialMode) { this.errorTag('Duo battles only'); return; }
+    const mates = this.teamMates();
+    if (!mates.length) { this.errorTag(this.party.length > 1 ? 'Nobody else can fight' : 'You need a teammate'); return; }
+    if (!this.soloReady()) { this.errorTag(`Team gauge ${this.teamGauge}/${TEAM_GAUGE_MAX}`); return; }
+    const i = await this.teamPick(mates);
+    if (i < 0) { this.openCommand(3); return; }
+    await this.doSoloTeamMove(teamMoveFor(this.player.def.id, mates[i].def.id)!, mates[i]);
+  }
+
+  /** Met wie? Per teamgenoot een kaart in de kleuren van het duo: hun Advance 3-art, de naam van de move en wat hij doet. */
+  private teamPick(mates: Fighter[]): Promise<number> {
+    this.endChoice();
+    this.cmdLayer.setVisible(false); this.fightLayer.setVisible(false); this.pointer.setVisible(false);
+    this.menu = 'choice';
+    this.choiceRows = mates.map(f => ({ label: f.name }));
+    this.choiceCancel = true;
+    this.choiceTexts = [];
+    this.choiceReadyAt = performance.now() + ((window as unknown as { __noInputLock?: boolean }).__noInputLock ? 0 : HOLD_MS);
+    this.screenSig = '';
+    const c = this.choiceLayer = this.add.container(0, 0).setDepth(46);
+    c.add(this.add.rectangle(0, 0, W, H, 0x05061a, 0.8).setOrigin(0).setInteractive());
+    const banner = titleBanner(this, 'TEAM', KIT.gold, KIT.goldDark);
+    c.add([banner.g, banner.t]);
+    const me = this.player.def.id, cw = 196, ch = 170, gap = 24, x0 = Math.round((W - (mates.length * (cw + gap) - gap)) / 2) - 8, y0 = 54;
+    const cards = mates.map((f, i) => {
+      const id = f.def.id, tm = teamMoveFor(me, id)!, key = [me, id].sort().join('_'), card = this.add.container(x0 + i * (cw + gap), y0 + 40).setAlpha(0);
+      const edge = this.add.graphics(), g = this.add.graphics(), [a1, a2] = HERO_COLORS[me], [b1, b2] = HERO_COLORS[id];
+      slant(g, 0, 0, cw, ch, 18, a1, a2);
+      // de rechterhelft in de kleur van je teamgenoot, met een witte naad
+      slant(g, cw / 2, 0, cw / 2, ch, 18, b1, b2);
+      slant(g, cw / 2 + 11, 0, 3, 108, 11, 0xffffff);
+      g.fillStyle(0xffffff, 0.08);
+      for (let x = 0; x < cw; x += 10) g.fillTriangle(x + 18, 0, x + 23, 0, x + 5, ch);
+      card.add([edge, g]);
+      if (this.textures.exists(`duo_${key}`)) { const im = this.add.image(cw / 2 + 12, 106, `duo_${key}`).setOrigin(0.5, 1); card.add(im.setScale(Math.min(1, 98 / im.height))); }
+      else for (const [n, who] of [me, id].entries()) { const im = this.add.image(cw / 2 + (n ? 56 : -32), 106, ...artOf(who)).setOrigin(0.5, 1); card.add(im.setScale((who === 'shadow' ? 92 : 82) / im.height)); }
+      const plate = this.add.graphics();
+      slab(plate, 4, 108, cw - 4, 17, true, 8);
+      card.add([plate, text(this, cw / 2 + 6, 113, tm.name.toUpperCase(), KIT.textNavy, 8).setOrigin(0.5, 0)]);
+      const dark = this.add.graphics();
+      slant(dark, 1, 126, cw - 2, 43, 4, 0x060818, 0x060818, 0.78);
+      card.add([dark, text(this, cw / 2 + 2, 132, tm.power ? `PWR ${soloPower(tm)}` : 'SUPPORT', RICH.good).setOrigin(0.5, 0)]);
+      soloParts(tm).forEach(([who, what], n) => card.add(text(this, cw / 2 + 2, 144 + n * 11, what, HERO_TEXT[who]).setOrigin(0.5, 0)));
+      const hit = this.add.zone(0, 0, cw + 18, ch).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => { if (this.menu === 'choice' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshChoice(); } });
+      hit.on('pointerdown', () => { if (this.menu === 'choice') this.pickChoice(i); });
+      card.add(hit);
+      c.add(card);
+      this.tweens.add({ targets: card, alpha: 1, duration: 200, delay: i * 50 });
+      return { card, edge };
+    });
+    const bar = bottomBar(this, '> TEAM UP WITH WHO?', 'Z PICK   X BACK', 232);
+    c.add([bar.g, bar.l, bar.r]);
+    this.cursor = 0;
+    const refresh = () => cards.forEach((k, i) => {
+      const sel = i === this.cursor;
+      k.edge.clear();
+      slant(k.edge, -3, -3, cw + 6, ch + 6, 18, sel ? KIT.gold : KIT.ink);
+      (k.card.getData('lift') as Phaser.Tweens.Tween | undefined)?.stop();
+      k.card.setData('lift', this.tweens.add({ targets: k.card, y: y0 - (sel ? 8 : 0), duration: 160, ease: 'Cubic.easeOut' }));
+    });
+    this.partyUi = { refresh };
+    refresh();
+    audio.sfx('whoosh', { volume: 0.35 });
+    return new Promise(res => { this.choiceResolve = res; });
   }
 
   /** Een held wisselen met iemand van de bank (dezelfde animatie als een gewone wissel). */
@@ -4052,7 +4214,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.tween({ targets: sl.box.root, alpha: 0, duration: 300 });
       this.time.delayedCall(120, () => sl.spr.setVisible(false));
       await this.wait(450);
-      await this.say(`Foe ${sl.f.name} was destroyed!`, 300);
+      await this.say(`Enemy ${sl.f.name} was destroyed!`, 300);
     }
   }
   /** Slot vlucht met je rings: hij is weg (geen EXP of rings voor hem). */
@@ -4108,33 +4270,52 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.teamGauge = 0;
     this.updateGauge();
     this.msg.setText('');
-    await teamCutIn(this, lead.f.def.id, mate.f.def.id, `${tm.name.toUpperCase()}!`);
-    // (de naam stond al groot in de cut-in)
-    const move: MoveDef = { id: tm.id, name: tm.name, power: tm.power, accuracy: 100, priority: 0, anim: 'spin', cost: MAX_BOOST, team: true, sure: true,
-      alwaysCrit: tm.alwaysCrit, critDouble: tm.critDouble, ignoreDefBoost: tm.ignoreDefBoost, desc: tm.desc };
     const targets = tm.both ? this.aliveFoeSlots() : [this.foeSlots[targetIdx]].filter(sl => sl && !sl.gone && !sl.f.fainted);
-    const combo = this.teamCombo(tm, [lead, mate]);
-    // cutscene: de HUD (boxen, tekstvak, menu's) even weg
-    if (combo) { this.tweens.add({ targets: this.cam.hud, alpha: 0, duration: 250 }); this.quietSay = true; }
-    const struck: Phaser.GameObjects.Sprite[] = [];
+    const move = teamMoveDef(tm);
+    // de film: de HUD (boxen, tekstvak, menu's) gaat weg en stand-ins spelen de scène (Z / spatie = overslaan)
+    this.cam.reset(200);
+    this.quietSay = true;
+    this.tweens.add({ targets: this.cam.hud, alpha: 0, duration: 150 });
+    const film = new Film({
+      scene: this, cam: this.cam, heroes: heroes.map(h => ({ id: h.f.def.id, spr: h.spr, home: h.home })),
+      foes: [...targets, ...this.aliveFoeSlots().filter(x => !targets.includes(x))].map(x => x.spr), parts: tm.parts,
+    });
+    const script = FILMS[tm.id];
+    // een duo zonder eigen film krijgt alleen de titelkaart, en dan de gewone aanval
+    if (!script) { await film.part(() => film.titleCard(lead.f.def.id, mate.f.def.id, `${tm.name.toUpperCase()}!`, tm.parts)); film.end(); this.quietSay = false; this.cam.hud.setAlpha(1); }
+    if (script && !tm.power) await film.part(() => script.play(film, () => {}));
+    const hit: Slot[] = [];
     for (const [i, t] of targets.entries()) {
       if (t.f.fainted) continue;
       this.focus(lead, t);
       this.critBonus = 0; this.chargedHit = false;
       this.dmgBonus = this.teamBless > 0 ? 1 + TEAM_BLESS_BONUS : 1;
       if (tm.power > 0) {
-        // eigen combo (Tornado Toss): geen "used ...!" per doelwit, de combo speelt de aanloop en de klap
         this.calloutRank = 0;
-        if (combo) await this.doAttack(lead.f, t.f, move, undefined, 'multi', strike => combo.hit(i, t.spr, strike));
+        // de film speelt tot en met de klap (strike doet de schade); overgeslagen = meteen de klap
+        if (script) await this.doAttack(lead.f, t.f, move, undefined, 'multi', async strike => {
+          if (i === 0) await film.part(() => script.play(film, strike));
+          else if (script.second) await film.part(() => script.second!(film, strike));
+          strike();
+        });
         else await this.doAttack(lead.f, t.f, move);
-        struck.push(t.spr);
       }
-      if (t.f.fainted) continue;
-      for (const [k, v] of Object.entries(tm.targetStages ?? {})) await this.changeStage(t.f, k as StageKey, v);
-      if (tm.stunChance && canStun(t.f) && this.luckRoll() < this.teamChance(lead.f, tm.stunChance)) { t.f.stun = Math.max(t.f.stun, 1); this.refreshStatus(); await this.wait(400); }
+      if (!t.f.fainted) hit.push(t);
     }
     this.dmgBonus = 1;
-    if (combo) { await combo.finish(struck); this.quietSay = false; this.tweens.add({ targets: this.cam.hud, alpha: 1, duration: 250 }); }
+    if (script) {
+      await this.duoFoesDown();
+      if (script.outro) await film.part(() => script.outro!(film));
+      film.end();
+      this.quietSay = false;
+      this.cam.reset(1); this.cam.snap();
+      this.tweens.add({ targets: this.cam.hud, alpha: 1, duration: 200 });
+    }
+    for (const t of hit) {
+      for (const [k, v] of Object.entries(tm.targetStages ?? {})) await this.changeStage(t.f, k as StageKey, v);
+      if (tm.sabotage) { const k = sabotageStat(t.f); if (k) await this.changeStage(t.f, k, -1); }
+      if (tm.stunChance && canStun(t.f) && this.luckRoll() < this.teamChance(lead.f, tm.stunChance)) { t.f.stun = Math.max(t.f.stun, 1); this.refreshStatus(); await this.wait(400); }
+    }
     await this.duoFoesDown();
     if (tm.skipTurn && !this.skipUsed && this.aliveFoeSlots().length) {
       this.skipUsed = true;
@@ -4158,7 +4339,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       }
       if (tm.boost) { h.f.gainBoost(tm.boost); this.popWord(h.f, `+${tm.boost} BOOST`, '#6ad8ff'); }
       if (tm.bless) this.popWord(h.f, `+${Math.round(TEAM_BLESS_BONUS * 100)}% DMG`, '#e85a9a');
-      if (tm.buff && h.f.def.id === tm.buff.who) for (const [k, v] of Object.entries(tm.buff.stages)) await this.changeStage(h.f, k as StageKey, v);
+      if (tm.evade === h.f.def.id) { h.f.evade = Math.max(h.f.evade, 1); this.popWord(h.f, 'DODGE READY', '#ffd23a'); await this.wait(350); }
+      for (const b of tm.buffs ?? []) if (b.who === 'both' || b.who === h.f.def.id) for (const [k, v] of Object.entries(b.stages)) await this.changeStage(h.f, k as StageKey, v);
       await this.setBox(h.box, h.f, true);
     }
     // (de effecten zijn pops per held; het schild zie je om je team heen)
@@ -4170,21 +4352,83 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.openCommand(0);
   }
 
-  /** Team-moves met een eigen combo (de rest doet na de cut-in de gewone aanval). */
-  private teamCombo(tm: TeamMoveDef, heroes: Slot[]): TeamCombo | undefined {
-    const body = (id: string) => {
-      const h = heroes.find(x => x.f.def.id === id);
-      return h && { spr: h.spr, home: h.home, idle: h.f.anim('idle') };
-    };
-    if (tm.id === 'tornadoToss') {
-      const sonic = body('sonic'), tails = body('tails');
-      const foes = this.aliveFoeSlots().map(f => f.spr);
-      // prototype naast de echte opnemen (tools/record_team_move.mjs ... cross)
-      const variant = (window as unknown as { __teamVariant?: string }).__teamVariant ?? '';
-      if (sonic && tails && variant === 'cross') return spinCross(this, sonic, tails, this.cam, foes);
-      if (sonic && tails) return tailRally(this, sonic, tails, this.cam, foes);
+  /**
+   * Team-move in een solo-gevecht: een teamgenoot komt van de bank mee in de film, en gaat daarna weer terug. Alle stats gaan naar
+   * wie er in het veld staat; HP en Boost krijgen ze allebei. Dit kost je beurt: daarna is de vijand (in een duo is hij gratis).
+   */
+  private async doSoloTeamMove(tm: TeamMoveDef, mate: Fighter) {
+    const p = this.player, e = this.enemy;
+    this.menu = 'busy';
+    this.pointer.setVisible(false);
+    this.cmdLayer.setVisible(false);
+    this.teamGauge = 0;
+    this.updateGauge();
+    this.msg.setText('');
+    this.cam.reset(200);
+    this.quietSay = true;
+    this.tweens.add({ targets: this.cam.hud, alpha: 0, duration: 150 });
+    const film = new Film({ scene: this, cam: this.cam, foes: [this.foe], parts: soloParts(tm),
+      heroes: [{ id: p.def.id, spr: this.hero, home: DUO_HERO_POS[0] }, { id: mate.def.id, home: DUO_HERO_POS[1] }] });
+    const script = FILMS[tm.id]!;
+    if (!tm.power) await film.part(() => script.play(film, () => {}));
+    else {
+      this.critBonus = 0; this.chargedHit = false;
+      this.dmgBonus = this.teamBless > 0 ? 1 + TEAM_BLESS_BONUS : 1;
+      this.calloutRank = 0;
+      await this.doAttack(p, e, { ...teamMoveDef(tm), power: soloPower(tm) }, undefined, 'multi', async strike => { await film.part(() => script.play(film, strike)); strike(); });
+      this.dmgBonus = 1;
     }
-    return undefined;
+    if (script.outro) await film.part(() => script.outro!(film));
+    film.end();
+    this.quietSay = false;
+    this.cam.reset(1); this.cam.snap();
+    this.hero.setVisible(true).play(p.anim('idle'));
+    this.tweens.add({ targets: this.cam.hud, alpha: 1, duration: 200 });
+    if (!e.fainted) {
+      for (const [k, v] of Object.entries(tm.targetStages ?? {})) await this.changeStage(e, k as StageKey, v);
+      if (tm.sabotage) { const k = sabotageStat(e); if (k) await this.changeStage(e, k, -1); }
+      if (tm.stunChance && canStun(e) && this.luckRoll() < this.teamChance(p, tm.stunChance)) { e.stun = Math.max(e.stun, 1); this.refreshStatus(); await this.wait(400); }
+      if (tm.skipTurn && !this.skipUsed && canStun(e)) { this.skipUsed = true; e.stun = Math.max(e.stun, 1); this.refreshStatus(); this.popWord(e, 'TIME STOP', '#9adfff'); await this.wait(500); }
+    }
+    for (const f of [p, mate]) {
+      if (tm.heal && f.hp < f.maxHp) {
+        const n = Math.min(f.maxHp - f.hp, Math.ceil(f.maxHp * tm.heal));
+        f.hp += n;
+        if (f === p) {
+          hearts(this, this.hero.x, this.hero.y - this.bodyHeight(this.hero) * 0.6, 5, 0x7cf07c);
+          this.popNumber(this.hero.x, this.hero.y - this.bodyHeight(this.hero) - 4, `+${n}`, '#7cf07c');
+        }
+      }
+      if (tm.recoil) {
+        // (de team-move zelf slaat nooit iemand neer)
+        const cost = Math.min(f.hp - 1, Math.ceil(f.maxHp * tm.recoil));
+        f.hp -= cost;
+        if (f === p && cost > 0) { this.hitFlash(this.hero); this.popNumber(this.hero.x, this.hero.y - this.bodyHeight(this.hero) - 4, `-${cost}`, '#ff9a5a'); }
+      }
+      if (tm.boost) f.gainBoost(tm.boost);
+    }
+    if (tm.boost) this.popWord(p, `+${tm.boost} BOOST`, '#6ad8ff');
+    if (tm.bless) { this.teamBless = tm.bless; this.popWord(p, `+${Math.round(TEAM_BLESS_BONUS * 100)}% DMG`, '#e85a9a'); }
+    if (tm.evade) { p.evade = Math.max(p.evade, 1); this.popWord(p, 'DODGE READY', '#ffd23a'); await this.wait(350); }
+    for (const b of tm.buffs ?? []) for (const [k, v] of Object.entries(b.stages)) await this.changeStage(p, k as StageKey, v);
+    if (tm.shield) { this.buffs.shieldHit = true; this.updateShield(); }
+    this.refreshPartyHeads();
+    await this.setBox(this.pBox, p, true);
+    if (tm.heal || tm.recoil || tm.boost || tm.shield || tm.bless) await this.wait(400);
+    if (e.fainted) { this.winTickDue = true; await this.winWave(); return; }
+    // de beurt van de vijand, en dan het einde van de ronde (zoals na een wissel)
+    this.rv.turns++;
+    this.roundNo++;
+    const foeMove = this.pickEnemyMove();
+    e.chargeReady = e.charged;
+    await this.act(e, p, foeMove);
+    await this.tickSuper();
+    if (e.fainted) { this.winTickDue = true; await this.winWave(); return; }
+    if (p.fainted) { if (await this.handleFaint()) this.openCommand(); return; }
+    await this.endOfTurn();
+    if (this.player.fainted) { if (await this.handleFaint()) this.openCommand(); return; }
+    if (this.foeFled) { await this.fleeWave(); return; }
+    this.openCommand(0);
   }
 
   /** Duo gewonnen: de partner stapt opzij, het veld wordt weer gewoon, en dan de beloning (tweede vijand: een deel). */
@@ -4286,6 +4530,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.statsHit?.setInteractive({ useHandCursor: true });
     this.highlightPicker();
     this.updateShield();
+    this.showSoloGauge();
   }
 
   /** Begin van de volgende wave: de partner loopt weg, je held gaat terug naar de gewone plek, gewone platforms. */
@@ -4443,7 +4688,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** Naam zoals hij in berichten staat: "Tails", "Foe Buzz Beetle", "Rival Knuckles". */
-  private who(f: Fighter) { return `${f === this.player ? '' : this.rival ? 'Rival ' : this.charFoe || f.def.id === 'eggman' ? '' : 'Foe '}${f.name}`; }
+  private who(f: Fighter) { return `${f === this.player ? '' : this.rival ? 'Rival ' : this.charFoe || f.def.id === 'eggman' ? '' : 'Enemy '}${f.name}`; }
 
   /** Eén actie: eerst kijken of hij verdoofd is of flinchte, anders aanvallen. */
   private async act(att: Fighter, tgt: Fighter, move: MoveDef, ally?: Fighter) {
@@ -4496,7 +4741,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     else if (blessed) this.foeBless--;
     this.dmgBonus = blessed ? 1 + BLESS_BONUS : 1;
     // Friendship Heart (duo): je team doet een paar rondes meer schade
-    if (this.duo && this.teamBless > 0 && this.party.includes(att)) this.dmgBonus *= 1 + TEAM_BLESS_BONUS;
+    if (this.teamBless > 0 && this.party.includes(att)) this.dmgBonus *= 1 + TEAM_BLESS_BONUS;
     // Charge: de opgeladen aanval doet dubbele schade (ook als hij mist is de lading op)
     this.chargedHit = att !== this.player && att.charged && att.chargeReady && move.power > 0;
     if (this.chargedHit) { att.charged = false; this.dmgBonus *= chargeMult(att); }
@@ -4767,6 +5012,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const [att, tgt, move] = side === 'p' ? [this.player, this.enemy, playerMove] : [this.enemy, this.player, enemyMove];
       if (att.fainted || tgt.fainted) continue;
       await this.act(att, tgt, move, att === this.player ? ally : undefined);
+      // team-meter: elke aanval die je doet telt (in een duo gaat het per klap, zie doAttack)
+      if (side === 'p' && isAttack(move) && this.soloGauge.length) this.gainGauge();
       // Tag Guard: Knuckles blokte, dus een teamgenoot komt erin en slaat gratis terug
       if (side === 'e' && this.tagged) {
         this.tagged = false;
@@ -6139,7 +6386,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.tween({ targets: this.eBox.root, alpha: 0, duration: 300 });
     this.time.delayedCall(120, () => this.foe.setVisible(false));
     await this.wait(450);
-    await this.say(`Foe ${this.enemy.name} was destroyed!`, 300);
+    await this.say(`Enemy ${this.enemy.name} was destroyed!`, 300);
     await this.finishWin(c);
   }
 
@@ -7387,7 +7634,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (kind && this.hasRelic('sunglasses')) live.push({ name: 'SUNGLASSES', col: RICH.good, desc: 'The zone effect {g}does nothing{/} to your team.' });
     const shadow = { frostbite: "Doesn't get cold in the field.", wind: "Can't be blown away.", groove: "Wrong Note can't stun him." } as Partial<Record<string, string>>;
     if (kind && shadow[kind] && this.party.some(f => chaosControlled(f))) live.push({ name: 'SHADOW', col: RICH.good, desc: shadow[kind]! });
-    if (this.isWild()) live.push({ name: 'WILD AREA', col: RICH.bad, desc: `Foes {b}+${Math.round((WILD.foeHp - 1) * 100)}%{/} HP and ATK, more duos. Better rewards and a {g}relic{/} from the boss.` });
+    if (this.isWild()) live.push({ name: 'WILD AREA', col: RICH.bad, desc: `Enemies {b}+${Math.round((WILD.foeHp - 1) * 100)}%{/} HP and ATK, more duos. Better rewards and a {g}relic{/} from the boss.` });
     return { zone: z.name, frostMax: this.frostMax(), effect: kind ? z.effect : undefined, live, have: kind === 'groove' ? (heroes.length === 1 ? (heroes[0].encore ? NOTES : heroes[0].notes) : []) : kind === 'gacha' && this.gacha ? [this.gacha] : [] };
   }
 
@@ -7538,7 +7785,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     };
     const word = (n: Note) => NOTE_INFO[n].name.replace('!', '');
     const parts: Array<{ label?: string; color?: string; text: string; dim?: boolean }> = [];
-    if (this.encoreNow.has(f)) parts.push({ label: 'ENCORE!', color: RICH.num, text: `{g}Extra turn{/}: ${mine ? 'the foe' : 'your team'} has to skip this one.` });
+    if (this.encoreNow.has(f)) parts.push({ label: 'ENCORE!', color: RICH.num, text: `{g}Extra turn{/}: ${mine ? 'the enemy' : 'your team'} has to skip this one.` });
     else if (note && f.noteOff) parts.push({ label: 'HARMONY', color: '#ffffff', text: `Both sides got ${word(note)}: they {b}cancel{/}, nothing happens.` });
     else if (note) parts.push({ label: word(note), color: NOTE_INFO[note].hex, text: now[note] });
     else parts.push({ text: 'The next note comes at the start of the turn.' });
@@ -7958,6 +8205,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   /** Einde van een beurt: zone-schade (Hot Crater). */
   private async endOfTurn() {
+    if (this.teamBless > 0) this.teamBless--;
     // Thunder Shoot van rival-Tails verdooft alleen voor deze beurt (ook wie net inwisselde)
     if (this.ultStun) { if (this.ultStun.stun > 0) { this.ultStun.stun--; this.refreshStatus(); } this.ultStun = undefined; }
     await this.foeEndOfTurn();
@@ -8453,7 +8701,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.wildTag = markHud(text(this, 0, 5, 'WILD!', '#ffffff', 8, '#000000', 3).setOrigin(1, 0).setDepth(20));
       this.wildTag.setInteractive({ useHandCursor: true });
       this.wildTag.on('pointerover', () => this.richTip(this.wildTag!.x - this.wildTag!.width, 18, 'WILD AREA', [
-        { text: `Foes {b}+${Math.round((WILD.foeHp - 1) * 100)}% HP{/} and {b}ATK{/}, {b}${WILD.duo}x duo battles{/}, rival {b}+${WILD.rivalShields} shield{/}.` },
+        { text: `Enemies {b}+${Math.round((WILD.foeHp - 1) * 100)}% HP{/} and {b}ATK{/}, {b}${WILD.duo}x duo battles{/}, rival {b}+${WILD.rivalShields} shield{/}.` },
         { label: 'REWARDS', color: RICH.good, text: `Rings {n}x${WILD.rings}{/}, {g}better reward cards{/}, and the zone boss drops a {g}relic{/}.` },
       ]));
       this.wildTag.on('pointerout', () => this.hideHudTip());
@@ -8557,7 +8805,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // Fly Set (3): na een heal 2 beurten +10%
     if (att.healBuff > 0 && this.set('fly') >= 3) m += 0.1;
     if (this.hasRelic('inhibitorRings') && att.def.id === 'shadow') m += inhibitorDmg(att.boostMoved);
-    if (this.hasRelic('ringEnergy')) m += Math.min(0.5, Math.floor(this.rings / 25) * 0.01);
+    if (this.hasRelic('ringEnergy')) m += this.ringEnergyDmg();
     if (this.hasRelic('masterShard')) m += this.emeraldPower() === 0 ? SHARD_NONE : SHARD_PER * this.emeraldPower();
     if (this.hasRelic('flameShield') && this.wave > 10) m += 0.25;
     if (this.hasRelic('animalCapsule')) m += 0.03 * Math.floor((this.relicState.capsule ?? 0) / 10);
@@ -8690,6 +8938,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** Air Necklace: kansen van je team x1,5 (max 100%). Niet voor ontwijken. */
   private teamChance(att: Fighter, p: number) { return this.party.includes(att) && this.hasRelic('airNecklace') ? Math.min(1, p * 1.5) : p; }
   /** Life Belt: hoeveel % schade erbij (max 50) */
+  /** Ring Energy: +1% per 25 rings, hoogstens +50%. */
+  private ringEnergyDmg() { return Math.min(0.5, Math.floor(this.rings / 25) * 0.01); }
   private lifeBeltPct() { return typeof this.relicState.lifeBelt === 'number' ? Math.min(50, this.relicState.lifeBelt) : 0; }
   /** Een HP-verandering in je team (voor Life Belt). */
   private hpTick(f: Fighter) {
@@ -9804,9 +10054,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       slant(sel, -w / 2 - 2, -h / 2 - 2, w + 4, h + 4, 3, KIT.gold, KIT.goldDark);
       slant(sel, -w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 2, roll ? 0x5a3ab0 : 0x1a3ac0, roll ? 0x2a1460 : 0x0c1a70);
       const icon = this.shopIcon(id, false)[0] as Phaser.GameObjects.Image;
-      icon.setPosition(-w / 2 + 12, 0).setScale(Math.min(1, 16 / icon.height));
-      const name = text(this, -w / 2 + 25, -4, roll ? 'REROLL' : ITEMS[id].name, KIT.text, 8, '#000000', 3).setName('name');
-      const price = text(this, w / 2 - 4, -4, '', KIT.textGold, 8, '#000000', 3).setOrigin(1, 0).setName('price');
+      icon.setPosition(-w / 2 + 10, 0).setScale(Math.min(1, 16 / icon.height));
+      const name = text(this, -w / 2 + 21, -4, roll ? 'REROLL' : ITEMS[id].name, KIT.text, 8, '#000000', 3).setName('name');
+      const price = text(this, w / 2 - 2, -4, '', KIT.textGold, 8, '#000000', 3).setOrigin(1, 0).setName('price');
       const coin = this.add.sprite(0, 0, 'ui', 'ring_0').setScale(0.5).setName('coin');
       b.add([bg, sel, icon, name, price, coin]);
       b.setSize(w, Math.floor(pitch)).setInteractive({ useHandCursor: true });
@@ -9829,7 +10079,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const coin = b.getByName('coin') as Phaser.GameObjects.Sprite;
       const can = this.rings >= cost;
       price.setText(`${cost}`).setColor(can ? KIT.textGold : '#ff6a5a');
-      coin.x = price.x - price.width - 7;
+      coin.x = price.x - price.width - 6;
       (b.getByName('name') as Phaser.GameObjects.Text).setColor(can ? KIT.text : '#98a0c8');
     });
   }

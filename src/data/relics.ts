@@ -61,11 +61,11 @@ export const RELIC_LIST: RelicDef[] = [
   R('speedShoes', 'Speed Shoes', 'speed', 'uncommon', 'Your first attack each wave goes first and gives +1 Boost.', ['ui', 'monitor_shoes']),
   R('timeStone', 'Time Stone', 'speed', 'rare', 'Once per fight, below 30% HP, you get an extra turn.', ['mon_moon']),
   // ---- Fly
-  R('rhythmBadge', 'Rhythm Badge', 'fly', 'common', 'Your attacks have a 30% chance to lower a random foe stat.', ['ui', 'sparkle_0']),
+  R('rhythmBadge', 'Rhythm Badge', 'fly', 'common', 'Your attacks have a 30% chance to lower a random enemy stat.', ['ui', 'sparkle_0']),
   R('jetAnklet', 'Jet Anklet', 'fly', 'common', 'Healing on your team is 20% stronger.', ['mon_tornado']),
-  R('mysticMelody', 'Mystic Melody', 'fly', 'uncommon', "Once per fight, switching doesn't give the foe a free turn. Works 5 times.", ['mon_swap']),
+  R('mysticMelody', 'Mystic Melody', 'fly', 'uncommon', "Once per fight, switching doesn't give the enemy a free turn. Works 5 times.", ['mon_swap']),
   R('airNecklace', 'Air Necklace', 'fly', 'uncommon', 'Your chances x1.5: crits, stat drops, stuns, extra attacks. Not dodge.', ['mon_sparkle']),
-  R('thunderShield', 'Thunder Shield', 'fly', 'rare', 'Your lowered stats jump to the foe the next turn.', ['ui', 'monitor_thunder']),
+  R('thunderShield', 'Thunder Shield', 'fly', 'rare', 'Your lowered stats jump to the enemy the next turn.', ['ui', 'monitor_thunder']),
   // ---- Power
   R('powerGloves', 'Power Gloves', 'power', 'common', 'The first time you take damage each wave, get 25% of it back.', ['ui', 'monitor_power']),
   R('hammerGloves', 'Hammer Gloves', 'power', 'common', 'Crits and multi-hits do +10% damage but cost 2% HP.', ['mon_badswirl']),
@@ -90,7 +90,7 @@ export const RELIC_LIST: RelicDef[] = [
   R('sunglasses', 'Sunglasses', 'neutral', 'rare', "Zone effects don't affect your team.", ['mon_badmoon']),
   R('crystalRing', 'Crystal Ring', 'neutral', 'rare', 'Ultimates cost 1 Boost less.', ['ui', 'bigring_0']),
   R('ancientLight', 'Ancient Light', 'neutral', 'rare', 'Rival and boss fights: pick a stance, ATK +3 or DEF +3.', ['ui', 'sparkle_1']),
-  R('healingRing', 'Healing Ring', 'neutral', 'rare', 'Every heal on your team hits the foe for 2% of your rings.', ['shard']),
+  R('healingRing', 'Healing Ring', 'neutral', 'rare', 'Every heal on your team hits the enemy for 2% of your rings.', ['shard']),
   // ---- character-relics (tellen als uncommon, alleen met dat character in je team)
   R('chiliDog', 'Chili Dog', 'neutral', 'uncommon', 'When Sonic dodges, he counterattacks (80 power).', ['ui', 'oneup_sonic'], { hero: 'sonic' }),
   R('gloveSpring', 'Glove Spring', 'neutral', 'uncommon', 'After Glove Punch, the next attack of the teammate coming in does +30%.', ['ui', 'oneup_tails'], { hero: 'tails' }),
@@ -105,7 +105,7 @@ export const RELIC_LIST: RelicDef[] = [
   R('eggMobileCore', 'Egg Mobile Core', 'eggman', 'eggman', 'Shop prices -50%.', ['mon_eggman'], { catch: 'You no longer heal after bosses.' }),
   R('emeraldReplica', 'Chaos Emerald Replica', 'eggman', 'eggman', 'Counts as an extra Chaos Emerald. +3% DMG per emerald.', ['shard'], { catch: 'Bosses and rivals get 1 extra shield and trait.' }),
   R('mimicChip', 'Mimic Chip', 'eggman', 'eggman', 'Rival and boss fights: your team copies their traits.', ['mon_badswirl'], { catch: 'Your team has 50% less max HP.' }),
-  R('eggAnchor', 'Egg Anchor', 'eggman', 'eggman', '+10% DMG for every SPD stage you are below the foe.', ['mon_badmoon'], { catch: 'Priority moves lower your SPD by 1.' }),
+  R('eggAnchor', 'Egg Anchor', 'eggman', 'eggman', '+10% DMG for every SPD stage you are below the enemy.', ['mon_badmoon'], { catch: 'Priority moves lower your SPD by 1.' }),
   // ---- starter relics (alleen bij de start, zoals Neow; tellen mee voor de sets)
   R('lightShield', 'Light Shield', 'speed', 'starter', 'Waves 1-10: dodge the first hit each wave. Then +10% rings.', ['ui', 'monitor_shield']),
   R('timeAttack', 'Time Attack', 'speed', 'starter', 'Win in 3 turns: 2x rings. Every 10 wins: SPD +1 (max 3).', ['mon_moon']),
@@ -132,7 +132,7 @@ export type SetType = 'speed' | 'fly' | 'power';
 export const SET_TYPES: SetType[] = ['speed', 'fly', 'power'];
 export const SET_NAMES: Record<SetType, string> = { speed: 'Speed', fly: 'Fly', power: 'Power' };
 export const SET_BONUS: Record<SetType, [string, string]> = {
-  speed: ['The whole team has +15% chance to dodge attacks.', 'Faster than the foe: 10% chance of an extra turn (3 times per zone).'],
+  speed: ['The whole team has +15% chance to dodge attacks.', 'Faster than the enemy: 10% chance of an extra turn (3 times per zone).'],
   fly: ['A healed teammate does +10% damage for 2 turns.', 'Every turn: a random stat of yours drops. Each drop: +2% damage for the rest of the run.'],
   power: ['15% chance that an attack on you does 30% less damage.', 'Heal 5% of the damage you deal.'],
 };

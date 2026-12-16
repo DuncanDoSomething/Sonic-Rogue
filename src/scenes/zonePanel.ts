@@ -41,14 +41,14 @@ const frac = (n: number) => `1/${Math.round(1 / n)}`;
 /** De regels van een zone-effect: een korte inleiding en een rij per onderdeel. */
 export function zoneRules(kind: ZoneEffect['kind'], have: string[] = [], frostMax = FROST_TURNS): { intro: string; rows: ZoneRow[] } {
   if (kind === 'groove') return {
-    intro: 'Everyone gets a random note each turn, the foe too.',
+    intro: 'Everyone gets a random note each turn, the enemy too.',
     rows: [
       ...NOTES.map(n => ({
         name: NOTE_INFO[n].name.replace('!', ''), col: NOTE_INFO[n].hex, icon: `note_${n}`, now: have.includes(n),
         desc: { staccato: `Your attack splits into {n}2{/} hits of {n}${pct(STACCATO_POWER)}{/}.`, syncope: 'The {g}slower one goes first{/}.', breather: `{g}Heals{/} {n}${frac(BREATHER_HEAL)}{/} of max HP.`, wrong: '{b}Stunned{/}. Never twice in a row.' }[n],
       })),
-      { name: 'HARMONY', col: '#ffffff', desc: 'Same note as the foe: both {b}cancel{/}.' },
-      { name: 'ENCORE', col: RICH.num, desc: 'Get all {n}4{/} without switching for an {g}extra turn{/}. The foe can too!' },
+      { name: 'HARMONY', col: '#ffffff', desc: 'Same note as the enemy: both {b}cancel{/}.' },
+      { name: 'ENCORE', col: RICH.num, desc: 'Get all {n}4{/} without switching for an {g}extra turn{/}. The enemy can too!' },
     ],
   };
   if (kind === 'gacha') {
@@ -62,7 +62,7 @@ export function zoneRules(kind: ZoneEffect['kind'], have: string[] = [], frostMa
     };
   }
   if (kind === 'frostbite') return {
-    intro: 'Your fighter gets colder every turn. Keep switching! Foes don\'t feel the cold.',
+    intro: 'Your fighter gets colder every turn. Keep switching! Enemies don\'t feel the cold.',
     rows: [
       { name: 'IN THE FIELD', col: RICH.bad, desc: `Starts at {n}${frostMax}{/}, {b}-1{/} per turn. At {n}0{/} it {b}freezes: KO{/}.` },
       { name: 'ON THE BENCH', col: RICH.good, desc: `{g}+${FROST_WARM}{/} per turn, up to {n}${frostMax}{/}.` },
@@ -89,7 +89,7 @@ export function zoneRules(kind: ZoneEffect['kind'], have: string[] = [], frostMa
   };
   return {
     intro: 'It is boiling hot here. Win fast!',
-    rows: [{ name: 'BURN', col: RICH.bad, desc: 'Your fighter loses {b}1/16 of max HP{/} at the end of every turn. Your bench and the foe don\'t.' }],
+    rows: [{ name: 'BURN', col: RICH.bad, desc: 'Your fighter loses {b}1/16 of max HP{/} at the end of every turn. Your bench and the enemy don\'t.' }],
   };
 }
 

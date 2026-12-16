@@ -21,7 +21,7 @@ import {
 } from '../src/data/zones';
 import { CALM_KINDS, CALM_TURNS } from '../src/data/zoneFx';
 import { BOSS_TIER_ODDS, HAMMER_CRIT, MAGNET_BONUS, RewardCtx, RewardDef, RunBuffs, SHIELD_FACTOR, TIER_ODDS, Tier, emptyBuffs, rollRewards } from '../src/data/rewards';
-import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, teamMoveFor, type TeamMoveDef } from '../src/data/duo';
+import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, soloPower, teamMoveFor, type TeamMoveDef } from '../src/data/duo';
 import { rewardRings, BAG_SIZE, ITEMS, ITEMS_PER_FIGHT, ItemDef, bagCount, shopStock, waveRings, HEAL_FACTOR } from '../src/data/items';
 import { STAR_POST_HEAL, DISCOUNT, FAKE_EMERALD_MONITORS, SCARF_HEAT, GOGGLES_DMG, SHIELD_RELIC_BOOST, SHIELD_RELIC_TAKEN, SHARD_NONE, SHARD_PER, SHARD_TAKEN, inhibitorDmg, RELICS, RELIC_LIST, RelicDef, rollEggman, rollRelics, rubySteps, rubyHit, RUBY_DMG, RUBY_GUARD, setLevel, startChoices } from '../src/data/relics';
 import { CORE_BOOST, CRIT_LENS, ECHO_PART, EXP_CHARM, IMPACT_FLINCH, REWARDS, SIGNAL_DUO, SUPER_EXP, bossMoves, canEcho, echoOf, tickWaveBuffs } from '../src/data/rewards';
@@ -101,7 +101,8 @@ export interface RunLog {
   /** level van je team (gemiddeld) per 10 waves, en het level van de vijand */
   levels: Array<{ wave: number; team: number; foe: number }>;
   /** duo battles: hoeveel, hoeveel gewonnen, en welke team-moves (en hoe vaak) */
-  duo: { waves: number; won: number; teamMoves: Record<string, number>; gaugeAtEnd: number };
+  byZone: Record<number, { n: number; turns: number; long: number; hpLost: number }>;
+  duo: { waves: number; won: number; teamMoves: Record<string, number>; gaugeAtEnd: number; soloMoves?: number };
   /** relics aan het eind van de run (in de volgorde waarin je ze kreeg) */
   relics: string[];
 }
@@ -175,7 +176,7 @@ export class Battle {
   itemsPerFight() { return ITEMS_PER_FIGHT + (this.has('tailsToolbox') ? 1 : 0); }
 
   /** Experimenten met regels die niet in src/data staan (zie run.ts --exp). */
-  static opts: { noCatch?: boolean; eggPick?: string; noRelics?: boolean; noEggman?: boolean; noStartRelic?: boolean; giveRelics?: string[]; randomRelics?: boolean; noCounters?: boolean; duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; introBoss?: string; introMods?: { hp: number; atk: number }; introCounter?: CounterId; noMachine?: boolean; noRage?: boolean; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; noCap?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
+  static opts: { noCatch?: boolean; eggPick?: string; noRelics?: boolean; noEggman?: boolean; noStartRelic?: boolean; giveRelics?: string[]; randomRelics?: boolean; noCounters?: boolean; duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; noSoloTeam?: boolean; soloFree?: boolean; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; introBoss?: string; introMods?: { hp: number; atk: number }; introCounter?: CounterId; noMachine?: boolean; noRage?: boolean; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; noCap?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
 
   constructor(partyIds: string[], private policy: Policy, seed: number, private maxWave = 200) {
     this.rng = seeded(seed);
@@ -185,7 +186,7 @@ export class Battle {
     this.zoneBosses = rollZoneBosses(this.rng);
     this.log = {
       party: partyIds, reached: 0, lostTo: '', lostKind: 'none', per: {}, fights: {}, bosses: [], rivals: [], levels: [], picks: {}, bought: {}, itemsUsed: 0,
-      duo: { waves: 0, won: 0, teamMoves: {}, gaugeAtEnd: 0 }, relics: [],
+      byZone: {}, duo: { waves: 0, won: 0, teamMoves: {}, gaugeAtEnd: 0 }, relics: [],
     };
     for (const f of this.party) this.stat(f);
   }
@@ -581,6 +582,8 @@ export class Battle {
     s.n++;
     s.turns += turns;
     s.hpLost += Math.max(0, hpBefore - this.teamHpFrac());
+    // gewone badniks per zone: hoeveel beurten, hoe vaak langer dan 3, en hoeveel HP het kost
+    if (kind === 'normal') { const z = (this.log.byZone[Math.ceil(this.wave / 10)] ??= { n: 0, turns: 0, long: 0, hpLost: 0 }); z.n++; z.turns += turns; if (turns > 3) z.long++; z.hpLost += Math.max(0, hpBefore - this.teamHpFrac()); }
   }
   private lose(kind: RunLog['lostKind'], foe: string) {
     this.log.lostKind = kind;
@@ -624,13 +627,18 @@ export class Battle {
     if (shoes) this.rv.speedShoes = false;
     const playerFirst = shoes ? true : this.enemy.has('quick') ? false : playerMove.priority !== enemyMove.priority ? playerMove.priority > enemyMove.priority : this.player.spd >= this.enemy.spd;
     const order: Array<'p' | 'e'> = playerFirst ? ['p', 'e'] : ['e', 'p'];
+    // solo: een team-move kost je beurt (met soloFree niet)
+    const teamed = this.soloTeamMove() && !Battle.opts.soloFree;
+    if (this.enemy.fainted) return;
     this.flinched.clear();
     const user = this.player;
     for (const side of order) {
-      if (side === 'p' && this.player !== user) continue;
+      if (side === 'p' && (this.player !== user || teamed)) continue;
       const [att, tgt, move] = side === 'p' ? [this.player, this.enemy, playerMove] : [this.enemy, this.player, enemyMove];
       if (att.fainted || tgt.fainted) continue;
       this.act(att, tgt, move, att === this.player ? ally : undefined);
+      // solo: elke aanval die je doet vult de team-meter (geraakt worden niet)
+      if (side === 'p' && isAttack(move) && this.party.length > 1 && !Battle.opts.noSoloTeam) this.teamGauge = Math.min(Battle.opts.gaugeMax ?? TEAM_GAUGE_MAX, this.teamGauge + 1);
       const e = this.enemy;
       if (side === 'e' && this.tagged) {
         this.tagged = false;
@@ -675,7 +683,7 @@ export class Battle {
     if (att === this.player && blessed) this.buffs.blessTurns--;
     else if (blessed) this.foeBless--;
     let dmgBonus = blessed ? 1 + BLESS_BONUS : 1;
-    if (this.duo && this.teamBless > 0 && this.party.includes(att)) dmgBonus *= 1 + TEAM_BLESS_BONUS;
+    if (this.teamBless > 0 && this.party.includes(att)) dmgBonus *= 1 + TEAM_BLESS_BONUS;
     if (att !== this.player && att.charged && att.chargeReady && move.power > 0) { att.charged = false; dmgBonus *= chargeMult(att); }
     if (att.soothed && isAttack(move)) { att.soothed = false; dmgBonus *= 0.5; }
     if (tgt.markedBy && this.party.includes(att) && isAttack(move)) { tgt.markedBy = ''; dmgBonus *= 1 + MARK_BONUS; }
@@ -1003,6 +1011,7 @@ export class Battle {
   }
 
   private endOfTurn() {
+    if (this.teamBless > 0) this.teamBless--;
     if (this.ultStun) { if (this.ultStun.stun > 0) this.ultStun.stun--; this.ultStun = undefined; }
     const e = this.enemy;
     if (e && !e.fainted) {
@@ -1264,6 +1273,7 @@ export class Battle {
       if (tm.power > 0) this.doAttack(lead, t, move, undefined, 0, this.teamBless > 0 ? 1 + TEAM_BLESS_BONUS : 1, false);
       if (t.fainted) continue;
       for (const [k, v] of Object.entries(tm.targetStages ?? {})) t.raise(k as StageKey, v);
+      if (tm.sabotage) { const k = sabotageStat(t, this.rng); if (k) t.raise(k, -1); }
       if (tm.stunChance && canStun(t) && this.rng() < tm.stunChance) t.stun = Math.max(t.stun, 1);
     }
     restore();
@@ -1273,10 +1283,47 @@ export class Battle {
       if (tm.heal) h.hp = Math.min(h.maxHp, h.hp + Math.ceil(h.maxHp * tm.heal));
       if (tm.recoil) { h.hp = Math.max(0, h.hp - Math.ceil(h.maxHp * tm.recoil)); if (h.fainted) this.stat(h).downs++; }
       if (tm.boost) h.gainBoost(tm.boost);
-      if (tm.buff && h.def.id === tm.buff.who) for (const [k, v] of Object.entries(tm.buff.stages)) h.raise(k as StageKey, v);
+      for (const b of tm.buffs ?? []) if (b.who === 'both' || b.who === h.def.id) for (const [k, v] of Object.entries(b.stages)) h.raise(k as StageKey, v);
+      if (tm.evade === h.def.id) h.evade = Math.max(h.evade, 1);
     }
     if (tm.shield) this.buffs.shieldHit = true;
     if (tm.bless) this.teamBless = tm.bless;
+  }
+
+  /**
+   * Team-move in een solo-gevecht, met een teamgenoot van de bank: gratis, alle stats gaan naar wie er staat.
+   * Een goede speler bewaart hem voor een rival of boss als die eraan komt.
+   */
+  private soloTeamMove(): boolean {
+    const p = this.player, e = this.enemy;
+    if (this.duo || Battle.opts.noSoloTeam || this.teamGauge < (Battle.opts.gaugeMax ?? TEAM_GAUGE_MAX)) return false;
+    const big = this.isBoss || !!this.rival, next = this.wave % 5 === 0 ? 0 : 5 - this.wave % 5;
+    if (!big && next <= 2) return false;
+    const hurt = p.hp / p.maxHp < 0.5;
+    const options = this.party.filter(f => f !== p && !f.fainted).map(mate => ({ mate, tm: teamMoveFor(p.def.id, mate.def.id)! })).filter(o => o.tm);
+    if (!options.length) return false;
+    const score = (tm: TeamMoveDef) => soloPower(tm) * (tm.alwaysCrit ? 1.5 : 1) + (tm.skipTurn ? 50 : 0) + (tm.heal ?? 0) * (hurt ? 400 : 60) + (tm.shield ? 30 : 0) + (tm.bless ? 60 : 0) + (tm.buffs?.length ?? 0) * 20;
+    const { mate, tm } = options.sort((a, b) => score(b.tm) - score(a.tm))[0];
+    this.teamGauge = 0;
+    this.log.duo.soloMoves = (this.log.duo.soloMoves ?? 0) + 1;
+    if (tm.power > 0) this.doAttack(p, e, { id: tm.id, name: tm.name, power: Math.round(soloPower(tm) * (Battle.opts.teamPower ?? 1)), accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, team: true, alwaysCrit: tm.alwaysCrit, critDouble: tm.critDouble, ignoreDefBoost: tm.ignoreDefBoost, desc: '' },
+      undefined, 0, this.teamBless > 0 ? 1 + TEAM_BLESS_BONUS : 1, false);
+    if (!e.fainted) {
+      for (const [k, v] of Object.entries(tm.targetStages ?? {})) e.raise(k as StageKey, v);
+      if (tm.sabotage) { const k = sabotageStat(e, this.rng); if (k) e.raise(k, -1); }
+      if (tm.stunChance && canStun(e) && this.rng() < tm.stunChance) e.stun = Math.max(e.stun, 1);
+      if (tm.skipTurn && !this.skipUsed && canStun(e)) { this.skipUsed = true; e.stun = Math.max(e.stun, 1); }
+    }
+    for (const f of [p, mate]) {
+      if (tm.heal) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * tm.heal));
+      if (tm.recoil) f.hp = Math.max(1, f.hp - Math.ceil(f.maxHp * tm.recoil));
+      if (tm.boost) f.gainBoost(tm.boost);
+    }
+    if (tm.bless) this.teamBless = tm.bless;
+    if (tm.evade) p.evade = Math.max(p.evade, 1);
+    for (const b of tm.buffs ?? []) for (const [k, v] of Object.entries(b.stages)) p.raise(k as StageKey, v);
+    if (tm.shield) this.buffs.shieldHit = true;
+    return true;
   }
 
   private endOfTurnDuo() {

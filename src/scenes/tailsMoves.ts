@@ -504,7 +504,8 @@ export async function powerGlove(c: HeroCtx) {
     glove.play('tfx_springaway');
     glove.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => glove.destroy());
     shut();
-    // 4. en wat omhoog gaat...
+    // 4. en wat omhoog gaat... (de worp is hier soms nog bezig)
+    scene.tweens.killTweensOf(target);
     target.setPosition(base.x, -50).setAngle(0);
     s.play('tails_cheer');
     audio.sfx('whoosh', { volume: 0.7, rate: 0.7 });

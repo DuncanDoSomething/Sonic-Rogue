@@ -137,7 +137,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Tails: Sabotage lowers a foe stat on every hit; Glove Punch stuns 2 turns (50%, once per fight), then he swaps out', async ({ page }) => {
+  test('Tails: Sabotage lowers an enemy stat on every hit; Glove Punch stuns 2 turns (50%, once per fight), then he swaps out', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
     await startBattleWith(page, ['tails', 'sonic', 'amy']);
@@ -616,7 +616,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Tails: Spare Battery charges a teammate, Magic Hand hands over raises, Thunder Field wears the foe down', async ({ page }) => {
+  test('Tails: Spare Battery charges a teammate, Magic Hand hands over raises, Thunder Field wears the enemy down', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = trackErrors(page);
     await openGame(page);
@@ -791,7 +791,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect([s.bag, s.used]).toEqual([1, 1]);
   });
 
-  test('Eggman Alarm: the next foe is a zone boss and shows the BOSS label', async ({ page }) => {
+  test('Eggman Alarm: the next enemy is a zone boss and shows the BOSS label', async ({ page }) => {
     await openGame(page);
     await startRun(page);
     await setup(page, 's.enemy.hp = 1;');
@@ -808,11 +808,11 @@ test.describe('Sonic Rogue smoke tests', () => {
     const errors = trackErrors(page);
     await openGame(page);
     await startRun(page);
-    await setup(page, "s.player.runDmg = 321; s.defeatedBy = 'Foe Buzz Bomber'; s.party.forEach(f => { f.hp = 0; }); s.loseRun();");
+    await setup(page, "s.player.runDmg = 321; s.defeatedBy = 'Enemy Buzz Bomber'; s.party.forEach(f => { f.hp = 0; }); s.loseRun();");
     await expect.poll(() => page.evaluate(() => localStorage.getItem('sonicrogue_run'))).toBeNull();
     await expect.poll(() => activeScenes(page), { timeout: 15_000 }).toContain('Summary');
     const sum = await page.evaluate(() => (window as any).game.scene.getScene('Summary').data_);
-    expect(sum).toMatchObject({ victory: false, wave: 1, defeatedBy: 'Foe Buzz Bomber' });
+    expect(sum).toMatchObject({ victory: false, wave: 1, defeatedBy: 'Enemy Buzz Bomber' });
     expect(sum.party.map((f: { id: string }) => f.id)).toEqual(['sonic', 'tails', 'amy']);
     expect(sum.party[0].dmg).toBe(321);
     await page.waitForTimeout(700);
@@ -841,19 +841,21 @@ test.describe('Sonic Rogue smoke tests', () => {
     await waitForMenu(page, 'command');
     const boss = () => page.evaluate(() => {
       const e = (window as any).game.scene.getScene('Battle').enemy;
-      return { id: e.def.id, segments: e.segments, type: e.type, phase: e.phase, atk: e.stages.atk, anim: e.anim('idle') };
+      return { id: e.def.id, segments: e.segments, type: e.type, phase: e.phase, atk: e.stages.atk, spd: e.stages.spd, anim: e.anim('idle') };
     });
     expect(await boss()).toMatchObject({ id: 'eggrobo', segments: 6, type: 'power', phase: 1 });
     // 2 schilden kapot -> fase 2 (SPEED, ATK +1); nog 2 -> fase 3 (FLY, kapot hoofd)
     // (net boven een schild-grens, zodat één gewone klap precies dat schild breekt)
+    // elk gebroken schild geeft ook +1 op een random stat: hier altijd SPD, zodat ATK alleen van de fases komt
+    await setup(page, 's.rageRoll = () => 0.9;');
     await setup(page, 's.enemy.hp = Math.ceil(s.enemy.maxHp * 4 / 6) + 1; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.roboBarrage, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 5 });');
     await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
     await waitForMenu(page, 'command');
-    expect(await boss()).toMatchObject({ phase: 2, type: 'speed', atk: 1 });
+    expect(await boss()).toMatchObject({ phase: 2, type: 'speed', atk: 1, spd: 1 });
     await setup(page, 's.enemy.hp = Math.ceil(s.enemy.maxHp * 2 / 6) + 1; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.roboBarrage, accuracy: 1000 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 5 });');
     await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
     await waitForMenu(page, 'command');
-    expect(await boss()).toMatchObject({ phase: 3, type: 'fly', atk: 2, anim: 'eggrobo_broken' });
+    expect(await boss()).toMatchObject({ phase: 3, type: 'fly', atk: 2, spd: 2, anim: 'eggrobo_broken' });
     // gewonnen: ending (X slaat over), summary, titelscherm; de save is weg
     await setup(page, 's.menu = "busy"; s.enemy.hp = 0; s.winWave();');
     await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('Ending');
@@ -1083,7 +1085,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     }
   });
 
-  test('Cream: Chao Attack lowers the foe ATK; Chao Blessing revives and powers up the team for 5 turns', async ({ page }) => {
+  test('Cream: Chao Attack lowers the enemy ATK; Chao Blessing revives and powers up the team for 5 turns', async ({ page }) => {
     await openGame(page);
     await startBattleWith(page, ['cream', 'sonic', 'tails']);
     await setup(page, 's.enemy.hp = 9999; s.player.boost = 6; s.runTurn(window.MOVES.cheeseAttack);');
@@ -1270,7 +1272,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await zone()).toEqual([0, 'gacha']);
   });
 
-  test('hitting the foe does not give your character Boost (only getting hit does)', async ({ page }) => {
+  test('hitting the enemy does not give your character Boost (only getting hit does)', async ({ page }) => {
     await openGame(page);
     await startRun(page);
     // de vijand mist gegarandeerd (evade), dus alleen de kosten van Homing Attack tellen
@@ -1490,7 +1492,75 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('duo battle: two foes, a move and a target for each hero, a free team move, and the field goes back to normal', async ({ page }) => {
+  test('test menu, MOVES tab: pick another move for a teammate, and reset', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page, '/?test');
+    await startBattleWith(page, ['tails', 'amy', 'knuckles']);
+    const moves = () => page.evaluate(() => (window as any).game.scene.getScene('Battle').player.moves);
+    await press(page, 't', 'ArrowDown', 'ArrowDown', 'ArrowRight');   // tab MOVES, op Tails
+    await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown', 'z');    // zijn derde move: Glove Punch
+    await press(page, 'ArrowRight', 'z');                             // de keuze ernaast
+    const picked = (await moves())[2];
+    expect(picked).not.toBe('glovePunch');
+    await press(page, 't', 'z');                                      // dicht, en in het Fight-menu staat de nieuwe move
+    const shown = await page.evaluate(() => (window as any).game.scene.getScene('Battle').fightItems.map((t: any) => t.text).join('|'));
+    expect(shown).toContain(await page.evaluate(id => (window as any).MOVES[id].name, picked));
+    await press(page, 'x', 't', 'ArrowDown', 'ArrowDown');
+    await page.evaluate(() => { const t = (window as any).game.scene.getScene('Battle').testMenu; t.press(t.btns.findIndex((b: any) => /original moves back/.test(b.info ?? ''))); });
+    expect((await moves())[2]).toBe('glovePunch');
+    expect(errors).toEqual([]);
+  });
+
+  test('Power Glove at 3x speed: the thrown enemy stands upright on its own spot again', async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['tails', 'sonic', 'amy']);
+    const spot = await page.evaluate(async () => {
+      const s = (window as any).game.scene.getScene('Battle'), MOVES = (window as any).MOVES;
+      // 3x: de battle-snelheid zoals setActionSpeed hem tijdens een aanval zet
+      const fast = s.setActionSpeed.bind(s);
+      s.setActionSpeed = (who: unknown) => { fast(who); if (who) { s.tweens.timeScale = 3; s.time.timeScale = 3; } };
+      s.enemy.hp = 9999;
+      await s.doAttack(s.player, s.enemy, { ...MOVES.powerGlove, alwaysCrit: true });
+      await new Promise(r => setTimeout(r, 900));
+      return { angle: Math.round(s.foe.angle), x: Math.abs(s.foe.x - s.foeHome.x) < 2, y: Math.abs(s.foe.y - s.foeHome.y) < 6 };
+    });
+    expect(spot).toEqual({ angle: 0, x: true, y: true });
+    expect(errors).toEqual([]);
+  });
+
+  test('team move in a solo battle: every attack fills the gauge, then pick a teammate; it takes your turn', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'shadow']);
+    const st = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { menu: s.menu, gauge: s.teamGauge, foe: s.enemy.hp, duo: s.duo, spd: s.player.stages.spd, stun: s.enemy.stun, round: s.roundNo, film: !!s.cam.film, hero: s.hero.visible }; });
+    await setup(page, "s.enemy.maxHpBonus = 0; s.enemy.hp = 999; s.teamGauge = 11; s.updateGauge(); s.pickEnemyMove = () => window.MOVES.chargeUp; s.openCommand(0);");
+    // Team kan nog niet; een aanval maakt de meter vol
+    await press(page, 'z', 'z');
+    await expect.poll(async () => (await st()).gauge, { timeout: 20_000 }).toBe(12);
+    await waitForMenu(page, 'command');
+    const before = await st();
+    await setup(page, 's.enemy.hp = 999; s.openCommand(3);');
+    await press(page, 'z');                             // Team: met wie?
+    await waitForMenu(page, 'choice');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').choiceRows.map((r: any) => r.label))).toEqual(['Tails', 'Shadow']);
+    await press(page, 'ArrowRight', 'z');               // Shadow: Lone Wolf
+    await page.waitForFunction(() => !!(window as any).game.scene.getScene('Battle').cam.film, null, { timeout: 10_000 });
+    await page.waitForTimeout(900);
+    await press(page, 'z');                             // overslaan
+    await waitForMenu(page, 'command');
+    const r = await st();
+    expect(r.gauge).toBe(0);
+    expect(r.foe).toBeLessThan(999);
+    expect(r.spd).toBeGreaterThanOrEqual(2);            // Sonic wil hem overtreffen: SPD +2
+    expect(r.round).toBe(before.round + 1);             // het was zijn beurt
+    expect(r).toMatchObject({ duo: false, film: false, hero: true });
+    expect(errors).toEqual([]);
+  });
+
+  test('duo battle: two enemies, a move and a target for each hero, a free team move, and the field goes back to normal', async ({ page }) => {
     test.setTimeout(120_000);
     const errors = trackErrors(page);
     await openGame(page);
@@ -1514,11 +1584,21 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(r.foeHp).toEqual(r.foeMax);                  // ze beginnen vol (met minder max-HP)
     // team-move: een gratis bonus, Sonic kiest daarna gewoon
     await setup(page, 's.teamGauge = 12; s.foeSlots.forEach(x => { x.f.hp = 999; }); s.openCommand(0);');
-    await press(page, 'ArrowDown', 'ArrowRight', 'z');  // Team (Tornado Toss raakt beide vijanden)
+    await press(page, 'ArrowDown', 'ArrowRight');       // Team: het tekstvak legt uit wat Tornado Toss doet
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').msgRich.list.map((t: any) => t.text).join(' '))).toContain('TORNADO TOSS');
+    await press(page, 'z');                             // de film begint
     await expect.poll(async () => (await st()).gauge, { timeout: 30_000 }).toBe(0);
+    await page.waitForFunction(() => !!(window as any).game.scene.getScene('Battle').cam.film, null, { timeout: 10_000 });
+    await page.waitForTimeout(900);
+    await press(page, 'z');                             // overslaan: meteen de klap op beide vijanden
     await waitForMenu(page, 'command');
     r = await st();
     expect(r.picking).toBe(0);
+    expect(r.foeHp[0]).toBeLessThan(999);
+    expect(r.foeHp[1]).toBeLessThan(999);
+    // alles staat weer zoals het was: de filmcamera weg, de HUD terug en de helden op hun plek; Sonic gaf iedereen SPD +1
+    const after = await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { film: !!s.cam.film, hud: s.cam.hud.alpha, seen: s.heroSlots.every((x: any) => x.spr.visible && Math.abs(x.spr.x - x.home.x) < 2), spd: s.heroSlots.map((x: any) => x.f.stages.spd) }; });
+    expect(after).toEqual({ film: false, hud: 1, seen: true, spd: [1, 1] });
     // beide vijanden flink geraakt, dan Sonic en Tails elk een aanval met een doelwit
     await setup(page, 's.foeSlots.forEach(x => { if (!x.gone) x.f.hp = 1; }); s.pickEnemyMove = () => window.MOVES.chargeUp;');
     // (een aanval kan missen: dan nog een ronde, tot beide vijanden neer zijn)

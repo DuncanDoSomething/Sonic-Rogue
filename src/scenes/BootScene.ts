@@ -147,6 +147,11 @@ const GIF_IDLES: Array<[string, unknown, { key: string; texture: string; repeat?
   [knucklesBallPng, knucklesBallAtlas, knucklesBallAnim],
   [shadowBallPng, shadowBallAtlas, shadowBallAnim],
 ];
+// films van de team moves: verhaalscènes, portretten en de lucht uit Advance 2 en 3 (tools/build_film_art.py)
+import filmArtPng from '../assets/filmart.png';
+import filmArtAtlas from '../assets/filmart.json';
+import filmSkyPng from '../assets/filmsky.png';
+import filmLeafPng from '../assets/filmleaf.png';
 import { EMERALDS } from '../data/zones';
 import { preloadSounds } from '../audio';
 
@@ -214,6 +219,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('sunset_falls', sunsetFallsPng, { frameWidth: 60, frameHeight: 54 });
     this.load.spritesheet('tabicons', tabIconsPng, { frameWidth: 16, frameHeight: 16 });
     this.load.atlas('shadowfx', shadowFxPng, shadowFxAtlas as unknown as string);
+    this.load.atlas('filmart', filmArtPng, filmArtAtlas as unknown as string);
+    this.load.image('filmsky', filmSkyPng);
+    this.load.image('filmleaf', filmLeafPng);
     for (const [png, json, anim] of GIF_IDLES) this.load.atlas(anim.texture, png, json as string);
     for (const [path, url] of Object.entries(CUTINS)) this.load.image(`cutin_${path.split('/').pop()!.replace('.png', '')}`, url);
     for (const [path, url] of Object.entries(DUOS)) this.load.image(`duo_${path.split('/').pop()!.replace('.png', '')}`, url);

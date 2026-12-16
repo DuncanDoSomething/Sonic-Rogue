@@ -7,13 +7,13 @@ import { expShareAfter } from '../src/data/fighters';
 
 describe('shop', () => {
   it('prijzen en inkomen groeien samen mee met de wave (basisbedrag zoals PokéRogue)', () => {
-    expect(priceAt(ITEMS.healthRing, 1)).toBe(10);
+    expect(priceAt(ITEMS.healthRing, 1)).toBe(15);
     expect(priceAt(ITEMS.healthRing, 50)).toBeGreaterThan(priceAt(ITEMS.healthRing, 20) * 1.5);
-    // een volle heal (Chili Dog) kost altijd ongeveer 8 gewonnen waves
+    // een volle heal (Chili Dog) kost altijd ongeveer 12 gewonnen waves
     for (const w of [1, 20, 50, 90]) {
       const ratio = priceAt(ITEMS.chiliDog, w) / waveRings(w);
-      expect(ratio).toBeGreaterThan(6.5);
-      expect(ratio).toBeLessThan(11.5);
+      expect(ratio).toBeGreaterThan(10);
+      expect(ratio).toBeLessThan(16);
     }
     expect(waveRings(30, 'boss')).toBeGreaterThan(waveRings(30));
     expect(baseValue(90)).toBeGreaterThan(baseValue(1) * 6);
