@@ -425,8 +425,9 @@ export class Film {
     }
   }
   ring(x: number, y: number, color = 0xffffff, size = 90, ms = 420, where: Where = 'field') {
-    const c = this.add(this.scene.add.circle(x, y, size / 2).setStrokeStyle(4, color).setScale(0.1).setDepth(where === 'field' ? 17 : CAST + 3), where);
-    this.fade(c, { scale: 1, alpha: 0, duration: ms, ease: 'Cubic.easeOut' });
+    // (de Guard-ring uit Sonic Battle, zie battleFx.ts)
+    const k = Math.min(7, size / 2 / 29), c = this.add(this.scene.add.sprite(x, y, 'battlefx').setTint(color).setScale(k * 0.6).setDepth(where === 'field' ? 17 : CAST + 3).play({ key: 'btg_ring', timeScale: 435 / ms }), where);
+    this.fade(c, { scale: k, duration: ms, ease: 'Cubic.easeOut' });
   }
   /** Sterretjes of hartjes die alle kanten op vliegen. */
   spray(x: number, y: number, kind: 'star' | 'heart', n = 8, r = 50, where: Where = 'field') {

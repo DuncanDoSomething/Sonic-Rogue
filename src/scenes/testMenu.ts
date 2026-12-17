@@ -9,7 +9,7 @@ import Phaser from 'phaser';
 import { KIT, relicColors, bold, text, titleBanner, bottomBar } from './uiKit';
 import { markHud } from './battleCamera';
 import { audio } from '../audio';
-import { FIGHTERS, HEROES, MOVES, RIVAL_HEROES, MAX_BOOST, ULTIMATE_LEVEL, Fighter, type StageKey } from '../data/fighters';
+import { FIGHTERS, HEROES, MOVES, RIVAL_HEROES, WIP_HEROES, MAX_BOOST, ULTIMATE_LEVEL, Fighter, type StageKey } from '../data/fighters';
 import { ALTS, ROLE_LABEL } from '../data/moveAlts';
 import { RELIC_LIST, TIER_LABEL, type RelicDef } from '../data/relics';
 import { ITEMS } from '../data/items';
@@ -264,7 +264,7 @@ export class TestMenu {
       x += this.btn(x, y + 30, 'BOOST 0', () => { f.boost = 0; }) + 2;
       this.btn(x, y + 30, 'BOOST MAX', () => { f.boost = MAX_BOOST; }, { col: KIT.blue });
     });
-    const free = HEROES.filter(h => !party.some(f => f.def.id === h));
+    const free = [...HEROES, ...WIP_HEROES].filter(h => !party.some(f => f.def.id === h));
     if (party.length < 3) {
       this.label(PX + 14, PY + 8 + party.length * 46 + 4, 'ADD:');
       let x = PX + 50;
@@ -355,7 +355,7 @@ export class TestMenu {
 
   private foeTab() {
     const c = this.cfg;
-    const ids = Object.keys(FIGHTERS).filter(i => !HEROES.includes(i));
+    const ids = Object.keys(FIGHTERS).filter(i => !HEROES.includes(i) && !WIP_HEROES.includes(i));
     const cols = 14, cs = 24;
     ids.forEach((id, i) => {
       const d = FIGHTERS[id];

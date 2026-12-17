@@ -99,6 +99,23 @@ import shadowFxAnims from '../assets/shadowfx_anims.json';
 import badniksPng from '../assets/badniks.png';
 import badniksAtlas from '../assets/badniks.json';
 import badnikAnims from '../assets/badnik_anims.json';
+// Silver: al zijn poses en zijn puin (tools/build_silver.py)
+import silverPng from '../assets/silver.png';
+import silverAtlas from '../assets/silver.json';
+import silverAnims from '../assets/silver_anims.json';
+import silverEspPng from '../assets/silveresp.png';
+import silverEspAtlas from '../assets/silveresp.json';
+import silverEspAnims from '../assets/silveresp_anims.json';
+import silverFxPng from '../assets/silverfx.png';
+import battleFxPng from '../assets/battlefx.png';
+import battleFxAtlas from '../assets/battlefx.json';
+import battleFxAnims from '../assets/battlefx_anims.json';
+import silverFxAtlas from '../assets/silverfx.json';
+import silverFxAnims from '../assets/silverfx_anims.json';
+// kogels, vlammen en losse poses van de badniks (tools/build_badnik_fx.py)
+import badnikFxPng from '../assets/badnikfx.png';
+import badnikFxAtlas from '../assets/badnikfx.json';
+import badnikFxAnims from '../assets/badnikfx_anims.json';
 import uiPng from '../assets/ui/ui.png';
 import uiAtlas from '../assets/ui/ui.json';
 import emeraldsPng from '../assets/bg/emeralds.png';
@@ -200,6 +217,10 @@ const CHARACTERS: Array<[string, string, unknown, Record<string, CharAnim>]> = [
   ['shadowkit', shadowKitPng, shadowKitAtlas, shadowKitAnims as Record<string, CharAnim>],
   ['knuxkit', knuxKitPng, knuxKitAtlas, knuxKitAnims as Record<string, CharAnim>],
   ['superkit', superKitPng, superKitAtlas, superKitAnims as Record<string, CharAnim>],
+  ['silver', silverPng, silverAtlas, silverAnims as Record<string, CharAnim>],
+  ['silveresp', silverEspPng, silverEspAtlas, silverEspAnims as Record<string, CharAnim>],
+  ['battlefx', battleFxPng, battleFxAtlas, battleFxAnims as Record<string, CharAnim>],
+  ['silverfx', silverFxPng, silverFxAtlas, silverFxAnims as Record<string, CharAnim>],
   ['creamkit', creamKitPng, creamKitAtlas, creamKitAnims as Record<string, CharAnim>],
   ['teamsonic', teamSonicPng, teamSonicAtlas, teamSonicAnims as Record<string, CharAnim>],
   ['teamtails', teamTailsPng, teamTailsAtlas, teamTailsAnims as Record<string, CharAnim>],
@@ -212,6 +233,7 @@ export class BootScene extends Phaser.Scene {
     // atlas JSON wordt direct als object meegegeven (geen extra request nodig)
     for (const [key, png, json] of CHARACTERS) this.load.atlas(key, png, json as string);
     this.load.atlas('badniks', badniksPng, badniksAtlas as unknown as string);
+    this.load.atlas('badnikfx', badnikFxPng, badnikFxAtlas as unknown as string);
     this.load.atlas('emeralds', emeraldsPng, emeraldsAtlas as unknown as string);
     this.load.atlas('ui', uiPng, uiAtlas as unknown as string);
     this.load.atlas('fx', fxPng, fxAtlas as unknown as string);
@@ -275,6 +297,7 @@ export class BootScene extends Phaser.Scene {
         repeat: isIdle ? -1 : 0,
       });
     }
+    for (const [key, frames] of Object.entries(badnikFxAnims as Record<string, string[]>)) this.anims.create({ key, frames: frames.map(f => ({ key: 'badnikfx', frame: f })), frameRate: 14, repeat: 0 });
     // Chaos Emeralds: korte glim, dan even rust
     for (const c of EMERALDS) {
       this.anims.create({
@@ -336,17 +359,7 @@ export class BootScene extends Phaser.Scene {
     for (let y = 0; y < 64; y += 8) g.fillRect(0, y, 96 + ((y * 37) % 60), 2);
     g.generateTexture('streaks', 256, 64);
     g.clear();
-    // hartje (Amy, Cream), 9x8
-    g.fillStyle(0xffffff).fillCircle(2.5, 2.5, 2.5).fillCircle(6.5, 2.5, 2.5).fillTriangle(0, 3, 9, 3, 4.5, 8);
-    g.generateTexture('heart', 9, 8);
-    g.clear();
-    // sterretje (stun), 7x7
-    g.fillStyle(0xffffff).fillPoints([
-      { x: 3.5, y: 0 }, { x: 4.5, y: 2.5 }, { x: 7, y: 2.7 }, { x: 5, y: 4.4 }, { x: 5.8, y: 7 },
-      { x: 3.5, y: 5.6 }, { x: 1.2, y: 7 }, { x: 2, y: 4.4 }, { x: 0, y: 2.7 }, { x: 2.5, y: 2.5 },
-    ], true);
-    g.generateTexture('star', 7, 7);
-    g.clear();
+    // ('heart' en 'star' zijn plaatjes uit Sonic Advance 2: assets/menu, tools/build_battle_fx.py)
     // Chaos Drives (Sonic Adventure 2): glazen capsule met energie, 14x24; rood = ATK, paars = SPD, groen = DEF, geel = HP
     for (const [key, col, light] of [['chaosdrive', 0x2ed85a, 0x9affb0], ['drive_atk', 0xf03a2a, 0xffa08a], ['drive_spd', 0x9a4af0, 0xd8b0ff], ['drive_hp', 0xf2c230, 0xfff0a0]] as const) {
       g.fillStyle(0x10131c).fillRoundedRect(1, 0, 12, 24, 5);

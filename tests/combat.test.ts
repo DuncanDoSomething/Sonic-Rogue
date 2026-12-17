@@ -7,6 +7,7 @@ import {
   hitCount, meanHits, drainOf, banditCharge, stealBoost, BANDIT_START, shieldRage, stagesAfterSwitch, FORMS, sabotageStat, isDebuffed, drawCard, multiHitCount, MULTI_HIT_ODDS, applyFoeKit, HEAL_POWER_MAX, GUARDIAN_TURNS, GUARDIAN_TAKEN,
   shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, chaosControlled, chaosSpearSplash, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
+import { DEBRIS_TAKEN, MAX_DEBRIS, WIP_HEROES, debrisFor, moveType, psychoStat, emerlDef, liftDebris, startStorm, usesDebris } from '../src/data/fighters';
 import { ALTS } from '../src/data/moveAlts';
 import { inhibitorDmg } from '../src/data/relics';
 import { fighterFromSave, fighterToSave } from '../src/data/save';
@@ -1043,5 +1044,115 @@ describe('counter-traits', () => {
     }
     // maar één character: dan een andere counter dan de vorige
     expect(rivalCounter(['sonic'], 'lockOn', () => 0)).not.toBe('lockOn');
+  });
+});
+
+describe('Silver: puin verzamelen', () => {
+  it('elke rake aanval tilt 1 stuk op, Grab All 3, en nooit meer dan 6', () => {
+    const f = new Fighter('silver', 20);
+    expect(usesDebris(f)).toBe(true);
+    liftDebris(f, MOVES.spinAttack);
+    expect(f.debris).toBe(1);
+    liftDebris(f, MOVES.grabAll);
+    expect(f.debris).toBe(4);
+    liftDebris(f, MOVES.grabAll);
+    expect(f.debris).toBe(MAX_DEBRIS);
+  });
+
+  it('Psycho Smash: meer kracht per stuk, en daarna is alles weg (op het nieuwe stuk na)', () => {
+    const f = new Fighter('silver', 20), m = MOVES.psychoSmash;
+    expect(movePower(m, f)).toBe(m.power);
+    f.debris = 6;
+    expect(movePower(m, f)).toBe(m.power + 6 * m.perDebris!);
+    liftDebris(f, m);
+    expect([f.debris, f.debrisThrown]).toEqual([1, 6]);
+  });
+
+  it('Meteor Smash begint opnieuw met 3 stukken; het schild halveert de klap', () => {
+    const f = new Fighter('silver', 40);
+    f.debris = 5;
+    liftDebris(f, MOVES.meteorSmash);
+    expect(f.debris).toBe(3);
+    expect(DEBRIS_TAKEN).toBe(0.5);
+  });
+
+  it('het puin blijft bewaard in de save', () => {
+    const f = new Fighter('silver', 20);
+    f.debris = 4;
+    expect(fighterFromSave(JSON.parse(JSON.stringify(fighterToSave(f)))).debris).toBe(4);
+  });
+
+  it('Hold Smash gooit er hooguit 3 en houdt de rest; de counter van It\'s No Use! tilt niks op', () => {
+    const f = new Fighter('silver', 20), m = MOVES.holdSmash;
+    f.debris = 5;
+    expect(debrisFor(f, m)).toBe(3);
+    expect(movePower(m, f)).toBe(m.power + 3 * m.perDebris!);
+    liftDebris(f, m);
+    expect(f.debris).toBe(3);                                     // 5 - 3, en 1 erbij
+    liftDebris(f, MOVES.noUseThrow);
+    expect(f.debris).toBe(1);
+  });
+
+  it('Teleport Dash: 5 power per stuk, en hij houdt ze; Psychic Knife slaat twee keer', () => {
+    const f = new Fighter('silver', 20);
+    f.debris = 6;
+    expect(movePower(MOVES.teleportDash, f)).toBe(MOVES.teleportDash.power + 30);
+    liftDebris(f, MOVES.teleportDash);
+    expect(f.debris).toBe(6);
+    expect(hitCount(MOVES.psychicKnife)).toBe(2);
+  });
+
+  it('Debris Storm: zijn puin gaat naar de vijand, 3 beurten lang', () => {
+    const f = new Fighter('silver', 20), e = new Fighter('beetle', 20), m = MOVES.debrisStorm;
+    f.debris = 4;
+    startStorm(f, e, m);
+    expect([e.storm, e.stormPower, e.stormBy]).toEqual([3, m.storm!.power + 4 * m.storm!.per, f]);
+    expect(f.debris).toBe(0);
+  });
+
+  it('type CHAOS: hij slaat iedereen neutraal en iedereen hem; zijn upgrades geven een move een gewoon type', () => {
+    const f = new Fighter('silver', 20);
+    expect(f.type).toBe('chaos');
+    for (const t of ['speed', 'fly', 'power', 'chaos'] as const) { expect(typeMultiplier('chaos', t)).toBe(1); expect(typeMultiplier(t, 'chaos')).toBe(1); }
+    const types = Object.fromEntries(Object.keys(ALTS).filter(a => ALTS[a].hero === 'silver').map(a => [a, moveType(f, MOVES[a])]));
+    expect(types).toEqual({ teleportDash: 'speed', psychicKnife: 'power', psychoshock: 'speed', scrapMagnet: 'fly', stormFront: 'chaos', holdSmash: 'power', noUse: 'speed', debrisStorm: 'fly', grandMeteor: 'chaos', espSilver: 'chaos' });
+    expect([moveType(f, MOVES.noUseThrow), moveType(f, MOVES.stormHit)]).toEqual(['speed', 'fly']);   // (de klap terug, en de storm aan het eind van de beurt)
+    // Hold Smash is Power: sterk tegen Speed, zwak tegen Fly
+    const eff = (foe: string, m: string) => calcHit(f, new Fighter(foe, 20), MOVES[m], fixed(0.5)).effect;
+    expect([eff('sharkjet', 'holdSmash'), eff('beetle', 'holdSmash'), eff('sharkjet', 'psychoSmash')]).toEqual([TYPE_STRONG, TYPE_WEAK, 1]);
+    // de anderen slaan gewoon met hun eigen type
+    expect(moveType(new Fighter('amy', 20), MOVES.hammerSmash)).toBe('power');
+  });
+
+  it('Psychokinesis: Speed geeft SPD, Power geeft ATK, Fly een willekeurige stat, tot +6; hij houdt het als hij wisselt', () => {
+    const f = new Fighter('silver', 20), foe = (id: string) => new Fighter(id, 20);
+    expect(psychoStat(f, foe('sharkjet'))).toBe('spd');
+    expect(psychoStat(f, foe('octo'))).toBe('atk');
+    expect([0, 0.4, 0.9].map(r => psychoStat(f, foe('beetle'), fixed(r)))).toEqual(['atk', 'def', 'spd']);
+    f.stages.atk = MAX_STAGE;
+    expect(psychoStat(f, foe('octo'))).toBeUndefined();
+    expect([0, 0.9].map(r => psychoStat(f, foe('beetle'), fixed(r)))).toEqual(['def', 'spd']);   // (een volle stat doet niet meer mee)
+    f.stages = { atk: 3, def: -2, spd: 1, acc: -1 };
+    expect(stagesAfterSwitch(f)).toEqual({ atk: 3, def: 0, spd: 1, acc: 0 });   // (verhogingen blijven, verlagingen gaan weg)
+  });
+
+  it('ESP Silver: 3 beurten, alleen Mind Crush, elke klap raak-crit, niet ontwijken maar wel meteen 6 brokstukken', () => {
+    const f = new Fighter('silver', 40), e = new Fighter('beetle', 40);
+    f.enterForm('espSilver');
+    expect(f.moves).toEqual(['mindCrush']);
+    expect([f.formTurns, f.debris]).toEqual([3, MAX_DEBRIS]);
+    expect(critChance(f)).toBe(1);
+    expect(dodgeChance(f, e)).toBe(0);
+    const powers = [3, 2, 1].map(t => { f.formTurns = t; return movePower(MOVES.mindCrush, f, e); });
+    expect(powers).toEqual([80, 100, 150]);
+    f.leaveForm();
+    expect(f.moves).toContain('grabAll');
+  });
+
+  it('nog in aanbouw: niet bij de gewone characters of de rivals, en Emerl kopieert hem nog niet', () => {
+    expect(WIP_HEROES).toContain('silver');
+    expect(HEROES).not.toContain('silver');
+    expect(RIVAL_HEROES).not.toContain('silver');
+    expect(emerlDef('silver').type).toBe(FIGHTERS.shadow.type);
   });
 });

@@ -60,6 +60,8 @@ export const VOICE_FILES = [
   // de omroeper: begin van de run, en gewonnen
   'count3', 'count2', 'count1', 'countgo', 'congrats',
   'eggmanlittle', 'eggmanpay', 'rougehi', 'rougesee', 'rougegiggle', 'rougewell', 'rougehmm', 'tailshehe', 'knucklesha', 'chaohappy', 'chaohuh',
+  // Silver heeft er maar een (en wat voor een)
+  'silvernouse',
 ] as const;
 export type VoiceKey = typeof VOICE_FILES[number];
 

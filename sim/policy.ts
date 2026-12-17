@@ -4,7 +4,7 @@
 // Een echte speler kan beter (of slechter); kijk dus vooral naar VERSCHILLEN tussen characters en
 // naar wat er verandert als je een getal aanpast, niet naar de precieze waves.
 // ---------------------------------------------------------------------------
-import { Fighter, isGuardian, MAX_BOOST, MOVES, MoveDef, ULTIMATE_LEVEL, calcHit, critChance, critMult, luckyExtraChance, dodgeChance, meanHits, shieldCap, SPIKE_TAKEN, typeMultiplier } from '../src/data/fighters';
+import { Fighter, isGuardian, DEBRIS_TAKEN, MAX_DEBRIS, usesDebris, MAX_BOOST, MOVES, MoveDef, ULTIMATE_LEVEL, calcHit, critChance, critMult, luckyExtraChance, dodgeChance, meanHits, shieldCap, SPIKE_TAKEN, typeMultiplier } from '../src/data/fighters';
 import { isBossWave } from '../src/data/zones';
 import type { RewardDef } from '../src/data/rewards';
 import type { ItemDef } from '../src/data/items';
@@ -44,6 +44,8 @@ function minDamage(att: Fighter, tgt: Fighter, m: MoveDef, b: Battle): number {
   return shieldCap(tgt, Math.floor(dmg)).damage;
 }
 
+/** Silver: hoeveel van de latere schade een brokstuk nu al waard is (0,35 tot 0,8 maakt weinig uit) */
+const PIECE = 0.35;
 const hpFrac = (f: Fighter) => Math.max(0, f.hp) / f.maxHp;
 const hard = (b: Battle) => b.isBoss || b.elite || b.rival;
 
@@ -59,7 +61,11 @@ function matchup(b: Battle, f: Fighter) {
   if (f.fainted) return -99;
   const off = typeMultiplier(f.type, b.enemy.type);
   const def = typeMultiplier(b.enemy.type, f.type);
+  // (Silver raapt in een paar klappen puin op: reken met minstens 3 stuks, anders blijft hij altijd op de bank)
+  const had = f.debris;
+  if (usesDebris(f)) f.debris = Math.max(3, had);
   const best = Math.max(...f.moves.map(id => expDamage(f, b.enemy, MOVES[id])));
+  f.debris = had;
   const ttk = b.enemy.hp / Math.max(1, best);             // beurten om te winnen
   const ttd = f.hp / Math.max(1, foeDamage(b, f));        // beurten tot KO
   return Math.min(3, ttd / Math.max(1, ttk)) + hpFrac(f) * 0.5 + (off - 1) * 0.3 - (def - 1) * 0.3;
@@ -142,6 +148,7 @@ export const goodPlayer: Policy = {
       if (m.guard) {
         const c = expDamage(p, e, MOVES.counterPunch), pal = mates.length ? mates.reduce((n, f) => n + expDamage(f, e, MOVES[f.moves[1]] ?? MOVES.spinAttack), 0) / mates.length : 0;
         v = e.stun > 0 ? 0 : m.guardKind === 'spike' ? foeHit * (1 - SPIKE_TAKEN) + expDamage(p, e, MOVES.spikeCounter) - c
+          : m.guardKind === 'catch' ? foeHit + expDamage(p, e, MOVES.noUseThrow)
           : m.guardKind === 'tag' && mates.length ? foeHit + pal + expDamage(p, e, MOVES.guardCounter) - c : m.guardKind === 'team' ? foeHit * 1.7 : foeHit + expDamage(p, e, MOVES.guardCounter) - c;
       }
       if (m.soothe && !e.soothed) v += foeHit * 0.5;
@@ -158,6 +165,15 @@ export const goodPlayer: Policy = {
       if (m.luckyCard) v += boostValue * 0.6 + best * 0.1;
       if (m.cheer && mates.length) v += best * 0.12 * later;
       if (m.teamTwirl) v += b.party.reduce((n, f) => n + (f.fainted ? 0 : Math.min(f.maxHp - f.hp, f.maxHp * m.teamTwirl!)), 0) * 0.4;
+      // Silver: een brokstuk is later schade waard (Psycho Smash) en vangt een deel van een klap op; wie gooit is zijn puin kwijt
+      if (usesDebris(p)) {
+        const piece = Math.min(1, later) * (spin * ((MOVES.psychoSmash.perDebris ?? 0) / MOVES.spinAttack.power) * PIECE + foeHit * (1 - DEBRIS_TAKEN) * 0.4);
+        const now = p.debris - (m.throwDebris || m.storm ? Math.min(p.debris, m.throwMax ?? MAX_DEBRIS) : 0), after = m.fillDebris ? MAX_DEBRIS : m.guard || m.storm ? now : Math.min(MAX_DEBRIS, now + 1 + (m.lift ?? 0));
+        v += (after - p.debris) * piece;
+        if (m.fillDebris) v += foeHit * (1 - DEBRIS_TAKEN) * 0.6;
+        // Debris Storm: drie keer aan het eind van de beurt (wat er nog van komt als hij eerder neergaat telt niet)
+        if (m.storm) v += e.storm > 0 ? -best : expDamage(p, e, { ...MOVES.stormHit, power: m.storm.power + m.storm.per * p.debris }, b) * Math.min(m.storm.turns, Math.max(0.5, turnsLeft));
+      }
       if (m.critRefund) v += m.critRefund * boostValue * (m.alwaysCrit ? 1 : critChance(p));
       // Magic Hand: zijn verhogingen weg en voor ons; Spare Battery: ook Boost voor de bank
       if (m.stealRaises) v += best * 0.45 * Object.values(e.stages).reduce((n, x) => n + Math.max(0, x), 0);

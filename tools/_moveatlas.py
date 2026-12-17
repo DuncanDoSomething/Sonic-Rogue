@@ -82,8 +82,8 @@ class MoveAtlas:
                 k = an['anchor']
                 ax = img.width / 2 if k == 'mid' else head_x(img) if k == 'head' else shoe_x(img) if k == 'shoes' else hair_x(img) if k == 'hair' else feet_x(img) if k == 'feet' else k
                 feet.append((f'{name}_{i}', img, ax + dx, dy))
-        half = max(max(ax, img.width - ax) for _, img, ax, _ in feet)
-        cw, ch = int(np.ceil(half)) * 2 + PAD * 2, max(img.height + dy for _, img, _, dy in feet) + PAD * 2
+        half = max((max(ax, img.width - ax) for _, img, ax, _ in feet), default=0)
+        cw, ch = int(np.ceil(half)) * 2 + PAD * 2, max((img.height + dy for _, img, _, dy in feet), default=0) + PAD * 2
         for name, img, ax, dy in feet:
             cells.append((name, img, cw, ch, int(round(cw / 2 - ax)), ch - PAD - img.height - dy))
         for name, an in self.anims.items():

@@ -16,14 +16,16 @@ describe('duo battles', () => {
     expect(TEAM_GAUGE_MAX).toBe(12);
   });
   it('elk paar van de zes characters heeft precies één team-move (15)', () => {
-    expect(TEAM_MOVES).toHaveLength(15);
+    const done = TEAM_MOVES.filter(t => t.pair.every(id => HEROES.includes(id)));   // (Silver is nog in aanbouw)
+    expect(done).toHaveLength(15);
     for (let i = 0; i < HEROES.length; i++) for (let j = i + 1; j < HEROES.length; j++) {
       const tm = teamMoveFor(HEROES[i], HEROES[j]);
       expect(tm, `${HEROES[i]} + ${HEROES[j]}`).toBeDefined();
       expect(teamMoveFor(HEROES[j], HEROES[i])).toBe(tm);
     }
-    expect(new Set(TEAM_MOVES.map(t => t.id)).size).toBe(15);
+    expect(new Set(TEAM_MOVES.map(t => t.id)).size).toBe(TEAM_MOVES.length);
     expect(teamMoveFor('sonic', 'sonic')).toBeUndefined();
+    for (const id of HEROES) expect(teamMoveFor('silver', id)?.debris, `silver + ${id}`).toBe(3);   // (Silver, in ?test)
   });
   it('solo: alle stats gaan naar wie er staat, en een blast legt zijn kracht op één vijand', () => {
     const toss = teamMoveFor('sonic', 'tails')!, race = teamMoveFor('sonic', 'knuckles')!, lone = teamMoveFor('shadow', 'knuckles')!;

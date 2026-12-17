@@ -779,13 +779,53 @@
     "w": 16,
     "h": 16
    }
+  },
+  "head_silver": {
+   "frame": {
+    "x": 0,
+    "y": 199,
+    "w": 16,
+    "h": 16
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "sourceSize": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  "oneup_silver": {
+   "frame": {
+    "x": 18,
+    "y": 199,
+    "w": 26,
+    "h": 29
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 29
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 29
+   }
   }
  },
  "meta": {
   "image": "ui.png",
   "size": {
    "w": 256,
-   "h": 199
+   "h": 228
   },
   "scale": "1",
   "credits": "Sonic Advance 3 rings and monitors, ripped by Spitfya"

@@ -3,6 +3,7 @@
 // De animaties zelf staan per character in hun eigen bestand.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
+import { boltOn, ringWave, smallFlame } from './battleFx';
 import { audio } from '../audio';
 import type { Fighter } from '../data/fighters';
 import { markField } from './battleCamera';
@@ -10,7 +11,6 @@ import { markField } from './battleCamera';
 const W = 480;
 const H = 270;
 const FONT = '"Press Start 2P", monospace';
-const ADD = Phaser.BlendModes.ADD;
 
 type Sprite = Phaser.GameObjects.Sprite;
 
@@ -51,18 +51,9 @@ export function fxOnce(scene: Phaser.Scene, x: number, y: number, anim: string, 
   return sp;
 }
 
-/** Zigzag-bliksem van a naar b. */
+/** Zigzag-bliksem van a naar b (Sonic Battle, zie battleFx.ts). Hoort bij `g`: clear() en destroy() halen hem weg. */
 export function drawBolt(g: Phaser.GameObjects.Graphics, x1: number, y1: number, x2: number, y2: number, jitter = 10, width = 4, color = 0xfff27a) {
-  const n = Math.max(4, Math.round(Phaser.Math.Distance.Between(x1, y1, x2, y2) / 14));
-  const pts: Phaser.Math.Vector2[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const j = i === 0 || i === n ? 0 : rndF(-jitter, jitter);
-    pts.push(new Phaser.Math.Vector2(x1 + (x2 - x1) * t + j, y1 + (y2 - y1) * t + rndF(-jitter, jitter) * 0.4));
-  }
-  g.lineStyle(width + 4, color, 0.35).strokePoints(pts);
-  g.lineStyle(width, color, 1).strokePoints(pts);
-  g.lineStyle(Math.max(1, width - 3), 0xffffff, 1).strokePoints(pts);
+  boltOn(g, x1, y1, x2, y2, jitter, width, color);
 }
 
 /** Hartjes die alle kanten op springen. */
@@ -76,17 +67,10 @@ export function hearts(scene: Phaser.Scene, x: number, y: number, n: number, col
 }
 
 /** Vlammetje dat opstijgt en uitdooft. */
-export function flame(scene: Phaser.Scene, x: number, y: number, big = 1) {
-  const c = scene.add.circle(x, y, rndF(2, 4.5) * big, Phaser.Utils.Array.GetRandom([0xffe14a, 0xff9a1a, 0xff5a1a, 0xe8243a]), 0.9)
-    .setDepth(15).setBlendMode(ADD);
-  scene.tweens.add({ targets: c, y: y - rnd(18, 40), x: x + rnd(-6, 6), scale: 0.2, alpha: 0, duration: rnd(320, 520), onComplete: () => c.destroy() });
-}
+export function flame(scene: Phaser.Scene, x: number, y: number, big = 1) { smallFlame(scene, x, y, big); }
 
-/** Schokgolf: uitdijende ring. */
-export function shockwave(scene: Phaser.Scene, x: number, y: number, color = 0xffffff, size = 90, ms = 450) {
-  const ring = scene.add.circle(x, y, 8).setStrokeStyle(4, color, 1).setDepth(17).setFillStyle(0, 0);
-  scene.tweens.add({ targets: ring, scale: size / 8, alpha: 0, duration: ms, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
-}
+/** Schokgolf: uitdijende ring (Sonic Battle). */
+export function shockwave(scene: Phaser.Scene, x: number, y: number, color = 0xffffff, size = 90, ms = 450) { ringWave(scene, x, y, color, size, ms); }
 
 /** Grote tekst die even opploft (bijv. "CRITICAL!"). */
 export async function bigText(scene: Phaser.Scene, x: number, y: number, text: string, color: string) {
@@ -106,6 +90,7 @@ const CUTIN: Record<string, { color: number; focus: [number, number]; voice: str
   cream:    { color: 0xf29a3a, focus: [0.56, 0.42], voice: 'creamult' },
   // Shadow: Super Shadow-artwork, "I'll show you my ultimate power!"
   shadow:   { color: 0xd81c2c, focus: [0.5, 0.45], voice: 'shadowult' },
+  silver:   { color: 0x18b8a8, focus: [0.4, 0.66], voice: '' },
   // (voor Super Shadow als vorm: hier nog gewone Shadow, de transformatie komt erna)
   shadowbase: { color: 0xd81c2c, focus: [0.53, 0.4], voice: 'shadowult' },
 };

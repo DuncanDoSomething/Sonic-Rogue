@@ -57,6 +57,8 @@ export interface TeamMoveDef {
   bless?: number;
   /** Boost voor beide teamgenoten */
   boost?: number;
+  /** zoveel brokstukken voor Silver (ook als hij op de bank zit) */
+  debris?: number;
   /** stat stages voor één van de twee, of voor allebei */
   buffs?: Array<{ who: string; stages: Partial<Record<StageKey, number>> }>;
   /** elk geraakt doelwit verliest 1 stap van een random stat (Tails' Sabotage) */
@@ -107,6 +109,19 @@ export const TEAM_MOVES: TeamMoveDef[] = [
     parts: [['shadow', 'ENEMIES SKIP A TURN'], ['amy', 'BOTH ATK +1']], desc: 'Shadow stops time and hits both enemies. They skip a turn (once per fight). Amy cheers him on anyway: both ATK +1.' },
   { id: 'loneCream', name: 'Lone Wolf', pair: ['cream', 'shadow'], kind: 'blast', power: 75, both: true, skipTurn: true, heal: 0.2,
     parts: [['shadow', 'ENEMIES SKIP A TURN'], ['cream', 'HEALS BOTH 20%']], desc: 'Shadow stops time and hits both enemies. They skip a turn (once per fight). Cream looks after both of them: heals 20%.' },
+  // Silver (nog in aanbouw): zijn krachten tillen zijn teamgenoot op, en daarna heeft hij weer puin
+  { id: 'psychoPinball', name: 'Psycho Pinball', pair: ['sonic', 'silver'], kind: 'blast', power: 75, both: true, debris: 3, buffs: [{ who: 'sonic', stages: { spd: 1 } }],
+    parts: [['sonic', 'SONIC SPD +1'], ['silver', 'SILVER +3 DEBRIS']], desc: 'Sonic bounces from rock to rock, through both enemies. Sonic SPD +1, and Silver gets 3 pieces of debris.' },
+  { id: 'scrapCannon', name: 'Scrap Cannon', pair: ['tails', 'silver'], kind: 'finisher', power: 140, targetStages: { def: -2 }, debris: 3,
+    parts: [['tails', 'WEAK SPOT: DEF -2'], ['silver', 'SILVER +3 DEBRIS']], desc: "Tails fires Silver's rocks at the weak spot: the enemy's DEF -2. Silver gets 3 pieces of debris." },
+  { id: 'meteorPunch', name: 'Meteor Punch', pair: ['knuckles', 'silver'], kind: 'finisher', power: 160, ignoreDefBoost: true, debris: 3, buffs: [{ who: 'knuckles', stages: { atk: 1 } }],
+    parts: [['knuckles', 'KNUCKLES ATK +1'], ['silver', 'SILVER +3 DEBRIS']], desc: 'Ignores DEF raises. Knuckles ATK +1, and Silver gets 3 pieces of debris.' },
+  { id: 'homeRun', name: 'Home Run', pair: ['amy', 'silver'], kind: 'finisher', power: 130, alwaysCrit: true, debris: 3,
+    parts: [['amy', 'ALWAYS CRITS'], ['silver', 'SILVER +3 DEBRIS']], desc: 'Silver pitches, Amy hits. Always crits. Silver gets 3 pieces of debris.' },
+  { id: 'flowerOrbit', name: 'Flower Orbit', pair: ['cream', 'silver'], kind: 'support', power: 0, shield: true, heal: 0.2, debris: 3,
+    parts: [['cream', 'HEALS BOTH 20%'], ['silver', 'SHIELD, +3 DEBRIS']], desc: 'Heals both 20%, and the next hit deals 50% less damage. Silver gets 3 pieces of debris.' },
+  { id: 'loneSilver', name: 'Lone Wolf', pair: ['shadow', 'silver'], kind: 'blast', power: 75, both: true, skipTurn: true, debris: 3,
+    parts: [['shadow', 'ENEMIES SKIP A TURN'], ['silver', 'SILVER +3 DEBRIS']], desc: 'Hits both enemies. They skip a turn (once per fight). Silver gets 3 pieces of debris.' },
 ];
 /**
  * De korte uitleg van een team-move, voor een solo-gevecht: er staat maar één held in het veld, dus alle stats gaan naar hem,

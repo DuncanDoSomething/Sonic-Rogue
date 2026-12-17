@@ -64,7 +64,8 @@ Before tuning, there has to be more to fight. Sprites Duncan sent (saved in `.da
 - 39 new badniks (Sonic Advance 1-3), placed in their own zone where possible; otherwise the closest match (Ocean Base -> Ice Paradise, Casino Paradise -> Toy Kingdom, Cyber Track / Techno Base -> Music Plant, Chaos Angel / Egg Utopia / space -> Sky Canyon, Neo Green Hill / Angel Island -> Leaf Forest). Near-duplicates of badniks we already had are left out.
 - Zone bosses Chaos 0, Chaos Gamma and Gemerl, each with three moves and their own animations. Random order per run, never the same one twice in a row. Shell Tank is now a normal badnik in Hot Crater.
 - Rouge as a rival (Treasure Hunter: every hit steals 1 Boost). She can't be recruited or unlocked yet.
-- Sprite tools: `tools/build_badniks.py` (badniks), `tools/build_sb_char.py` with `tools/specs/*.json` (bosses and Rouge).
+- Sprite tools: `tools/build_badniks.py` (badniks), `tools/build_badnik_fx.py` (their projectiles and extra poses), `tools/build_sb_char.py` with `tools/specs/*.json` (bosses and Rouge).
+- **Badnik attacks (2026-12-16):** every badnik has its own short attack (about 1.3 seconds) in `src/scenes/badnikMoves.ts`, also when badniks share a move (Cannon Shot is a grenade for Dome Turret and a rocket tree for Pine Tank). Official Sonic Advance art only. Mogu digs, Shell Tank launches its own dome, Leon turns invisible, Star Bot throws its points, Hanabii fires real fireworks. The enemy HP card fades for a moment when something flies behind it. Record them with `tools/record_badniks.mjs`, make overview videos with `tools/badnik_videos.py`. Zone bosses and Eggman's machines still have the older, simpler attacks.
 
 ## 2. Move patterns
 

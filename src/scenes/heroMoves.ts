@@ -5,8 +5,10 @@
 // Hier staat nog een move: Glide Attack (Knuckles als rival).
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
+import { hitStar } from './battleFx';
 import { audio } from '../audio';
 import type { Card } from '../data/fighters';
+import type { DebrisOrbit, Rock } from './debris';
 import { shockwave, type UltCtx } from './ultimates';
 
 const W = 480;
@@ -29,6 +31,8 @@ export interface HeroCtx extends UltCtx {
   boosted?: boolean;
   /** De grond onder het doelwit (ook als het zweeft). */
   floor: number;
+  /** In welke zone ze vechten (voor de lucht erboven, zie voyage.ts). */
+  zone?: string;
   /** Ultimate van Shadow: een gratis vervolg na een KO (korter), en hoeveel Boost hij erin stopte. */
   quick?: boolean;
   boost?: number;
@@ -40,6 +44,11 @@ export interface HeroCtx extends UltCtx {
   card?: Card;
   /** Spare Battery: waar het hoofdje staat van de teamgenoot die de batterij krijgt. */
   mate?: { x: number; y: number };
+  /** Silver: zijn zwevende puin. `echo` = de tweede vijand bij een ultimate in een duo (kort houden). */
+  debris?: DebrisOrbit;
+  echo?: boolean;
+  /** Debris Storm: zijn brokstukken gaan om het doelwit draaien. */
+  storm?: (rocks: Rock[]) => void;
   /** Windringetje onder iemand die vliegt (Copter Dive). */
   rotorWash: (x: number, y: number) => void;
 }
@@ -108,17 +117,8 @@ async function hopHome(c: HeroCtx) {
 }
 
 // ---------------------------------------------------------------- klappen (ook voor Sonic: sonicBasics.ts en sonicMoves.ts)
-/** Een klap met een witte knal en een paar lijntjes eromheen. */
-export function impact(scene: Phaser.Scene, x: number, y: number, dir: number, color: number, size = 1) {
-  const ring = scene.add.circle(x, y, 6 * size, color, 0.9).setDepth(20).setBlendMode(ADD);
-  scene.tweens.add({ targets: ring, scale: 2.4, alpha: 0, duration: 160, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
-  for (let i = 0; i < 4 + Math.round(size * 2); i++) {
-    const a = rndF(-1.1, 1.1) + (dir > 0 ? 0 : Math.PI);
-    const len = rnd(10, 18) * size;
-    const l = scene.add.rectangle(x, y, len, 2, 0xffffff, 1).setDepth(20).setBlendMode(ADD).setRotation(a);
-    scene.tweens.add({ targets: l, x: x + Math.cos(a) * len * 1.6, y: y + Math.sin(a) * len * 1.6, scaleX: 0.2, alpha: 0, duration: 180, onComplete: () => l.destroy() });
-  }
-}
+/** Een klap (Sonic Battle, zie battleFx.ts). */
+export function impact(scene: Phaser.Scene, x: number, y: number, dir: number, color: number, size = 1) { hitStar(scene, x, y, dir, color, size); }
 
 /** Het doelwit schokt even mee met een klap (alleen x, zodat het zweven gewoon doorloopt). */
 export function jolt(scene: Phaser.Scene, t: Sprite, dir: number, px = 3) {

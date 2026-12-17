@@ -8,7 +8,7 @@
 // ---------------------------------------------------------------------------
 import {
   BLESS_BONUS, BLESS_TURNS, GUARDIAN_TURNS, GUARDIAN_TAKEN, BOOST_ON_HIT, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, FIGHTER_TYPES, FLINCH_CHANCE,
-  Fighter, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, rivalCounter, canStun, hitCount, FORMS, MARK_BONUS, SUPER_VULNERABLE, isDebuffed, type CounterId, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
+  Fighter, FIGHTERS, HEROES, DEBRIS_TAKEN, MAX_DEBRIS, liftDebris, psychoStat, startStorm, usesDebris, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, rivalCounter, canStun, hitCount, FORMS, MARK_BONUS, SUPER_VULNERABLE, isDebuffed, type CounterId, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
   benchExpRate, calcHit, emptyStages, expShareAfter, shieldCap, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase,
   CHARGE_MULT, COUNTERS, stagesAfterSwitch, shieldRage, banditCharge, stealBoost, BANDIT_START, BANDIT_CHANCE, FREEZE_TURNS, chargeMult, luckyExtraChance, drawCard, CARD_HEAL, CARD_BOOST, CHEER_MAX, ALL_IN_HEAL, SPIKE_TAKEN, TEAM_GUARD_HITS, HEAT_GIFT_MAX, HUG_SHIELD_MAX, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, PIGGY_MAX_DEF, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS,
 } from '../src/data/fighters';
@@ -23,7 +23,7 @@ import { CALM_KINDS, CALM_TURNS } from '../src/data/zoneFx';
 import { BOSS_TIER_ODDS, HAMMER_CRIT, MAGNET_BONUS, RewardCtx, RewardDef, RunBuffs, SHIELD_FACTOR, TIER_ODDS, Tier, emptyBuffs, rollRewards } from '../src/data/rewards';
 import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, soloPower, teamMoveFor, type TeamMoveDef } from '../src/data/duo';
 import { rewardRings, BAG_SIZE, ITEMS, ITEMS_PER_FIGHT, ItemDef, bagCount, shopStock, waveRings, HEAL_FACTOR } from '../src/data/items';
-import { STAR_POST_HEAL, DISCOUNT, FAKE_EMERALD_MONITORS, SCARF_HEAT, GOGGLES_DMG, SHIELD_RELIC_BOOST, SHIELD_RELIC_TAKEN, SHARD_NONE, SHARD_PER, SHARD_TAKEN, inhibitorDmg, RELICS, RELIC_LIST, RelicDef, rollEggman, rollRelics, rubySteps, rubyHit, RUBY_DMG, RUBY_GUARD, setLevel, startChoices } from '../src/data/relics';
+import { SIGIL_PER, STAR_POST_HEAL, DISCOUNT, FAKE_EMERALD_MONITORS, SCARF_HEAT, GOGGLES_DMG, SHIELD_RELIC_BOOST, SHIELD_RELIC_TAKEN, SHARD_NONE, SHARD_PER, SHARD_TAKEN, inhibitorDmg, RELICS, RELIC_LIST, RelicDef, rollEggman, rollRelics, rubySteps, rubyHit, RUBY_DMG, RUBY_GUARD, setLevel, startChoices } from '../src/data/relics';
 import { CORE_BOOST, CRIT_LENS, ECHO_PART, EXP_CHARM, IMPACT_FLINCH, REWARDS, SIGNAL_DUO, SUPER_EXP, bossMoves, canEcho, echoOf, tickWaveBuffs } from '../src/data/rewards';
 
 export type Rng = () => number;
@@ -226,7 +226,7 @@ export class Battle {
   private startWave() {
     this.party.forEach(f => {
       // stun, gif, ijs en verlaagde stats blijven hangen tot een Cure Ring of de zone-boss
-      f.evade = 0; f.windup = ''; f.guarding = false; f.lastMove = '';
+      f.evade = 0; f.psychoDone = false; f.windup = ''; f.guarding = false; f.lastMove = '';
       if (isGuardian(f)) f.stages.atk = Math.min(0, f.stages.atk);   // Guardian: zijn ATK geldt per wave
       if (f.glovesDef) { f.stages.def -= f.glovesDef; f.glovesDef = 0; }
     });
@@ -414,6 +414,7 @@ export class Battle {
     const foe = this.foesUp()[0];
     if (!foe) return;
     for (const f of heroes) {
+      if (this.has('cyanSigil') && usesDebris(f) && f.debris < MAX_DEBRIS) f.debris++;
       if (this.has('thunderShield')) for (const k of Object.keys(f.stages) as StageKey[]) if (f.stages[k] < 0) { foe.raise(k, f.stages[k]); f.stages[k] = 0; }
       if (this.set('fly') >= 5) {
         const open = (['atk', 'def', 'spd', 'acc'] as StageKey[]).filter(k => f.stages[k] > -6);
@@ -437,6 +438,7 @@ export class Battle {
     if (att.healBuff > 0 && this.set('fly') >= 3) m += 0.1;
     if (this.has('eggAnchor')) m += 0.1 * Math.max(0, tgt.stage('spd') - att.stage('spd'));
     if (this.has('inhibitorRings') && att.def.id === 'shadow') m += inhibitorDmg(att.boostMoved);
+    if (this.has('cyanSigil') && usesDebris(att)) m += SIGIL_PER * att.debris;
     if (this.gloveSpringFor === att && isAttack(move)) { this.gloveSpringFor = undefined; m += 0.3; }
     if (this.has('ridersGoggles') && isAttack(move) && this.rv.goggles) { this.rv.goggles = false; m += GOGGLES_DMG; }
     if (this.has('ringEnergy')) m += Math.min(0.5, Math.floor(this.rings / 25) * 0.01);
@@ -518,6 +520,15 @@ export class Battle {
     const foeId = this.enemy.def.id;
     let turns = 0;
     const MAX_TURNS = 200;
+    /** gewonnen: boeken, en is er nog iemand over? */
+    const won = () => {
+      this.recordFight(kind, turns, hpBefore);
+      if (this.isBoss) this.log.bosses.push({ wave: this.wave, id: foeId, won: true, turns });
+      if (this.rival) this.log.rivals.push({ wave: this.wave, id: foeId, won: true });
+      this.winTick();
+      this.winWave();
+      return this.party.every(f => f.fainted) ? this.lose(kind, foeId) : true;
+    };
     while (turns++ < MAX_TURNS) {
       this.turn++;
       this.updateAuras();
@@ -546,23 +557,18 @@ export class Battle {
         this.tickSuper();
         if (this.player.fainted && !this.handleFaint()) return this.lose(kind, foeId);
         this.endOfTurn();
+        if (this.enemy.fainted) return won();
         this.calmTick();
         if (this.player.fainted && !this.handleFaint()) return this.lose(kind, foeId);
         if (this.foeFled) { this.recordFight(kind, turns, hpBefore); return true; }
         continue;
       }
       this.runTurn(a.move, a.ally);
-      if (this.enemy.fainted) {
-        this.recordFight(kind, turns, hpBefore);
-        if (this.isBoss) this.log.bosses.push({ wave: this.wave, id: foeId, won: true, turns });
-        if (this.rival) this.log.rivals.push({ wave: this.wave, id: foeId, won: true });
-        this.winTick();
-        this.winWave();
-        if (this.party.every(f => f.fainted)) return this.lose(kind, foeId);
-        return true;
-      }
+      if (this.enemy.fainted) return won();
       if (this.player.fainted && !this.handleFaint()) return this.lose(kind, foeId);
       this.endOfTurn();
+      // (Debris Storm kan hem aan het eind van de beurt nog neerslaan)
+      if (this.enemy.fainted) return won();
       this.calmTick();
       if (this.player.fainted && !this.handleFaint()) return this.lose(kind, foeId);
       // Slot is gevlucht met je rings: de wave is voorbij, zonder EXP en rings
@@ -645,7 +651,7 @@ export class Battle {
         const alive = this.party.filter(f => !f.fainted && f !== this.player);
         if (!this.player.fainted && !e.fainted && alive.length) { this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]); this.tagHit(this.player, e); }
       }
-      if (side === 'p' && e.rivalTrait === 'copycat' && !e.fainted && !e.moves.includes(move.id) && (move.cost ?? 0) < MAX_BOOST && !move.ally && e.extraMoves.length < EMERL_COPY_MAX) e.extraMoves.push(move.id);
+      if (side === 'p' && e.rivalTrait === 'copycat' && !e.fainted && !e.moves.includes(move.id) && (move.cost ?? 0) < MAX_BOOST && !move.ally && !move.fillDebris && !move.storm && move.guardKind !== 'catch' && e.extraMoves.length < EMERL_COPY_MAX) e.extraMoves.push(move.id);
       if (this.emerlDrained && !e.fainted) e.hp = 0;
       if (side === 'p' && shoes && !att.fainted) att.gainBoost(1);
       // Glove Punch (Tails): raak = wisselen met een teamgenoot (U-turn)
@@ -658,6 +664,7 @@ export class Battle {
     }
     this.flinched.clear();
     this.player.guarding = false;
+    this.player.debrisSafe = false;
     this.tickSuper();
   }
 
@@ -741,7 +748,7 @@ export class Battle {
     if (!f?.form || this.formFresh.delete(f)) return;
     const fm = FORMS[f.form];
     f.formTurns--;
-    if (f.formTurns > 0 && !f.fainted) for (const [k, v] of Object.entries(fm.raises)) f.raise(k as StageKey, v); else f.leaveForm();
+    if (f.formTurns > 0 && !f.fainted) { if (fm.debris) f.debris = MAX_DEBRIS; for (const [k, v] of Object.entries(fm.raises)) f.raise(k as StageKey, v); } else f.leaveForm();
   }
   private lastLanded = false;
   private doAttack(att: Fighter, tgt: Fighter, move: MoveDef, ally: Fighter | undefined, critBonus: number, dmgBonus: number, freeUse: boolean) {
@@ -755,6 +762,7 @@ export class Battle {
       if (move.teamBoost && this.party.includes(att)) for (const f of this.party) if (f !== att && !f.fainted) f.gainBoost(move.teamBoost);
       if (move.focus) att.focused = true;
       return; }
+    if (move.fillDebris) { att.debrisSafe = true; att.debris = MAX_DEBRIS; }
     const hpHighBefore = tgt.hp >= tgt.maxHp * THUNDER_SPLIT;
     let hit = calcHit(att, tgt, move, this.rng, isPlayer ? critBonus : 0, dmgBonus);
     const status = move.power === 0;
@@ -790,14 +798,17 @@ export class Battle {
     if (dodged && this.party.includes(tgt) && this.has('bounceBracelet') && !tgt.fainted) tgt.gainBoost(1);
     if (dodged && this.party.includes(tgt) && tgt.def.id === 'sonic' && this.has('chiliDog') && !tgt.fainted && !att.fainted && !move.counter) this.doAttack(tgt, att, { ...MOVES.counterPunch, power: 80 }, undefined, 0, this.relicDamage(tgt, att, MOVES.counterPunch), false);
     // Guard (Knuckles): de klap wordt helemaal geblokt
-    let blocked = false, spiked = false, covered = false;
+    let blocked = false, spiked = false, covered = false, caught = false;
     if (tgt.guarding && !hit.missed && !status) {
       tgt.guarding = false;
       const kind = MOVES[tgt.guardMove]?.guardKind;
+      caught = kind === 'catch';
       if (kind === 'spike') { spiked = true; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * SPIKE_TAKEN)), crit: false }; }
       else { blocked = true; hit = { ...hit, damage: 0, crit: false }; this.tagged = kind === 'tag' && this.party.includes(tgt) && this.party.some(x => x !== tgt && x !== this.partner && !x.fainted); }
     } else if (this.teamGuard > 0 && !hit.missed && !status && this.party.includes(tgt)) { this.teamGuard--; blocked = covered = true; hit = { ...hit, damage: 0, crit: false }; }
     if (this.rv.shield && !isPlayer && !hit.missed && !blocked && !status && this.party.includes(tgt)) { this.rv.shield = false; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * SHIELD_RELIC_TAKEN)) }; }
+    // Psychokinesis (Silver): een brokstuk breekt en vangt een deel van de klap op
+    if (usesDebris(tgt) && tgt.debris > 0 && !hit.missed && !blocked && !status) { if (!tgt.debrisSafe) tgt.debris--; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * DEBRIS_TAKEN)) }; }
     // strike
     let broken = 0;
     let dealt = 0;
@@ -897,6 +908,11 @@ export class Battle {
         const k = sabotageStat(tgt, this.rng);
         if (k) tgt.raise(k, -1);
       }
+      // Psychokinesis: elke rake aanval is ook een stat erbij, naar het type van de vijand
+      if (usesDebris(att) && !att.psychoDone && !move.counter && !move.noLift && !status && !blocked && !att.fainted) { const k = psychoStat(att, tgt, this.rng); if (k) { att.psychoDone = true; att.raise(k, 1); } }
+      // Debris Storm: wie blijft staan krijgt zijn puin om zich heen
+      if (move.storm && !blocked && !tgt.fainted) startStorm(att, tgt, move);
+      if (usesDebris(att) && (!move.counter || move.throwDebris) && !move.noLift && !status && !blocked && !att.fainted) liftDebris(att, move);
       // Guardian (Knuckles): elke klap die hij uitdeelt +1 ATK (counters niet)
       if (isGuardian(att) && !move.counter && !status && !blocked && !att.fainted && att.stage('atk') < (Battle.opts.guardMax ?? GUARDIAN_MAX_ATK)) att.raise('atk', 1);
       // Rhythm Badge: 30% kans per klap op een random stat -1
@@ -921,6 +937,8 @@ export class Battle {
     if (move.superTurns && !att.fainted && att.superTurns <= 0) { att.superTurns = move.superTurns; att.superTaken = move.superTaken ?? SUPER_VULNERABLE; }
     this.shadowAfter(att, tgt, move, freeUse);
     if (!hero && this.party.includes(tgt) && !tgt.fainted && !att.fainted && tgt.hp < tgt.maxHp * 0.3 && this.has('timeStone') && this.rv.timeStone) { this.rv.timeStone = false; for (const f of this.foesUp()) this.timeStopped.add(f); }
+    // It's No Use! (Silver): gevangen, en teruggesmeten
+    if (caught && !tgt.fainted && !att.fainted && !move.counter) this.doAttack(tgt, att, MOVES.noUseThrow, undefined, 0, this.has('cyanSigil') ? 1 + SIGIL_PER * tgt.debris : 1, false);
     // Guardian (Knuckles): geraakt (of geblokt) = +1 ATK en meteen terugslaan
     if (isGuardian(tgt) && !move.counter && !status && !hit.missed && !tgt.fainted && !att.fainted) {
       if (tgt.stage('atk') < (Battle.opts.guardMax ?? GUARDIAN_MAX_ATK)) tgt.raise('atk', 1);
@@ -1010,12 +1028,27 @@ export class Battle {
     if (k) e.raise(k, -1);
   }
 
+  /** Debris Storm: Silvers puin raakt de vijand aan het eind van de beurt, ook als hij op de bank zit */
+  private stormTick(e: Fighter) {
+    if (e.storm <= 0 || !e.stormBy || e.fainted) return;
+    e.storm--;
+    const by = e.stormBy, hit = calcHit(by, e, { ...MOVES.stormHit, power: e.stormPower }, this.rng, 0, 1 + (this.has('cyanSigil') ? SIGIL_PER * by.debris : 0)), cap = shieldCap(e, hit.damage), before = e.hp;
+    e.hp = Math.max(0, e.hp - cap.damage);
+    this.stat(by).dmg += before - e.hp;
+    if (e.fainted) { this.stat(by).kos++; return; }
+    if (cap.broken) {
+      if (e.def.id === 'eggrobo') enterFinalPhase(e, finalPhaseFor(FINAL_BOSS_SHIELDS, e.hp, e.maxHp));
+      if (!Battle.opts.noRage) for (const [k, v] of shieldRage(e, cap.broken, this.rng).raises) e.raise(k, v);
+    }
+  }
+
   private endOfTurn() {
     if (this.teamBless > 0) this.teamBless--;
     if (this.ultStun) { if (this.ultStun.stun > 0) this.ultStun.stun--; this.ultStun = undefined; }
     const e = this.enemy;
-    if (e && !e.fainted) {
-      this.shockTick(e);
+    if (e && !e.fainted) { this.shockTick(e); this.stormTick(e); }
+    if (e?.fainted) return;
+    if (e) {
       if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) e.raise('def', 1);
       if (e.has('nullField') && this.player && !this.player.fainted) for (const k of Object.keys(this.player.stages) as StageKey[]) if (this.player.stages[k] > 0) this.player.stages[k]--;
       if (!Battle.opts.noTraits) {
@@ -1131,8 +1164,14 @@ export class Battle {
         if (use && (this.bag[use.id] ?? 0) > 0) { this.bag[use.id]--; ITEMS[use.id].use(use.target); this.itemsUsed++; this.log.itemsUsed++; }
       }
       this.duoTurn();
-      const foes = this.aliveFoes();
-      if (!foes.length) {
+      let ended = false;
+      if (this.aliveFoes().length) {
+        if (!this.duoFaints()) return this.lose(kind, foeId);
+        this.endOfTurnDuo();
+        this.calmTick();
+        ended = true;
+      }
+      if (!this.aliveFoes().length && (!ended || this.foes.some(f => f.stormBy && !f.fled))) {
         this.recordFight(kind, turns, hpBefore);
         this.log.duo.won++;
         this.enemy = this.foes[0];
@@ -1145,9 +1184,6 @@ export class Battle {
         if (this.party.every(f => f.fainted)) return this.lose(kind, foeId);
         return true;
       }
-      if (!this.duoFaints()) return this.lose(kind, foeId);
-      this.endOfTurnDuo();
-      this.calmTick();
       if (!this.duoFaints()) return this.lose(kind, foeId);
       if (!this.aliveFoes().length) { this.recordFight(kind, turns, hpBefore); this.duo = false; this.partner = undefined; this.foes = []; return true; }
     }
@@ -1216,7 +1252,7 @@ export class Battle {
         const other = this.aliveFoes().find(f => f !== target);
         if (a.move.spread && other && !a.who.fainted && a.who.stun === 0) {
           this.enemy = other;
-          this.doAttack(a.who, other, { ...a.move, selfStages: undefined, teamTwirl: undefined, clearField: undefined }, undefined, 0, 1, false);
+          this.doAttack(a.who, other, { ...a.move, power: a.move.power + (a.move.perDebris ?? 0) * a.who.debrisThrown, perDebris: undefined, throwDebris: undefined, noLift: true, selfStages: undefined, teamTwirl: undefined, clearField: undefined }, undefined, 0, 1, false);
         }
         // Glove Punch: wisselen met de bank (geen bank = geen wissel)
         if (a.move.pivot && this.lastLanded && !a.who.fainted) {
@@ -1239,7 +1275,7 @@ export class Battle {
       }
     }
     this.flinched.clear();
-    for (const h of [this.player, this.partner]) if (h) h.guarding = false;
+    for (const h of [this.player, this.partner]) if (h) { h.guarding = false; h.debrisSafe = false; }
     for (const f of [...this.heroes(), ...this.foes]) if (f.superTurns > 0) f.superTurns--;
     for (const f of this.heroes()) this.tickForm(f);
   }
@@ -1283,6 +1319,7 @@ export class Battle {
       if (tm.heal) h.hp = Math.min(h.maxHp, h.hp + Math.ceil(h.maxHp * tm.heal));
       if (tm.recoil) { h.hp = Math.max(0, h.hp - Math.ceil(h.maxHp * tm.recoil)); if (h.fainted) this.stat(h).downs++; }
       if (tm.boost) h.gainBoost(tm.boost);
+      if (tm.debris && usesDebris(h)) h.debris = Math.min(MAX_DEBRIS, h.debris + tm.debris);
       for (const b of tm.buffs ?? []) if (b.who === 'both' || b.who === h.def.id) for (const [k, v] of Object.entries(b.stages)) h.raise(k as StageKey, v);
       if (tm.evade === h.def.id) h.evade = Math.max(h.evade, 1);
     }
@@ -1318,6 +1355,7 @@ export class Battle {
       if (tm.heal) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * tm.heal));
       if (tm.recoil) f.hp = Math.max(1, f.hp - Math.ceil(f.maxHp * tm.recoil));
       if (tm.boost) f.gainBoost(tm.boost);
+      if (tm.debris && usesDebris(f)) f.debris = Math.min(MAX_DEBRIS, f.debris + tm.debris);
     }
     if (tm.bless) this.teamBless = tm.bless;
     if (tm.evade) p.evade = Math.max(p.evade, 1);
@@ -1331,6 +1369,8 @@ export class Battle {
     this.updateAuras();
     for (const e of this.aliveFoes()) {
       this.shockTick(e);
+      this.stormTick(e);
+      if (e.fainted) continue;
       if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) e.raise('def', 1);
       if (!Battle.opts.noTraits) {
         const ev = traitEndOfTurn(e, this.rings);

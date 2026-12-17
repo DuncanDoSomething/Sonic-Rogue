@@ -49,6 +49,8 @@ export const rubySteps = (stages: Record<(typeof RUBY_STATS)[number], number>) =
 /** Begin van een wave: 25% kans dat hij toeslaat, en dan op 1 van de 3 stats (ook als daar niets te resetten valt). */
 export const rubyHit = (rng: () => number) => rng() < RUBY_CHANCE ? RUBY_STATS[Math.floor(rng() * 3)] : undefined;
 /** Inhibitor Rings (Shadow): DMG per Boost die hij krijgt, uitgeeft of gratis gebruikt (per zone). */
+/** Cyan Sigil (Silver): schade erbij per brokstuk (en elke beurt dat hij vecht krijgt hij er 1 bij) */
+export const SIGIL_PER = 0.05;
 export const INHIBITOR_PER = 0.02;
 export const INHIBITOR_MAX = 0.5;
 export const inhibitorDmg = (boostMoved: number) => Math.min(INHIBITOR_MAX, boostMoved * INHIBITOR_PER);
@@ -98,6 +100,7 @@ export const RELIC_LIST: RelicDef[] = [
   R('longHammer', 'Long Hammer', 'neutral', 'uncommon', 'Extra attack at ATK +6: 30% -> 50%.', ['ui', 'oneup_amy'], { hero: 'amy' }),
   R('chocolaRibbon', "Chocola's Ribbon", 'neutral', 'uncommon', 'When Chao Care heals the team, your fighter also gets +1 Boost.', ['ui', 'oneup_cream'], { hero: 'cream' }),
   R('inhibitorRings', 'Inhibitor Rings', 'neutral', 'uncommon', "Switching keeps Shadow's raised stats. +2% DMG per Boost he gains or uses, free too (max +50% per zone).", ['ui', 'oneup_shadow'], { hero: 'shadow' }),
+  R('cyanSigil', 'Cyan Sigil', 'neutral', 'uncommon', 'Silver does +5% damage for every piece of debris he has, and gets 1 piece at the start of each turn.', ['ui', 'oneup_silver'], { hero: 'silver' }),
   // ---- Eggman-relics (na een main boss): sterk, altijd met een nadeel
   R('eggEngine', 'Egg Engine', 'eggman', 'eggman', 'Every 2 waves: 50% chance your Boost meter starts full.', ['mon_eggman'], { catch: 'All healing is 25% weaker.' }),
   R('phantomRuby', 'Phantom Ruby', 'eggman', 'eggman', 'For every +1 in a stat: +5% DMG and -3% damage taken.', ['mon_alert'], { catch: 'Start of a wave: 25% chance that a random stat resets (ATK, DEF or SPD).' }),

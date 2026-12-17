@@ -1,0 +1,124 @@
+{
+ "bfx_boom": [
+  "bfx_boom_0",
+  "bfx_boom_1",
+  "bfx_boom_2",
+  "bfx_boom_3"
+ ],
+ "bfx_puff": [
+  "bfx_puff_0",
+  "bfx_puff_1",
+  "bfx_puff_2",
+  "bfx_puff_3"
+ ],
+ "bfx_shot": [
+  "bfx_shot_0",
+  "bfx_shot_1"
+ ],
+ "bfx_flame": [
+  "bfx_flame_0",
+  "bfx_flame_1",
+  "bfx_flame_2"
+ ],
+ "bfx_flameout": [
+  "bfx_flameout_0",
+  "bfx_flameout_1"
+ ],
+ "bfx_spark": [
+  "bfx_spark_0",
+  "bfx_spark_1"
+ ],
+ "bfx_firework": [
+  "bfx_firework_0",
+  "bfx_firework_1",
+  "bfx_firework_2",
+  "bfx_firework_3",
+  "bfx_firework_4"
+ ],
+ "bfx_coin": [
+  "bfx_coin_0"
+ ],
+ "bfx_orb": [
+  "bfx_orb_0",
+  "bfx_orb_1"
+ ],
+ "bfx_hole": [
+  "bfx_hole_0",
+  "bfx_hole_1"
+ ],
+ "bfx_shell": [
+  "bfx_shell_0",
+  "bfx_shell_1"
+ ],
+ "bfx_lava": [
+  "bfx_lava_0",
+  "bfx_lava_1",
+  "bfx_lava_2",
+  "bfx_lava_3"
+ ],
+ "bfx_dome": [
+  "bfx_dome_0",
+  "bfx_dome_1"
+ ],
+ "bfx_domeoff": [
+  "bfx_domeoff_0"
+ ],
+ "bfx_turtleopen": [
+  "bfx_turtleopen_0"
+ ],
+ "bfx_laser": [
+  "bfx_laser_0",
+  "bfx_laser_1"
+ ],
+ "bfx_petal": [
+  "bfx_petal_0"
+ ],
+ "bfx_snowball": [
+  "bfx_snowball_0"
+ ],
+ "bfx_splash": [
+  "bfx_splash_0",
+  "bfx_splash_1",
+  "bfx_splash_2"
+ ],
+ "bfx_tree": [
+  "bfx_tree_0",
+  "bfx_tree_1"
+ ],
+ "bfx_treeless": [
+  "bfx_treeless_0",
+  "bfx_treeless_1"
+ ],
+ "bfx_spike": [
+  "bfx_spike_0"
+ ],
+ "bfx_minebare": [
+  "bfx_minebare_0"
+ ],
+ "bfx_frogjump": [
+  "bfx_frogjump_0",
+  "bfx_frogjump_1",
+  "bfx_frogjump_2",
+  "bfx_frogjump_3",
+  "bfx_frogjump_4"
+ ],
+ "bfx_jetroll": [
+  "bfx_jetroll_0",
+  "bfx_jetroll_1",
+  "bfx_jetroll_2",
+  "bfx_jetroll_3"
+ ],
+ "bfx_jetbomb": [
+  "bfx_jetbomb_0"
+ ],
+ "bfx_redball": [
+  "bfx_redball_0"
+ ],
+ "bfx_scythe": [
+  "bfx_scythe_0"
+ ],
+ "bfx_buzzshot": [
+  "bfx_buzzshot_0",
+  "bfx_buzzshot_1"
+ ]
+}

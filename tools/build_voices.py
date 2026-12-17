@@ -1,6 +1,6 @@
 """Alle stemmen van de game, en de geluiden uit Sonic Advance 2 en 3 die Duncan op de luisterpagina koos (16 december 2026).
 
-Gebruik: python tools/build_voices.py "<map 'Sonic rogue sprites'>/sound"
+Gebruik: python tools/build_voices.py "<map 'Sonic rogue sprites'>/sound" [naam ...]   (met namen: alleen die)
 Nodig: numpy en ffmpeg. Alles wordt even hard gemaakt (de rips verschillen onderling een factor twee).
 
 Bronnen: Sonic Advance 3 English Voices (The Sounds Resource), "Sonic Sounds Complete" van Mr Lange (Advance 2 en 3). Wat welk nummer is
@@ -38,6 +38,7 @@ VOICES = {
     'eggmanlittle': A3V + 'Eggman/You little.wav', 'eggmanpay': A3V + "Eggman/You're going to pay for this.wav",
     'rougehi': RO + 'rouge hi sugar.wav', 'rougesee': RO + 'lets see what u got.wav', 'rougegiggle': RO + 'giggle.wav', 'rougewell': RO + 'well now.wav', 'rougehmm': RO + 'hmm alright.wav',
     'tailshehe': A3V + 'Tails/Hehehe.wav', 'knucklesha': A3V + 'Knuckles/Ha.wav', 'chaohappy': A3 % 516, 'chaohuh': A1 % 163,
+    'silvernouse': CV + 'Silver voice/its no use.mp3',   # (Sonic the Hedgehog 2006, van Duncan)
 }
 SFX = {
     'countdone': A2 % 141,      # SE_STAGE_RESULT_COUNTER_DONE: de rings zijn geteld
@@ -65,8 +66,11 @@ def build(src, out, level, rate):
     subprocess.run([FF, '-y', '-v', 'error', '-f', 's16le', '-ar', '44100', '-ac', '1', '-i', '-', '-b:a', rate, out], input=(a * 32000).astype('<i2').tobytes(), check=True)
 
 
+ONLY = sys.argv[2:]
 for k, f in VOICES.items():
+    if ONLY and k not in ONLY: continue
     build(f, os.path.join(OUT, 'voice', f'{k}.mp3'), 0.25, '80k')
 for k, f in SFX.items():
+    if ONLY and k not in ONLY: continue
     build(f, os.path.join(OUT, 'sfx', f'{k}.mp3'), 0.14, '80k')
 print(len(VOICES), 'stemmen', len(SFX), 'geluiden')

@@ -427,7 +427,7 @@ export async function braveCheer(c: CheerCtx) {
   rays.setScale(0.1);
   scene.tweens.add({ targets: rays, scale: 1, duration: 260, ease: 'Back.easeOut' });
   scene.tweens.add({ targets: rays, angle: 70, duration: 1200 });
-  audio.sfx('levelup', { volume: 0.35, rate: 1.2 });
+  audio.sfx('emeraldget', { volume: 0.5, rate: 1.1 });
   await sleep(scene, 330);
   // een rode vlam (ATK) en een blauw schild (DEF) vliegen naar je toe
   const atk = scene.add.container(em.x, em.y, [scene.add.triangle(0, 0, 0, 14, 8, 0, 16, 14, 0xff5a3a), scene.add.rectangle(0, 8, 6, 9, 0xff5a3a)]).setDepth(28).setScale(small ? 0.9 : 1.5);
@@ -510,7 +510,7 @@ export async function blessing(c: BlessCtx, guardian = false) {
     const g = scene.add.container(mid.x + dir * 34, 106).setDepth(s.depth - 2).setAlpha(0).setScale(0.6);
     const wing = (q: number) => [0, 1, 2].map(i => scene.add.ellipse(q * (56 + i * 16), -12 + i * 18, 74 - i * 14, 24 - i * 3, 0xffffff, 0.75).setRotation(q * (-0.5 + i * 0.36)));
     g.add([scene.add.circle(0, 0, 88, 0xfff0b0, 0.22).setBlendMode(ADD), ...wing(-1), ...wing(1), scene.add.sprite(0, 0, 'creamkit', 'chz_stand_0').setScale(7).setFlipX(dir > 0).setTint(0xfff8e0), scene.add.ellipse(0, -78, 62, 16).setStrokeStyle(6, GOLD)]);
-    audio.sfx('levelup', { volume: 0.4, rate: 0.8 });
+    audio.sfx('shield', { volume: 0.7, rate: 0.8 });
     scene.tweens.add({ targets: g, alpha: 0.95, scale: 1, duration: 420, ease: 'Back.easeOut' });
     scene.tweens.add({ targets: g, y: 100, duration: 600, yoyo: true, ease: 'Sine.easeInOut' });
     await sleep(scene, 640);

@@ -74,6 +74,16 @@ export const ALTS: Record<string, AltDef> = {
   chaosRampage:   { hero: 'shadow', of: 'superBarrage', role: 'damage' },
   chaosUpper:     { hero: 'shadow', of: 'spinAttack', role: 'damage' },
   chaosLance:     { hero: 'shadow', of: 'chaosControl', role: 'style' },
+  teleportDash:   { hero: 'silver', of: 'spinAttack', role: 'damage' },
+  psychicKnife:   { hero: 'silver', of: 'spinAttack', role: 'utility' },
+  psychoshock:    { hero: 'silver', of: 'grabAll', role: 'utility' },
+  scrapMagnet:    { hero: 'silver', of: 'grabAll', role: 'damage' },
+  stormFront:     { hero: 'silver', of: 'grabAll', role: 'style' },
+  holdSmash:      { hero: 'silver', of: 'psychoSmash', role: 'damage' },
+  noUse:          { hero: 'silver', of: 'psychoSmash', role: 'style' },
+  debrisStorm:    { hero: 'silver', of: 'psychoSmash', role: 'utility' },
+  grandMeteor:    { hero: 'silver', of: 'meteorSmash', role: 'damage' },
+  espSilver:      { hero: 'silver', of: 'meteorSmash', role: 'style' },
 };
 
 /** Hoe zeldzaam: de Attack uncommon, gewone moves rare, ultimates super rare. */

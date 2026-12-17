@@ -204,7 +204,7 @@ export async function spareBattery(c: HeroCtx) {
     },
   });
   b.destroy(); glow.destroy();
-  audio.sfx('levelup', { volume: 0.3, rate: 1.4 });
+  audio.sfx('spinrelease', { volume: 0.5, rate: 1.4 });
   const flash = scene.add.circle(to.x, to.y, 10, 0xffffff, 0.9).setDepth(26).setBlendMode(ADD);
   scene.tweens.add({ targets: flash, scale: 2.2, alpha: 0, duration: 260, onComplete: () => flash.destroy() });
   for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; bolt(scene, to, { x: to.x + Math.cos(a) * 22, y: to.y + Math.sin(a) * 18 }, 2, 260, 5, LIME, 26); }

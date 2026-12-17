@@ -90,6 +90,7 @@ Every team move has something of **both** characters: Sonic is speed and Boost, 
 | Sonic + Knuckles | Double Spin Dash | Finisher | 160 | Sonic SPD +1 | Ignores DEF raises, Knuckles ATK +1 |
 | Sonic + Amy | Hammer Launch | Finisher | 140 | Sonic dodges the next attack (he runs from her hug) | Always crits |
 | Sonic + Cream | Cheese Dash | Support | 80 | Both +2 Boost | Heals both 20% |
+| Sonic + Silver (only in `?test`) | Psycho Pinball | Blast | 75 each | Sonic SPD +1 | Silver +3 debris |
 | Tails + Knuckles | Sky Drop | Finisher | 150 | Finds the weak spot: the enemy's DEF -2 | Knuckles ATK +1 |
 | Tails + Amy | Copter Hammer | Blast | 70 each | Lowers a random stat of both enemies | 40% chance to stun each enemy |
 | Tails + Cream | Flight Formation | Support | - | Both enemies' ACC -1, both +2 Boost | Heals both 15% |

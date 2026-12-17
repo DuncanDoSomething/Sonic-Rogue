@@ -15,13 +15,16 @@ export type MoveAnim =
 
 // ---------------------------------------------------------------- types
 /** Speed / Fly / Power, zoals de teams in Advance 3 en Heroes. Fly > Power > Speed > Fly. */
-export type FighterType = 'speed' | 'fly' | 'power';
-export const FIGHTER_TYPES: FighterType[] = ['speed', 'fly', 'power'];
-export const TYPE_BEATS: Record<FighterType, FighterType> = { fly: 'power', power: 'speed', speed: 'fly' };
+/** de driehoek */
+export type BaseType = 'speed' | 'fly' | 'power';
+/** 'chaos' = Silver: hij slaat iedereen neutraal, en iedereen hem (zijn upgrades kunnen een move wel een gewoon type geven) */
+export type FighterType = BaseType | 'chaos';
+export const FIGHTER_TYPES: BaseType[] = ['speed', 'fly', 'power'];
+export const TYPE_BEATS: Record<BaseType, BaseType> = { fly: 'power', power: 'speed', speed: 'fly' };
 export const TYPE_STRONG = 1.5;   // aanvaller heeft voordeel
 export const TYPE_WEAK = 0.67;    // aanvaller heeft nadeel
 export function typeMultiplier(att?: FighterType, def?: FighterType) {
-  if (!att || !def || att === def) return 1;
+  if (!att || !def || att === def || att === 'chaos' || def === 'chaos') return 1;
   return TYPE_BEATS[att] === def ? TYPE_STRONG : TYPE_BEATS[def] === att ? TYPE_WEAK : 1;
 }
 
@@ -67,7 +70,7 @@ export function expShareAfter(cleared: number) {
 }
 
 // ---------------------------------------------------------------- passives
-export type PassiveId = 'speedster' | 'sabotage' | 'flinch' | 'luckySwing' | 'chaoCare' | 'lifeform' | 'guardian';
+export type PassiveId = 'speedster' | 'sabotage' | 'flinch' | 'luckySwing' | 'chaoCare' | 'lifeform' | 'guardian' | 'psychokinesis';
 export interface PassiveDef { id: PassiveId; name: string; desc: string; /** kans per klap (Sabotage van rival-Tails); zonder = altijd */ chance?: number; }
 export const PASSIVES: Record<PassiveId, PassiveDef> = {
   speedster:  { id: 'speedster', name: 'Sonic Speed', desc: '+1 SPD after every KO. The faster he is than the enemy, the harder he hits (+25% per time as fast, up to +50%) and the more attacks he dodges (up to 35%).' },
@@ -77,7 +80,40 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
   chaoCare:   { id: 'chaoCare', name: 'Chao Care', desc: 'When a wave starts, the whole team heals 5% HP if Cream is on the field, or 1-5% if she is on the bench.' },
   guardian:   { id: 'guardian', name: 'Guardian', desc: 'Every hit he takes and every hit he lands raises his ATK by 1 for this wave (up to +6). He hits back with a quick counter when hit. Once per zone he has a 50% chance to survive a KO with 1 HP.' },
   lifeform:   { id: 'lifeform', name: 'Ultimate Lifeform', desc: 'Chaos Spear: in duo battles his hits also strike the other enemy for 50%. Chaos Control: zone clocks stop for him (Frostbite, the wind, Wrong Notes). Every KO he lands gives him 1 Boost.' },
+  psychokinesis: { id: 'psychokinesis', name: 'Psychokinesis', desc: 'Every attack he lands lifts 1 piece of debris (max 6). If he gets hit, 1 piece breaks and that hit does half damage. His first hit each wave raises a stat: SPD from Speed enemies, ATK from Power, a random one from Fly. He keeps his raises when he switches out.' },
 };
+/** Psychokinesis (Silver): zoveel brokstukken kan hij laten zweven, en zoveel schade komt er door een klap heen als er een breekt. */
+export const MAX_DEBRIS = 6;
+export const DEBRIS_TAKEN = 0.5;
+export const usesDebris = (f: Fighter) => f.def.passive?.id === 'psychokinesis';
+/** Na een rake aanval: eerst gooien (als de move dat doet), dan tilt hij er weer 1 op, plus wat de move extra geeft. */
+export function liftDebris(f: Fighter, m: MoveDef) {
+  if (m.throwDebris) { f.debrisThrown = debrisFor(f, m); f.debris -= f.debrisThrown; }
+  // (een counter gooit alleen, hij tilt niks op)
+  if (!m.counter) f.debris = Math.min(MAX_DEBRIS, f.debris + 1 + (m.lift ?? 0));
+}
+/** Zoveel brokstukken tellen mee voor deze move (Hold Smash gooit er hooguit 3, en houdt de rest). */
+export const debrisFor = (f: Fighter, m: MoveDef) => Math.min(f.debris, m.throwMax ?? MAX_DEBRIS);
+/** Het type waarmee een move telt: zijn eigen, of anders dat van de gebruiker. */
+export const moveType = (f: Fighter, m: MoveDef): FighterType => m.type ?? f.type;
+/** Het type-icoontje bij een move: alleen als die een eigen type kan hebben (Silver). Bij de anderen slaat elke move met hun eigen type. */
+export const moveTypeIcon = (f: Pick<Fighter, 'def'> | undefined, m: MoveDef): FighterType | undefined => f?.def.type === 'chaos' && (m.power > 0 || m.type) ? m.type ?? 'chaos' : undefined;
+/** Psychokinesis: zijn eerste rake aanval van elke wave haalt energie uit de vijand (elke klap was in de sim te sterk). Welke stat omhoog gaat hangt van zijn type af (undefined = niks). */
+export function psychoStat(f: Fighter, target: Fighter, rng: () => number = Math.random): StageKey | undefined {
+  const t = target.type, open = (['atk', 'def', 'spd'] as const).filter(k => f.stages[k] < MAX_STAGE);
+  if (t === 'fly') return open[Math.floor(rng() * open.length)];
+  const k = t === 'speed' ? 'spd' : t === 'power' ? 'atk' : undefined;
+  return k && open.includes(k) ? k : undefined;
+}
+
+/** Debris Storm: zet het puin om dit doelwit heen (zie stormTick in de battle). */
+export function startStorm(by: Fighter, target: Fighter, m: MoveDef) {
+  target.storm = m.storm!.turns;
+  target.stormPower = m.storm!.power + m.storm!.per * by.debris;
+  target.stormBy = by;
+  by.debrisThrown = by.debris;
+  by.debris = 0;
+}
 export const FLINCH_CHANCE = 0.2;
 /** Guardian (Knuckles): per klap die hij krijgt én per klap die hij uitdeelt +1 ATK (tot het max; counters tellen niet),
  *  en hij slaat terug met COUNTER (of GUARD_COUNTER na Guard). */
@@ -147,8 +183,8 @@ export const HUG_SHIELD_MAX = 0.5;
  * Vormen van een transform-ultimate: zoveel beurten altijd crit, `dodge` kans om te ontwijken (in plaats van zijn passive),
  * elke beurt een stat omhoog, en maar één aanval, die elke beurt harder wordt (`powers`: beurt 1, 2 en 3).
  */
-export type FormId = 'superSonic' | 'superShadow';
-export interface FormDef { name: string; turns: number; attack: string; powers: number[]; dodge: number; /** wat er elke beurt omhoog gaat */ raises: Partial<Record<StageKey, number>>; prefix: string }
+export type FormId = 'superSonic' | 'superShadow' | 'espSilver';
+export interface FormDef { name: string; turns: number; attack: string; /** elke beurt weer alle brokstukken (ESP Silver) */ debris?: boolean; powers: number[]; dodge: number; /** wat er elke beurt omhoog gaat */ raises: Partial<Record<StageKey, number>>; prefix: string }
 /** animaties van een vorm (de rest is 'idle') */
 const FORM_ANIMS: Record<string, string> = { run: 'run', spin: 'spin', dashfire: 'spin', hurt: 'hurt', victory: 'pose', charge: 'charge' };
 /** power van de aanval per beurt: de laatste is de finisher */
@@ -160,6 +196,8 @@ export const formRaises = (fm: FormDef) => Object.entries(fm.raises).map(([k, v]
 export const FORMS: Record<FormId, FormDef> = {
   superSonic: { name: 'Super Sonic', turns: 3, attack: 'superDash', powers: FORM_POWERS, dodge: 0.5, raises: { spd: 2, atk: 1 }, prefix: 'sonicss' },
   superShadow: { name: 'Super Shadow', turns: 3, attack: 'chaosNightmare', powers: FORM_POWERS, dodge: 0.5, raises: { atk: 2 }, prefix: 'shadowss' },
+  // geen ontwijken, maar elke beurt 6 brokstukken (elke klap op hem is dus de helft), en maar een aanval: Mind Crush
+  espSilver: { name: 'ESP Silver', turns: 3, attack: 'mindCrush', debris: true, powers: FORM_POWERS, dodge: 0, raises: { atk: 1 }, prefix: 'silveresp' },
 };
 /** Copter Drill: hoeveel stappen dit doelwit in totaal verlaagd is (gif en ijs tellen als 1). */
 export const PER_DEBUFF_MAX = 160;
@@ -430,6 +468,22 @@ export interface MoveDef {
   stunOnce?: boolean;
   /** De volgende n aanvallen op de gebruiker missen gegarandeerd. */
   evade?: number;
+  /** Deze move heeft een eigen type (Silvers upgrades), in plaats van dat van de gebruiker. */
+  type?: FighterType;
+  /** Silver: zoveel brokstukken extra (naast die ene van zijn passive). */
+  lift?: number;
+  /** Silver: zoveel power erbij per brokstuk dat hij heeft. */
+  perDebris?: number;
+  /** Silver: gooit al zijn puin. */
+  throwDebris?: boolean;
+  /** Hold Smash (met `throwDebris`): gooit er hooguit zoveel, de rest blijft zweven. */
+  throwMax?: number;
+  /** Storm Front: meteen alle brokstukken (ook als hij mist), en deze beurt breekt er geen een. */
+  fillDebris?: boolean;
+  /** Debris Storm: zijn puin draait zoveel beurten om het doelwit en raakt het aan het eind van elke beurt (power + per brokstuk). */
+  storm?: { turns: number; power: number; per: number };
+  /** (intern) deze klap tilt geen puin op: de tweede vijand bij een ultimate in een duo */
+  noLift?: boolean;
   /** Altijd een critical hit. */
   alwaysCrit?: boolean;
   /** Staat de crit-kans al op 100%, dan is de power dubbel (Tornado Hammer). */
@@ -471,8 +525,8 @@ export interface MoveDef {
   /** Homing Mark: de volgende aanval van je team (Sonic zelf ook) op dit doelwit doet MARK_BONUS meer. */
   mark?: boolean;
   /** Soort Guard: 'tag' = na het blokken komt een teamgenoot erin met een gratis klap, 'spike' = hij vangt een deel op en slaat veel harder
-   *  terug, 'team' = de volgende klappen op het hele team worden geblokt (ook na een wissel). */
-  guardKind?: 'tag' | 'spike' | 'team';
+   *  terug, 'team' = de volgende klappen op het hele team worden geblokt (ook na een wissel), 'catch' = Silver vangt de klap en gooit hem terug. */
+  guardKind?: 'tag' | 'spike' | 'team' | 'catch';
   /** Treasure Dig: KO met deze move = dubbele rings van deze wave. */
   treasure?: boolean;
   /** Shared Heat (met `spendAtk`): de ATK-verhogingen gaan naar de volgende teamgenoot die erin komt (max HEAT_GIFT_MAX). */
@@ -689,6 +743,23 @@ export const MOVES: Record<string, MoveDef> = {
   chaoAttack:   { id: 'chaoAttack', info: 'Full heal, and 1 fallen teammate revives. Team +50% damage for 5 turns.', name: 'Chao Blessing', power: 0, accuracy: 100, priority: 1, anim: 'heal', teamHeal: 1, revive: BLESS_REVIVE, reviveMax: 1, blessing: true, cost: MAX_BOOST,
     desc: 'Cheese and friends heal the team to full HP and revive one fallen teammate with 50% HP. Your team then does 50% more damage for 5 turns.' },
   tornadoHammer:{ id: 'tornadoHammer', info: 'Always crits, 2x at ATK +2. Costs Amy 50% of her max HP.', name: 'Tornado Hammer', power: 120, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, alwaysCrit: true, critDouble: true, recoil: 0.5, desc: 'A hammer storm. Always crits; doubles once her crits are guaranteed (ATK +2). Costs Amy 50% max HP (KO if below half).' },
+  grabAll:      { id: 'grabAll', info: 'A combo, then the ground breaks open. Lifts 3 debris.', name: 'Grab All', power: 60, accuracy: 100, priority: 0, anim: 'punch', cost: 1, lift: 2, desc: 'Launches the enemy with a combo, holds it in the air and breaks the ground open under it. Lifts 3 pieces of debris.' },
+  psychoSmash:  { id: 'psychoSmash', info: 'Kicks all his debris at the enemy: +30 power per piece.', name: 'Psycho Smash', power: 50, accuracy: 100, priority: 0, anim: 'chaos', cost: 2, perDebris: 30, throwDebris: true, desc: 'Teleports around and kicks every piece of debris at the enemy: 50 power, +30 for every piece (230 with 6).' },
+  meteorSmash:  { id: 'meteorSmash', info: 'Holds the enemy under a giant meteor: +25 power per debris. It skips a turn (once per fight).', name: 'Meteor Smash', power: 120, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, spread: true, perDebris: 25, throwDebris: true, lift: 2, stun: [1, 1], stunOnce: true, desc: 'It\'s no use! Beats the enemy through the air, then crushes it under a giant meteor: 120 power, +25 for every piece of debris. The enemy skips its next turn (once per fight). Silver starts over with 3 pieces.' },
+  // Silvers alternatieven (docs/design/silver.md)
+  teleportDash: { id: 'teleportDash', type: 'speed', animOf: 'spinAttack', basic: true, info: 'Always goes first. +5 power for every piece of debris he has. Builds Boost.', name: 'Teleport Dash', power: 40, accuracy: 95, priority: 1, anim: 'spin', boostGain: 1, perDebris: 5, desc: 'Blinks to the enemy and strikes before it can move. Always goes first: 40 power, +5 for every piece of debris he has (he keeps them). Free, and builds Boost.' },
+  psychicKnife: { id: 'psychicKnife', type: 'power', animOf: 'spinAttack', basic: true, info: 'Hits twice, and every hit lifts 1 debris. Builds Boost.', name: 'Psychic Knife', power: 22, accuracy: 95, priority: 0, anim: 'spin', boostGain: 1, multiHit: true, hits: 2, desc: 'Two cuts with a blade of pure mind power, and every hit lifts 1 piece of debris. Free, and builds Boost.' },
+  psychoshock:  { id: 'psychoshock', type: 'speed', animOf: 'grabAll', info: 'The enemy loses its next turn (once per fight). Lifts 1 debris.', name: 'Psychoshock', power: 60, accuracy: 100, priority: 0, anim: 'punch', cost: 1, stun: [1, 1], stunOnce: true, desc: 'A combo that ends in a psychic shock: the enemy loses its next turn (once per fight). Lifts 1 piece of debris.' },
+  scrapMagnet:  { id: 'scrapMagnet', type: 'fly', animOf: 'grabAll', info: "Tears off armor: the enemy's DEF -1. Lifts 2 debris.", name: 'Scrap Magnet', power: 60, accuracy: 100, priority: 0, anim: 'punch', cost: 1, lift: 1, targetStages: { def: -1 }, desc: "Pulls the enemy in and tears off its armor: lowers its DEF by 1. Lifts 2 pieces of debris." },
+  stormFront:   { id: 'stormFront', animOf: 'grabAll', info: 'Goes first. Straight to 6 debris, and no piece breaks this turn.', name: 'Storm Front', power: 65, accuracy: 100, priority: 2, anim: 'punch', cost: 2, fillDebris: true, desc: 'Goes first. A storm lifts everything around him: straight to 6 pieces of debris. No piece breaks this turn, so every hit on him does half damage.' },
+  holdSmash:    { id: 'holdSmash', type: 'power', animOf: 'psychoSmash', info: 'Throws up to 3 debris: +35 power per piece. He keeps the rest.', name: 'Hold Smash', power: 50, accuracy: 100, priority: 0, anim: 'chaos', cost: 2, perDebris: 35, throwDebris: true, throwMax: 3, desc: 'Presses 3 pieces of debris together and kicks them through the enemy: 50 power, +35 for every piece (155 with 3). He keeps the rest.' },
+  noUse:        { id: 'noUse', type: 'speed', animOf: 'psychoSmash', info: 'Goes first. Catches the next hit and throws it back with 2 debris.', name: "It's No Use!", power: 0, accuracy: 100, priority: 3, anim: 'glide', cost: 2, guard: true, guardKind: 'catch', desc: 'Goes first and waits. Catches the next hit completely, then throws the enemy back with up to 2 pieces of debris: 80 power, +30 for every piece. Not twice in a row.' },
+  noUseThrow:   { id: 'noUseThrow', type: 'speed', name: "It's No Use!", power: 80, accuracy: 100, priority: 0, anim: 'chaos', counter: true, perDebris: 30, throwDebris: true, throwMax: 2, desc: '' },
+  debrisStorm:  { id: 'debrisStorm', type: 'fly', animOf: 'psychoSmash', info: 'Then his debris hits for 3 more turns, also when he is on the bench.', name: 'Debris Storm', power: 60, accuracy: 100, priority: 0, anim: 'chaos', cost: 2, storm: { turns: 3, power: 30, per: 8 }, desc: 'All his debris slams into the enemy and keeps flying around it. For 3 turns it hits again at the end of the turn, also when Silver is on the bench: 30 power, +8 for every piece (78 with 6).' },
+  stormHit:     { id: 'stormHit', type: 'fly', name: 'Debris Storm', power: 30, accuracy: 1000, priority: 0, anim: 'chaos', counter: true, desc: '' },
+  grandMeteor:  { id: 'grandMeteor', info: 'A meteor from space: +40 power per debris. No hold.', name: 'Grand Meteor', power: 120, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, spread: true, perDebris: 40, throwDebris: true, desc: 'Flies up into space and kicks a giant meteor down: 120 power, +40 for every piece of debris (360 with 6).' },
+  espSilver:    { id: 'espSilver', info: '3 turns ESP and an extra turn: always crits, 6 debris and ATK +1 every turn.', name: 'ESP Silver', power: 0, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, form: 'espSilver', extraTurn: true, desc: 'ESP Silver for 3 turns, and an extra turn right away. Always crits, with 6 pieces of debris and ATK +1 every turn. His only move is Mind Crush (free): 80, 100, then 150 power. Ends if he switches out.' },
+  mindCrush:    { id: 'mindCrush', info: 'Always crits, never misses. 80 power, then 100, then 150.', name: 'Mind Crush', power: 80, accuracy: 100, priority: 0, anim: 'chaos', alwaysCrit: true, sure: true, desc: 'Crushes the enemy with his mind. Harder every turn: 80, 100, then 150 power. Always crits and never misses.' },
   superBarrage: { id: 'superBarrage', info: 'Spends all Boost, always crits. Then 2 turns Super: 100% crit, but +50% damage taken.', name: 'Super Barrage', power: 50, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, boostAll: { base: 50, per: 25, min: 2 }, alwaysCrit: true, superTurns: 2, desc: 'Goes Super and unloads a barrage with all his Boost (at least 2): 50 power +25 per Boost. Always crits. For 2 turns: 100% crit, but he takes 50% more damage (not refreshed while Super).' },
   superBarrageClassic: { id: 'superBarrageClassic', name: 'Super Barrage', power: 100, accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, alwaysCrit: true, superTurns: 3, desc: 'Goes Super and unloads a barrage. Always crits. For 3 turns: 100% crit, but he takes 50% more damage.' },
   // --- Eggman (main boss)
@@ -856,6 +927,15 @@ export const FIGHTERS: Record<string, FighterDef> = {
     rivalKit: { moves: ['spinAttack', 'chaosSpear', 'chaosControl'], ultimate: 'superBarrageClassic' },
     expYield: 20, // alleen als rival
   },
+  // (in aanbouw, zie WIP_HEROES en docs/design/silver.md) een hedgehog: veel ATK en SPD, de minste HP; zijn puin vangt klappen op
+  silver: {
+    type: 'chaos', ultimate: 'meteorSmash', passive: PASSIVES.psychokinesis,
+    id: 'silver', name: 'Silver', atlas: 'silver', animPrefix: 'silver', scale: 2,
+    base: { hp: 20, atk: 15, def: 7, spd: 18 },
+    growth: { hp: 2.6, atk: 2.4, def: 1.1, spd: 2.3 },
+    moves: ['spinAttack', 'grabAll', 'psychoSmash'],
+    expYield: 20, // alleen als rival
+  },
   // ------------------------------------------------------------- badniks
   beetle:   { type: 'fly', id: 'beetle', name: 'Buzz Beetle', atlas: 'badniks', animPrefix: 'beetle', scale: 1.6, facesRight: true, hover: 26,
     base: { hp: 13, atk: 7, def: 5, spd: 11 }, growth: { hp: 2.4, atk: 1.3, def: 0.9, spd: 1.3 }, moves: ['bodyCheck', 'harden'], pattern: ['bodyCheck', 'bodyCheck', 'harden'], expYield: 8, trait: 'hardShell' },
@@ -867,13 +947,13 @@ export const FIGHTERS: Record<string, FighterDef> = {
     base: { hp: 16, atk: 7, def: 7, spd: 6 }, growth: { hp: 2.8, atk: 1.3, def: 1.1, spd: 0.9 }, moves: ['tongueLash', 'bodyCheck'], pattern: ['bodyCheck', 'tongueLash', 'bodyCheck'], expYield: 9 },
   bee:      { type: 'fly', id: 'bee', name: 'Buzz Cannon', atlas: 'badniks', animPrefix: 'bee', scale: 1.5, hover: 18,
     base: { hp: 13, atk: 8, def: 5, spd: 10 }, growth: { hp: 2.4, atk: 1.4, def: 0.9, spd: 1.2 }, moves: ['stingShot', 'bodyCheck'], pattern: ['stingShot', 'bodyCheck', 'bodyCheck'], expYield: 9 },
-  snowman:  { type: 'power', id: 'snowman', name: 'Snow Bot', atlas: 'badniks', animPrefix: 'snowman', scale: 1.7, facesRight: true,
+  snowman:  { type: 'power', id: 'snowman', name: 'Snow Bot', atlas: 'badniks', animPrefix: 'snowman', scale: 1.7,
     base: { hp: 17, atk: 7, def: 6, spd: 5 }, growth: { hp: 2.8, atk: 1.3, def: 1.0, spd: 0.8 }, moves: ['snowball', 'bodyCheck'], pattern: ['snowball', 'bodyCheck', 'snowball'], expYield: 9 },
   pig:      { type: 'power', id: 'pig', name: 'Piggy Bank', atlas: 'badniks', animPrefix: 'pig', scale: 1.8, facesRight: true,
     base: { hp: 19, atk: 8, def: 7, spd: 6 }, growth: { hp: 3.0, atk: 1.4, def: 1.1, spd: 0.8 }, moves: ['bodyCheck'], expYield: 10, trait: 'piggyBank' },
-  soldier:  { type: 'speed', id: 'soldier', name: 'Toy Trooper', atlas: 'badniks', animPrefix: 'soldier', scale: 1.7, facesRight: true,
+  soldier:  { type: 'speed', id: 'soldier', name: 'Toy Trooper', atlas: 'badniks', animPrefix: 'soldier', scale: 1.7,
     base: { hp: 15, atk: 9, def: 6, spd: 9 }, growth: { hp: 2.6, atk: 1.5, def: 1.0, spd: 1.2 }, moves: ['trumpetBlast', 'bodyCheck'], pattern: ['trumpetBlast', 'bodyCheck', 'bodyCheck'], expYield: 10 },
-  penguin:  { type: 'speed', id: 'penguin', name: 'Top Hat Pengu', atlas: 'badniks', animPrefix: 'penguin', scale: 1.7,
+  penguin:  { type: 'speed', id: 'penguin', name: 'Top Hat Pengu', atlas: 'badniks', animPrefix: 'penguin', scale: 1.7, facesRight: true,
     base: { hp: 16, atk: 8, def: 6, spd: 9 }, growth: { hp: 2.7, atk: 1.4, def: 1.0, spd: 1.2 }, moves: ['bellySlide'], expYield: 10 },
   mine:     { type: 'power', id: 'mine', name: 'Spike Mine', atlas: 'badniks', animPrefix: 'mine', scale: 1.6, hover: 16,
     base: { hp: 14, atk: 9, def: 8, spd: 4 }, growth: { hp: 2.4, atk: 1.5, def: 1.3, spd: 0.7 }, moves: ['spikeBurst', 'harden'], pattern: ['spikeBurst', 'harden'], expYield: 10, trait: 'spikes' },
@@ -974,6 +1054,8 @@ export const FIGHTERS: Record<string, FighterDef> = {
 
 /** Alle speelbare characters (en dus ook mogelijke rivals). */
 export const HEROES = ['sonic', 'tails', 'knuckles', 'cream', 'amy', 'shadow'];
+/** nog in aanbouw: alleen in de testmodus te kiezen (geen rival, niet vrij te spelen) */
+export const WIP_HEROES = ['silver'];
 /** Deze characters zijn geen rival maar een main boss: verslaan = vrijspelen (zie zones.ts, MAIN_BOSSES). */
 export const BOSS_HEROES = ['shadow'];
 /** Characters die alleen als rival voorkomen (nog niet speelbaar). */
@@ -990,8 +1072,9 @@ export const EMERL_ANIMS = ['idle', 'run', 'spin', 'punch', 'special', 'hurt', '
 /** Hoeveel moves Emerl van je kan leren (Copycat). */
 export const EMERL_COPY_MAX = 2;
 /** Emerl als kopie van `hero`: diens type, stats en moves (zonder ultimate en passive), in Emerl's eigen sprites. */
-export function emerlDef(hero: string): FighterDef {
-  const h = FIGHTERS[hero];
+export function emerlDef(id: string): FighterDef {
+  // (Silver heeft nog geen Emerl-sprites: dan doet hij Shadow na)
+  const hero = WIP_HEROES.includes(id) ? 'shadow' : id, h = FIGHTERS[hero];
   return {
     ...h, id: EMERL, name: 'Emerl', boxName: undefined, atlas: `emerl_${hero}`, animPrefix: `emerl_${hero}`, scale: 2,
     ultimate: undefined, passive: undefined, rivalKit: undefined, spinGain: undefined, expYield: 25,
@@ -1087,6 +1170,17 @@ export class Fighter {
   segments = 0;
   /** Hard Shell / Shell Up: de volgende klap doet SHELL_FACTOR schade. */
   shell = false;
+  /** Silver: brokstukken die om hem heen zweven (0 tot MAX_DEBRIS), en hoeveel hij er de laatste keer gooide */
+  debris = 0;
+  debrisThrown = 0;
+  /** Psychokinesis: deze wave al een stat erbij gekregen */
+  psychoDone = false;
+  /** Storm Front: deze beurt breekt er geen brokstuk */
+  debrisSafe = false;
+  /** Debris Storm: zoveel beurten draait Silvers puin nog om dit doelwit, hoe hard, en van wie */
+  storm = 0;
+  stormPower = 0;
+  stormBy?: Fighter;
   /** Charge (Copter Octo, Shell Tank): de volgende aanval doet CHARGE_MULT schade. */
   charged = false;
   /** Bomb Toss: beurten tot de bom ontploft. */
@@ -1155,7 +1249,7 @@ export class Fighter {
   anim(name: string) {
     // Super Sonic: zijn eigen set (zweven, vliegen, geraakt); wat er niet is wordt zweven
     // (de klap die hem KO slaat ziet hij nog als Super; daarna neemt superKO het over)
-    if (this.form && (this.hp > 0 || name === 'hurt')) return `${FORMS[this.form].prefix}_${FORM_ANIMS[name] ?? 'idle'}`;
+    if (this.form && (this.hp > 0 || name === 'hurt')) return `${FORMS[this.form].prefix}_${name === 'victory' && this.form === 'superShadow' ? 'win' : FORM_ANIMS[name] ?? 'idle'}`;
     // eindbaas: in de laatste fase het kapotte hoofd
     if (name === 'idle' && this.def.id === 'eggrobo' && this.phase >= 3) name = 'broken';
     // Mirror Shine: zolang hij glimt staat hij open (zijn 'attack'-frames)
@@ -1213,7 +1307,7 @@ export class Fighter {
     return (m.resets === 'anyKo' && this.chaosFree) || (m.id === this.ultId && this.ultFree);
   }
   /** In een andere vorm gaan (Super Sonic), of er weer uit. */
-  enterForm(id: FormId) { this.form = id; this.formTurns = FORMS[id].turns; }
+  enterForm(id: FormId) { this.form = id; this.formTurns = FORMS[id].turns; if (FORMS[id].debris) this.debris = MAX_DEBRIS; }
   leaveForm() { this.form = ''; this.formTurns = 0; }
   /** Wat de move nu kost (0 als hij gratis is). */
   costOf(m: MoveDef) {
@@ -1332,13 +1426,16 @@ function rawPower(m: MoveDef, user: Fighter, target?: Fighter) {
   if (m.scaling === 'speed' && target) return speedPower(user.spd, target.spd, m.speedTable);
   if (m.scaling === 'stages') return stagesPower(m.power, user);
   if (m.scaling === 'atk') return Math.min(STAGES_POWER_MAX, m.power + (m.atkStep ?? STAGES_POWER_STEP) * Math.max(0, user.stage('atk')));
-  if (m.basic) return (m.power + (user.spinChip ? MOVE_CHIP_POWER : 0) + user.basicPlus) * (m.dodgeDouble && user.dodged ? 2 : 1);
+  // (Teleport Dash: ook per brokstuk)
+  if (m.basic) return (m.power + (user.spinChip ? MOVE_CHIP_POWER : 0) + user.basicPlus + (m.perDebris ?? 0) * user.debris) * (m.dodgeDouble && user.dodged ? 2 : 1);
   // Super Barrage: 50 + 25 per betaalde Boost
   if (m.boostAll) return m.boostAll.base + m.boostAll.per * (user.ultSpent || Math.max(m.boostAll.min, Math.min(MAX_BOOST, user.boost)));
   // Copter Dive: dubbel tegen een gedebuffde vijand; Thunder Shoot: dubbel onder de helft
   if (m.healPower) return m.power + Math.min(HEAL_POWER_MAX, m.healPower * user.healCount);
   if (m.perDebuff && target) return m.power + Math.min(PER_DEBUFF_MAX, m.perDebuff * debuffSteps(target));
   if (m.debuffDouble && target && isDebuffed(target)) return m.power * 2;
+  // Psycho Smash, Meteor Smash: per brokstuk harder
+  if (m.perDebris) return m.power + m.perDebris * debrisFor(user, m);
   if (m.thunder && target && target.hp < target.maxHp * THUNDER_SPLIT) return m.power * 2;
   return m.power;
 }
@@ -1347,7 +1444,7 @@ export interface HitResult { damage: number; crit: boolean; missed: boolean; eff
 
 /** Pokémon-achtige damage-formule, versimpeld. */
 export function calcHit(attacker: Fighter, target: Fighter, move: MoveDef, rng: () => number = Math.random, bonusCrit = 0, dmgMult = 1): HitResult {
-  let effect = typeMultiplier(attacker.type, target.type);
+  let effect = typeMultiplier(moveType(attacker, move), target.type);
   if (move.fixedFrac) return { damage: Math.max(1, Math.ceil(target.maxHp * move.fixedFrac)), crit: false, missed: false, effect: 1 };
   // ultimates (hele Boost-meter) raken altijd, ook met een ACC-verlaging; andere moves niet
   const ultimate = (move.cost ?? 0) >= MAX_BOOST;
@@ -1543,6 +1640,8 @@ export function stagesAfterSwitch(f: Fighter, keepRaises = false) {
   if (f.fainted) return out;
   if (keepRaises) for (const k of Object.keys(out) as StageKey[]) out[k] = Math.max(0, f.stages[k]);
   else if (f.def.passive?.id === 'luckySwing') out.atk = f.stages.atk;
+  // Psychokinesis (Silver): wat hij uit vijanden haalde blijft van hem
+  else if (f.def.passive?.id === 'psychokinesis') for (const k of ['atk', 'def', 'spd'] as const) out[k] = Math.max(0, f.stages[k]);
   return out;
 }
 /** Boost Bandit (rival-Rouge): bij zoveel gestolen Boost laadt ze op (volgende aanval 2x). Geeft terug of ze nu oplaadt. */

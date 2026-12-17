@@ -1435,6 +1435,33 @@
   "frameRate": 1000,
   "repeat": 0
  },
+ "shadowss_win": {
+  "key": "shadowss_win",
+  "frames": [
+   {
+    "frame": "shadowss_win_0",
+    "duration": 260
+   },
+   {
+    "frame": "shadowss_win_1",
+    "duration": 170
+   },
+   {
+    "frame": "shadowss_win_2",
+    "duration": 60
+   },
+   {
+    "frame": "shadowss_win_3",
+    "duration": 90
+   },
+   {
+    "frame": "shadowss_win_4",
+    "duration": 720
+   }
+  ],
+  "frameRate": 1000,
+  "repeat": 0
+ },
  "shadowss_rocket": {
   "key": "shadowss_rocket",
   "frames": [

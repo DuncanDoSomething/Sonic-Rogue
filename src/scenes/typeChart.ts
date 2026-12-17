@@ -3,12 +3,12 @@
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { KIT, bold, text } from './uiKit';
-import { TYPE_BEATS, TYPE_STRONG, TYPE_WEAK, type FighterType } from '../data/fighters';
+import { FIGHTER_TYPES, TYPE_BEATS, TYPE_STRONG, TYPE_WEAK, type BaseType, type FighterType } from '../data/fighters';
 
 /** opening (graden) tussen een icoon en het begin/de punt van een pijl */
 const GAP = 36;
-const NAME: Record<FighterType, string> = { speed: 'SPEED', fly: 'FLY', power: 'POWER' };
-const COL: Record<FighterType, string> = { speed: '#6aa8ff', fly: '#ffd23a', power: '#ff6a5a' };
+const NAME: Record<FighterType, string> = { speed: 'SPEED', fly: 'FLY', power: 'POWER', chaos: 'CHAOS' };
+const COL: Record<FighterType, string> = { speed: '#6aa8ff', fly: '#ffd23a', power: '#ff6a5a', chaos: '#5af0a0' };
 
 /** Klein knopje (zelfde stijl als ? en het menu) met drie gekleurde puntjes in een driehoek. */
 export function addTypeButton(scene: Phaser.Scene, x: number, y: number, onClick: () => void) {
@@ -52,11 +52,11 @@ function arrow(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number
   g.fillStyle(KIT.gold).fillTriangle(...head(10, 4.5, -1));
 }
 
-/** Het overzicht zelf (op het hele scherm, klik of toets sluit het). */
-export function buildTypeChart(scene: Phaser.Scene, W: number, H: number) {
+/** Het overzicht zelf (op het hele scherm, klik of toets sluit het). `chaos`: zit Silver in je team, dan staat zijn type eronder. */
+export function buildTypeChart(scene: Phaser.Scene, W: number, H: number, chaos = false) {
   const c = scene.add.container(0, 0);
   c.add(scene.add.rectangle(0, 0, W, H, 0x05060c, 0.7).setOrigin(0).setInteractive());
-  const pw = 236, ph = 196, px = Math.round(W / 2 - pw / 2), py = Math.round(H / 2 - ph / 2) + 2;
+  const pw = 236, ph = chaos ? 224 : 196, px = Math.round(W / 2 - pw / 2), py = Math.round(H / 2 - ph / 2) + 2;
   const g = scene.add.graphics();
   c.add(g);
   // Heroes bold venster met een gouden titelplaatje erop
@@ -66,8 +66,8 @@ export function buildTypeChart(scene: Phaser.Scene, W: number, H: number) {
 
   // driehoek: Speed boven, Fly rechtsonder, Power linksonder; de pijl wijst naar wie je verslaat
   const cx = W / 2 + 4, cy = py + 100, r = 60;
-  const pos: Record<FighterType, number> = { speed: -90, fly: 30, power: 150 };
-  for (const t of ['speed', 'fly', 'power'] as FighterType[]) {
+  const pos: Record<BaseType, number> = { speed: -90, fly: 30, power: 150 };
+  for (const t of FIGHTER_TYPES) {
     const from = pos[t], to = pos[TYPE_BEATS[t]] < from ? pos[TYPE_BEATS[t]] + 360 : pos[TYPE_BEATS[t]];
     // (zelfde opening aan beide kanten van elk icoon: drie even lange bogen op één cirkel, rotatie-symmetrisch)
     arrow(g, cx, cy, r, from + GAP, to - GAP);
@@ -75,12 +75,18 @@ export function buildTypeChart(scene: Phaser.Scene, W: number, H: number) {
   c.add(text(scene, cx, cy - 6, `${TYPE_STRONG}x`, KIT.textGold, 16, '#000000', 5).setOrigin(0.5));
   c.add(text(scene, cx, cy + 11, 'damage', '#ffffff', 8, '#000000', 3).setOrigin(0.5));
 
-  for (const t of ['speed', 'fly', 'power'] as FighterType[]) {
+  for (const t of FIGHTER_TYPES) {
     const a = Phaser.Math.DegToRad(pos[t]);
     const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
     c.add(scene.add.image(x, y, `type_${t}`).setScale(2));
     c.add(text(scene, x, y + 20, NAME[t], COL[t], 8, '#000000', 3).setOrigin(0.5, 0));
   }
-  c.add(text(scene, W / 2, py + ph - 18, `Other way: ${TYPE_WEAK}x`, '#d8def8', 8, '#000000', 3).setOrigin(0.5, 0));
+  c.add(text(scene, W / 2, py + 178, `Other way: ${TYPE_WEAK}x`, '#d8def8', 8, '#000000', 3).setOrigin(0.5, 0));
+  // Silver: neutraal tegen alles (zijn upgrades kunnen een move wel een gewoon type geven)
+  if (chaos) {
+    c.add(scene.add.image(px + 36, py + 204, 'type_chaos').setScale(1.5));
+    c.add(text(scene, px + 52, py + 200, NAME.chaos, COL.chaos, 8, '#000000', 3));
+    c.add(text(scene, px + 100, py + 200, 'always 1x', '#ffffff', 8, '#000000', 3));
+  }
   return c;
 }

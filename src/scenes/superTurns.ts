@@ -9,6 +9,8 @@ import { closeIn, impact, jolt, playDone, playUntil, sleep, tween, type HeroCtx 
 import { darken, kit, stars } from './moveFx';
 import { groundWave, scatterEmeralds, superDash } from './superSonic';
 import { flame, shockwave } from './ultimates';
+import { BT } from './battleFx';
+import { aboard, burn, crater, EARTH, impactFrame, Voyage } from './voyage';
 
 const W = 480, ADD = Phaser.BlendModes.ADD;
 const GOLD = 0xffe14a, SUN = 0xffb42a, SKY = 0x8ac8ff;
@@ -127,8 +129,9 @@ async function flareBurst(c: HeroCtx) {
   dark.destroy();
   await tween(scene, { targets: ball, scale: 0.1, duration: 90, ease: 'Quad.easeIn' });
   ball.destroy();
-  // 4. en weg: helemaal terug, even spannen...
   s.setPosition(tc.x, tc.y + MID).setVisible(true);
+  if (!c.missed && !c.echo) { light(160); await aroundTheWorld(c); s.setDepth(depth0); return; }
+  // 4. en weg: helemaal terug, even spannen...
   await flicker(c, home.x, home.y, dir > 0, depth0);
   await playDone(scene, s, 'sup_gather', 220);
   audio.sfx('spinrelease', { volume: 0.9 });
@@ -169,6 +172,96 @@ async function flareBurst(c: HeroCtx) {
   s.setVisible(true);
   audio.sfx('dash', { volume: 0.4, rate: 1.4 });
   shockwave(scene, home.x, home.y - MID, GOLD, 40, 240);
+  await playDone(scene, s, 'sup_back', 160);
+}
+
+/**
+ * Flare Burst, het grote vervolg: als komeet drukt hij het doelwit recht omhoog, door de wolken tot in de ruimte. Daar laat hij los, vliegt
+ * twee rondjes om de aarde om vaart te maken, en ramt hem in een keer terug naar beneden.
+ */
+async function aroundTheWorld(c: HeroCtx) {
+  const { scene, s, dir, target, home } = c, cam = scene.cameras.main, trip = new Voyage(scene, c.zone), a0 = aboard(c), M = { x: W / 2 + dir * 10, y: 104 }, k0 = s.scaleX;
+  /** als komeet, met zijn midden op (x, y) en zijn neus in de richting `rot` */
+  const comet = (x: number, y: number, rot: number, k = 1) => {
+    const right = Math.cos(rot) >= -0.01 ? (Math.abs(Math.cos(rot)) < 0.02 ? dir > 0 : true) : false, turn = right ? rot : rot - Math.PI;
+    s.setFlipX(right).setScale(k0 * k, Math.abs(k0) * k).setRotation(turn).setPosition(x - Math.sin(turn) * MID * k, y + Math.cos(turn) * MID * k);
+  };
+  // 1. recht onder hem
+  await flicker(c, a0.x, c.floor + 4, dir > 0, 20);
+  await playDone(scene, s, 'sup_gather', 220);
+  audio.sfx('spinrelease', { volume: 0.9 });
+  audio.sfx('laser', { volume: 0.25, rate: 1.3 });
+  s.play('sup_flare');
+  const up = -Math.PI / 2, q = { x: a0.x, y: c.floor - 30 }, ghosts = scene.time.addEvent({ delay: 13, loop: true, callback: () => echo(c, 240, SUN, 0.5) });
+  await tween(scene, { targets: q, y: c.center(target).y + 34, duration: 90, ease: 'Quad.easeIn', onUpdate: () => comet(q.x, q.y, up) });
+  hit(c, dir, 1, 2);
+  cam.flash(90, 255, 244, 190);
+  groundWave(scene, a0.x, c.floor, 4);
+  // 2. omhoog: hij duwt hem voor zich uit
+  const fire = burn(scene, () => ({ x: q.x, y: q.y + 26 }), 1, 2, 18, 18.4), rise = trip.up(1150), push = scene.time.addEvent({ delay: 120, loop: true, callback: () => { hit(c, rnd(0, 1) ? 1 : -1, rnd(0, 9), 1.1); } });
+  void a0.to(M.x, M.y, 420, { angle: dir * 180 });
+  await tween(scene, { targets: q, x: M.x, y: M.y + 74, duration: 420, ease: 'Quad.easeOut', onUpdate: () => comet(q.x + rnd(-1, 1), q.y, up) });
+  await rise;
+  const deep = trip.toSpace('orbit', 380);
+  await sleep(scene, 260);
+  // 3. los: het doelwit zweeft door, en hij draait weg
+  push.remove();
+  hit(c, dir, 3, 1.9);
+  shockwave(scene, M.x, M.y, GOLD, 120, 360);
+  scene.tweens.add({ targets: target, x: M.x + dir * 34, y: 78 + a0.half, angle: dir * 420, duration: 900, ease: 'Cubic.easeOut' });
+  await tween(scene, { targets: q, x: W / 2 - dir * 320, y: 30, duration: 240, ease: 'Quad.easeIn', onUpdate: () => comet(q.x, q.y, Math.atan2(-60, -dir * 200)) });
+  fire();
+  await deep;
+  await trip.toSpace('earth', 420);
+  // 4. twee rondjes om de aarde (aan de achterkant zie je hem niet), elke keer sneller
+  const R = EARTH.r + 14, o = { a: 0 };
+  ghosts.remove();
+  for (const [lap, ms] of [340, 220].entries()) {
+    audio.sfx('dash', { volume: 0.6, rate: 0.8 + lap * 0.35 });
+    const line = scene.time.addEvent({ delay: 9, loop: true, callback: () => { const m = c.center(s), f = BT.loop(scene, m.x, m.y, 'btg_twinkle', { scale: 1.6 + lap * 0.6, depth: 18, tint: rnd(0, 2) ? GOLD : 0xffffff, add: true }); scene.tweens.add({ targets: f, scale: 0.3, alpha: 0, duration: 420, onComplete: () => f.destroy() }); } });
+    s.setVisible(true).setDepth(18.5);
+    o.a = dir > 0 ? -Math.PI * 0.86 : -Math.PI * 0.14;
+    await tween(scene, { targets: o, a: dir > 0 ? -Math.PI * 0.14 : -Math.PI * 0.86, duration: ms, ease: 'Linear', onUpdate: () => comet(EARTH.x + Math.cos(o.a) * R, EARTH.y + Math.sin(o.a) * R, o.a + dir * Math.PI / 2, 0.55 + lap * 0.15) });
+    line.remove();
+    s.setVisible(false);
+    await sleep(scene, 130 - lap * 70);
+  }
+  // 5. hij scheert over de rand, recht op hem af
+  audio.sfx('beamcharge', { volume: 0.7, rate: 2 });
+  const T = () => c.center(target), p0 = { x: EARTH.x - dir * 250, y: 250 }, r = { t: 0 }, tail = scene.time.addEvent({ delay: 10, loop: true, callback: () => { echo(c, 260, SUN, 0.55); const m = { x: q.x, y: q.y }; flame(scene, m.x + rnd(-10, 10), m.y + rnd(-10, 10), 1.8); } });
+  scene.tweens.killTweensOf(target);
+  target.setAngle(0);
+  s.setVisible(true).setDepth(20);
+  await tween(scene, { targets: r, t: 1, duration: 260, ease: 'Quad.easeIn', onUpdate: () => { const m = T(); q.x = p0.x + (m.x - p0.x) * r.t; q.y = p0.y + (m.y - p0.y) * r.t; comet(q.x, q.y, Math.atan2(m.y - p0.y, m.x - p0.x), 0.6 + r.t * 0.6); } });
+  hit(c, dir, 5, 2.4);
+  audio.sfx('bosshit', { volume: 0.8 });
+  tail.remove();
+  await impactFrame(c, 130);
+  // 6. naar beneden, dwars door alles heen
+  const m1 = T(), down = Math.PI / 2, ride = { x: m1.x, y: m1.y }, fall = trip.down(760), heat = burn(scene, () => ({ x: ride.x, y: ride.y - 20 }), -1, 2.3, 24, 18.4), ghosts2 = scene.time.addEvent({ delay: 13, loop: true, callback: () => echo(c, 240, SUN, 0.5) }), hits = scene.time.addEvent({ delay: 100, loop: true, callback: () => hit(c, rnd(0, 1) ? 1 : -1, rnd(0, 9), 1.1) });
+  await Promise.all([fall, tween(scene, { targets: ride, x: a0.x, y: 154, duration: 760, ease: 'Sine.easeInOut', onUpdate: () => { target.setPosition(ride.x + rnd(-3, 3), ride.y + a0.half).setAngle(target.angle + 14); comet(ride.x, ride.y - 64, down); } })]);
+  hits.remove();
+  heat();
+  a0.hud();
+  scene.tweens.add({ targets: ride, y: c.floor - 34, duration: 80, ease: 'Quad.easeIn', onUpdate: () => comet(ride.x, ride.y - 30, down) });
+  await a0.crash(80);
+  ghosts2.remove();
+  c.strike();
+  cam.flash(170, 255, 244, 190);
+  cam.shake(640, 0.021);
+  audio.sfx('bosshit', { volume: 0.9 });
+  audio.sfx('bigexplosion', { volume: 0.8 });
+  crater(c, a0.x, 1.1, [GOLD, 0xffffff, SUN]);
+  groundWave(scene, a0.x, c.floor, 5);
+  stars(scene, a0.x, c.floor - 30, 11, GOLD, 90);
+  for (let i = 0; i < 9; i++) scene.time.delayedCall(i * 50, () => boom(c, a0.x + rnd(-60, 60), c.floor - rnd(0, 70), rndF(1.8, 3)));
+  // 7. thuis uit het niets
+  s.setVisible(false).setRotation(0).setScale(k0, Math.abs(k0)).setPosition(home.x, home.y).setFlipX(dir > 0);
+  await sleep(scene, 460);
+  s.setVisible(true);
+  audio.sfx('dash', { volume: 0.4, rate: 1.4 });
+  shockwave(scene, home.x, home.y - MID, GOLD, 40, 240);
+  a0.home();
   await playDone(scene, s, 'sup_back', 160);
 }
 
@@ -220,6 +313,14 @@ async function tornadoKick(c: HeroCtx) {
     impact(scene, m.x + rnd(-8, 8), m.y + rnd(-8, 8), n % 2 ? 1 : -1, n % 2 ? 0xffffff : GOLD, 1.1);
     audio.sfx('punch', { volume: 0.45, rate: 0.95 + n * 0.06, throttle: 35 });
   } });
+  if (!c.missed && !c.echo) {
+    leaf.remove();
+    light(160);
+    target.setPosition(base.x, target.y);
+    await skyBombs(c, tor, st, trail, base);
+    s.setDepth(depth0);
+    return;
+  }
   // 4. hij schiet er bovenuit, de wind gaat liggen en het doelwit ploft neer
   const top = { x: tc.x - dir * 74, y: Phaser.Math.Clamp(tc.y - 4, 104, 150) };
   K.play(scene, tor.x, tor.y, 'sup_tornadoout', { ground: true, scale: st.size, depth: tor.depth, flip: dir > 0 });
@@ -277,5 +378,93 @@ async function tornadoKick(c: HeroCtx) {
   light(260);
   if (!c.missed) target.setPosition(base.x, base.y).setRotation(base.rot);
   c.restoreTarget();
+  await playDone(scene, s, 'sup_uncurl', 210);
+}
+
+/** De tornado, het grote vervolg: hij groeit tot boven de wolken en neemt het doelwit mee. Daar een regen van bommen, en een Bomb Kick tot op de grond. */
+async function skyBombs(c: HeroCtx, tor: Phaser.GameObjects.Sprite, st: { x: number; y: number; size: number; a: number }, trail: Phaser.Time.TimerEvent, base: { x: number; y: number; rot: number }) {
+  const { scene, s, dir, target, home } = c, cam = scene.cameras.main, trip = new Voyage(scene, c.zone);
+  target.y = base.y;
+  const a0 = aboard(c), M = { x: W / 2 + dir * 30, y: 96 };
+  // 1. de tornado vult het hele beeld, en alles draait erin mee omhoog
+  tor.setDepth(18.5);
+  audio.sfx('whoosh', { volume: 1, rate: 0.4 });
+  let n = 0;
+  const rise = trip.up(1500);
+  await tween(scene, { targets: st, x: M.x, y: 290, size: 5, a: `+=${Math.PI * 14}`, duration: 1500, ease: 'Sine.easeInOut', onUpdate: () => {
+    const h = 54 * st.size, t = Math.sin(st.a), lift = 0.45 + Math.sin(st.a * 0.31) * 0.3;
+    tor.setPosition(st.x + Math.sin(st.a * 0.7) * 4, st.y).setScale(st.size);
+    s.setPosition(st.x + Math.cos(st.a) * 17 * st.size, st.y - h * lift + t * 12 + BALL - 8).setDepth(t > 0 ? 20 : 18);
+    target.setPosition(st.x + Math.cos(st.a * 0.8 + 2) * 8 * st.size, st.y - h * (0.5 + Math.cos(st.a * 0.23) * 0.16) + a0.half).setAngle(target.angle + 13 * dir);
+    const k = Math.floor(st.a / Math.PI);
+    if (k > n) { n = k; hit(c, k % 2 ? 1 : -1, k % 10, 1.2); }
+  } });
+  await rise;
+  // 2. boven de wolken: de wind valt weg
+  K.play(scene, tor.x, tor.y, 'sup_tornadoout', { ground: true, scale: st.size, depth: 18.5, flip: dir > 0 });
+  tor.destroy();
+  s.setDepth(20);
+  scene.tweens.add({ targets: target, x: M.x + dir * 44, y: 128 + a0.half, angle: dir * 720, duration: 420, ease: 'Cubic.easeOut' });
+  await tween(scene, { targets: s, x: M.x - dir * 132, y: 116, duration: 260, ease: 'Cubic.easeOut' });
+  trail.remove();
+  s.setFlipX(dir > 0);
+  await playDone(scene, s, 'sup_uncurl', 210);
+  // 3. bommen. Heel veel bommen
+  const tx = M.x + dir * 44, ty = 128;
+  s.play('sup_throw');
+  await Promise.all(Array.from({ length: 9 }, async (_, i) => {
+    await sleep(scene, 60 + i * 88);
+    if (i % 3 === 0) s.play('sup_throw');
+    const b = K.loop(scene, s.x + dir * 14, s.y - 46, 'sup_bomb', { scale: 2, depth: 20.2 }), a = { x: b.x, y: b.y }, to = { x: tx + ((i % 3) - 1) * 24, y: ty + (i % 2 ? -10 : 12) }, q = { t: 0 };
+    audio.sfx('jump', { volume: 0.3, rate: 1.4 + i * 0.07 });
+    await tween(scene, { targets: q, t: 1, duration: 280, ease: 'Linear', onUpdate: () => b.setPosition(Phaser.Math.Linear(a.x, to.x, q.t), Phaser.Math.Linear(a.y, to.y, q.t) - Math.sin(q.t * Math.PI) * (26 + (i % 3) * 22)).setRotation(q.t * 9 * dir) });
+    b.destroy();
+    boom(c, to.x, to.y, 1.8 + i * 0.12);
+    shockwave(scene, to.x, to.y, i % 2 ? GOLD : SUN, 60 + i * 6, 260);
+    cam.shake(90, 0.008 + i * 0.0006);
+    audio.sfx('explosion', { volume: 0.5, rate: 1.2 - i * 0.04 });
+    scene.tweens.add({ targets: target, x: tx + (i % 2 ? -1 : 1) * rnd(6, 16), y: ty + rnd(-12, 8) + a0.half, angle: target.angle + rnd(50, 110), duration: 80 });
+  }));
+  // 4. mikken: een twinkeling op zijn schoen
+  scene.tweens.add({ targets: target, x: tx, y: ty + 18 + a0.half, angle: 0, duration: 240, ease: 'Sine.easeOut' });
+  await flicker(c, tx - dir * 62, 92, dir > 0, 20);
+  s.play('sup_aim');
+  const tw = scene.add.image(s.x + dir * 12, s.y - 12, 'star').setScale(0.4).setDepth(21).setBlendMode(ADD);
+  scene.tweens.add({ targets: tw, scale: 5, angle: 260, alpha: 0, duration: 360, onComplete: () => tw.destroy() });
+  audio.sfx('ringchime', { volume: 0.6, rate: 1.6 });
+  await tween(scene, { targets: s, y: s.y - 12, x: s.x - dir * 8, duration: 320, ease: 'Quad.easeOut' });
+  // 5. BOMB KICK: met hem onder zijn voet, helemaal naar beneden
+  s.play('sup_dive');
+  audio.sfx('spinrelease', { volume: 0.9, rate: 1.1 });
+  await tween(scene, { targets: s, x: tx - dir * 20, y: ty + 12, duration: 90, ease: 'Quad.easeIn' });
+  hit(c, dir, 4, 2.3);
+  audio.sfx('bosshit', { volume: 0.7 });
+  await impactFrame(c, 120, true);
+  const fall = trip.down(720), ride = { x: tx, y: ty + 18 }, heat = burn(scene, () => ({ x: ride.x, y: ride.y }), -1, 2.2, 24, 18.4), ghosts = scene.time.addEvent({ delay: 14, loop: true, callback: () => echo(c, 220, SUN, 0.55) }), hits = scene.time.addEvent({ delay: 110, loop: true, callback: () => hit(c, rnd(0, 1) ? 1 : -1, rnd(0, 9), 1.1) });
+  const place = () => { target.setPosition(ride.x + rnd(-2, 2), ride.y + a0.half).setAngle(dir * 50); s.setPosition(ride.x - dir * 20, ride.y - 6); };
+  await Promise.all([fall, tween(scene, { targets: ride, x: a0.x, y: 150, duration: 720, ease: 'Sine.easeInOut', onUpdate: place })]);
+  hits.remove();
+  heat();
+  a0.hud();
+  scene.tweens.add({ targets: s, x: a0.x - dir * 20, y: a0.y - 14, duration: 80, ease: 'Quad.easeIn' });
+  await a0.crash(80);
+  ghosts.remove();
+  c.strike();
+  cam.flash(150, 255, 236, 180);
+  cam.shake(620, 0.021);
+  audio.sfx('bosshit', { volume: 0.9 });
+  audio.sfx('bigexplosion', { volume: 0.7 });
+  crater(c, a0.x, 1, [GOLD, SUN]);
+  groundWave(scene, a0.x, c.floor, 5);
+  stars(scene, a0.x, c.floor - 30, 10, GOLD, 84);
+  for (let i = 0; i < 9; i++) scene.time.delayedCall(i * 46, () => boom(c, a0.x + rnd(-54, 54), c.floor - rnd(0, 66), rndF(1.8, 3)));
+  // 6. met een salto weer naar huis
+  s.play('sup_curl').chain('sup_ball');
+  const b0 = { x: s.x, y: s.y }, q = { t: 0 }, back = scene.time.addEvent({ delay: 18, loop: true, callback: () => echo(c, 200) });
+  await tween(scene, { targets: q, t: 1, duration: 480, ease: 'Sine.easeInOut', onUpdate: () => s.setPosition(Phaser.Math.Linear(b0.x, home.x, q.t), Phaser.Math.Linear(b0.y, home.y, q.t) - Math.sin(q.t * Math.PI) * 60) });
+  back.remove();
+  s.setFlipX(dir > 0);
+  a0.home();
+  target.setRotation(base.rot);
   await playDone(scene, s, 'sup_uncurl', 210);
 }

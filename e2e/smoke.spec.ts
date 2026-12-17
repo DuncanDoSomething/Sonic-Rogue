@@ -1511,6 +1511,140 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
+  test('badnik attacks: one hit each, and the badnik is back on its spot in its own pose (hit, miss and 3x speed)', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startRun(page);
+    // Mogu graaft (onzichtbaar), Shell Tank verliest zijn schild (ander plaatje), Pengu glijdt (gedraaid), Leon wordt doorzichtig
+    for (const [foe, move, miss, speed] of [['mogu', 'bodyCheck', false, 0], ['turtle', 'shellCannon', true, 0], ['penguin', 'bellySlide', false, 2], ['leon', 'bodyCheck', true, 2]] as const) {
+      await setup(page, `s.forceFoe = '${foe}'; s.duoRoll = () => 1; s.wave = 2; s.menu = 'busy'; window.settings.battleSpeed = ${speed}; s.startWave();`);
+      await expect.poll(async () => { if ((await battle(page)).menu === 'choice') await press(page, 'ArrowDown', 'z'); return (await battle(page)).menu; }, { timeout: 30_000 }).toBe('command');
+      const r = await page.evaluate(async ([move, miss]) => {
+        const s = (window as any).game.scene.getScene('Battle');
+        let hits = 0;
+        await s.foeAttack((window as any).MOVES[move as string], () => { hits++; }, miss);
+        const f = s.foe;
+        return { hits, x: Math.round(f.x - s.foeHome.x), angle: f.angle, scale: f.scaleY / s.enemy.def.scale, alpha: f.alpha, seen: f.visible, art: f.texture.key, hero: Math.round(s.hero.y - s.heroHome.y) };
+      }, [move, miss]);
+      expect(r, foe).toEqual({ hits: 1, x: 0, angle: 0, scale: 1, alpha: 1, seen: true, art: 'badniks', hero: 0 });
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test('team select: the list scrolls when there are more characters than rows, with an arrow to the rest', async ({ page }) => {
+    const errors = trackErrors(page);
+    const st = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('CharSelect'); return { name: s.nameText.text, up: s.arrows.up.visible, down: s.arrows.down.visible, picked: s.picked.length }; });
+    const open = async (url: string) => {
+      await openGame(page, url);
+      await page.evaluate(() => (window as any).game.scene.getScene('Title').scene.start('CharSelect'));
+      await page.waitForFunction(() => !!(window as any).game.scene.getScene('CharSelect')?.arrows?.up);
+      await page.waitForTimeout(700);
+    };
+    await open('/?test');                                  // testmodus: Silver staat als zevende in de lijst
+    expect(await st()).toEqual({ name: 'SONIC', up: false, down: true, picked: 0 });
+    for (let i = 0; i < 6; i++) await press(page, 'ArrowDown');
+    expect(await st()).toEqual({ name: 'SILVER', up: true, down: false, picked: 0 });
+    await press(page, 'z');                                // in de testmodus kan je hem al kiezen
+    await expect.poll(async () => (await st()).picked).toBe(1);
+    await press(page, 'ArrowDown');                        // rond: weer bovenaan
+    expect(await st()).toEqual({ name: 'SONIC', up: false, down: true, picked: 1 });
+    await open('/');                                       // gewoon spel: zes characters, geen pijltjes
+    expect(await st()).toEqual({ name: 'SONIC', up: false, down: false, picked: 0 });
+    expect(errors).toEqual([]);
+  });
+
+  test('Silver: his moves hit once and end tidy, debris goes up and down, and it follows him off the field', async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors = trackErrors(page);
+    await openGame(page, '/?test');
+    await startBattleWith(page, ['silver', 'sonic', 'amy']);
+    const play = (move: string, debris: number, miss = false) => page.evaluate(async ([move, debris, miss]) => {
+      const s = (window as any).game.scene.getScene('Battle'), MOVES = (window as any).MOVES;
+      Object.assign(s.player, { hp: s.player.maxHp, boost: 6, debris, level: 40 });
+      s.enemy.hp = 5000; s.enemy.stun = 0; s.dodgeRoll = () => 1; s.hitShield = 0; s.enemy.shields = 0;
+      await s.doAttack(s.player, s.enemy, { ...MOVES[move as string], accuracy: miss ? 0 : 100 });
+      const h = s.hero, f = s.foe;
+      return { hit: s.enemy.hp < 5000, debris: s.player.debris, hero: [Math.round(h.x - s.heroHome.x), Math.round(h.y - s.heroHome.y), h.angle, h.visible], foe: [Math.round(f.x - s.foeHome.x), f.angle], hud: s.cameras.getCamera('hud')?.alpha ?? 1 };
+    }, [move, debris, miss] as const);
+    const tidy = { hero: [0, 0, 0, true], foe: [0, 0], hud: 1 };
+    expect(await play('spinAttack', 0)).toEqual({ hit: true, debris: 1, ...tidy });
+    expect(await play('grabAll', 1)).toEqual({ hit: true, debris: 4, ...tidy });
+    expect(await play('psychoSmash', 4)).toEqual({ hit: true, debris: 1, ...tidy });
+    expect(await play('meteorSmash', 6)).toEqual({ hit: true, debris: 3, ...tidy });
+    expect(await play('psychoSmash', 3, true)).toEqual({ hit: false, debris: 3, ...tidy });   // gemist: hij houdt zijn puin
+    // Psychokinesis: alleen zijn eerste rake aanval van de wave geeft een stat, en hij houdt hem als hij wisselt
+    const raised = await page.evaluate(async () => {
+      const s = (window as any).game.scene.getScene('Battle'), M = (window as any).MOVES, f = s.player, sum = () => f.stages.atk + f.stages.def + f.stages.spd, out: number[] = [];
+      f.stages = { atk: 0, def: 0, spd: 0, acc: 0 }; f.psychoDone = false; s.enemy.hp = 5000;
+      for (const acc of [0, 100, 100]) { await s.doAttack(f, s.enemy, { ...M.spinAttack, accuracy: acc }); out.push(sum()); }
+      await s.switchTo(s.party[1]); out.push(sum()); await s.switchTo(f);
+      return out;
+    });
+    expect(raised).toEqual([0, 1, 1, 1]);
+    // wisselen: het puin gaat met hem mee van het veld, en komt weer terug
+    const rocks = await page.evaluate(async () => {
+      const s = (window as any).game.scene.getScene('Battle'), wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+      s.player.debris = 5; await wait(900); const a = s.orbits.size;
+      await s.switchTo(s.party[1]); await wait(400); const b = s.orbits.size;
+      await s.switchTo(s.party[0]); await wait(900);
+      return [a, b, s.orbits.size, s.player.debris];
+    });
+    expect(rocks).toEqual([1, 0, 1, 5]);
+    expect(errors).toEqual([]);
+  });
+
+  test('Silver: every move upgrade hits once and ends tidy; ESP Silver lasts 3 turns; Debris Storm keeps hitting from the bench', async ({ page }) => {
+    test.setTimeout(240_000);
+    const errors = trackErrors(page);
+    await openGame(page, '/?test');
+    await startBattleWith(page, ['silver', 'sonic', 'amy']);
+    const play = (move: string, debris: number) => page.evaluate(async ([move, debris]) => {
+      const s = (window as any).game.scene.getScene('Battle'), m = (window as any).MOVES[move as string];
+      Object.assign(s.player, { hp: s.player.maxHp, boost: 6, debris, level: 40 });
+      s.enemy.hp = 5000; s.enemy.stun = 0; s.enemy.storm = 0; s.dodgeRoll = () => 1; s.hitShield = 0; s.enemy.shields = 0;
+      await (m.multiHit ? s.multiAttack(s.player, s.enemy, m) : s.doAttack(s.player, s.enemy, { ...m, accuracy: 100 }));
+      const h = s.hero, f = s.foe;
+      return { hit: s.enemy.hp < 5000, debris: s.player.debris, hero: [Math.round(h.x - s.heroHome.x), Math.round(h.y - s.heroHome.y), h.angle, h.visible, h.depth], foe: [Math.round(f.x - s.foeHome.x), f.angle, f.visible, f.depth], hud: s.cameras.getCamera('hud')?.alpha ?? 1 };
+    }, [move, debris] as const);
+    const spot = await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { hero: [0, 0, 0, true, s.hero.depth], foe: [0, 0, true, s.foe.depth], hud: 1 }; });
+    for (const [move, from, to] of [['teleportDash', 2, 3], ['psychoshock', 1, 2], ['scrapMagnet', 1, 3], ['stormFront', 0, 6], ['holdSmash', 6, 4], ['grandMeteor', 6, 1], ['debrisStorm', 4, 1]] as const)
+      expect(await play(move, from), move).toEqual({ hit: true, debris: to, ...spot });
+    // de storm draait nu om de vijand: ook met Sonic in het veld raakt hij aan het eind van de beurt
+    const storm = await page.evaluate(async () => {
+      const s = (window as any).game.scene.getScene('Battle'), e = s.enemy, silver = s.player;
+      await s.switchTo(s.party[1]);
+      const hp = e.hp, left = e.storm;
+      await s.foeEndOfTurn();
+      await s.switchTo(silver);
+      return { left, now: e.storm, hit: e.hp < hp, around: s.storms.size };
+    });
+    expect(storm).toEqual({ left: 3, now: 2, hit: true, around: 1 });
+    // It's No Use!: de klap doet niks en de vijand vliegt terug
+    const caught = await page.evaluate(async () => {
+      const s = (window as any).game.scene.getScene('Battle'), M = (window as any).MOVES;
+      s.enemy.hp = 5000; s.player.debris = 3; s.player.hp = s.player.maxHp;
+      await s.doAttack(s.player, s.enemy, M.noUse);
+      await s.doAttack(s.enemy, s.player, { ...M.bodyCheck, accuracy: 100 });
+      return { safe: s.player.hp === s.player.maxHp, back: s.enemy.hp < 5000, debris: s.player.debris };
+    });
+    expect(caught).toEqual({ safe: true, back: true, debris: 1 });
+    // ESP Silver: drie keer Mind Crush (elke beurt anders), en na 3 beurten weer gewoon
+    const esp = await page.evaluate(async () => {
+      const s = (window as any).game.scene.getScene('Battle'), M = (window as any).MOVES, out: unknown[] = [];
+      await s.doAttack(s.player, s.enemy, M.espSilver); await s.tickForm(s.player);
+      for (const id of ['mindCrush', 'mindCrush', 'mindCrush']) {
+        s.enemy.hp = 5000;
+        await s.doAttack(s.player, s.enemy, M[id]);
+        out.push([s.enemy.hp < 5000, s.player.debris, s.hero.texture.key]);
+        await s.tickForm(s.player);
+      }
+      return { out, form: s.player.form, art: s.hero.texture.key };
+    });
+    expect(esp).toEqual({ out: [[true, 6, 'silveresp'], [true, 6, 'silveresp'], [true, 6, 'silveresp']], form: '', art: 'silver' });
+    expect(errors).toEqual([]);
+  });
+
   test('Power Glove at 3x speed: the thrown enemy stands upright on its own spot again', async ({ page }) => {
     test.setTimeout(90_000);
     const errors = trackErrors(page);

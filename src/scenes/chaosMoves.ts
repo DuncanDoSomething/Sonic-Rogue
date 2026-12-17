@@ -5,6 +5,7 @@
 // en de chaos-speren uit 'shadowfx'. Emerl (die Shadow kopieert) gebruikt nog de oude animaties in shadowMoves.ts.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
+import { twinkles } from './battleFx';
 import { audio } from '../audio';
 import { drawBolt, shockwave } from './ultimates';
 import { closeIn, impact, jolt, playDone, playUntil, sleep, tween, type HeroCtx } from './heroMoves';
@@ -37,18 +38,14 @@ export function kloop(scene: Phaser.Scene, x: number, y: number, anim: string, o
   sp.play({ key: anim, repeat, timeScale: o.rate ?? 1 });
   return sp;
 }
-/** Vierkante vonkjes die wegspringen. */
-export function sparks(scene: Phaser.Scene, x: number, y: number, n: number, r = 46, colors = [PINK, 0xffffff, ICE], depth = 19) {
-  for (let i = 0; i < n; i++) {
-    const a = rndF(0, Math.PI * 2), d = rndF(0.4, 1) * r, size = rnd(1, 2) * 2;
-    const p = scene.add.rectangle(x, y, size, size, colors[i % colors.length]).setDepth(depth).setBlendMode(ADD);
-    scene.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, duration: rnd(220, 460), ease: 'Cubic.easeOut', onComplete: () => p.destroy() });
-  }
-}
-/** Het streepje licht van een teleport. */
+/** Vonkjes die wegspringen. */
+export function sparks(scene: Phaser.Scene, x: number, y: number, n: number, r = 46, colors = [PINK, 0xffffff, ICE], depth = 19) { twinkles(scene, x, y, n, r, colors, depth); }
+/** De flits van een teleport: de lichtflits uit Sonic Battle, uitgerekt tot een streep. */
 export function flick(scene: Phaser.Scene, x: number, y: number, color = PINK) {
-  const l = scene.add.rectangle(x, y, 5, 92, 0xffffff, 0.95).setDepth(19).setBlendMode(ADD), m = scene.add.rectangle(x, y, 16, 70, color, 0.6).setDepth(18).setBlendMode(ADD);
-  scene.tweens.add({ targets: [l, m], scaleX: 0, scaleY: 1.4, duration: 150, ease: 'Quad.easeOut', onComplete: () => { l.destroy(); m.destroy(); } });
+  for (const [w, tint, d] of [[1, color, 18], [0.55, 0xffffff, 19]] as const) {
+    const l = scene.add.sprite(x, y, 'shadowfx', 'sh_burst_0').setDepth(d).setBlendMode(ADD).setTint(tint).setScale(0.9 * w, 2.8);
+    scene.tweens.add({ targets: l, scaleX: 0, scaleY: 4, duration: 170, ease: 'Quad.easeOut', onComplete: () => l.destroy() });
+  }
   sparks(scene, x, y, 5, 30, [color, 0xffffff], 18);
 }
 /** Een stilstaande Shadow (dezelfde frames, andere kleur). */

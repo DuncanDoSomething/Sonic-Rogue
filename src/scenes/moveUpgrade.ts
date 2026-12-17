@@ -8,7 +8,7 @@ import { richText, RICH } from './richText';
 import { costLabel, powerLabel } from './characterInfo';
 import { markHud } from './battleCamera';
 import { audio } from '../audio';
-import { MOVES, type Fighter, type MoveDef } from '../data/fighters';
+import { moveTypeIcon, MOVES, type Fighter, type MoveDef } from '../data/fighters';
 import { ROLE_LABEL, ALTS, altTier, type MoveUpgrade } from '../data/moveAlts';
 import { TIER_COLOR, TIER_NAME } from '../data/rewards';
 
@@ -70,7 +70,9 @@ export function moveUpgradeScreen(s: Phaser.Scene, options: MoveUpgrade[], wait:
     const tab = s.add.graphics(), tl = text(s, x + 26, y - 6, label, fresh ? KIT.textGold : '#c8d0f0', 8, '#000000', 3);
     bold(tab, x + 16, y - 10, tl.width + 20, 15, fresh ? 0xb06a00 : 0x3a4470, fresh ? 0x5a3000 : 0x161c3a, 5);
     cmp.add([tab, tl]);
-    cmp.add(text(s, x + 18, y + 11, m.name.toUpperCase(), '#ffffff', 8, '#000000', 3));
+    const nm = text(s, x + 18, y + 11, m.name.toUpperCase(), '#ffffff', 8, '#000000', 3), type = moveTypeIcon(f, m);
+    cmp.add(nm);
+    if (type) cmp.add(s.add.image(nm.x + nm.width + 6, y + 14, `type_${type}`).setOrigin(0, 0.5));
     cmp.add(text(s, x + 17, y + 23, `${powerLabel(m, f)}  ${costLabel(m, spinGain)}`, RICH.num, 8, '#000000', 3));
     richText(s, x + 15, y + 36, m.info ?? m.desc, Math.floor((w - 24) / 8), 10, '#ffffff', cmp, undefined, '#000000');
   };

@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { BOSS_HEROES, FIGHTERS, Fighter, MAX_PARTY } from '../data/fighters';
+import { BOSS_HEROES, FIGHTERS, Fighter, MAX_PARTY, WIP_HEROES } from '../data/fighters';
 import { buildCharacterInfo, type InfoView } from './characterInfo';
 import { addMenuButton } from './ui';
 import { audio } from '../audio';
+import { TEST_MODE } from '../data/testMode';
 import { isUnlocked } from '../data/unlocks';
 import { HERO_COLORS, KIT, boldBar, bottomBar, medallion, slab, slant, text, titleBanner } from './uiKit';
 
@@ -10,18 +11,22 @@ const W = 480;
 const H = 270;
 
 /** Volgorde in het select-scherm. Alleen Sonic is open; de rest unlock je door ze als rival te verslaan. */
-const ROSTER = ['sonic', 'tails', 'knuckles', 'cream', 'amy', 'shadow'];
+const ROSTER = ['sonic', 'tails', 'knuckles', 'cream', 'amy', 'shadow', ...(TEST_MODE ? WIP_HEROES : [])];   // (Silver: nog in aanbouw)
 /** platte hoofdjes (tab_icons.png); characters zonder eigen hoofdje krijgen het gewone uit de ui-atlas */
-const TAB_ICONS = ['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow'];
+const TAB_ICONS = ['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow', 'silver'];
 /** het portret links */
 const ART = { x: 112, y: 156 };
-/** de rijen rechts: ze worden lager als er meer characters bij komen (Silver...), zodat alles blijft passen */
-const ROWS_TOP = 50, ROWS_SPACE = 164;
-const ROW_STEP = Math.min(27, Math.floor(ROWS_SPACE / ROSTER.length));
-const ROW_H = Math.max(14, ROW_STEP - 7);
+/** hoeveel lager het portret staat (anders valt zijn gezicht achter de titelbalk), en hoe groot */
+const ART_FIT: Record<string, { dy: number; scale?: number }> = {
+  sonic: { dy: 16 }, tails: { dy: 10 }, knuckles: { dy: 27 }, cream: { dy: 13 }, amy: { dy: 14 }, shadow: { dy: 24 }, silver: { dy: 34 },
+};
+const ART_SCALE = 2.1;
+/** de rijen rechts: er passen er zes; zijn er meer, dan scrolt de lijst en wijst een pijltje naar de rest */
+const VISIBLE = 6;
+const ROWS_TOP = 55, ROW_STEP = 26, ROW_H = 19;
 const ROW_X = 262, ROW_W = 210;
 /** team-medaillons rechtsboven */
-const SLOT = { x: 360, y: 26, step: 38, r: 14 };
+const SLOT = { x: 360, y: 23, step: 38, r: 14 };
 /** kleur voor characters die (nog) geen eigen kleur hebben */
 const DEFAULT_COLOR: [number, number] = [KIT.blue, KIT.blueDark];
 const LOCKED_COLOR: [number, number] = [0x3a3a4a, 0x16161e];
@@ -35,11 +40,16 @@ export class CharSelectScene extends Phaser.Scene {
   private leaving = false;
   private ring!: Phaser.GameObjects.Image;
   private art!: Phaser.GameObjects.Image;
+  private artPop?: Phaser.Tweens.Tween;
   private panel!: Phaser.GameObjects.Graphics;
   private nameText!: Phaser.GameObjects.Text;
   private typeText!: Phaser.GameObjects.Text;
   private statsG!: Phaser.GameObjects.Graphics;
-  private rows: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Container; x: number }> = [];
+  private rows: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Container; hit: Phaser.GameObjects.Zone; x: number; y: number }> = [];
+  /** welk character bovenaan de lijst staat (als er meer zijn dan er passen) */
+  private top = 0;
+  /** witte pijltjes boven en onder de lijst: daar is nog meer */
+  private arrows: Record<'up' | 'down', Phaser.GameObjects.Container | undefined> = { up: undefined, down: undefined };
   /** gekozen team, in volgorde (de eerste begint) */
   private picked: string[] = [];
   /** team-medaillons: een per plek, met het hoofdje van wie erin zit */
@@ -65,6 +75,7 @@ export class CharSelectScene extends Phaser.Scene {
 
   create() {
     this.cursor = 0;
+    this.top = 0;
     this.leaving = false;
     this.rows = [];
     this.picked = [];
@@ -94,8 +105,8 @@ export class CharSelectScene extends Phaser.Scene {
     // rechts: een dik schuin vlak per character, in zijn eigen kleur
     ROSTER.forEach((id, i) => {
       const open = this.unlocked(id);
-      const x = ROW_X - i * 4, y = ROWS_TOP + i * ROW_STEP;
-      const c = this.add.container(x, y);
+      const { x, y, seen } = this.rowSpot(i);
+      const c = this.add.container(x, y).setAlpha(seen ? 1 : 0);
       const g = this.add.graphics();
       const head = this.headImage(26, ROW_H / 2, id);
       if (!open) head.setTintFill(0x101018);
@@ -109,13 +120,22 @@ export class CharSelectScene extends Phaser.Scene {
       hit.on('pointerover', () => { if (!this.leaving && this.cursor !== i) { this.cursor = i; this.moved(); } });
       hit.on('pointerdown', () => { if (!this.leaving) { this.cursor = i; this.confirm(); } });
       c.add([g, head, name, badge, hit]);
-      this.rows.push({ c, g, badge, x });
+      this.rows.push({ c, g, badge, hit, x, y });
+    });
+    this.arrows = { up: this.buildArrow(ROW_X + ROW_W / 2, 47, -1), down: this.buildArrow(ROW_X - (VISIBLE - 1) * 4 + ROW_W / 2, 212, 1) };
+    // muiswiel: de lijst schuift, de cursor blijft in beeld
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      const top = Phaser.Math.Clamp(this.top + Math.sign(dy), 0, Math.max(0, ROSTER.length - VISIBLE));
+      if (this.leaving || this.detail || top === this.top) return;
+      this.top = top;
+      this.cursor = Phaser.Math.Clamp(this.cursor, top, top + VISIBLE - 1);
+      this.moved();
     });
 
     // stats onderin rechts, in een wit vlak
     const sg = this.add.graphics();
-    slab(sg, 236, 218, 228, 26, false, 10);
-    ['HP', 'ATK', 'DEF', 'SPD'].forEach((k, i) => text(this, 252 + (i % 2) * 108, 221 + Math.floor(i / 2) * 11, k, KIT.textInk));
+    slab(sg, 236, 221, 228, 25, false, 10);
+    ['HP', 'ATK', 'DEF', 'SPD'].forEach((k, i) => text(this, 252 + (i % 2) * 108, 224 + Math.floor(i / 2) * 11, k, KIT.textInk));
     this.statsG = this.add.graphics();
 
     bottomBar(this, '> Z ADD TO TEAM   X UNDO   I INFO', '', 250);
@@ -136,7 +156,7 @@ export class CharSelectScene extends Phaser.Scene {
       else if (k === 'm') this.openSettings();
     });
     // binnenkomen: rijen schuiven er kort na elkaar in
-    this.rows.forEach((r, i) => { r.c.x = W + 20; this.tweens.add({ targets: r.c, x: r.x, duration: 220, delay: 60 + i * 35, ease: 'Cubic.easeOut', onComplete: () => this.refreshRows() }); });
+    this.rows.forEach((r, i) => { if (i >= VISIBLE) return; r.c.x = W + 20; this.tweens.add({ targets: r.c, x: r.x, duration: 220, delay: 60 + i * 35, ease: 'Cubic.easeOut', onComplete: () => this.refreshRows() }); });
     this.refresh();
     this.refreshTeam();
   }
@@ -149,6 +169,31 @@ export class CharSelectScene extends Phaser.Scene {
     slant(g, -60, 0, 294, H, 70, c1, c2);
     g.fillStyle(0xffffff, 0.08);
     for (let i = -320; i < 300; i += 10) g.fillTriangle(i + 70, 0, i + 75, 0, i, H);
+  }
+
+  /** Waar rij `i` staat nu de lijst bij `top` begint; rijen die niet passen wachten onzichtbaar net boven of onder de lijst. */
+  private rowSpot(i: number) {
+    const slot = i - this.top, at = Phaser.Math.Clamp(slot, -1, VISIBLE);
+    return { x: ROW_X - at * 4, y: ROWS_TOP + at * ROW_STEP, seen: slot === at && slot >= 0 && slot < VISIBLE };
+  }
+
+  /** Klein wit pijltje dat op en neer beweegt: boven of onder de lijst staat nog iemand. Aanklikken gaat erheen. */
+  private buildArrow(x: number, y: number, dir: -1 | 1) {
+    const g = this.add.graphics();
+    for (const [r, col] of [[2, KIT.ink], [0, KIT.paper]] as const) g.fillStyle(col, 1).fillTriangle(-7 - r * 1.5, (-3 - r * 0.8) * dir, 7 + r * 1.5, (-3 - r * 0.8) * dir, 0, (4 + r) * dir);
+    const hit = this.add.zone(0, 0, 60, 14).setInteractive({ useHandCursor: true });
+    hit.on('pointerdown', () => { if (this.leaving || this.detail) return; this.cursor = dir > 0 ? this.top + VISIBLE : this.top - 1; this.moved(); });
+    const c = this.add.container(x, y, [g, hit]).setVisible(false);
+    this.tweens.add({ targets: g, y: 2 * dir, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    return c;
+  }
+
+  /** De lijst schuift mee als de cursor eruit loopt. */
+  private scrollToCursor() {
+    if (this.cursor < this.top) this.top = this.cursor;
+    if (this.cursor >= this.top + VISIBLE) this.top = this.cursor - VISIBLE + 1;
+    this.arrows.up?.setVisible(this.top > 0);
+    this.arrows.down?.setVisible(this.top + VISIBLE < ROSTER.length);
   }
 
   /** Rijen: de gekozen schuift naar links en krijgt een witte rand. */
@@ -164,21 +209,27 @@ export class CharSelectScene extends Phaser.Scene {
       g.fillStyle(0xffffff, 0.3).fillRect(11, 1, ROW_W - 4, 1);
       if (this.tweens.isTweening(r.c) && r.c.x > r.x + 30) return; // nog aan het binnenkomen
       (r.c.getData('xt') as Phaser.Tweens.Tween | undefined)?.stop();
-      r.c.setData('xt', this.tweens.add({ targets: r.c, x: r.x - (sel ? 16 : 0), duration: 120, ease: 'Cubic.easeOut' }));
+      const spot = this.rowSpot(i);
+      r.x = spot.x;
+      if (r.hit.input) r.hit.input.enabled = spot.seen;
+      r.c.setData('xt', this.tweens.add({ targets: r.c, x: r.x - (sel ? 16 : 0), y: spot.y, alpha: spot.seen ? 1 : 0, duration: 120, ease: 'Cubic.easeOut' }));
     });
   }
 
   private refresh() {
     const id = ROSTER[this.cursor];
     const open = this.unlocked(id);
+    this.scrollToCursor();
     this.drawPanel(id);
     this.refreshRows();
     this.ring.setTexture(open ? `cs_ring_${id}` : 'cs_ring_unknown').setTintFill(0xffffff);
     this.art.setTexture(`cs_art_${id}`);
     if (open) this.art.clearTint().setAlpha(1); else this.art.setTint(0x000000).setAlpha(0.85);
     // klein "pop"-effect bij wisselen
-    this.art.setScale(1.9);
-    this.tweens.add({ targets: this.art, scale: 2.1, duration: 140, ease: 'Back.easeOut' });
+    const fit = ART_FIT[id] ?? { dy: 0 }, scale = fit.scale ?? ART_SCALE;
+    this.art.setOrigin(0.5, 0.75 - fit.dy / (this.art.height * scale)).setScale(scale * 0.9);
+    this.artPop?.stop();
+    this.artPop = this.tweens.add({ targets: this.art, scale, duration: 140, ease: 'Back.easeOut' });
     const def = FIGHTERS[id];
     this.nameText.setText(open && def ? def.name.toUpperCase() : '???');
     // lange namen (later: Silver, Blaze...) iets kleiner, zodat ze in het kleurvlak blijven
@@ -186,12 +237,12 @@ export class CharSelectScene extends Phaser.Scene {
     if (!open) {
       const how = BOSS_HEROES.includes(id) ? 'BEAT AS BOSS TO UNLOCK' : 'BEAT AS RIVAL TO UNLOCK';
       this.typeText.setText(how);
-    } else this.typeText.setText(`${def.type.toUpperCase()} TYPE`);
+    } else this.typeText.setText(`${def.type.toUpperCase()} TYPE${WIP_HEROES.includes(id) ? '   IN PROGRESS' : ''}`);
     // stats: balken (locked = leeg)
     const g = this.statsG.clear();
     const f = open ? new Fighter(id, 5) : undefined;
     const vals: Array<[number, number]> = [[f?.maxHp ?? 0, 0x4ade5a], [f?.atk ?? 0, KIT.red], [f?.dfn ?? 0, 0x3a9aff], [f?.spd ?? 0, KIT.gold]];
-    vals.forEach(([v, c], i) => boldBar(g, 282 + (i % 2) * 108, 222 + Math.floor(i / 2) * 11, 56, Math.min(1, v / 40), c));
+    vals.forEach(([v, c], i) => boldBar(g, 282 + (i % 2) * 108, 225 + Math.floor(i / 2) * 11, 56, Math.min(1, v / 40), c));
   }
 
   /** Team-medaillons rechtsboven: een per plek (meestal 3), zodat je meteen ziet hoeveel je er kiest. */

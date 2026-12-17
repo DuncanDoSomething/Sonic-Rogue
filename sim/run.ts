@@ -3,7 +3,7 @@
 // Speelt elke team-combinatie van 3 characters N keer en schrijft sim/results.json.
 // ---------------------------------------------------------------------------
 import { writeFileSync } from 'node:fs';
-import { HEROES } from '../src/data/fighters';
+import { HEROES as PLAYABLE, WIP_HEROES } from '../src/data/fighters';
 import { Battle, RunLog } from './engine';
 import { goodPlayer } from './policy';
 import { RELICS } from '../src/data/relics';
@@ -20,6 +20,9 @@ function combos<T>(a: T[], k: number): T[][] {
   if (k === 0) return [[]];
   return a.flatMap((x, i) => combos(a.slice(i + 1), k - 1).map(c => [x, ...c]));
 }
+
+// --wip: ook de characters die nog in aanbouw zijn (Silver)
+const HEROES = [...PLAYABLE, ...(args.includes('--wip') ? WIP_HEROES : [])];
 
 // experimenten: --exp naam[,naam]  (verandert getallen alleen voor deze simulatie)
 import { CHARGE_MULTS, FIGHTERS, MOVES, PASSIVE_TUNING } from '../src/data/fighters';
@@ -164,6 +167,11 @@ for (const e of exps) {
   if (e.startsWith('give=')) { Battle.opts.giveRelics = e.slice(5).split('+'); continue; }
   // egg=phantomRuby: bij de eerste main boss altijd deze Eggman-relic (en verder geen)
   if (e.startsWith('egg=')) { Battle.opts.eggPick = e.slice(4); continue; }
+  // sv=base.atk:16;growth.atk:2.5;psychoSmash.perDebris:25  (Silvers getallen proberen)
+  if (e.startsWith('sv=')) {
+    for (const kv of e.slice(3).split(';')) { const [k, v] = kv.split(':'), [o, p] = k.split('.'); ((o === 'base' || o === 'growth' ? FIGHTERS.silver[o as 'base'] : MOVES[o]) as unknown as Record<string, number>)[p] = Number(v); }
+    continue;
+  }
   if (!EXPERIMENTS[e]) throw new Error(`onbekend experiment ${e}`);
   EXPERIMENTS[e]();
 }

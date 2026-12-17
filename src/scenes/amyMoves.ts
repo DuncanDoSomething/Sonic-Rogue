@@ -227,7 +227,7 @@ export async function luckyCard(c: HeroCtx) {
   const [tex, frame, size, color] = CARD_ART[c.card];
   pick.setTexture('amy_card_front');
   const icon = scene.add.image(pick.x, pick.y, tex, frame).setScale(0, size).setDepth(41);
-  audio.sfx('levelup', { volume: 0.4, rate: 1.3 });
+  audio.sfx('emeraldget', { volume: 0.5, rate: 1.4 });
   scene.tweens.add({ targets: icon, scaleX: size, duration: 120, ease: 'Back.easeOut' });
   await tween(scene, { targets: pick, scaleX: 2, duration: 120, ease: 'Back.easeOut' });
   shockwave(scene, pick.x, pick.y, color, 60, 340);

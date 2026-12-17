@@ -34,7 +34,7 @@ export const KIT = {
 /** kaartkleur per character (boven, onder) */
 export const HERO_COLORS: Record<string, [number, number]> = {
   sonic: [KIT.blue, KIT.blueDark], tails: [KIT.orange, KIT.orangeDark], knuckles: [KIT.red, KIT.redDark],
-  amy: [KIT.pink, KIT.pinkDark], cream: [0xf0c070, 0x8a5a20], shadow: [0x3a3a4a, 0x101018],
+  amy: [KIT.pink, KIT.pinkDark], cream: [0xf0c070, 0x8a5a20], shadow: [0x3a3a4a, 0x101018], silver: [0x24b0a8, 0x0a3e50],
   // (alleen als rival)
   rouge: [0xd83a8a, 0x4a0a3a],
 };

@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { richLine } from './richText';
-import { BOSS_HEROES, CHAIN_MAX, FIGHTERS, Fighter, MAX_BOOST, MOVES, SPEED_POWER, ULTIMATE_LEVEL, fusionOf, polishStep, type MoveDef } from '../data/fighters';
+import { moveTypeIcon, type FighterType, BOSS_HEROES, CHAIN_MAX, FIGHTERS, Fighter, MAX_BOOST, MAX_DEBRIS, MOVES, SPEED_POWER, ULTIMATE_LEVEL, fusionOf, polishStep, type MoveDef } from '../data/fighters';
 import { HERO_COLORS, KIT, bold, boldBar, bottomBar, medallion, slab, slant, text } from './uiKit';
 
 const W = 480;
@@ -52,6 +52,7 @@ function plainPower(m: MoveDef) {
   if (m.boostAll) return `PWR ${m.boostAll.base + m.boostAll.per * m.boostAll.min}-${m.boostAll.base + m.boostAll.per * MAX_BOOST}`;
   if (m.multiHit && m.scaling !== 'speed') return `PWR ${m.power} x${hitsLabel(m)}`;
   if (m.perDebuff) return `PWR ${m.power}+`;
+  if (m.perDebris) return `PWR ${m.power}-${m.power + m.perDebris * (m.throwMax ?? MAX_DEBRIS)}`;
   if (m.debuffDouble || m.thunder) return `PWR ${m.power}/${m.power * 2}`;
   if (m.boostRange) return 'STATUS';
   if (m.power === 0) return 'STATUS';
@@ -151,12 +152,12 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
   }
 
   // de regels: passive, moves, ultimate
-  type Row = { tag: string; tagCol: number; name: string; meta: string; desc: string; learned: boolean; ult?: boolean };
+  type Row = { tag: string; tagCol: number; name: string; meta: string; desc: string; learned: boolean; ult?: boolean; type?: FighterType };
   const rows: Row[] = [];
   if (def.passive) rows.push({ tag: 'PASSIVE', tagCol: 0x4ade5a, name: def.passive.name, meta: '', desc: def.passive.desc, learned: true });
   for (const mid of f?.kit ?? def.moves) {
     const m = MOVES[mid];
-    rows.push({ tag: 'MOVE', tagCol: f && !def.moves.includes(mid) ? 0xffd23a : 0x4aa8ff, name: m.name, meta: `${powerLabel(m, f)}  ${costLabel(m, def.spinGain)}`, desc: m.desc, learned: true });
+    rows.push({ tag: 'MOVE', tagCol: f && !def.moves.includes(mid) ? 0xffd23a : 0x4aa8ff, name: m.name, meta: `${powerLabel(m, f)}  ${costLabel(m, def.spinGain)}`, desc: m.desc, learned: true, type: moveTypeIcon({ def }, m) });
   }
   const ult = f?.ultId ?? def.ultimate;
   if (ult) {
@@ -164,7 +165,7 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
     const learned = !f || f.level >= ULTIMATE_LEVEL;
     rows.push({ tag: 'ULT', tagCol: KIT.gold, name: m.name, ult: true,
       meta: `${powerLabel(m, f)}  ${costLabel(m, def.spinGain)}  Lv.${ULTIMATE_LEVEL}`,
-      desc: m.desc.replace(/ Uses all Boost\.$/, '') + (learned ? '' : ` Learned at level ${ULTIMATE_LEVEL}.`), learned });
+      desc: m.desc.replace(/ Uses all Boost\.$/, '') + (learned ? '' : ` Learned at level ${ULTIMATE_LEVEL}.`), learned, type: moveTypeIcon({ def }, m) });
   }
 
   const ROW_H = 22, rowsTop = 10;
@@ -174,6 +175,7 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
     const tag = text(scene, 22, 5, r.tag, '#000000');
     const name = text(scene, 22 + 70, 5, r.name, r.learned ? KIT.textInk : '#6b7080');
     rc.add([rg, tag, name]);
+    if (r.type) rc.add(scene.add.image(RW - 42, 8, `type_${r.type}`).setAlpha(r.learned ? 1 : 0.5));
     const hit = scene.add.zone(0, 0, RW, ROW_H - 2).setOrigin(0).setInteractive({ useHandCursor: true });
     hit.on('pointerover', () => select(i));
     hit.on('pointerdown', (_p: unknown, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); select(i); });

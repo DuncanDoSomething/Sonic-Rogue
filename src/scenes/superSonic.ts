@@ -9,6 +9,7 @@ import { EMERALDS } from '../data/zones';
 import { fxOnce, shockwave } from './ultimates';
 import { closeIn, impact, jolt, playDone, playUntil, sleep, tween, type HeroCtx } from './heroMoves';
 import { flipHome, sfx, streak } from './sonicMoves';
+import { aboard, burn, crater, Voyage } from './voyage';
 
 const W = 480, H = 270;
 const ADD = Phaser.BlendModes.ADD;
@@ -79,7 +80,7 @@ export async function superTempo(c: HeroCtx) {
 
 // ---------------------------------------------------------------- Super Sonic
 /** animaties waarin hij rechtop zweeft: dan brandt zijn aura achter hem (bij het vliegen zit die al in de frames) */
-const AURA_ANIMS = new Set([...['idle', 'pose', 'clash', 'hurt', 'fist', 'point', 'thumb'].map(k => `sonicss_${k}`), ...['idle', 'pose', 'hurt'].map(k => `shadowss_${k}`)]);
+const AURA_ANIMS = new Set([...['idle', 'pose', 'clash', 'hurt', 'fist', 'point', 'thumb'].map(k => `sonicss_${k}`), ...['idle', 'pose', 'win', 'hurt'].map(k => `shadowss_${k}`)]);
 
 /** De gouden vlam achter hem; `g` is de sprite van de vorige keer (of maak er een). */
 export function superAura(scene: Phaser.Scene, s: Sprite, g: Sprite | undefined, clock: number, tint?: number) {
@@ -219,7 +220,7 @@ export async function superSonicTransform(c: Pick<HeroCtx, 'scene' | 's' | 'home
   const back = scene.add.rectangle(0, 0, W, H, 0x0a1030, 0.55).setOrigin(0).setDepth(60);
   const edge = scene.add.rectangle(W / 2, H / 2, 216, H + 4, 0xffffff, 1).setDepth(61);
   const art = scene.add.image(W / 2, H / 2, 'cutin_supersonic').setScale(2).setDepth(62);
-  audio.sfx('levelup', { volume: 0.35 });
+  audio.sfx('emeraldget', { volume: 0.7 });
   scene.tweens.add({ targets: sheet, alpha: 0, duration: 260, ease: 'Quad.easeOut' });
   // (een streep glans glijdt over de tekening)
   const shine = scene.add.graphics().setDepth(62).setBlendMode(ADD), sh = { x: -90 };
@@ -353,13 +354,15 @@ export async function flyThrough(c: HeroCtx, cx: number, cy: number, rot: number
 export async function superDash(c: HeroCtx) {
   const { scene, s, home, dir, target } = c;
   const cam = scene.cameras.main;
+  // (het gevecht verhuist naar de ruimte, net als het echte einde van Sonic Advance 2)
+  const far = !c.missed && !c.echo, trip = new Voyage(scene, c.zone), a0 = far ? aboard(c) : undefined;
   const tc = c.center(target), shown = { x: tc.x + (c.missed ? dir * 46 : 0), y: tc.y };
   const facing = s.flipX, D = s.depth;
   const dim = scene.add.rectangle(0, 0, W, H, 0x05041c, 1).setOrigin(0).setAlpha(0).setDepth(Math.min(D, target.depth) - 3);
   // 1. opladen: hij balt zijn vuist, zijn aura vlamt op, en hij trilt zo snel dat er links en rechts nabeelden uit hem komen
   s.play('sonicss_fist');
   audio.sfx('spindash', { volume: 0.7 });
-  scene.tweens.add({ targets: dim, alpha: 0.72, duration: 420 });
+  scene.tweens.add({ targets: dim, alpha: far ? 0.25 : 0.72, duration: 420 });
   void flare(scene, s, 0.4, 440, 'Quad.easeIn');
   let side = 1, wide = 14;
   const shiver = scene.time.addEvent({
@@ -373,11 +376,37 @@ export async function superDash(c: HeroCtx) {
   shiver.remove();
   // ...en weg is hij: alleen zijn nabeeld staat er nog
   const left = echo(scene, s, s.x, s.y, undefined, undefined, 0.85);
-  scene.tweens.add({ targets: left, alpha: 0, duration: 620, delay: 120, onComplete: () => left.destroy() });
+  scene.tweens.add({ targets: left, alpha: 0, duration: far ? 160 : 620, delay: far ? 60 : 120, onComplete: () => left.destroy() });
   s.setData('flare', 0);
   shockwave(scene, s.x, s.y - 40, GOLD, 70, 300);
   groundWave(scene, s.x, home.y);
   cam.shake(120, 0.006);
+
+  if (a0) {
+    // recht omhoog, met het doelwit voor zich uit, tot de aarde onder ze hangt
+    const ghosts = scene.time.addEvent({ delay: 12, loop: true, callback: () => echoTrail(scene, s, 260) }), mid = flyMid('sonicss_up') * s.scaleY;
+    s.play('sonicss_up').setFlipX(facing).setPosition(tc.x, c.floor + mid);
+    audio.sfx('dash', { volume: 0.8 });
+    await tween(scene, { targets: s, y: tc.y + 34 + mid, duration: 110, ease: 'Quad.easeIn' });
+    impact(scene, tc.x, tc.y + 10, dir, GOLD, 2);
+    cam.flash(80, 255, 246, 200);
+    cam.shake(200, 0.012);
+    audio.sfx('bosshit', { volume: 0.7 });
+    const fire = burn(scene, () => ({ x: s.x, y: s.y - 20 }), 1, 1.9, 16, 18.4), rise = trip.up(950), at = { x: W / 2 + dir * 40, y: 112 };
+    void a0.to(at.x, at.y, 420, { angle: dir * 360 });
+    await tween(scene, { targets: s, x: at.x, y: at.y + 72 + mid, duration: 420, ease: 'Quad.easeOut' });
+    await rise;
+    await trip.toSpace('earth', 520);
+    fire();
+    ghosts.remove();
+    target.setAngle(0);
+    impact(scene, at.x, at.y + 8, dir, GOLD, 1.8);
+    audio.sfx('punch', { volume: 0.6 });
+    s.setPosition(W / 2, -90);
+    const m = c.center(target);
+    [tc.x, tc.y, shown.x, shown.y] = [m.x, m.y, m.x, m.y];
+    await sleep(scene, 160);
+  }
 
   // 2. acht keer erdoorheen; elke keer blijft er een nabeeld hangen, tot ze hem omsingelen (plek = midden van zijn lijf, vanaf het doelwit)
   const BODY = 22 * s.scaleY;
@@ -402,7 +431,7 @@ export async function superDash(c: HeroCtx) {
 
   // 3. op de plek van waar hij straks schiet: hij wijst...
   const me = laserSpot(c);
-  s.setPosition(me.x, me.y - 16).setFlipX(facing).play('sonicss_point');
+  s.setPosition(me.x, me.y - 16).setFlipX(facing).setData('flare', 0).play('sonicss_point');
   shockwave(scene, me.x, me.y - 44, GOLD, 56, 300);
   audio.sfx('whoosh', { volume: 0.7, rate: 0.8 });
   await tween(scene, { targets: s, y: me.y, duration: 220, ease: 'Back.easeOut' });
@@ -429,7 +458,23 @@ export async function superDash(c: HeroCtx) {
   }));
 
   // 4. en zelf maakt hij het af: de laser
+  a0?.hud(500);
   await superLaser(c);
+  if (a0) {
+    // en ze vallen samen terug naar de zone
+    s.play('sonicss_idle');
+    const fall = trip.down(560), smoke = burn(scene, () => c.center(target), -1, 1.3, 18, 18.4);
+    scene.tweens.add({ targets: dim, alpha: 0, duration: 420 });
+    scene.tweens.add({ targets: target, x: a0.x, y: a0.y - 70, angle: dir * 360, duration: 560, ease: 'Sine.easeIn' });
+    await Promise.all([fall, tween(scene, { targets: s, x: home.x + dir * 20, y: home.y - 54, duration: 560, ease: 'Sine.easeInOut' })]);
+    smoke();
+    await a0.crash(90);
+    crater(c, a0.x, 0.8, [GOLD, 0xffffff]);
+    cam.shake(280, 0.012);
+    audio.sfx('explosion', { volume: 0.7, rate: 0.8 });
+    a0.home();
+    s.setDepth(20);
+  }
 
   // 5. in de A-houding vloeiend terug naar zijn plek, met nabeelden achter zich aan
   scene.tweens.add({ targets: dim, alpha: 0, duration: 420, onComplete: () => dim.destroy() });
@@ -438,6 +483,7 @@ export async function superDash(c: HeroCtx) {
   const trail = scene.time.addEvent({ delay: 24, loop: true, callback: () => echoTrail(scene, s, 280) });
   await tween(scene, { targets: s, x: home.x, y: home.y, duration: 340, ease: 'Cubic.easeInOut' });
   trail.remove();
+  if (a0) a0.home();
   await sleep(scene, 160);
 }
 
