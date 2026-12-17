@@ -57,7 +57,9 @@ import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoCha
 import { Film, artOf } from './films/film';
 import { FILMS } from './films';
 import { BattleCamera, markField, markHud } from './battleCamera';
-import { HERO_COLORS, relicColors, KIT, bold, checker, darkGlass, glass, plate, bottomBar, boldBar, medallion, slab, slant, text, titleBanner } from './uiKit';
+import { HERO_COLORS, relicColors, KIT, bold, checker, darkGlass, glass, plate, bottomBar, boldBar, medallion, slab, slant, outline, text, titleBanner } from './uiKit';
+import { BACK, backArrow, keyBar, liveText, nextMark, type KeyBar, type KeyBtn } from './keyBar';
+import { by, controls, onlyPicks } from '../controls';
 import { startAmbience } from './ambience';
 import { heroesReveal, waveCard, zoneIntro } from './waveCards';
 import { TutorialCoach, tailsTip, type TutorialHost } from './tutorial';
@@ -91,6 +93,7 @@ const TAB_ICONS = ['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow', 'silv
 const CMD_BTN = { w: 80, h: 16, at: (i: number) => ({ x: 300 + (i % 2) * 88 - Math.floor(i / 2) * 4, y: PANEL_Y + 9 + Math.floor(i / 2) * 19 }) };
 const CMD_ICONS: Record<string, string> = { Fight: 'monitor_power', Party: 'oneup_sonic', Items: 'monitor_ring10', Run: 'monitor_shoes', Team: 'monitor_random' };
 /** tas: tegelmaat en waar het uitlegvak staat */
+const BAG_KEYS: KeyBtn[] = [{ k: 'z', label: 'USE' }, { k: 'c', label: 'TOSS', col: 'dark' }, BACK];
 const BAG_UI = { tw: 104, th: 76, dx: 266, dy: 74 };
 
 const PLAYER_POS = { x: 118, y: 208 };
@@ -380,8 +383,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** V: het ENEMY-paneel (alles over de vijand(en)) */
   private enemyPanel!: EnemyPanel;
   private zonePanel!: ZonePanel;
-  /** de V-toets onderin: label + gloed (in een duo ademt hij tot je het paneel een keer opent) */
-  private enemyHint?: { label: Phaser.GameObjects.Text; glow: Phaser.GameObjects.Graphics };
   private statsLayer!: Phaser.GameObjects.Container;
   /** rivals die je deze run al bent tegengekomen */
   private rivalsMet: string[] = [];
@@ -500,6 +501,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** tekst met kleur-markup ({e}45 EXP{/}): losse tekst-objecten over het tekstvak heen */
   private msgRich!: Phaser.GameObjects.Container;
   private cmdHints!: Phaser.GameObjects.Container;
+  /** de V-toets onderin: label + gloed (in een duo ademt hij tot je het paneel een keer opent) */
+  private enemyHint?: { label: Phaser.GameObjects.Text; glow: Phaser.GameObjects.Graphics };
   /** staat de uitleg van de team move in het tekstvak? */
   private teamInfoOn = false;
   private waveText!: Phaser.GameObjects.Text;
@@ -524,6 +527,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private cursor = 0;
   private cmdLayer!: Phaser.GameObjects.Container;
   private cmdItems: Phaser.GameObjects.Text[] = [];
+  private cmdHits: Phaser.GameObjects.Zone[] = [];
+  private leaveTeam() { if (this.menu === 'command' && this.cursor === 3) { this.cursor = 0; this.refreshCursor(); } }
   private fightLayer!: Phaser.GameObjects.Container;
   private fightItems: Phaser.GameObjects.Text[] = [];
   private fightGlows: Array<Phaser.GameObjects.Triangle | Phaser.GameObjects.Image> = [];
@@ -554,7 +559,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private bagItems: Phaser.GameObjects.Container[] = [];
   private bagIds: string[] = [];
   private bagInfo!: Phaser.GameObjects.Text;
-  private bagHint!: Phaser.GameObjects.Text;
+  private bagHint!: KeyBar;
   /** De tas is open vanuit het reward-scherm om een item weg te gooien (Z gooit weg, X terug). */
   private tossMode = false;
   private tossReturn = { cursor: 0, row: 0 };
@@ -575,6 +580,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.tutorialMode = !!data.tutorial;
     this.partyIds = data.party?.length ? data.party : [data.starter ?? 'sonic'];
     this.cmdItems = [];
+    this.cmdHits = [];
     // de scene wordt hergebruikt: lijsten met objecten van het vorige gevecht leegmaken
     this.cmdIcons = [];
     this.nameTabs = [];
@@ -599,11 +605,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     for (const [c, l] of this.tabFollow) c.setVisible(l.visible);
     if (this.enemyPanel?.open && this.menu !== 'command' && this.menu !== 'fight') this.enemyPanel.close();
     if (this.zonePanel?.open && this.menu !== 'command' && this.menu !== 'fight') this.zonePanel.close();
-    if (this.enemyHint) {
+    if (this.enemyHint?.label.active) {
       const glow = this.duo && !this.enemyPanel.seen;
       this.enemyHint.glow.setVisible(glow);
       this.enemyHint.label.setColor(glow ? '#ffd23a' : '#8a94e0');
     }
+    // het pijltje in het tekstvak: de tweede held van een duo kiest (terug naar de eerste), of je richt een team-move
+    this.boxBack?.setVisible(!this.relicPick && !this.testMenu && ((this.menu === 'command' && this.duo && this.duoPicks.some(p => !p.auto)) || (this.menu === 'target' && !!this.targetFor?.team)));
+    if (this.targetHits.length && this.menu !== 'target') this.clearTargetHits();
   }
 
   /**
@@ -1066,7 +1075,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       y += Math.max(14, rich(x0 + 24, ITEMS[id].desc)) + 6;
     }
     if (items.length) y += rich(x0, used ? '{b}You already used an item this fight.{/}' : `Free action, {n}${this.itemsPerFight()}{/} per fight.`, '#b8c4ff') + 4;
-    if (items.length && this.menu === 'reward') y += rich(x0, '{s}Click{/} or press {s}C{/} to toss one.', '#b8c4ff') + 4;
+    if (items.length && this.menu === 'reward') y += rich(x0, by('{s}Click{/} or press {s}C{/} to toss one.', `Press {s}${controls.name('c')}{/} to toss one.`, '{s}Tap{/} to toss one.'), '#b8c4ff') + 4;
     const h = y + 4;
     c.add([bold(this.add.graphics(), 0, 0, w, h, KIT.blue, KIT.blueDark, lean), ...parts]);
     c.x = Math.max(4, rx - w - lean - 2);
@@ -1111,10 +1120,35 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** Hover (of tik) = uitleg. `right`: tx is de rechterkant van het vakje (voor dingen rechts in beeld). */
-  private hoverTip(obj: Phaser.GameObjects.GameObject, tx: number, ty: number, title: string, body: () => string, onTap?: () => void, right = false) {
-    obj.on('pointerover', () => this.showHudTip(tx, ty, title, body(), right));
-    obj.on('pointerout', () => this.hideHudTip());
-    obj.on('pointerdown', () => { if (onTap) onTap(); else if (this.hudTip) this.hideHudTip(); else this.showHudTip(tx, ty, title, body(), right); });
+  private hoverTip(obj: Phaser.GameObjects.GameObject, tx: number, ty: number, title: string, body: () => string, right = false) {
+    this.tipOn(obj, () => this.showHudTip(tx, ty, title, body(), right));
+  }
+
+  /** Uitleg bij een icoontje: met de muis zolang je erop staat; bij aanraken blijft hij staan tot je (ergens anders) tikt. */
+  private tipOn(obj: Phaser.GameObjects.GameObject, show: () => void) {
+    let mine: Phaser.GameObjects.Container | undefined;
+    obj.on('pointerover', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) show(); });
+    obj.on('pointerout', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) this.hideHudTip(); });
+    obj.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.tappedAt = p.downTime;
+      const open = p.wasTouch && !!mine && this.hudTip === mine;
+      this.hideHudTip();
+      if (open) return;
+      show();
+      mine = this.hudTip;
+    });
+  }
+  /** de laatste tik die zelf iets openzette (stats, uitleg, een paneel): diezelfde tik mag het niet meteen weer sluiten */
+  private tappedAt = -1;
+  /** Ergens anders tikken of klikken (gewoon op het veld) sluit wat er openstaat: uitleg, statkaarten, move-info en het ENEMY- en ZONE-paneel. */
+  private tapAway(p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) {
+    if (this.tappedAt === p.downTime) return;
+    if (p.wasTouch) this.hideHudTip();
+    if (this.enemyPanel.open && !over.some(o => this.enemyPanel.owns(o))) { this.enemyPanel.close(); if (!over.length) audio.sfx('back'); }
+    if (this.zonePanel.open) this.toggleZone(false);
+    if (!over.some(o => this.cmdHits.includes(o as Phaser.GameObjects.Zone))) this.leaveTeam();
+    if (this.infoLayer.visible) this.toggleMoveInfo(false);
+    else if (this.statsLayer.visible) this.toggleStats(false);
   }
 
   /**
@@ -1155,7 +1189,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (b.count && b.count > 1) c.add(this.add.text(9, 9, `${b.count}`, { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(1, 1));
       c.setSize(16, 16).setInteractive(new Phaser.Geom.Rectangle(0, 0, w, 16), Phaser.Geom.Rectangle.Contains);
       if (c.input) c.input.cursor = 'pointer';
-      this.hoverTip(c, x + w, y + 20, b.name, () => b.desc, undefined, true);
+      this.hoverTip(c, x + w, y + 20, b.name, () => b.desc, true);
       c.setScale(0);
       this.tweens.add({ targets: c, scale: 1, duration: 220, ease: 'Back.easeOut', delay: i * 40 });
       return c;
@@ -1192,25 +1226,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     tray.add(hit);
     // in het reward-scherm: zichtbaar knopje om een item weg te gooien (C of klik)
     if (this.menu === 'reward' && items.length) {
-      const btn = this.add.container(-RingCounter.W - 2, 4);
-      // glazen knop met een C-toetsje erin en TOSS ernaast (past binnen de knop)
-      const bg = this.add.graphics();
-      glass(bg, 1, 1, RingCounter.W - 6, 13, false, 4);
-      bg.fillStyle(KIT.navy).fillRect(7, 2, 11, 11);
-      bg.fillGradientStyle(KIT.glassTop, KIT.glassTop, KIT.glassBottom, KIT.glassBottom, 1).fillRect(8, 3, 9, 9);
-      bg.fillStyle(0xffffff, 0.45).fillRect(8, 3, 9, 1);
-      btn.add([bg, this.add.text(9, 4, 'C', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }),
-        this.add.text(23, 4, 'TOSS', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#0a0a30', strokeThickness: 3 })]);
-      const bh = this.add.zone(0, 0, RingCounter.W, 15).setOrigin(0).setInteractive({ useHandCursor: true });
-      bh.on('pointerdown', () => { if (this.menu === 'reward') { this.hideHudTip(); this.openTossBag(); } });
-      btn.add(bh);
+      const btn = keyBar(this, -8, 4, [{ k: 'c', label: 'TOSS', act: () => { if (this.menu === 'reward') { this.hideHudTip(); this.openTossBag(); } } }], { align: 'right', up: 10 });
       tray.add(btn);
     }
     // uitleg links van de tas: per item het icoontje met wat het doet (de namen zeggen weinig)
     const show = () => this.showBagTip(tx - 3, ty, items, used);
-    hit.on('pointerover', show);
-    hit.on('pointerout', () => this.hideHudTip());
-    hit.on('pointerdown', () => {
+    hit.on('pointerover', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) show(); });
+    hit.on('pointerout', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) this.hideHudTip(); });
+    hit.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.tappedAt = p.downTime;
       if (this.menu === 'command') { this.hideHudTip(); audio.sfx('confirm'); this.openBag(); }
       else if (this.menu === 'reward' && items.length) { this.hideHudTip(); void this.tossItem(); }
       else if (this.hudTip) this.hideHudTip(); else show();
@@ -1261,9 +1285,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         if (ents.length && this.enemy) this.showMechTip(root.x + w - 6, root.y + h + 16, this.enemy.name.toUpperCase(), ents);
       };
       box.showTip = show;
-      box.badge.on('pointerover', show);
-      box.badge.on('pointerout', () => this.hideHudTip());
-      box.badge.on('pointerdown', () => { if (this.hudTip) this.hideHudTip(); else show(); });
+      this.tipOn(box.badge, show);
+      // op de box zelf klikken: het ENEMY-paneel
+      const hit = this.add.zone(0, 0, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.duo && (this.menu === 'command' || this.menu === 'fight')) { this.tappedAt = p.downTime; this.toggleEnemy(); } });
+      root.addAt(hit, 0);
     }
     if (isPlayer) {
       // Passive-tabje boven de box, links (rechts staat het zone-effect), alleen als het iets doet:
@@ -1290,9 +1316,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         this.showHudTip(root.x + 6, root.y - 72, 'SONIC SPEED',
           `${p.name} is ${(p.spd / Math.max(1, e.spd)).toFixed(1)}x as fast as ${e.name}: +${dmg}% damage and ${dodge}% dodge chance.`, false);
       };
-      box.speedTag.on('pointerover', showSpeed);
-      box.speedTag.on('pointerout', () => this.hideHudTip());
-      box.speedTag.on('pointerdown', () => { if (this.hudTip) this.hideHudTip(); else showSpeed(); });
+      this.tipOn(box.speedTag, showSpeed);
       // Boost-meter: 6 blokjes onder de HP-balk
       box.boostLabel = this.add.text(8, 30, 'BOOST', { fontFamily: FONT, fontSize: '8px', color: '#6ad8ff' });
       root.add(box.boostLabel);
@@ -1330,7 +1354,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // hover: het precieze aantal (de teller kort grote getallen af: 12K, 3.4M)
     const ringHit = this.add.zone(W - 24 - RingCounter.W, 17, RingCounter.W, RingCounter.H).setOrigin(0).setDepth(43).setInteractive();
     // uitleg direct links van de teller
-    this.hoverTip(ringHit, W - 24 - RingCounter.W - 3, 17, 'RINGS', () => `{n}${this.rings.toLocaleString('en-US')}{/}`, undefined, true);
+    this.hoverTip(ringHit, W - 24 - RingCounter.W - 3, 17, 'RINGS', () => `{n}${this.rings.toLocaleString('en-US')}{/}`, true);
     // Chaos Emeralds: één emerald met een teller (in de kleur van de laatste die je kreeg); daarachter de relics
     this.emeraldIcon = markHud(this.add.sprite(13, 13, 'emeralds', 'emerald_white_0').setDepth(20));
     this.emeraldCount = markHud(text(this, 23, 7, '0/7', KIT.text, 8, '#000000', 3).setDepth(20));
@@ -1367,11 +1391,16 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.cmdLayer.add(this.cmdButtons);
     ['Fight', 'Party', 'Items', 'Team'].forEach((label, i) => {
       const { x, y } = CMD_BTN.at(i);
-      const icon = this.add.image(x + 16, y + 8, 'ui', CMD_ICONS[label]).setScale(0.6);
-      const t = this.add.text(x + 28, y + 4, label, { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#0a0a30', strokeThickness: 3 });
-      const hit = this.add.zone(x, y, CMD_BTN.w + 6, CMD_BTN.h).setOrigin(0).setInteractive({ useHandCursor: true });
-      hit.on('pointerover', () => { if (this.menu === 'command' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshCursor(); } });
-      hit.on('pointerdown', () => { if (this.menu === 'command') { this.cursor = i; this.confirm(); } });
+      const icon = this.add.image(x + 20, y + 8, 'ui', CMD_ICONS[label]).setScale(0.6);
+      const t = outline(this.add.text(x + 32, y + 4, label, { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }), '#0a0a30', 3);
+      // (raakvlakken die op elkaar aansluiten: je kunt niet tussen de knoppen tikken)
+      const low = i > 1, hit = this.add.zone(x - 4, low ? PANEL_Y + 27 : PANEL_Y + 3, i % 2 ? W - x + 4 : 88, low ? H - PANEL_Y - 27 : 24).setOrigin(0).setInteractive({ useHandCursor: true });
+      // (verschijnt het menu onder je muis, door op het pijltje terug te klikken, dan telt dat niet als aanwijzen)
+      hit.on('pointerover', (p: Phaser.Input.Pointer) => { if (p.event.type !== 'mousedown' && this.menu === 'command' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshCursor(); } });
+      hit.on('pointerdown', () => { if (this.menu !== 'command') return; if (this.cursor !== i) { this.cursor = i; this.refreshCursor(); } this.confirm(); });
+      // Team laat in het tekstvak zien wat je team-move doet; ga je van de knop af, dan staan de toetsjes er weer
+      if (i === 3) hit.on('pointerout', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) this.leaveTeam(); });
+      this.cmdHits.push(hit);
       this.cmdItems.push(t);
       this.cmdIcons.push(icon);
       this.cmdLayer.add([icon, t, hit]);
@@ -1393,9 +1422,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
     // tik op het info-vak = move-info (zelfde als C)
     const infoHit = this.add.zone(338, PANEL_Y + 8, 136, H - PANEL_Y - 10).setOrigin(0).setInteractive({ useHandCursor: true });
-    infoHit.on('pointerdown', () => { if (this.menu === 'fight') this.toggleMoveInfo(); });
-    this.fightHint = this.add.text(346, PANEL_Y + 35, 'Hold C: info', { fontFamily: FONT, fontSize: '8px', color: HUD.muted });
-    this.fightLayer.add([infoHit, this.fightHint]);
+    infoHit.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.menu === 'fight') { this.tappedAt = p.downTime; this.toggleMoveInfo(); } });
+    this.fightHint = liveText(this.add.text(346, PANEL_Y + 35, '', { fontFamily: FONT, fontSize: '8px', color: HUD.muted }), () => by('Hold C: info', `Hold ${controls.name('c')}: info`.slice(0, 15), 'Tap for info'));
+    // terug: een pijltje helemaal rechtsonder in het kader (het raakvlak loopt door tot de hoek van het scherm)
+    this.fightLayer.add([infoHit, this.fightHint, backArrow(this, 446, PANEL_Y + 31, () => controls.press('x'), [8, 8, 12, 6])]);
 
     // Move-info paneel boven het menu
     this.infoLayer = this.add.container(0, 0).setDepth(34).setVisible(false);
@@ -1413,7 +1443,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.nameTabs.push(this.makeNameTab(this.cmdLayer));
     // (net onder de box: anders vangt dit vlak de muis weg van het notenkastje dat erin staat)
     const statsHit = markHud(this.add.zone(this.pBox.root.x, this.pBox.root.y, 178, 45).setOrigin(0).setDepth(19.9)).setInteractive({ useHandCursor: true });
-    statsHit.on('pointerdown', () => { if (this.menu === 'command' && !this.duo) this.toggleStats(); });
+    statsHit.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.menu === 'command' && !this.duo) this.tapStats(p); });
     this.statsHit = statsHit;
 
     // Tas (Items)
@@ -1431,11 +1461,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.bagName = text(this, BAG_UI.dx + 64, BAG_UI.dy + 18, '', KIT.textGold, 8, '#0a0a30', 3);
     this.bagInfo = this.add.text(BAG_UI.dx + 18, BAG_UI.dy + 70, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', lineSpacing: 4, wordWrap: { width: 176 } });
     this.bagUses = text(this, BAG_UI.dx + 14, BAG_UI.dy + 124, '', KIT.textCyan);
-    // weggooien: C, of klik op "C toss"
-    const toss = text(this, 26, 244, 'Z use   C toss   X back', KIT.text).setInteractive({ useHandCursor: true });
-    toss.on('pointerdown', () => { if (this.menu === 'bag') void this.tossItem(); });
-    this.bagHint = toss;
-    this.bagLayer.add([dim, bg, title, this.bagBig, this.bagName, this.bagInfo, this.bagUses, toss]);
+    this.boxBack = backArrow(this, 262, PANEL_Y + 31, () => controls.press('x'), [8, 8, 8, 8]).setDepth(33).setVisible(false);
+    this.bagHint = keyBar(this, 24, 240, BAG_KEYS, { up: 8, down: 14 });
+    this.bagLayer.add([dim, bg, title, this.bagBig, this.bagName, this.bagInfo, this.bagUses, this.bagHint]);
 
     // cursor: een draaiend ringetje
     this.pointer = this.add.sprite(0, 0, 'ui', 'ring_0').setOrigin(0, 0).setScale(0.5).setDepth(35).play('ring_spin');
@@ -1511,7 +1539,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const { x, y } = CMD_BTN.at(i);
       glass(g, x, y, CMD_BTN.w, CMD_BTN.h, sel, 6);
       if (t.style.color !== KIT.textNavy) t.setData('col', t.style.color);
-      t.setColor(sel ? KIT.textNavy : (t.getData('col') as string) ?? '#ffffff').setStroke('#0a0a30', sel ? 0 : 3);
+      outline(t.setColor(sel ? KIT.textNavy : (t.getData('col') as string) ?? '#ffffff'), '#0a0a30', sel ? 0 : 3);
       // Party: de 1-Up van wie er nu vecht
       this.cmdIcons[i].setFrame(t.text === 'Party' && this.player ? `oneup_${this.player.def.id}` : CMD_ICONS[t.text] ?? CMD_ICONS.Run);
     });
@@ -1527,7 +1555,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // hoog genoeg voor het hoofdje van 16 px (met zijn witte rand) en 1 px ruimte erboven en eronder
     glass(tab, x + 10, y - 20, 96, 18, false, 6);
     const head = this.add.image(x + 27, y - 11, 'tabicons', 0);
-    const name = this.add.text(x + 40, y - 15, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#0a0a30', strokeThickness: 3 });
+    const name = this.add.text(x + 40, y - 16, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#0a0a30', strokeThickness: 3 });
     // eigen container naast het menu: het menu schuift in (slideIn), het naamtabje blijft gewoon staan
     const c = this.add.container(0, 0, [tab, head, name]).setDepth(layer.depth);
     this.tabFollow.push([c, layer]);
@@ -1546,39 +1574,46 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     }
   }
 
-  /** "C stats  I info  V field" als kleine toetsjes. */
+  /** pijltje terug rechtsonder in het tekstvak (zie update) */
+  private boxBack?: Phaser.GameObjects.Container;
+  /** "C stats  I info  V enemy  B zone" als kleine toetsjes; ook om op te klikken of te tikken. */
   private keyHints(x: number, y: number) {
     const c = this.add.container(0, 0);
-    const g = this.add.graphics();
-    c.add(g);
-    let cx = x;
-    for (const [k, label] of [['C', 'stats'], ['I', 'info'], ['V', 'enemy'], ['B', 'zone']]) {
-      if (k === 'B') {
-        const hit = this.add.zone(cx - 3, y - 4, 15 + label.length * 8 + 5, 17).setOrigin(0).setInteractive({ useHandCursor: true });
-        hit.on('pointerdown', () => { if (this.menu === 'command' || this.menu === 'fight') this.toggleZone(); });
-        c.add(hit);
+    const draw = () => {
+      c.removeAll(true);
+      const g = this.add.graphics();
+      c.add(g);
+      let cx = x;
+      const rows: Array<[string, string, (p: Phaser.Input.Pointer) => void]> = [
+        ['c', 'stats', p => this.tapStats(p)], ['i', 'info', () => this.openTeam()],
+        ['v', 'enemy', () => this.toggleEnemy()], ['b', 'zone', () => this.toggleZone()],
+      ];
+      for (const [k, label, act] of rows) {
+        const key = controls.name(k), cap = key.length * 8 + 3, w = cap + 4 + label.length * 8;
+        if (k === 'v') {
+          // gloed achter de V-toets: ademt in een duo (zie update)
+          const glow = this.add.graphics();
+          glow.fillStyle(0xffd23a, 0.2).fillRoundedRect(cx - 3, y - 4, w + 5, 17, 3);
+          glow.lineStyle(1, 0xffd23a, 1).strokeRoundedRect(cx - 3, y - 4, w + 5, 17, 3);
+          c.add(glow);
+          this.tweens.add({ targets: glow, alpha: 0.2, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+          this.enemyHint = { label: undefined as unknown as Phaser.GameObjects.Text, glow };
+        }
+        g.fillStyle(KIT.navy).fillRect(cx, y - 1, cap, 11);
+        g.fillGradientStyle(KIT.glassTop, KIT.glassTop, KIT.glassBottom, KIT.glassBottom, 1).fillRect(cx + 1, y, cap - 2, 9);
+        g.fillStyle(0xffffff, 0.4).fillRect(cx + 1, y, cap - 2, 1);
+        c.add(this.add.text(cx + 2, y + 1, key, { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }));
+        const lab = this.add.text(cx + cap + 4, y + 1, label, { fontFamily: FONT, fontSize: '8px', color: '#8a94e0' });
+        // (de raakvlakken sluiten op elkaar aan en lopen door tot de rand van het scherm)
+        const hit = this.add.zone(cx - 6, y - 7, w + 13, H - y + 7).setOrigin(0).setInteractive({ useHandCursor: true });
+        hit.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.menu !== 'command') return; this.tappedAt = p.downTime; act(p); });
+        c.add([lab, hit]);
+        if (k === 'v' && this.enemyHint) this.enemyHint.label = lab;
+        cx += w + 14;
       }
-      if (k === 'V') {
-        // gloed achter de V-toets: ademt in een duo (zie update)
-        const glow = this.add.graphics();
-        glow.fillStyle(0xffd23a, 0.2).fillRoundedRect(cx - 3, y - 4, 15 + label.length * 8 + 5, 17, 3);
-        glow.lineStyle(1, 0xffd23a, 1).strokeRoundedRect(cx - 3, y - 4, 15 + label.length * 8 + 5, 17, 3);
-        c.add(glow);
-        this.tweens.add({ targets: glow, alpha: 0.2, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        const hit = this.add.zone(cx - 3, y - 4, 15 + label.length * 8 + 5, 17).setOrigin(0).setInteractive({ useHandCursor: true });
-        hit.on('pointerdown', () => { if (this.menu === 'command' || this.menu === 'fight') this.toggleEnemy(); });
-        c.add(hit);
-        this.enemyHint = { label: undefined as unknown as Phaser.GameObjects.Text, glow };
-      }
-      g.fillStyle(KIT.navy).fillRect(cx, y - 1, 11, 11);
-      g.fillGradientStyle(KIT.glassTop, KIT.glassTop, KIT.glassBottom, KIT.glassBottom, 1).fillRect(cx + 1, y, 9, 9);
-      g.fillStyle(0xffffff, 0.4).fillRect(cx + 1, y, 9, 1);
-      c.add(this.add.text(cx + 2, y + 1, k, { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }));
-      const lab = this.add.text(cx + 15, y + 1, label, { fontFamily: FONT, fontSize: '8px', color: '#8a94e0' });
-      c.add(lab);
-      if (k === 'V' && this.enemyHint) this.enemyHint.label = lab;
-      cx += 15 + label.length * 8 + 14;
-    }
+    };
+    draw();
+    c.once(Phaser.GameObjects.Events.DESTROY, controls.onChange(draw));
     return c;
   }
 
@@ -1612,7 +1647,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const count = text(this, BAG_UI.tw - 2, 8, this.bag[id] > 1 ? `x${this.bag[id]}` : '', KIT.text, 8, '#0a0a30', 3).setOrigin(1, 0);
       const hit = this.add.zone(0, 0, BAG_UI.tw + 10, BAG_UI.th).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => { if (this.menu === 'bag' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshCursor(); } });
-      hit.on('pointerdown', () => { if (this.menu === 'bag') { this.cursor = i; this.confirm(); } });
+      hit.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        if (this.menu !== 'bag') return;
+        const was = this.cursor === i;
+        this.cursor = i;
+        if (onlyPicks(p, was)) { audio.sfx('cursormove'); this.refreshCursor(); } else this.confirm();
+      });
       c.add([g, icon, name, count, hit]);
       this.bagItems.push(c);
       this.bagLayer.add(c);
@@ -1661,6 +1701,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     richText(this, t.x, t.y, src, Math.floor(((t.style.wordWrapWidth as number) || 220) / 8), 12, base, c);
   }
 
+  /** Stats open of dicht met een klik of tik (blijven staan tot je ergens anders tikt). */
+  private tapStats(p: Phaser.Input.Pointer, who?: Fighter) { this.tappedAt = p.downTime; this.toggleStats(undefined, who); }
   /** C in het hoofdmenu: je stats en stat changes. */
   private statsHit?: Phaser.GameObjects.Zone;
   /** wiens stats er nu open staan (in een duo kun je op elke box klikken) */
@@ -1791,9 +1833,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.infoBody.setPosition(16, PANEL_Y + 13);
   }
 
+  private fightHits: Phaser.GameObjects.Zone[] = [];
   private buildFightItems() {
     this.fightItems.forEach(t => t.destroy());
     this.fightItems = [];
+    this.fightHits.forEach(t => t.destroy());
+    this.fightHits = [];
     this.fightGlows.forEach(g => g.destroy());
     this.fightGlows = [];
     const ids = [...this.player.moves];
@@ -1807,11 +1852,22 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // gratis (Shadow na een KO) = groen
       const color = !m || !this.player.canUse(m) ? '#6a74a8' : this.player.isFree(m) ? '#6aff8a' : m.anim === 'ultimate' ? '#ffb030' : '#ffffff';
       const t = this.add.text(i % 2 ? col2 : 24, PANEL_Y + 15 + Math.floor(i / 2) * 15, m ? m.name : '-',
-        { fontFamily: FONT, fontSize: '8px', color, stroke: '#0a0a30', strokeThickness: 3 }).setData('col', color).setData('wide', wide(i));
+        { fontFamily: FONT, fontSize: '8px', color }).setData('col', color).setData('wide', wide(i));
+      outline(t, '#0a0a30', 3);
       if (id) {
-        t.setInteractive({ useHandCursor: true });
-        t.on('pointerover', () => { if (this.menu === 'fight') { this.cursor = i; this.refreshCursor(); } });
-        t.on('pointerdown', () => { if (this.menu === 'fight') { this.cursor = i; this.confirm(); } });
+        // het hele vakje rond de naam doet mee, niet alleen de letters
+        const right = i % 2, low = i > 1, split = col2 - 10;
+        const hit = this.add.zone(right ? split : 2, low ? PANEL_Y + 27 : PANEL_Y + 5, right ? 336 - split : split - 2, low ? H - PANEL_Y - 27 : 22).setOrigin(0).setInteractive({ useHandCursor: true });
+        hit.on('pointerover', () => { if (this.menu === 'fight' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshCursor(); } });
+        hit.on('pointerdown', (p: Phaser.Input.Pointer) => {
+          // (met de uitleg open sluit een tik die alleen, zie tapAway)
+          if (this.menu !== 'fight' || this.infoLayer.visible) return;
+          const was = this.cursor === i;
+          this.cursor = i;
+          if (onlyPicks(p, was)) { audio.sfx('cursormove'); this.refreshCursor(); } else this.confirm();
+        });
+        this.fightHits.push(hit);
+        this.fightLayer.add(hit);
       }
       this.fightItems.push(t);
       this.fightLayer.add(t);
@@ -1882,19 +1938,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     return now >= this.choiceReadyAt && now - last >= 300;
   }
   private prevConfirmPress = 0;
-  /** elke frame: hold-regels donker zolang ze niet te kiezen zijn */
-  private updateHoldRows() {
-    if (!this.holdChoice() || !this.choiceTexts) return;
-    const noLock = (window as unknown as { __noInputLock?: boolean }).__noInputLock;
-    const ready = noLock || this.holdReady();
-    this.choiceRows.forEach((r, i) => { if (r.hold && !r.disabled) this.choiceTexts[i]?.setColor(ready ? '#ffffff' : '#4a5888'); });
-  }
+  /** elke frame: "Yes" donker zolang hij niet te kiezen is */
+  private updateHoldRows() { if (this.holdChoice()) this.partyUi?.refresh(); }
   /** wanneer (echte tijd) er voor het laatst op bevestigen/terug gedrukt werd: wie blijft spammen, kiest op een keuzescherm niks */
   private lastConfirmPress = 0;
 
   private bindInput() {
     const kb = this.input.keyboard!;
     kb.removeAllListeners();
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => this.tapAway(p, over));
     kb.on('keyup', (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'c') return;
       if (this.relicPick?.keyUp) { this.relicPick.keyUp('c'); return; }
@@ -2034,8 +2086,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       glass(this.fightSel, t.x - 15, t.y - 3, Math.min(Math.max(146, (t.getData('wide') as number) + 17), 324 - (t.x - 15)), 13, true, 5);
       this.fightItems.forEach((f, i) => {
         const base = (f.getData('col') as string) ?? '#ffffff';
-        if (i === this.cursor) f.setColor(MOVE_ON_GOLD[base] ?? KIT.textNavy).setStroke('#0a0a30', 0);
-        else f.setColor(base).setStroke('#0a0a30', 3);
+        outline(f.setColor(i === this.cursor ? MOVE_ON_GOLD[base] ?? KIT.textNavy : base), '#0a0a30', i === this.cursor ? 0 : 3);
       });
       this.movePointer(t.x - 11, t.y, 'fight');
       const m = MOVES[this.player.moves[this.cursor]];
@@ -2061,7 +2112,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         const r = this.rewardChoices[this.cursor];
         const line = `${r.id === 'keepMoves' ? '' : `${TIER_NAME[r.tier]}  `}${r.name}: ${r.desc(this.rewardCtx())}`;
         // (3 regels passen in het tekstvak: bij een lange uitleg vervalt de hint)
-        this.setMsg(line + (wrapChars(line, 34).length > 2 ? '' : '\nFree! Pick one.   I: view team'));
+        this.setMsg(line + (wrapChars(line, 34).length > 2 ? '' : `\n${by('Free! Pick one.   I: view team', `Free! Pick one.   ${controls.name('i')}: view team`, 'Free! Tap it again to take it.')}`));
       } else if (this.cursor < this.shopItems.length) {
         const it = this.shopItems[this.cursor];
         this.setMsg(`${it.name}: ${it.desc}\nCost ${it.price} rings. In bag: ${this.bag[it.id] ?? 0}`);
@@ -2234,12 +2285,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // boven de teamstrook van het reward-scherm
     this.bagLayer.setDepth(47);
     this.pointer.setDepth(48);
-    this.bagHint.setText('Z toss   X back');
+    this.bagHint.set([{ k: 'z', label: 'TOSS' }, BACK]);
     this.refreshBag();
   }
   private closeTossBag(tossed?: string) {
     this.tossMode = false;
-    this.bagHint.setText('Z use   C toss   X back');
+    this.bagHint.set(BAG_KEYS);
     this.bagLayer.setVisible(false).setDepth(33);
     this.pointer.setDepth(35);
     this.msg.setVisible(true);
@@ -2636,8 +2687,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         const g = this.add.graphics();
         bold(g, right - t.width - 16, y - 2, t.width + 16, 13, top, bottom, 6);
         t.setInteractive({ useHandCursor: true });
-        t.on('pointerover', () => box.showTip?.());
-        t.on('pointerout', () => this.hideHudTip());
+        this.tipOn(t, () => box.showTip?.());
         box.counterTags!.add([g, t]);
       } };
     };
@@ -3300,7 +3350,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // (het zone-effect staat als chipje onder de wave-titel; hover geeft de uitleg)
     if (firstOfZone && zone.effect && !this.zoneCalm) await this.tip('zone');
     const d = this.enemy.def;
-    this.waveText.setText(this.tutorialMode ? 'TUTORIAL  -  M: quit' : `${zoneName} - Wave ${this.wave}`);
+    this.waveText.setText(this.tutorialMode ? by('TUTORIAL  -  M: quit', `TUTORIAL  -  ${controls.name('m')}: quit`, 'TUTORIAL') : `${zoneName} - Wave ${this.wave}`);
     this.refreshWildTag();
     this.ringText.setText(`${this.rings}`);
 
@@ -3547,10 +3597,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       root.add([...box.boostPips, box.hpText]);
       const hit = this.add.zone(0, 0, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
       root.add(hit);
-      hit.on('pointerdown', () => {
+      hit.on('pointerdown', (p: Phaser.Input.Pointer) => {
         const sl = this.heroSlots.find(x => x.box === box);
-        if (this.menu === 'command' && sl && !sl.gone) this.toggleStats(undefined, sl.f);
+        if (this.menu === 'command' && sl && !sl.gone) this.tapStats(p, sl.f);
       });
+    } else {
+      const hit = this.add.zone(0, 0, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+      root.add(hit);
+      hit.on('pointerdown', (p: Phaser.Input.Pointer) => { if (this.menu === 'command' || this.menu === 'fight') { this.tappedAt = p.downTime; this.toggleEnemy(); } });
     }
     this.juiceBox(box);
     this.duoUi.push(root);
@@ -3596,9 +3650,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       // klik op de box: de stats van dit character
       const hit = this.add.zone(0, 0, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
       root.add(hit);
-      hit.on('pointerdown', () => {
+      hit.on('pointerdown', (p: Phaser.Input.Pointer) => {
         const sl = this.heroSlots.find(x => x.box === box);
-        if (this.menu === 'command' && sl && !sl.gone) this.toggleStats(undefined, sl.f);
+        if (this.menu === 'command' && sl && !sl.gone) this.tapStats(p, sl.f);
       });
     }
     this.juiceBox(box);
@@ -3645,11 +3699,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** Team-meter: strook boven je twee boxen, goud gevulde blokjes. */
   private drawGauge(solo = false) {
     // gouden strook boven de twee kaarten (Star Rail-stijl); in een solo-gevecht tussen je box en de knoppen
-    const x = solo ? 300 : CARD_X0_HERO + 2, y = solo ? 217 : CARD_Y_HERO - 16, w = solo ? 168 : 2 * CARD_W, d = solo ? 32.5 : 20;
-    const g = markHud(this.add.graphics().setDepth(d));
-    bold(g, x, y, w, 11, 0xffd23a, 0xb06a00, 5);
-    this.gaugeLabel = markHud(this.add.text(x + 10, y + 2, 'TEAM', { fontFamily: FONT, fontSize: '8px', color: '#3a1a00' }).setDepth(d + 0.1));
-    this.gaugePips = Array.from({ length: TEAM_GAUGE_MAX }, (_, i) => markHud(this.add.rectangle(x + 52 + i * 9 + 3.5, y + 5.5, 7, 7, HUD.pipEmpty).setStrokeStyle(1, 0x3a1a00).setDepth(d + 0.1)));
+    // (solo: de randen lopen door in die van de HP-box erboven, het woord begint onder HP en BOOST en de blokjes eindigen net voor de rand; duo: hetzelfde, boven de twee kaarten)
+    const x = solo ? W - 188 : CARD_X0_HERO + 7, y = solo ? 218 : CARD_Y_HERO - 16, w = solo ? 170 : 2 * CARD_W + CARD_GAP, h = solo ? 10 : 11, d = solo ? 32.5 : 20;
+    const g = markHud(this.add.graphics().setDepth(d)), left = 10, px = solo ? 82 : 80, step = solo ? 7 : 14;
+    bold(g, x, y, w, h, 0xffd23a, 0xb06a00, 2);
+    this.gaugeLabel = markHud(this.add.text(x + left + 32, y + 2, '', { fontFamily: FONT, fontSize: '8px', color: '#3a1a00' }).setOrigin(0.5, 0).setDepth(d + 0.1));
+    this.gaugePips = Array.from({ length: TEAM_GAUGE_MAX }, (_, i) => markHud(this.add.rectangle(x + px + i * step + (step - 2) / 2, y + h / 2, step - 2, 6, HUD.pipEmpty).setStrokeStyle(1, 0x3a1a00).setDepth(d + 0.1)));
     (solo ? this.soloGauge : this.duoUi).push(g, this.gaugeLabel, ...this.gaugePips);
     this.updateGauge();
   }
@@ -3665,7 +3720,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.gaugePips.forEach((p, i) => p.setFillStyle(i < this.teamGauge ? (full ? 0xfff27a : HUD.pipFull) : HUD.pipEmpty));
     if (this.gaugeLabel) {
       this.tweens.killTweensOf(this.gaugeLabel);
-      this.gaugeLabel.setAlpha(1).setText(full ? 'READY' : 'TEAM');
+      this.gaugeLabel.setAlpha(1).setText(full ? 'READY!' : 'TEAM ULT');
       if (full) this.tweens.add({ targets: this.gaugeLabel, alpha: 0.35, duration: 380, yoyo: true, repeat: -1 });
     }
   }
@@ -3914,6 +3969,25 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.infoLayer.setVisible(false);
     this.pointer.setVisible(aimMove);
     this.showTargetFx();
+    this.addTargetHits();
+  }
+  /** Een vijand aanwijzen met de muis of je vinger: hijzelf of zijn kaart. */
+  private targetHits: Phaser.GameObjects.Zone[] = [];
+  private clearTargetHits() { this.targetHits.forEach(z => z.destroy()); this.targetHits = []; }
+  private addTargetHits() {
+    this.clearTargetHits();
+    this.foeSlots.forEach((sl, i) => {
+      if (sl.gone || sl.f.fainted) return;
+      const h = Math.max(48, this.bodyHeight(sl.spr) + 24), r = sl.box.root, card = sl.box.card;
+      const zones = [this.add.zone(sl.home.x, sl.home.y + 8 - h / 2, 78, h).setDepth(22)];
+      if (card) zones.push(markHud(this.add.zone(r.x + card.w / 2, r.y + card.h / 2, card.w, card.h).setDepth(22)));
+      for (const z of zones) {
+        z.setInteractive({ useHandCursor: true });
+        z.on('pointerover', () => { if (this.menu === 'target' && this.targetIdx !== i) { this.targetIdx = i; this.showTargetFx(); } });
+        z.on('pointerdown', () => { if (this.menu === 'target') { this.targetIdx = i; void this.confirmTarget(); } });
+      }
+      this.targetHits.push(...zones);
+    });
   }
   /** Doelwit: gouden ring onder zijn voeten en een pijl die er van links naar wijst. */
   private showTargetFx() {
@@ -4028,14 +4102,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       soloParts(tm).forEach(([who, what], n) => card.add(text(this, cw / 2 + 2, 144 + n * 11, what, HERO_TEXT[who]).setOrigin(0.5, 0)));
       const hit = this.add.zone(0, 0, cw + 18, ch).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => { if (this.menu === 'choice' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshChoice(); } });
-      hit.on('pointerdown', () => { if (this.menu === 'choice') this.pickChoice(i); });
+      hit.on('pointerdown', (p: Phaser.Input.Pointer) => this.tapChoice(p, i));
       card.add(hit);
       c.add(card);
       this.tweens.add({ targets: card, alpha: 1, duration: 200, delay: i * 50 });
       return { card, edge };
     });
-    const bar = bottomBar(this, '> TEAM UP WITH WHO?', 'Z PICK   X BACK', 232);
-    c.add([bar.g, bar.l, bar.r]);
+    const bar = bottomBar(this, '> TEAM UP WITH WHO?', '', 232);
+    c.add([bar.g, bar.l, bar.r, this.pickKeys(true)]);
     this.cursor = 0;
     const refresh = () => cards.forEach((k, i) => {
       const sel = i === this.cursor;
@@ -4665,8 +4739,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** Label linksonder in beeld zodat je altijd ziet dat je in de testmodus zit. */
   private drawTestBadge() {
     // (iets naar links: rechts staan de wave-titel en het WILD!-tabje)
-    this.add.text(W / 2 - 100, 4, 'TEST  T: menu', { fontFamily: FONT, fontSize: '8px', color: '#ff6a5a', stroke: '#000000', strokeThickness: 3 })
+    const t = this.add.text(W / 2 - 100, 4, '', { fontFamily: FONT, fontSize: '8px', color: '#ff6a5a', stroke: '#000000', strokeThickness: 3 })
       .setOrigin(0.5, 0).setDepth(40);
+    liveText(t, () => by('TEST  T: menu', `TEST  ${controls.name('t')}: menu`, 'TEST  menu')).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.testKey('t'));
   }
 
   /** Sneltoetsen. Geeft true terug als de toets door de testmodus is afgehandeld. */
@@ -6968,7 +7043,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   }
 
   /** Keuze-lijstje rechts boven het tekstvak. Geeft de gekozen index terug, of -1 bij X (als dat mag). */
-  private choose(title: string, rows: ChoiceRow[], cancel: boolean, center = false): Promise<number> {
+  private choose(title: string, rows: ChoiceRow[], cancel: boolean): Promise<number> {
     this.endChoice();
     this.cmdLayer.setVisible(false);
     this.fightLayer.setVisible(false);
@@ -6984,13 +7059,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.screenSig = '';
     // een keuze uit je team: het party-scherm met kaarten (Sonic Heroes-stijl)
     if (rows.some(r => r.fighter)) return this.partyCards(title, rows, cancel);
-    const rowH = rows.some(r => r.head) ? 20 : 15;
+    if (rows.length === 2) return this.choiceButtons(rows);
+    const rowH = controls.look === 'touch' ? 22 : rows.some(r => r.head) ? 20 : 15;
     const boost = rows.some(r => r.boost !== undefined);
     // breed genoeg voor de langste regel (8 px per letter + cursor en rand)
     const longest = Math.max(...rows.map(r => r.label.length)) * 8 + 32;
     const w = boost ? 262 : rows.some(r => r.head) ? 210 : Math.max(90, longest), h = rows.length * rowH + 12;
-    // `center`: midden in beeld (einde van de tutorial), anders rechts boven het tekstvak
-    const x = center ? Math.round((W - w) / 2) : W - w - 8, y = center ? Math.round((PANEL_Y - h) / 2) + 24 : PANEL_Y - h - 4;
+    const x = W - w - 8, y = PANEL_Y - h - 4;
     const c = this.add.container(0, 0).setDepth(46);
     const g = this.add.graphics();
     sonicPanel(g, x, y, w, h, 'blue', 0.97);
@@ -6999,11 +7074,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const ry = y + 6 + i * rowH + (rowH - 8) / 2;
       let tx = x + 18;
       if (r.head) { c.add(this.add.image(tx, ry + 4, 'ui', r.head).setOrigin(0, 0.5).setAlpha(r.disabled ? 0.4 : 1)); tx += 20; }
-      const t = this.add.text(tx, ry, r.label, { fontFamily: FONT, fontSize: '8px', color: r.disabled ? HUD.muted : r.hold && !noLock ? '#4a5888' : '#ffffff' })
-        .setInteractive({ useHandCursor: true });
-      t.on('pointerover', () => { if (this.menu === 'choice' && !r.disabled) { this.cursor = i; this.refreshChoice(); } });
-      t.on('pointerdown', () => { if (this.menu === 'choice') this.pickChoice(i); });
-      c.add(t);
+      const t = this.add.text(tx, ry, r.label, { fontFamily: FONT, fontSize: '8px', color: r.disabled ? HUD.muted : '#ffffff' });
+      const hit = this.add.zone(x, y + 6 + i * rowH, w, rowH).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => { if (this.menu === 'choice' && !r.disabled && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshChoice(); } });
+      hit.on('pointerdown', () => { if (this.menu === 'choice') this.pickChoice(i); });
+      c.add([t, hit]);
       if (r.right) c.add(this.add.text(x + w - 10, ry, r.right, { fontFamily: FONT, fontSize: '8px', color: r.disabled ? HUD.muted : '#cfd6ee' }).setOrigin(1, 0));
       // Boost-meter van die teamgenoot (6 blokjes) tussen naam en HP
       if (r.boost !== undefined) c.add(this.boostPips(x + w - 108, ry + 1, r.boost, r.disabled));
@@ -7013,6 +7088,47 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.cursor = Math.max(0, rows.findIndex(r => !r.disabled));
     this.refreshChoice();
     return new Promise(res => { this.choiceResolve = res; });
+  }
+
+  /** Een vraag met twee antwoorden (Yes / No): twee knoppen rechtsonder, op de plek van Fight en Party. */
+  private choiceButtons(rows: ChoiceRow[]): Promise<number> {
+    const c = this.choiceLayer = this.add.container(0, 0).setDepth(46), g = this.add.graphics(), w = 168, h = 16;
+    // (wat daar eventueel nog staat, zoals het team in het reward-scherm, ligt eronder)
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(HUD.blueTop, HUD.blueTop, HUD.blueBottom, HUD.blueBottom, 1).fillRect(296, PANEL_Y + 7, W - 296, H - PANEL_Y - 7);
+    c.add([bg, g]);
+    const at = (i: number) => ({ x: 300 - i * 4, y: PANEL_Y + 9 + i * 19 });
+    this.choiceTexts = rows.map((r, i) => {
+      const { x, y } = at(i);
+      const t = this.add.text(x + 3 + w / 2, y + 4, r.label, { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setOrigin(0.5, 0);
+      const hit = this.add.zone(x - 4, i ? PANEL_Y + 27 : PANEL_Y + 3, W - x + 4, i ? H - PANEL_Y - 27 : 24).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => { if (this.menu === 'choice' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshChoice(); } });
+      hit.on('pointerdown', () => { if (this.menu === 'choice') this.pickChoice(i); });
+      c.add([t, hit]);
+      return t;
+    });
+    const refresh = () => {
+      g.clear();
+      const ready = !!(window as unknown as { __noInputLock?: boolean }).__noInputLock || this.holdReady();
+      this.choiceTexts.forEach((t, i) => {
+        const dark = !!rows[i].hold && !ready, sel = i === this.cursor && !dark, { x, y } = at(i);
+        glass(g, x, y, w, h, sel, 6);
+        outline(t.setColor(dark ? '#4a5888' : sel ? KIT.textNavy : '#ffffff'), '#0a0a30', sel ? 0 : 3);
+      });
+    };
+    this.cursor = 0;
+    this.partyUi = { refresh };
+    refresh();
+    return new Promise(res => { this.choiceResolve = res; });
+  }
+
+  /** PICK (en BACK) rechts in de onderbalk van een kaarten-scherm. */
+  private pickKeys(back: boolean) { return keyBar(this, W - 14, 245, [{ k: 'z', label: 'PICK' }, ...(back ? [BACK] : [])], { align: 'right', up: 8, down: 12 }); }
+  /** Op een kaart tikken of klikken. */
+  private tapChoice(p: Phaser.Input.Pointer, i: number) {
+    if (this.menu !== 'choice') return;
+    if (onlyPicks(p, this.cursor === i) && !this.choiceRows[i]?.disabled) { this.cursor = i; audio.sfx('cursormove'); this.refreshChoice(); return; }
+    this.pickChoice(i);
   }
 
   private refreshChoice() {
@@ -7109,7 +7225,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       }
       const hit = this.add.zone(0, 0, cw + 18, 170).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => { if (this.menu === 'choice' && !r.disabled && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshChoice(); } });
-      hit.on('pointerdown', () => { if (this.menu === 'choice') this.pickChoice(i); });
+      hit.on('pointerdown', (p: Phaser.Input.Pointer) => this.tapChoice(p, i));
       card.add(hit);
       c.add(card);
       // binnenkomen: van onderen, kort na elkaar
@@ -7118,10 +7234,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       return { i, card, g, c1, c2, disabled: !!r.disabled };
     });
     // onderbalk: de vraag links, de toetsen rechts; extra keuzes als knoppen erboven
-    const bar = bottomBar(this, `> ${title.replace(/\n/g, ' ').toUpperCase()}`, cancel ? 'Z PICK   X BACK' : 'Z PICK', 232);
+    const bar = bottomBar(this, `> ${title.replace(/\n/g, ' ').toUpperCase()}`, '', 232);
     c.add([bar.g, bar.l, bar.r]);
-    // extra keuzes (Never mind, Keep in bag) rechts in de onderbalk, de toetsen-hint maakt dan plaats
-    if (extras.length) bar.r.setVisible(false);
+    // extra keuzes (Never mind, Keep in bag) rechts in de onderbalk, de knoppen maken dan plaats
+    if (!extras.length) c.add(this.pickKeys(cancel));
     const extraUi = extras.map(({ r, i }, k) => {
       const ex = this.add.container(W - 140 - k * 132, 243);
       const g = this.add.graphics();
@@ -7896,8 +8012,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (!this.fieldText.input) {
       this.fieldText.setInteractive({ useHandCursor: true });
       const tip = () => { if (this.fieldEffect) this.richTip(this.fieldText.x + this.fieldText.width + 8, 36, this.fieldEffect.name.toUpperCase(), this.zoneTip(), true); };
-      this.fieldText.on('pointerover', tip);
-      this.fieldText.on('pointerout', () => this.hideHudTip());
+      this.tipOn(this.fieldText, tip);
     }
   }
 
@@ -7946,13 +8061,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
             m.notes = nb;
             const hit = this.add.zone(0, 0, nb.w, nb.h).setInteractive({ useHandCursor: true });
             nb.root.add(hit);
-            hit.on('pointerover', () => {
+            this.tipOn(hit, () => {
               const r = nb.root.getBounds();
               // naast het kastje (aan de kant met ruimte), zodat je de noten zelf blijft zien
               const left = r.x > W / 2;
               this.richTip(left ? r.x - 4 : r.right + 4, Math.max(4, r.y - 4), `${f.name.toUpperCase()}'S NOTE`, this.noteTip(f), left);
             });
-            hit.on('pointerout', () => this.hideHudTip());
           }
           this.placeZoneMark(box, m.notes.root, m.notes.w, hero);
           m.notes.set(f.notes, f.note, f.noteOff, f.encore || this.encoreNow.has(f));
@@ -8881,11 +8995,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.wildBg = markHud(this.add.graphics().setDepth(20));
       this.wildTag = markHud(text(this, 0, 5, 'WILD!', '#ffffff', 8, '#000000', 3).setOrigin(1, 0).setDepth(20));
       this.wildTag.setInteractive({ useHandCursor: true });
-      this.wildTag.on('pointerover', () => this.richTip(this.wildTag!.x - this.wildTag!.width, 18, 'WILD AREA', [
+      this.tipOn(this.wildTag, () => this.richTip(this.wildTag!.x - this.wildTag!.width, 18, 'WILD AREA', [
         { text: `Enemies {b}+${Math.round((WILD.foeHp - 1) * 100)}% HP{/} and {b}ATK{/}, {b}${WILD.duo}x duo battles{/}, rival {b}+${WILD.rivalShields} shield{/}.` },
         { label: 'REWARDS', color: RICH.good, text: `Rings {n}x${WILD.rings}{/}, {g}better reward cards{/}, and the zone boss drops a {g}relic{/}.` },
       ]));
-      this.wildTag.on('pointerout', () => this.hideHudTip());
     }
     const on = this.isWild() && this.waveText.visible;
     this.wildTag.setVisible(on).setX(this.waveText.x - this.waveText.width - 12);
@@ -9345,7 +9458,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const img = this.relicIcon(r, x + 8, y + 8, 12).setName(`relic_${id}`);
       const hit = this.add.zone(x, y, 16, 16).setOrigin(0).setInteractive({ useHandCursor: true });
       const show = () => this.richTip(x, y + 20, r.name.toUpperCase(), this.relicTipParts(r), false, this.relicTypeSub(r));
-      hit.on('pointerover', show);
+      hit.on('pointerover', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) show(); });
       hit.on('pointerout', () => this.hideHudTip());
       // klikken opent het overzicht met al je relics, op deze relic
       hit.on('pointerdown', () => { this.hideHudTip(); this.openRelicList(i); });
@@ -9404,9 +9517,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         { label: lv ? '3 RELICS  ACTIVE' : `3 RELICS  (${n}/3)`, color: tcol, text: SET_BONUS[t][0], dim: !lv },
         { label: lv === 5 ? '5 RELICS  ACTIVE' : `5 RELICS  (${Math.min(n, 5)}/5)`, color: tcol, text: SET_BONUS[t][1], dim: lv < 5 },
       ], false);
-      hit.on('pointerover', show);
-      hit.on('pointerout', () => this.hideHudTip());
-      hit.on('pointerdown', () => { if (this.hudTip) this.hideHudTip(); else show(); });
+      this.tipOn(hit, show);
       c.add([img, num, hit]);
     });
     this.setIcons = c;
@@ -9445,7 +9556,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const title = text(this, px + 28, py - 6, `RELICS  ${this.relics.length}`, KIT.text, 8, '#000000', 3);
     bold(tg, px + 14, py - 10, title.width + 30, 17, 0xe8b020, 0x7a5000, 6);
     L.add([tg, title]);
-    const close = text(this, px + pw - 22, py + 6, 'X', KIT.text, 8, '#000000', 3).setInteractive({ useHandCursor: true });
+    const close = text(this, px + pw - 22, py + 6, 'X', KIT.text, 8, '#000000', 3).setInteractive({ hitArea: new Phaser.Geom.Rectangle(-14, -14, 40, 38), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    close.on('pointerdown', () => done());
     L.add(close);
     const gx = px + (pw - Math.min(cols, this.relics.length) * cell) / 2, gy = py + 22;
     const sel = this.add.graphics();
@@ -9465,7 +9577,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const wrap = { fontFamily: FONT, fontSize: '8px', color: '#ffffff', wordWrap: { width: dw - 66 }, lineSpacing: 1, stroke: '#000000', strokeThickness: 3 };
     const dDesc = this.add.container(0, 0);
     // nadeel (Eggman): "Side effect: Hold C", C ingedrukt houden laat het zien
-    let catchOpen = false;
+    // (bij aanraken staat het er gewoon meteen)
+    let catchOpen = controls.look === 'touch';
     const dCatch = this.add.text(tx, dy + 17, '', { ...wrap, color: RICH.bad });
     L.add([dg, stripe, dName, dType, dDesc, dCatch]);
     let cur = 0;
@@ -9486,7 +9599,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       else dType.setText(r.type === 'neutral' || r.type === 'eggman' ? TIER_LABEL[r.tier] : `${r.type.toUpperCase()}  ${TIER_LABEL[r.tier]}`).setColor(Phaser.Display.Color.ValueToColor(relicColors(r)[0]).lighten(25).rgba);
       dDesc.removeAll(true);
       const descH = richText(this, tx, dy + 17, this.relicDesc(r), descCols, descLh, '#ffffff', dDesc, undefined, '#000000') * descLh;
-      dCatch.setText(r.catch ? (catchOpen ? `Side effect: ${r.catch}` : 'Side effect: Hold C') : '').setY(dy + 17 + descH);
+      dCatch.setText(r.catch ? (catchOpen ? `Side effect: ${r.catch}` : `Side effect: Hold ${controls.name('c')}`) : '').setY(dy + 17 + descH);
     };
     this.relics.forEach((id, i) => {
       const r = RELICS[id];
@@ -9508,7 +9621,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.relicPick = undefined;
       this.tweens.add({ targets: L, alpha: 0, duration: 120, onComplete: () => L.destroy() });
     };
-    close.on('pointerdown', done);
     dim.on('pointerdown', done);
     this.relicPick = {
       info: true,
@@ -9669,7 +9781,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const face = this.textures.exists('portrait_tails') ? this.add.image(0, 0, 'portrait_tails') : undefined;
       face?.setScale(24 / Math.max(face.width, face.height));
       const bt = stroke(0, 0, '', '#ffffff').setLineSpacing(4);
-      const more = stroke(0, 0, 'Z', KIT.textGold);
+      const more = nextMark(this, 0, 0);
       this.tweens.add({ targets: more, alpha: 0.2, duration: 400, yoyo: true, repeat: -1 });
       L.add([sg, ...(face ? [face] : []), bt, more]);
       const BOX_LOW = { x: 6, y: 198, w: W - 12, h: 44 }, BOX_TOP = { x: 206, y: 10, w: W - 216, h: 34 };
@@ -9704,7 +9816,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       let cursor = 0;
       let ready = false, readyAt = 0;
       const hover = (i: number) => { if (ready && cursor !== i) { cursor = i; audio.sfx('cursormove'); refresh(); } };
-      const click = (i: number) => { if (ready && performance.now() >= readyAt) { cursor = i; finish(); } };
+      const click = (i: number, p: Phaser.Input.Pointer) => {
+        if (!ready) return;
+        if (onlyPicks(p, cursor === i)) { hover(i); return; }
+        if (performance.now() >= readyAt) { cursor = i; finish(); }
+      };
       options.forEach((r, i) => {
         const x = x0 + i * (cw + gap);
         const c = this.add.container(0, 0);
@@ -9715,7 +9831,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         bold(g, x, y0, cw, ch, top, bottom, 8);
         const tagOff = this.add.graphics(); slab(tagOff, x + 10, y0 - 7, 66, 13, false, 6);
         const tagOn = this.add.graphics().setVisible(false); slab(tagOn, x + 10, y0 - 7, 66, 13, true, 6);
-        const tag = text(this, x + 44, y0 - 5, r.type.toUpperCase(), '#3a3a5a').setOrigin(0.5, 0);
+        const tag = text(this, x + 46, y0 - 4, r.type.toUpperCase(), '#3a3a5a').setOrigin(0.5, 0);
         const ring = this.add.graphics(); ring.fillStyle(0x000000, 0.35).fillCircle(x + cw / 2 + 4, y0 + 38, 22);
         c.add([frame, g, tagOff, tagOn, tag, ring, this.relicIcon(r, x + cw / 2 + 4, y0 + 38, 32)]);
         // lange namen op twee regels (niet kleiner maken: dan is het niet meer te lezen)
@@ -9725,7 +9841,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         if (r.catch) c.add(stroke(x + cw / 2 + 4, y0 + 96, 'CATCH!', '#ff9a7a').setOrigin(0.5, 0));
         const hit = this.add.zone(x, y0, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true });
         hit.on('pointerover', () => hover(i));
-        hit.on('pointerdown', () => click(i));
+        hit.on('pointerdown', (p: Phaser.Input.Pointer) => click(i, p));
         c.add(hit);
         cardsLayer.add(c);
         cards.push({ c, frame, tagOn, tagOff, tag });
@@ -9742,7 +9858,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         const q = stroke(x + rw / 2 + 3, y0 + ch / 2 - 14, '?', '#ffffff', 16).setOrigin(0.5).setScale(1.6);
         const hit = this.add.zone(x, y0, rw, ch).setOrigin(0).setInteractive({ useHandCursor: true });
         hit.on('pointerover', () => hover(n));
-        hit.on('pointerdown', () => click(n));
+        hit.on('pointerdown', (p: Phaser.Input.Pointer) => click(n, p));
         c.add([frame, g, q, hit]);
         cardsLayer.add(c);
         cards.push({ c, frame, q });
@@ -9751,8 +9867,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const dg = this.add.graphics();
       const dBody = this.add.container(0, 0);
       cardsLayer.add([dg, dBody]);
-      const bar = bottomBar(this, 'Z  NEXT', '', 246);
-      L.add([bar.g, bar.l, bar.r]);
+      const bar = bottomBar(this, '', '', 246);
+      const keys = keyBar(this, 12, 252, [{ k: 'z', label: 'NEXT' }], { down: 10 });
+      L.add([bar.g, bar.l, bar.r, keys]);
       const refresh = () => {
         cards.forEach((cd, i) => {
           const on = i === cursor;
@@ -9780,8 +9897,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         ready = true;
         readyAt = performance.now() + ((window as unknown as { __noInputLock?: boolean }).__noInputLock ? 0 : HOLD_MS);
         more.setVisible(false);
-        bar.l.setText('< >  PICK     Z  TAKE IT');
-        bar.r.setText('R  RANDOM');
+        keys.set([{ k: 'z', label: 'TAKE IT' }, { k: 'r', label: 'RANDOM', col: 'dark', not: ['pad', 'touch'] }]);
+        liveText(bar.r, () => by('< > PICK', '< > PICK', 'TAP A RELIC TO READ IT'));
         // het tekstvak schuift soepel naar boven, daarna komen de kaarten
         const prog = { t: 0 };
         this.tweens.add({ targets: prog, t: 1, duration: 380, ease: 'Cubic.easeInOut', onUpdate: () => placeBox(prog.t) });
@@ -9816,9 +9933,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         },
       };
       // klikken op het tekstvak van Tails (onderin) gaat ook verder
-      const bz = this.add.zone(BOX_LOW.x, BOX_LOW.y, BOX_LOW.w, BOX_LOW.h).setOrigin(0).setInteractive({ useHandCursor: true });
+      // (overal tikken mag, behalve op de knop zelf; met de relics in beeld ligt dit vlak onder de kaarten)
+      const bz = this.add.zone(0, 0, W, 246).setOrigin(0).setInteractive();
       bz.on('pointerdown', () => { if (!ready) next(); });
-      L.add(bz);
+      L.addAt(bz, 0);
     });
   }
 
@@ -9836,10 +9954,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       const layer = markHud(this.add.container(0, 0).setDepth(46));
       // venster met het nadeel van een Eggman-relic (C ingedrukt houden)
       let catchBox: Phaser.GameObjects.Container | undefined;
-      const hideCatch = () => { catchBox?.destroy(); catchBox = undefined; };
+      let catchOf: RelicDef | undefined;
+      const hideCatch = () => { catchBox?.destroy(); catchBox = undefined; catchOf = undefined; };
       const showCatch = (r?: RelicDef) => {
         hideCatch();
         if (!r?.catch) return;
+        catchOf = r;
         const cb = markHud(this.add.container(0, 0).setDepth(47));
         // onder de kaarten, over het tekstvak heen
         const t = this.add.text(W / 2 - 124, 236, r.catch, { fontFamily: FONT, fontSize: '8px', color: '#ffffff', lineSpacing: 2, wordWrap: { width: 250 }, stroke: '#000000', strokeThickness: 3 });
@@ -9903,10 +10023,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         c.add([sel, g, nb, name, desc]);
         // nadeel (Eggman-relics): niet uitgeschreven op de kaart, maar C ingedrukt houden (of eroverheen gaan)
         if (r.catch) {
-          const se = this.add.text(0, descY + 3, 'SIDE EFFECT:\nHOLD C', { fontFamily: FONT, fontSize: '8px', color: '#ff7a7a', align: 'center', lineSpacing: 2, stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 0);
+          const se = liveText(this.add.text(0, descY + 3, '', { fontFamily: FONT, fontSize: '8px', color: '#ff7a7a', align: 'center', lineSpacing: 2, stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 0), () => by('SIDE EFFECT:\nHOLD C', `SIDE EFFECT:\nHOLD ${controls.name('c').toUpperCase()}`, 'SIDE EFFECT:\nTAP HERE'));
           se.setInteractive({ useHandCursor: true });
-          se.on('pointerover', () => showCatch(r));
-          se.on('pointerout', () => hideCatch());
+          se.on('pointerover', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) showCatch(r); });
+          se.on('pointerout', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) hideCatch(); });
+          se.on('pointerdown', (p: Phaser.Input.Pointer) => { cursor = i; refresh(); if (p.wasTouch && catchOf === r) hideCatch(); else showCatch(r); });
           c.add(se);
         }
         const icon = this.relicIcon(r, 2, -48, 24);
@@ -9929,7 +10050,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         c.add([icon, tab, tl, ...(tIcon ? [tIcon] : [])]);
         c.setSize(cw, 162).setInteractive({ useHandCursor: true });
         c.on('pointerover', () => { cursor = i; refresh(); });
-        c.on('pointerdown', () => { if (performance.now() < openedAt) return; cursor = i; finish(); });
+        c.on('pointerdown', (p: Phaser.Input.Pointer) => {
+          const was = cursor === i;
+          if (onlyPicks(p, was)) { cursor = i; audio.sfx('cursormove'); refresh(); return; }
+          if (performance.now() < openedAt) return;
+          cursor = i; finish();
+        });
         sels.push(sel);
         layer.add(c);
       });
@@ -9942,8 +10068,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         slant(btnSel, bx - 42, by - 3, 86, 19, 6, KIT.gold);
         const bg = this.add.graphics();
         bold(bg, bx - 38, by, 78, 13, o.start ? 0x50566e : KIT.red, o.start ? 0x2a2e40 : KIT.redDark, 6);
-        const bt = text(this, bx + 3, by + 2, btnLabel, o.start ? '#9aa0b8' : KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
-        const hit = this.add.zone(bx - 40, by - 2, 84, 17).setOrigin(0).setInteractive({ useHandCursor: !o.start });
+        const bt = text(this, bx + 4, by + 1, btnLabel, o.start ? '#9aa0b8' : KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
+        const hit = this.add.zone(bx - 54, by - 8, 112, 36).setOrigin(0).setInteractive({ useHandCursor: !o.start });
         hit.on('pointerover', () => { if (o.skip) { cursor = n; refresh(); } });
         hit.on('pointerdown', () => { if (o.skip) { cursor = n; finish(); } });
         layer.add([btnSel, bg, bt, hit]);
@@ -10098,13 +10224,20 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (four) { tab.destroy(); tier.destroy(); }
       c.setSize(w + 6, h + 6).setInteractive({ useHandCursor: true });
       c.on('pointerover', () => { if (this.menu === 'reward') { this.rewardRow = 0; this.cursor = i; this.refreshCursor(); } });
-      c.on('pointerdown', () => { if (this.menu === 'reward') this.pickReward(i); });
+      c.on('pointerdown', (p: Phaser.Input.Pointer) => this.tapReward(p, 0, i));
       this.rewardLayer!.add(c);
       this.flipIn(c, i, r.tier, col);
       return c;
     });
   }
 
+  /** Op een beloning (rij 0) of iets in de shop (rij 1) tikken of klikken. */
+  private tapReward(p: Phaser.Input.Pointer, row: 0 | 1, i: number) {
+    if (this.menu !== 'reward') return;
+    const was = this.rewardRow === row && this.cursor === i;
+    if (onlyPicks(p, was)) { this.rewardRow = row; this.cursor = i; audio.sfx('cursormove'); this.refreshCursor(); return; }
+    if (row) { this.rewardRow = 1; this.cursor = i; void this.buyItem(i); } else void this.pickReward(i);
+  }
   private rewardTab?: Phaser.GameObjects.Container;
   /** Na een zone-boss: je moves houden en rings krijgen (smalle balk onder de kaarten). */
   private keepBar(r: RewardDef, i: number) {
@@ -10114,10 +10247,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     slant(sel, -w / 2 - 4, -h / 2 - 3, w + 8, h + 6, 4, KIT.gold);
     bold(g, -w / 2, -h / 2, w, h, KIT.blue, KIT.blueDark, 4);
     const mon = this.add.image(-w / 2 + 16, 0, 'ui', 'ring_0').setScale(0.7).setName('mon');
-    c.add([sel, g, mon, text(this, -w / 2 + 28, -4, r.name.toUpperCase(), KIT.text, 8, '#000000', 3), text(this, w / 2 - 4, -4, `+${rewardRings(this.wave, 1)} RINGS`, KIT.textGold, 8, '#000000', 3).setOrigin(1, 0)]);
+    c.add([sel, g, mon, text(this, -w / 2 + 28, -5, r.name.toUpperCase(), KIT.text, 8, '#000000', 3), text(this, w / 2 - 4, -5, `+${rewardRings(this.wave, 1)} RINGS`, KIT.textGold, 8, '#000000', 3).setOrigin(1, 0)]);
     c.setSize(w, h + 4).setInteractive({ useHandCursor: true });
     c.on('pointerover', () => { if (this.menu === 'reward') { this.rewardRow = 0; this.cursor = i; this.refreshCursor(); } });
-    c.on('pointerdown', () => { if (this.menu === 'reward') this.pickReward(i); });
+    c.on('pointerdown', (p: Phaser.Input.Pointer) => this.tapReward(p, 0, i));
     this.rewardLayer!.add(c);
     c.setAlpha(0);
     this.tweens.add({ targets: c, alpha: 1, duration: 200, delay: 600 });
@@ -10239,13 +10372,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       slant(sel, -w / 2 + 1, -h / 2 + 1, w - 2, h - 2, 2, roll ? 0x5a3ab0 : 0x1a3ac0, roll ? 0x2a1460 : 0x0c1a70);
       const icon = this.shopIcon(id, false)[0] as Phaser.GameObjects.Image;
       icon.setPosition(-w / 2 + 10, 0).setScale(Math.min(1, 16 / icon.height));
-      const name = text(this, -w / 2 + 21, -4, roll ? 'REROLL' : ITEMS[id].name, KIT.text, 8, '#000000', 3).setName('name');
-      const price = text(this, w / 2 - 2, -4, '', KIT.textGold, 8, '#000000', 3).setOrigin(1, 0).setName('price');
+      const name = text(this, -w / 2 + 21, -5, roll ? 'REROLL' : ITEMS[id].name, KIT.text, 8, '#000000', 3).setName('name');
+      const price = text(this, w / 2 - 2, -5, '', KIT.textGold, 8, '#000000', 3).setOrigin(1, 0).setName('price');
       const coin = this.add.sprite(0, 0, 'ui', 'ring_0').setScale(0.5).setName('coin');
       b.add([bg, sel, icon, name, price, coin]);
       b.setSize(w, Math.floor(pitch)).setInteractive({ useHandCursor: true });
       b.on('pointerover', () => { if (this.menu === 'reward') { this.rewardRow = 1; this.cursor = i; this.refreshCursor(); } });
-      b.on('pointerdown', () => { if (this.menu === 'reward') { this.rewardRow = 1; this.cursor = i; void this.buyItem(i); } });
+      b.on('pointerdown', (p: Phaser.Input.Pointer) => this.tapReward(p, 1, i));
       this.rewardLayer!.add(b);
       return b;
     });
@@ -10280,7 +10413,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (!isReroll && bagCount(this.bag) >= this.bagSize()) {
       const nowUseless = it.revive ? !this.party.some(f => f.fainted) : it.cure ? !this.party.some(f => !f.fainted && f.ailing) : !this.party.some(f => !f.fainted && f.hp < f.maxHp);
       if (nowUseless) {
-        this.setMsg(`Bag full (${this.bagSize()}/${this.bagSize()}) and nobody needs a ${it.name}. Press C to toss an item.`);
+        this.setMsg(`Bag full (${this.bagSize()}/${this.bagSize()}) and nobody needs a ${it.name}. ${by('Press C', `Press ${controls.name('c')}`, 'Tap TOSS')} to toss an item.`);
         audio.sfx('errorclick');
         this.tweens.add({ targets: btn, x: btn.x + 3, duration: 40, yoyo: true, repeat: 2 });
         return;
@@ -10534,7 +10667,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async tip(id: TipId) {
     if (this.tutorialMode || !tipDue(id)) return;
     markTip(id);
-    const t = tailsTip(this, TIPS[id], SERIOUS_TIPS.includes(id));
+    const say = TIPS[id];
+    const t = tailsTip(this, typeof say === 'string' ? say : say(), SERIOUS_TIPS.includes(id));
     this.tipBox = t;
     await t.done;
     this.tipBox = undefined;
@@ -10545,7 +10679,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     audio.sfx('confirm2');
     this.tut?.say("That's it, you're ready for a real run! Good luck out there, Sonic!");
     markTip('shop'); // de shop heb je nu al gezien
-    const pick = await this.choose('Practice complete!', [{ label: 'Start a run' }, { label: 'Back to title' }], false, true);
+    const pick = await this.choose('Practice complete!', [{ label: 'Start a run' }, { label: 'Back to title' }], false);
     this.tut?.destroy();
     this.tut = undefined;
     this.menu = 'busy';

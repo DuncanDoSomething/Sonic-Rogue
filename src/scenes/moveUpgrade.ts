@@ -8,6 +8,7 @@ import { richText, RICH } from './richText';
 import { costLabel, powerLabel } from './characterInfo';
 import { markHud } from './battleCamera';
 import { audio } from '../audio';
+import { onlyPicks } from '../controls';
 import { moveTypeIcon, MOVES, type Fighter, type MoveDef } from '../data/fighters';
 import { ROLE_LABEL, ALTS, altTier, type MoveUpgrade } from '../data/moveAlts';
 import { TIER_COLOR, TIER_NAME } from '../data/rewards';
@@ -55,7 +56,10 @@ export function moveUpgradeScreen(s: Phaser.Scene, options: MoveUpgrade[], wait:
     k.add([on, g, head, name, kind, old, tab, tt]);
     k.setSize(cw, ch * 2).setInteractive(new Phaser.Geom.Rectangle(0, ch, cw, ch), Phaser.Geom.Rectangle.Contains);
     k.on('pointerover', () => { if (sel !== i) { sel = i; audio.sfx('cursormove'); draw(); } });
-    k.on('pointerdown', () => { sel = i; draw(); pick(); });
+    k.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (onlyPicks(p, sel === i)) { sel = i; audio.sfx('cursormove'); draw(); return; }
+      sel = i; draw(); pick();
+    });
     c.add(k);
     return { k, on };
   });
@@ -80,8 +84,8 @@ export function moveUpgradeScreen(s: Phaser.Scene, options: MoveUpgrade[], wait:
   const sg = s.add.graphics(), so = s.add.graphics().setVisible(false);
   slant(so, -41, -3, 82, 20, 6, KIT.gold);
   bold(sg, -36, 0, 72, 14, KIT.red, KIT.redDark, 5);
-  skip.add([so, sg, text(s, 3, 3, skipLabel, KIT.text, 8, '#000000', 3).setOrigin(0.5, 0)]);
-  skip.setSize(80, 34).setInteractive(new Phaser.Geom.Rectangle(0, 15, 80, 20), Phaser.Geom.Rectangle.Contains);
+  skip.add([so, sg, text(s, 3, 2, skipLabel, KIT.text, 8, '#000000', 3).setOrigin(0.5, 0)]);
+  skip.setSize(80, 34).setInteractive(new Phaser.Geom.Rectangle(-14, 10, 108, 30), Phaser.Geom.Rectangle.Contains);
   skip.on('pointerover', () => { if (sel !== SKIP) { sel = SKIP; audio.sfx('cursormove'); draw(); } });
   skip.on('pointerdown', () => { sel = SKIP; draw(); pick(); });
   c.add(skip);

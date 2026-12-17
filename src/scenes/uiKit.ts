@@ -63,6 +63,14 @@ export function checker(g: Phaser.GameObjects.Graphics, x: number, y: number, w:
 export const text = (s: Phaser.Scene, x: number, y: number, t: string, color = KIT.text, size = 8, stroke?: string, thick = 0) =>
   s.add.text(x, y, t, { fontFamily: FONT, fontSize: `${size}px`, color, ...(stroke ? { stroke, strokeThickness: thick } : {}) });
 
+/** Rand om een tekst aan of uit (3 of 0), zonder dat de letters verspringen: een rand duwt ze anders 2 px naar rechts en omlaag. */
+export function outline(t: Phaser.GameObjects.Text, color: string, thick: 0 | 3) {
+  const right = t.originX === 0.5;
+  t.setStroke(color, thick);
+  t.setDisplayOrigin(right ? t.width / 2 : thick ? 2 : 0, thick ? 2 : 0);
+  return t;
+}
+
 /** Glass-plaat (Advance): rand, glanzend blauw verloop, lichtrandje bovenaan; met `sel` goud. */
 export function glass(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, sel = false, lean = LEAN) {
   slant(g, x - 2, y - 2, w + 4, h + 4, lean, KIT.navy);

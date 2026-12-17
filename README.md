@@ -53,16 +53,17 @@ Non-commercial fan project. Not affiliated with SEGA or Sonic Team.
 | I | Character kits: passive, moves and ultimate (arrows switch teammates), also while picking a reward |
 | V | Enemy: HP, stat stages, traits, type matchup |
 | B | Zone: what the zone effect does and how it stands now |
+| T | Type matchups |
 | H | How to play |
 | M | Pause menu: settings, how to play, save & quit |
 
-Mouse and touch work too.
+**Mouse:** hover to read, click to take, right click to go back. **Touch:** tap a card to read it, tap it again to take it. Full screens have a BACK button, and in a battle you tap the field to close whatever is open. In a duo battle you tap the enemy you want to hit.
 
 ## Tech & Testing
 
 - **Phaser 3** and **TypeScript**, bundled with **Vite**.
 - **Vitest** unit tests for the battle rules: damage, stat stages, types, Boost, shop prices, zones, passives, saves and unlocks.
-- **Playwright** end-to-end tests that start the real build in Chromium and play it with the keyboard: picking a team, taking turns, winning a wave, switching, KOs, saving and continuing, menus, plus regression tests for bugs found during development. The game is drawn on a canvas, so the tests check the game state instead of pixels; that keeps them stable while the UI changes.
+- **Playwright** end-to-end tests that start the real build in Chromium and play it with the keyboard (plus a run with touch only): picking a team, taking turns, winning a wave, switching, KOs, saving and continuing, menus, plus regression tests for bugs found during development. The game is drawn on a canvas, so the tests check the game state instead of pixels; that keeps them stable while the UI changes.
 - **GitHub Actions** runs both test suites on every push to `main`, then builds the game and deploys it to GitHub Pages. A failing test blocks the deploy, and the Playwright report (screenshots and traces) is uploaded when something breaks.
 - A **balance simulation** (`npm run sim`) plays whole runs without graphics, with the same rules as the game: every team of 3, a few hundred runs each, and writes the results to `sim/results.json`. `npm run sim -- --exp gloveOnce` tries a balance change first (see `sim/run.ts`).
 - An **asset pipeline in Python** (Pillow, NumPy, SciPy) that cuts sprites out of ripped sprite sheets, aligns animation frames on the character's body and builds Phaser texture atlases. Idles that need pixel-perfect alignment are rebuilt from upscaled reference GIFs by sampling the pixel grid back to sprite resolution.

@@ -9,7 +9,8 @@ export function addMenuButton(scene: Phaser.Scene, x: number, y: number, onClick
   g.fillStyle(0xffffff);
   for (const yy of [-4, -1, 2]) g.fillRect(-4, yy, 8, 2);
   c.add(g);
-  c.setSize(16, 16).setInteractive({ useHandCursor: true });
+  c.setSize(16, 16).setInteractive(new Phaser.Geom.Rectangle(-6, -2, 28, 20), Phaser.Geom.Rectangle.Contains);
+  c.input!.cursor = 'pointer';
   c.on('pointerdown', onClick);
   return c;
 }
@@ -22,7 +23,8 @@ export function addHelpButton(scene: Phaser.Scene, x: number, y: number, onClick
   g.lineStyle(1, 0x5a6690).strokeRoundedRect(-7.5, -7.5, 15, 15, 3);
   c.add(g);
   c.add(scene.add.text(1, 1, '?', { fontFamily: '"Press Start 2P", monospace', fontSize: '8px', color: '#ffffff' }).setOrigin(0.5));
-  c.setSize(16, 16).setInteractive({ useHandCursor: true });
+  c.setSize(16, 16).setInteractive(new Phaser.Geom.Rectangle(-6, -2, 28, 20), Phaser.Geom.Rectangle.Contains);
+  c.input!.cursor = 'pointer';
   c.on('pointerdown', onClick);
   return c;
 }

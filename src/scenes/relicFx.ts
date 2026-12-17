@@ -5,6 +5,8 @@ import Phaser from 'phaser';
 import { KIT, bold, slant, text, titleBanner, bottomBar, medallion } from './uiKit';
 import { markHud } from './battleCamera';
 import { audio } from '../audio';
+import { onlyPicks } from '../controls';
+import { keyBar } from './keyBar';
 
 const W = 480, H = 270;
 
@@ -39,7 +41,7 @@ export function stanceCards(s: Phaser.Scene, fight: string, wait: number): { key
     const d2 = text(s, cw / 2 + 4, 147, l2, KIT.textGold, 8, '#000000', 3).setOrigin(0.5, 0);
     const hit = s.add.zone(0, 0, cw + 20, ch).setOrigin(0).setInteractive({ useHandCursor: true });
     hit.on('pointerover', () => { if (sel !== i) { sel = i; audio.sfx('cursormove'); draw(); } });
-    hit.on('pointerdown', () => { sel = i; pick(); });
+    hit.on('pointerdown', (p: Phaser.Input.Pointer) => { const was = sel === i; sel = i; if (onlyPicks(p, was)) { audio.sfx('cursormove'); draw(); } else pick(); });
     k.add([frame, med, ic, st, nb, nt, d1, d2, hit]);
     c.add(k);
     k.setAlpha(0); k.y = y0 + 30;
@@ -59,8 +61,8 @@ export function stanceCards(s: Phaser.Scene, fight: string, wait: number): { key
     (cd.k.getData('lift') as Phaser.Tweens.Tween | undefined)?.stop();
     cd.k.setData('lift', s.tweens.add({ targets: cd.k, y: y0 - (on ? 8 : 0), alpha: on ? 1 : 0.75, duration: 120, ease: 'Cubic.easeOut' }));
   });
-  const bar = bottomBar(s, '> PICK A STANCE', '< > CHOOSE   Z PICK', 232);
-  c.add([bar.g, bar.l, bar.r]);
+  const bar = bottomBar(s, '> PICK A STANCE', '', 232);
+  c.add([bar.g, bar.l, bar.r, keyBar(s, W - 14, 245, [{ k: 'z', label: 'PICK' }], { align: 'right', up: 8, down: 12 })]);
   draw();
   audio.sfx('whoosh', { volume: 0.35 });
   const pick = () => {

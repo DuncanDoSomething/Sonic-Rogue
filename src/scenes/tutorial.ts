@@ -7,13 +7,16 @@ import { richText, RICH_ON_LIGHT } from './richText';
 import Phaser from 'phaser';
 import { audio } from '../audio';
 import { HUD, sonicPanel } from './hud';
+import { nextMark } from './keyBar';
+import { by, controls } from '../controls';
 
 const W = 480;
 const H = 270;
 const FONT = '"Press Start 2P", monospace';
 
 export interface TutorialStep {
-  text: string;
+  /** (als functie: hangt af van waar je mee speelt) */
+  text: string | (() => string);
   /** Tails kijkt serieus (waarschuwingen, de vijand); anders blij */
   serious?: boolean;
   /** wat er uitgelicht wordt (BattleScene.tutRect) */
@@ -35,10 +38,10 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   { focus: 'move:spinAttack', text: "Pick FIGHT, then Attack. It's free and gives you +1 Boost!", allow: ['cmd:0', 'move:spinAttack'], waitFor: 'move:spinAttack' },
   { showOn: 'command', focus: 'pBox', text: 'Nice! Your Boost went up. Getting hit gives +1 Boost too.' },
   { focus: 'move:homingAttack', text: 'Now Homing Attack. It costs 1 Boost, never misses and always goes first.', allow: ['cmd:0', 'move:homingAttack'], waitFor: 'move:homingAttack' },
-  { showOn: 'command', prep: 'hurt', focus: 'bag', serious: true, text: "You took some hits. Your bag is up here: hover it to see what's inside." },
+  { showOn: 'command', prep: 'hurt', focus: 'bag', serious: true, text: () => `You took some hits. Your bag is up here: ${by("hover it to see what's inside.", "it shows what's inside.", "it shows what's inside.")}` },
   { focus: 'item:healthRing', text: "Open ITEMS and use the heart. Items don't cost your turn, but you get one per fight.", allow: ['cmd:2', 'item:healthRing'], waitFor: 'item' },
   { showOn: 'command', focus: 'cmd:1', serious: true, text: 'Now switch to me! Open PARTY. Switching costs your turn, so the enemy gets a free hit.', allow: ['cmd:1'], waitFor: 'switched' },
-  { showOn: 'command', focus: 'heads', text: "I'm in! Your team is shown above your box. Press I anytime to read our moves." },
+  { showOn: 'command', focus: 'heads', text: () => `I'm in! Your team is shown above your box. ${by('Press I', `Press ${controls.name('i')}`, 'Tap INFO')} anytime to read our moves.` },
   { prep: 'finish', focus: 'move:any', serious: true, text: "Let's finish this: pick FIGHT and any attack!", allow: ['cmd:0', 'move:*'], waitFor: 'win' },
   { showOn: 'reward', focus: 'cards', text: 'We won! After every wave you pick one free reward. The colour shows how rare it is.' },
   { focus: 'shop', text: 'On the left is the shop: spend rings on hearts for your bag, or reroll the rewards.' },
@@ -122,7 +125,7 @@ export class TutorialCoach {
     if (s.prep) this.host.tutPrep(s.prep);
     this.lastRect = '';
     this.update();
-    this.drawBubble(s.text, !s.waitFor, s.serious);
+    this.drawBubble(typeof s.text === 'string' ? s.text : s.text(), !s.waitFor, s.serious);
     if (!s.waitFor) this.blocker.setInteractive(); else this.blocker.disableInteractive();
   }
 
@@ -178,7 +181,7 @@ export class TutorialCoach {
     const tails = this.scene.add.image(-8, bh, serious ? 'guide_tails_serious' : 'guide_tails').setOrigin(1, 1);
     c.add([g, t, tails]);
     if (talk) {
-      const z = this.scene.add.text(bw - 10, bh - 6, 'Z', { fontFamily: FONT, fontSize: '8px', color: HUD.ink }).setOrigin(1, 1);
+      const z = nextMark(this.scene, bw - 8, bh - 5);
       this.scene.tweens.add({ targets: z, alpha: 0.2, duration: 400, yoyo: true, repeat: -1 });
       c.add(z);
     }
@@ -217,7 +220,7 @@ export function tailsTip(scene: Phaser.Scene, text: string, serious = false) {
   const g = sonicPanel(scene.add.graphics(), 0, 0, bw, bh, 'cream');
   g.fillStyle(HUD.outline).fillTriangle(-6, bh / 2, 1, bh / 2 - 6, 1, bh / 2 + 6);
   const tag = scene.add.text(12, -4, 'TIP', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#281060', strokeThickness: 3 });
-  const z = scene.add.text(bw - 10, bh - 6, 'Z', { fontFamily: FONT, fontSize: '8px', color: HUD.ink }).setOrigin(1, 1);
+  const z = nextMark(scene, bw - 8, bh - 5);
   scene.tweens.add({ targets: z, alpha: 0.2, duration: 400, yoyo: true, repeat: -1 });
   c.add([g, t, tag, z, scene.add.image(-8, bh, serious ? 'guide_tails_serious' : 'guide_tails').setOrigin(1, 1)]);
   c.setScale(0.9).setAlpha(0);

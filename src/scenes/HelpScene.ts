@@ -7,6 +7,8 @@ import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT } from '../data/items';
 import { TIER_COLOR, TIER_NAME, TIERS } from '../data/rewards';
 import { KIT, bold, bottomBar, slab, slant, text, titleBanner } from './uiKit';
 import { richLine } from './richText';
+import { BACK, keyBar, liveText } from './keyBar';
+import { PADS, PAD_NAMES, by, controls } from '../controls';
 
 const W = 480;
 const H = 270;
@@ -102,8 +104,7 @@ export function categories(): Category[] {
             'STUNNED fighters skip turns.',
             'A FLINCH skips the next move.',
             '',
-            'C: your stats   V: the enemy',
-            'B: the zone effect',
+            ...by('C: your stats   V: the enemy|B: the zone effect', `${controls.name('c')}: your stats   ${controls.name('v')}: the enemy|${controls.name('b')}: the zone effect`, 'Tap STATS, ENEMY or ZONE to|read more about the fight.').split('|'),
           ],
         },
         {
@@ -162,9 +163,7 @@ export function categories(): Category[] {
             'an ultimate. It uses the whole',
             'Boost meter and always hits.',
             '',
-            'In the FIGHT menu, press C for',
-            'the full move info.',
-            "Press I to read a character's",
+            ...by('In the FIGHT menu, press C for|the full move info.|Press I to read a character\'s', `In the FIGHT menu, hold ${controls.name('c')}|for the full move info. Press|${controls.name('i')} to read a character\'s`, 'In the FIGHT menu, tap the box on|the right for the full move info.|Tap INFO to read a character\'s').split('|'),
             'passive, moves and ultimate.',
             '',
             'Green arrow next to a move: type',
@@ -197,7 +196,7 @@ export function categories(): Category[] {
           lines: [
             'Every pair of characters has its',
             'own team move, with its own film',
-            '(Z or Space skips it).',
+            by('(Z or Space skips it).', `(${controls.name('z')} skips it).`, '(tap SKIP to skip it).'),
             '',
             'Each attack you do fills the team',
             `gauge. At ${TEAM_GAUGE_MAX}, pick TEAM and choose`,
@@ -262,7 +261,7 @@ export function categories(): Category[] {
         // hooguit twee per pagina, en de langste twee apart: anders staan de regels te krap op elkaar
         passivePage('SONIC & TAILS', HEROES.slice(0, 2)),
         passivePage('KNUCKLES & CREAM', HEROES.slice(2, 4)),
-        passivePage('AMY', HEROES.slice(4, 5), ['', 'Press I to see everything a', 'character can do.']),
+        passivePage('AMY', HEROES.slice(4, 5), ['', by('Press I to see everything a', `Press ${controls.name('i')} to see everything a`, 'Tap INFO to see everything a'), 'character can do.']),
         passivePage('SHADOW', HEROES.slice(5)),
       ],
     },
@@ -327,7 +326,7 @@ export function categories(): Category[] {
             '',
             ...Object.values(EFFECTS).map(e => `${effectZones(e.name)}: ${ZONE_HELP[e.kind]}`),
             '',
-            'Press B in a fight to see what',
+            by('Press B in a fight to see what', `Press ${controls.name('b')} in a fight to see what`, 'Tap ZONE in a fight to see what'),
             'the zone does.',
           ],
         },
@@ -391,25 +390,28 @@ export function categories(): Category[] {
     },
     {
       name: 'CONTROLS',
-      pages: [{
-        title: 'CONTROLS',
-        lines: [
-          'Arrows / WASD   move',
-          'Z / Enter       confirm',
-          'X / Esc         back',
-          'C               stats, move info',
-          'I               character kits',
-          'V               enemy panel',
-          'B               zone effect',
-          'H               How to Play',
-          'M               pause menu',
-          '',
-          'Mouse and touch work too. Hover',
-          'or tap icons for more info.',
-        ],
-      }],
+      pages: controlPages(),
     },
   ];
+}
+
+/** Toetsenbord, muis/aanraken en (zolang die nog in de testfase is alleen met ?test) controller. Waar je nu mee speelt staat vooraan. */
+function controlPages(): Page[] {
+  const pad = controls.pad, n = (k: string) => PAD_NAMES[pad][k];
+  const row = (key: string, what: string) => key.padEnd(16) + what;
+  const keys: Page = { title: 'KEYBOARD', lines: [
+    'Arrows / WASD   move', 'Z / Enter       confirm', 'X / Esc         back', 'C               stats, move info', 'I               character kits', 'V               enemy panel',
+    'B               zone effect', 'T               type matchups', 'H               How to Play', 'M               pause menu',
+  ] };
+  const padPage: Page = { title: 'CONTROLLER', lines: [
+    row('D-pad / stick', 'move'), row(n('z'), 'confirm'), row(n('x'), 'back'), row(`${n('c')} (hold)`, 'stats, move info'), row(n('i'), 'character kits'), row(n('v'), 'enemy panel'),
+    row(n('b'), 'zone effect'), row(n('t'), 'type matchups'), row(n('h'), 'How to Play'), row(n('m'), 'pause menu'),
+  ] };
+  const touch: Page = { title: 'MOUSE & TOUCH', lines: [
+    'Touch: tap a card to read it,', 'tap it again to take it.', '', 'Mouse: hover to read, click to', 'take. Right click goes back.', '',
+    'Tap or click the enemy, your own', 'HP bar, the bag or any icon for', 'more info.', '', 'In a duo battle, tap the enemy', 'you want to hit.',
+  ] };
+  return { keys: [keys, touch, padPage], pad: [padPage, keys, touch], touch: [touch, keys, padPage] }[controls.look].filter(p => PADS || p !== padPage);
 }
 
 /**
@@ -462,6 +464,8 @@ export class HelpScene extends Phaser.Scene {
   create() {
     this.cats = categories();
     this.tabs = [];
+    // (de teksten noemen toetsen of knoppen: mee wisselen als je met iets anders gaat spelen)
+    this.events.once('shutdown', controls.onChange(() => { this.cats = categories(); this.draw(); }));
     this.add.rectangle(0, 0, W, H, 0x05061a, 0.82).setOrigin(0).setInteractive();
     titleBanner(this, 'HOW TO PLAY', KIT.blue, KIT.blueDark, -16, 8).t.setFontSize(16).setY(16);
 
@@ -470,7 +474,7 @@ export class HelpScene extends Phaser.Scene {
     this.entries.forEach((name, i) => {
       const c = this.add.container(10 - Math.round(i * 1.5), 50 + i * step);
       const g = this.add.graphics();
-      const t = text(this, 22, Math.round((step - 4) / 2) - 4, name, KIT.text, 8, '#000000', 3);
+      const t = text(this, 22, Math.floor((step - 4) / 2) - 5, name, KIT.text, 8, '#000000', 3);
       const hit = this.add.zone(0, 0, 150, step - 2).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerdown', () => { if (this.cat === i && this.isTutorial) this.startTutorial(); else this.select(i); });
       c.add([g, t, hit]);
@@ -480,7 +484,9 @@ export class HelpScene extends Phaser.Scene {
     this.cursor = this.add.sprite(0, 0, 'ui', 'ring_0').play('ring_spin');
     this.layer = this.add.container(0, 0);
 
-    bottomBar(this, 'UP/DOWN TOPIC   LEFT/RIGHT PAGE', 'X CLOSE', 248);
+    const bar = bottomBar(this, '', '', 248);
+    liveText(bar.l, () => by('UP/DOWN TOPIC   LEFT/RIGHT PAGE', 'UP/DOWN TOPIC   LEFT/RIGHT PAGE', 'TAP A TOPIC'));
+    keyBar(this, W - 12, 253, [{ ...BACK, act: () => this.close() }], { align: 'right', up: 8 });
 
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -556,7 +562,7 @@ export class HelpScene extends Phaser.Scene {
       const btn = this.add.container(x0 + 150, y0 + 166);
       const bg = this.add.graphics();
       slab(bg, -60, -10, 116, 20, true);
-      const label = text(this, 2, -4, 'Z: START', KIT.textInk).setOrigin(0.5, 0);
+      const label = liveText(text(this, 4, -4, '', KIT.textInk).setOrigin(0.5, 0), () => by('Z: START', `${controls.name('z')}: START`, 'START'));
       btn.add([bg, label]).setSize(120, 22).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => this.startTutorial());
       this.tweens.add({ targets: btn, scale: 1.05, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -565,13 +571,16 @@ export class HelpScene extends Phaser.Scene {
     }
     const cat = this.category!;
     const p = cat.pages[this.page];
+    // op de pagina klikken = de volgende
+    if (cat.pages.length > 1) this.layer.add(this.add.zone(PX, PY + 22, PW, PH - 22).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.turn(1)));
     this.layer.add(text(this, x0, y0, p.title, KIT.text, 8, '#000000', 3));
     if (cat.pages.length > 1) {
       // bladeren: < 1/3 >, ook klikbaar
       const right = PX + PW - 4;
-      const next = text(this, right, y0, '>', KIT.text, 8, '#000000', 3).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+      const wide = (x: number, w: number) => ({ hitArea: new Phaser.Geom.Rectangle(x, -10, w, 30), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+      const next = text(this, right, y0, '>', KIT.text, 8, '#000000', 3).setOrigin(1, 0).setInteractive(wide(-18, 36));
       const count = text(this, right - 14, y0, `${this.page + 1}/${cat.pages.length}`, KIT.text, 8, '#000000', 3).setOrigin(1, 0);
-      const prev = text(this, count.x - count.width - 8, y0, '<', KIT.text, 8, '#000000', 3).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+      const prev = text(this, count.x - count.width - 8, y0, '<', KIT.text, 8, '#000000', 3).setOrigin(1, 0).setInteractive(wide(-14, 36));
       next.on('pointerdown', () => this.turn(1));
       prev.on('pointerdown', () => this.turn(-1));
       this.layer.add([next, count, prev]);

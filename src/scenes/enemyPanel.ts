@@ -52,6 +52,9 @@ export class EnemyPanel {
   constructor(private s: Phaser.Scene, private host: EnemyHost) {}
 
   get open() { return !!this.layer; }
+  /** Is dit een regel op de kaarten waar je uitleg bij krijgt? (dan sluit een tik het paneel niet) */
+  owns(o: Phaser.GameObjects.GameObject) { return this.hits.includes(o); }
+  private hits: Phaser.GameObjects.GameObject[] = [];
 
   toggle(force?: boolean) {
     const show = force ?? !this.open;
@@ -90,6 +93,7 @@ export class EnemyPanel {
     this.layer?.destroy();
     this.sel = -1;
     this.lines = [];
+    this.hits = [];
     const c = this.layer = markHud(this.s.add.container(0, 0).setDepth(44));
     // de HP-boxen van de vijanden maken plaats voor de kaarten (en komen bij het sluiten terug zoals ze waren)
     if (!this.hidden.length) for (const fo of this.host.foes()) if (fo.root) { this.hidden.push([fo.root, fo.root.visible]); fo.root.setVisible(false); }
@@ -243,9 +247,10 @@ export class EnemyPanel {
           const idx = this.lines.length;
           this.lines.push({ e, x: x + 12, y: ty });
           const hit = this.s.add.zone(x + 8, ty - 1, w - 16, 11).setOrigin(0).setInteractive({ useHandCursor: true });
-          hit.on('pointerover', () => this.select(idx));
-          hit.on('pointerout', () => { if (this.sel === idx) this.select(-1); });
-          hit.on('pointerdown', () => this.select(this.sel === idx ? -1 : idx));
+          hit.on('pointerover', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) this.select(idx); });
+          hit.on('pointerout', (p: Phaser.Input.Pointer) => { if (!p.wasTouch && this.sel === idx) this.select(-1); });
+          hit.on('pointerdown', (p: Phaser.Input.Pointer) => this.select(p.wasTouch && this.sel === idx ? -1 : idx));
+          this.hits.push(hit);
           c.add(hit);
           ty += 11;
         }

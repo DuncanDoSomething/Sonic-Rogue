@@ -1752,3 +1752,122 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 });
+
+/** Midden van een knop op het scherm (zie src/scenes/keyBar.ts), in pixels van de pagina. */
+async function keyButton(page: Page, label: string) {
+  const at = await page.evaluate(name => {
+    const found: Array<[number, number]> = [];
+    const walk = (o: any) => {
+      if (!o.visible || o.alpha === 0) return;
+      if (o.spots && o.zones) o.spots.forEach((sp: any, i: number) => { if (sp.b.label === name) { const b = o.zones[i].getBounds(); found.push([b.centerX, b.centerY]); } });
+      o.list?.forEach(walk);
+    };
+    for (const sc of (window as any).game.scene.getScenes(true)) sc.children.list.forEach(walk);
+    return found.pop();
+  }, label);
+  expect(at, `button ${label}`).toBeTruthy();
+  return at!;
+}
+/** Wachten tot het titelscherm zover is (op een trage machine duurt dat langer). */
+const titlePhase = (page: Page, phase: string) => expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('Title').phase)).toBe(phase);
+const inBattle = (page: Page, code: string) => page.evaluate(c => new Function('s', `return ${c}`)((window as any).game.scene.getScene('Battle')), code);
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 960, height: 540 } });
+  test('touch only: pick a team, read before you take, go back, and target an enemy in a duo', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    const tap = async (x: number, y: number, ms = 350) => { await page.touchscreen.tap(x * 2, y * 2); await page.waitForTimeout(ms); };
+    const button = async (label: string) => { const [x, y] = await keyButton(page, label); await tap(x, y); };
+    await tap(240, 135); await titlePhase(page, 'intro');
+    await tap(240, 135); await titlePhase(page, 'press');
+    await tap(240, 210, 900); await titlePhase(page, 'menu');
+    await tap(390, 190);
+    await expect.poll(() => activeScenes(page)).toContain('Settings');
+    await page.waitForTimeout(400);
+    await button('BACK');
+    await expect.poll(() => activeScenes(page)).not.toContain('Settings');
+    await tap(390, 82);
+    await expect.poll(() => activeScenes(page)).toContain('CharSelect');
+    await page.waitForTimeout(700);
+    const picked = () => page.evaluate(() => (window as any).game.scene.getScene('CharSelect').picked.join());
+    await tap(330, 92);                                 // eerste tik: alleen kiezen
+    expect(await picked()).toBe('');
+    await tap(330, 92);                                 // nog een keer: erin
+    expect(await picked()).toBe('tails');
+    await startBattleWith(page, ['sonic', 'tails', 'amy']);
+    await page.waitForTimeout(400);
+    await tap(40, 257);                                 // "C stats"
+    await expect.poll(() => inBattle(page, 's.statsLayer.visible')).toBe(true);
+    await tap(150, 150);                                // ernaast tikken sluit het
+    await expect.poll(() => inBattle(page, 's.statsLayer.visible')).toBe(false);
+    await tap(340, 236);
+    await expect.poll(() => inBattle(page, 's.menu')).toBe('fight');
+    await tap(458, 259);                                // pijltje terug, rechtsonder in het kader
+    await expect.poll(() => inBattle(page, 's.menu')).toBe('command');
+    await tap(160, 257);                                // het ENEMY-paneel, en dicht door op het veld te tikken
+    await expect.poll(() => inBattle(page, 's.enemyPanel.open')).toBe(true);
+    await tap(330, 120);
+    await expect.poll(() => inBattle(page, 's.enemyPanel.open')).toBe(false);
+    // duo: tik op de tweede vijand zelf
+    await setup(page, "s.forceDuo = true; s.forceFoe = 'beetle'; s.wave = 3; s.menu = 'busy'; s.startWave();");
+    await waitForMenu(page, 'choice');
+    await press(page, 'ArrowDown', 'z');
+    await waitForMenu(page, 'choice');
+    await press(page, 'z');
+    await waitForMenu(page, 'command');
+    await page.waitForTimeout(900);
+    await tap(340, 236);
+    await tap(60, 240);
+    await expect.poll(() => inBattle(page, 's.menu')).toBe('target');
+    const [x, y] = await inBattle(page, '(f => { const c = s.cameras.main; return [(f.x - c.worldView.x) * c.zoom, (f.y - 24 - c.worldView.y) * c.zoom]; })(s.foeSlots[1].spr)') as [number, number];
+    await tap(x, y);
+    await expect.poll(() => inBattle(page, 's.duoPicks[0].target')).toBe(1);
+    await tap(274, 259);                                // pijltje terug in het tekstvak: de eerste held kiest opnieuw
+    await expect.poll(() => inBattle(page, 's.duoPicking')).toBe(0);
+    expect(errors).toEqual([]);
+  });
+});
+
+test('controller (?test only): the buttons, holding X for the stats, and the stick', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.addInitScript(() => {
+    const pad = { id: 'Backbone One (STANDARD GAMEPAD)', index: 0, connected: false, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+    Object.assign(window, { pad });
+    navigator.getGamepads = () => (pad.connected ? [pad as unknown as Gamepad] : []);
+  });
+  await openGame(page, '/?test');                       // (controllers werken voorlopig alleen met ?test)
+  const hold = (i: number, on: boolean) => page.evaluate(([i, on]) => {
+    const pad = (window as any).pad;
+    if (!pad.connected) { pad.connected = true; window.dispatchEvent(new Event('gamepadconnected')); }
+    pad.buttons[i as number] = { pressed: on, touched: on, value: on ? 1 : 0 };
+  }, [i, on] as const);
+  const push = async (i: number, ms = 350) => { await hold(i, true); await page.waitForTimeout(80); await hold(i, false); await page.waitForTimeout(ms); };
+  const [A, B, X, LB, START] = [0, 1, 2, 4, 9];
+  await push(A); await titlePhase(page, 'intro');
+  await push(START); await titlePhase(page, 'press');
+  await push(START, 900); await titlePhase(page, 'menu');
+  await push(START);
+  await expect.poll(() => activeScenes(page)).toContain('Settings');
+  await push(B);
+  await expect.poll(() => activeScenes(page)).not.toContain('Settings');
+  await page.evaluate(() => { (window as any).pad.axes[1] = 1; });
+  await page.waitForTimeout(150);
+  await page.evaluate(() => { (window as any).pad.axes[1] = 0; });
+  await page.waitForTimeout(150);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('Title').cursor)).toBe(1);
+  await startBattleWith(page, ['sonic', 'tails']);
+  await page.waitForTimeout(300);
+  await hold(X, true);
+  await expect.poll(() => inBattle(page, 's.statsLayer.visible')).toBe(true);
+  await hold(X, false);
+  await expect.poll(() => inBattle(page, 's.statsLayer.visible')).toBe(false);
+  await push(LB);
+  await expect.poll(() => inBattle(page, 's.enemyPanel.open')).toBe(true);
+  await push(B);
+  await expect.poll(() => inBattle(page, 's.enemyPanel.open')).toBe(false);
+  await push(A);
+  await expect.poll(() => inBattle(page, 's.menu')).toBe('fight');
+  expect(errors).toEqual([]);
+});

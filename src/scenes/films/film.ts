@@ -9,6 +9,7 @@ import { audio, type SfxKey, type VoiceKey } from '../../audio';
 import { settings } from '../../data/settings';
 import { HERO_COLORS, KIT, bold, slab, slant, text } from '../uiKit';
 import { markFilm, type BattleCamera } from '../battleCamera';
+import { keyBar } from '../keyBar';
 
 export const W = 480, H = 270;
 /** depth van alles op de filmcamera's (het veld zit onder de 30) */
@@ -564,13 +565,9 @@ export class Film {
 
   // ------------------------------------------------------------------ overslaan en afsluiten
 
-  /** "Z: SKIP" rechtsboven (ook om op te klikken). */
+  /** "Z SKIP" rechtsboven (ook om op te klikken). */
   private hint() {
-    const c = this.add(this.scene.add.container(0, 0).setDepth(OVER + 8).setAlpha(0.85), 'over', true), g = this.scene.add.graphics();
-    slant(g, W - 72, 6, 64, 14, 5, 0x000000, 0x000000, 0.55);
-    const hit = this.scene.add.zone(W - 76, 2, 76, 22).setOrigin(0).setInteractive({ useHandCursor: true });
-    hit.on('pointerdown', () => this.skip());
-    c.add([g, text(this.scene, W - 63, 10, 'Z: SKIP', KIT.text, 8), hit]);
+    this.add(keyBar(this.scene, W - 8, 6, [{ k: 'z', label: 'SKIP', col: 'dark', act: () => this.skip() }], { align: 'right', down: 16 }).setDepth(OVER + 8).setAlpha(0.85), 'over', true);
   }
   skip() {
     if (this.skipped || this.done) return;

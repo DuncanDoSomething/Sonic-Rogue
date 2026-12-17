@@ -7,6 +7,7 @@ import { addMapDetails } from './mapDetails';
 import { heroesCover } from './waveCards';
 import { battleTimeScale } from '../data/settings';
 import { KIT, bold, slab } from './uiKit';
+import { BACK, keyBar } from './keyBar';
 import { richText, RICH } from './richText';
 
 const W = 480;
@@ -177,15 +178,16 @@ export class MapScene extends Phaser.Scene {
       blink = this.time.addEvent({ delay: 220, loop: true, callback: () => { lit = !lit; target.setTexture(lit ? 'map_marker_target' : 'map_marker_open'); } });
       panel?.destroy();
       panel = this.zonePanel(options[this.choice]);
-      if (info) { info.destroy(); info = this.infoBox(options[this.choice]); }
+      if (info) { info.destroy(); info = this.infoBox(options[this.choice], () => toggleInfo()); }
       this.tweens.killTweensOf(cam);
       this.tweens.add({ targets: cam, scrollY: aimY(), duration: 260, ease: 'Sine.easeOut' });
     };
+    let toggleInfo = () => {};
     draw();
     const move = (dir: number) => { if (info) return; this.choice = (this.choice + dir + options.length) % options.length; audio.sfx('cursormove'); draw(); };
-    const toggleInfo = () => {
+    toggleInfo = () => {
       if (info) { info.destroy(); info = undefined; audio.sfx('back'); return; }
-      info = this.infoBox(options[this.choice]);
+      info = this.infoBox(options[this.choice], () => toggleInfo());
       audio.sfx('confirm', { volume: 0.6 });
     };
     const go = () => {
@@ -242,19 +244,20 @@ export class MapScene extends Phaser.Scene {
     const tg = this.add.graphics();
     slab(tg, W - 112, y0 - 10, 84, 18, o.wild, 8);
     c.add([tg, this.add.text(W - 66, y0 - 1, o.wild ? 'WILD!' : 'CALM', { fontFamily: FONT, fontSize: '8px', color: o.wild ? '#7a1020' : KIT.textBlue }).setOrigin(0.5)]);
-    const kx = W - 76, ky = y0 + 27;
-    tg.fillStyle(KIT.ink).fillRoundedRect(kx - 1, ky - 1, 14, 14, 3);
-    tg.fillStyle(KIT.paper).fillRoundedRect(kx, ky, 12, 12, 2);
-    c.add([this.add.text(kx + 6.5, ky + 6.5, 'I', { fontFamily: FONT, fontSize: '8px', color: '#000000' }).setOrigin(0.5), st(kx + 18, ky + 2, 'Info', '#ffffff')]);
+    const keys = keyBar(this, W - 24, y0 + 26, [{ k: 'i', label: 'INFO', col: 'dark' }, { k: 'z', label: 'GO', col: 'gold' }], { align: 'right', up: 10, down: 10 });
+    c.add(keys);
+    c.setScrollFactor(0, 0, true);
+    keys.fix();
     return c;
   }
 
   /** I: groot vak met het zone-effect en wat Calm / Wild doet, in de kleuren van de rest van de game. */
-  private infoBox(o: RouteOption) {
+  private infoBox(o: RouteOption, onClose: () => void) {
     const c = this.add.container(0, 0).setScrollFactor(0).setDepth(30);
     const z = ZONES.find(x => x.id === o.zone);
     const e = this.effectOf(o.zone);
-    c.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0));
+    const dim = this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0);
+    c.add(dim);
     const bw = 340, x0 = (W - bw) / 2 - 4, y0 = 56;
     const body = this.add.container(0, 0);
     let y = y0 + 36;
@@ -279,7 +282,11 @@ export class MapScene extends Phaser.Scene {
     const tg = this.add.graphics();
     slab(tg, x0 + bw - 86, y0 + 8, 70, 18, o.wild, 8);
     c.add([tg, this.add.text(x0 + bw - 47, y0 + 17, o.wild ? 'WILD!' : 'CALM', { fontFamily: FONT, fontSize: '8px', color: o.wild ? '#7a1020' : KIT.textBlue }).setOrigin(0.5)]);
-    c.add(this.add.text(x0 + bw - 18, y0 + bh - 16, 'I/X: close', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(1, 0));
+    // (overal tikken sluit; de zones eronder doen dan niet mee)
+    dim.setScrollFactor(0).setInteractive().on('pointerdown', onClose);
+    const keys = keyBar(this, x0 + bw - 12, y0 + bh + 6, [{ ...BACK, act: onClose }], { align: 'right', down: 12 });
+    c.add(keys);
+    keys.fix();
     void RICH;
     return c;
   }

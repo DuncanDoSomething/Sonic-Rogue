@@ -13,6 +13,7 @@ import { EMERALDS } from '../data/zones';
 import { formatRunTime, type RunSummary, type SummaryFighter } from '../data/summary';
 import { KIT, HERO_COLORS, bold, slab, text, titleBanner, bottomBar } from './uiKit';
 import { RICH } from './richText';
+import { keyBar } from './keyBar';
 
 const W = 480;
 const H = 270;
@@ -47,7 +48,9 @@ export class SummaryScene extends Phaser.Scene {
     titleBanner(this, d.victory ? 'VICTORY!' : 'GAME OVER', top, bottom, -16, 8);
     const mvp = d.party.length > 1 ? d.party.reduce((a, b) => (b.dmg > a.dmg ? b : a)) : undefined;
     if (d.victory) this.victoryLayout(d, mvp); else this.gameOverLayout(d, mvp);
-    bottomBar(this, '> Z  TITLE SCREEN', `${d.mode.toUpperCase()} MODE${d.test ? ' (TEST)' : ''}`, 246);
+    bottomBar(this, '', `${d.mode.toUpperCase()} MODE${d.test ? ' (TEST)' : ''}`, 246);
+
+    keyBar(this, 12, 252, [{ k: 'z', label: 'TITLE SCREEN' }]);
 
     // even wachten zodat een Z die nog van het gevecht komt het scherm niet meteen wegklikt
     this.time.delayedCall(600, () => {

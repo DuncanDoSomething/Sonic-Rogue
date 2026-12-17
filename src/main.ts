@@ -13,6 +13,7 @@ import { HelpScene } from './scenes/HelpScene';
 import { EndingScene } from './scenes/EndingScene';
 import { SummaryScene } from './scenes/SummaryScene';
 import { audio } from './audio';
+import { controls } from './controls';
 import { MOVES } from './data/fighters';
 import { REWARDS } from './data/rewards';
 import { resetUnlocks, unlock } from './data/unlocks';
@@ -33,8 +34,9 @@ async function start() {
     scene: [BootScene, TitleScene, CharSelectScene, BattleScene, SettingsScene, PauseScene, TeamScene, CreditsScene, HelpScene, EndingScene, SummaryScene, MapScene],
   });
   audio.init(game);
+  controls.init(game);
   // handig voor debuggen in de console: game.scene.getScene('Battle')
-  Object.assign(window, { game, MOVES, REWARDS, resetUnlocks, unlock, settings });
+  Object.assign(window, { game, MOVES, REWARDS, resetUnlocks, unlock, settings, controls });
 }
 
 start();

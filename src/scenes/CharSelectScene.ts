@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { BOSS_HEROES, FIGHTERS, Fighter, MAX_PARTY, WIP_HEROES } from '../data/fighters';
 import { buildCharacterInfo, type InfoView } from './characterInfo';
 import { addMenuButton } from './ui';
+import { keyBar, type KeyBar } from './keyBar';
+import { onlyPicks } from '../controls';
 import { audio } from '../audio';
 import { TEST_MODE } from '../data/testMode';
 import { isUnlocked } from '../data/unlocks';
@@ -110,7 +112,7 @@ export class CharSelectScene extends Phaser.Scene {
       const g = this.add.graphics();
       const head = this.headImage(26, ROW_H / 2, id);
       if (!open) head.setTintFill(0x101018);
-      const name = text(this, 44, ROW_H / 2 - 4, open ? FIGHTERS[id].name.toUpperCase() : '???', KIT.text, 8, '#000000', 3);
+      const name = text(this, 44, Math.floor(ROW_H / 2) - 5, open ? FIGHTERS[id].name.toUpperCase() : '???', KIT.text, 8, '#000000', 3);
       // nummer 1/2/3 als hij in je team zit
       const badge = this.add.container(192, ROW_H / 2).setVisible(false);
       const bg = this.add.graphics();
@@ -118,7 +120,12 @@ export class CharSelectScene extends Phaser.Scene {
       badge.add([bg, text(this, 0, -4, '', KIT.textInk).setOrigin(0.5, 0)]);
       const hit = this.add.zone(0, -3, ROW_W + 10, ROW_H + 6).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => { if (!this.leaving && this.cursor !== i) { this.cursor = i; this.moved(); } });
-      hit.on('pointerdown', () => { if (!this.leaving) { this.cursor = i; this.confirm(); } });
+      hit.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        if (this.leaving) return;
+        if (onlyPicks(p, this.cursor === i)) { this.cursor = i; this.moved(); return; }
+        this.cursor = i;
+        this.confirm();
+      });
       c.add([g, head, name, badge, hit]);
       this.rows.push({ c, g, badge, hit, x, y });
     });
@@ -138,7 +145,8 @@ export class CharSelectScene extends Phaser.Scene {
     ['HP', 'ATK', 'DEF', 'SPD'].forEach((k, i) => text(this, 252 + (i % 2) * 108, 224 + Math.floor(i / 2) * 11, k, KIT.textInk));
     this.statsG = this.add.graphics();
 
-    bottomBar(this, '> Z ADD TO TEAM   X UNDO   I INFO', '', 250);
+    bottomBar(this, '', '', 250);
+    this.keys = keyBar(this, 12, 253, [], { up: 8 });
     addMenuButton(this, W - 12, H - 10, () => this.openSettings());
 
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => {
@@ -181,7 +189,7 @@ export class CharSelectScene extends Phaser.Scene {
   private buildArrow(x: number, y: number, dir: -1 | 1) {
     const g = this.add.graphics();
     for (const [r, col] of [[2, KIT.ink], [0, KIT.paper]] as const) g.fillStyle(col, 1).fillTriangle(-7 - r * 1.5, (-3 - r * 0.8) * dir, 7 + r * 1.5, (-3 - r * 0.8) * dir, 0, (4 + r) * dir);
-    const hit = this.add.zone(0, 0, 60, 14).setInteractive({ useHandCursor: true });
+    const hit = this.add.zone(0, dir * 3, 130, 20).setInteractive({ useHandCursor: true });
     hit.on('pointerdown', () => { if (this.leaving || this.detail) return; this.cursor = dir > 0 ? this.top + VISIBLE : this.top - 1; this.moved(); });
     const c = this.add.container(x, y, [g, hit]).setVisible(false);
     this.tweens.add({ targets: g, y: 2 * dir, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -219,6 +227,7 @@ export class CharSelectScene extends Phaser.Scene {
   private refresh() {
     const id = ROSTER[this.cursor];
     const open = this.unlocked(id);
+    this.refreshKeys();
     this.scrollToCursor();
     this.drawPanel(id);
     this.refreshRows();
@@ -259,7 +268,15 @@ export class CharSelectScene extends Phaser.Scene {
     this.tweens.add({ targets: this.slotGlow, alpha: 0.25, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
+  private keys!: KeyBar;
+  /** de knoppen onderin: wat Z en X nu doen */
+  private refreshKeys() {
+    const on = this.picked.includes(ROSTER[this.cursor]);
+    this.keys.set([{ k: 'z', label: on ? 'REMOVE' : 'ADD TO TEAM' }, { k: 'x', label: this.picked.length ? 'UNDO' : 'BACK', col: 'red' }, { k: 'i', label: 'INFO', col: 'dark' }]);
+  }
+
   private refreshTeam() {
+    this.refreshKeys();
     this.rows.forEach((r, i) => {
       const n = this.picked.indexOf(ROSTER[i]);
       r.badge.setVisible(n >= 0);
@@ -379,7 +396,7 @@ export class CharSelectScene extends Phaser.Scene {
     this.detail = buildCharacterInfo(this, id, {
       row,
       locked: !this.unlocked(id),
-      footer: 'Up/Down: details  Left/Right: characters  X: close',
+      others: 'CHARACTER',
       onClose: () => this.toggleDetail(false),
     });
   }

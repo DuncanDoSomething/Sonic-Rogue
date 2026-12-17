@@ -22,7 +22,8 @@ export function addTypeButton(scene: Phaser.Scene, x: number, y: number, onClick
   g.fillStyle(0xf2c230).fillCircle(3.6, 2.6, 2.2);
   g.fillStyle(0xe8443a).fillCircle(-3.6, 2.6, 2.2);
   c.add(g);
-  c.setSize(16, 16).setInteractive({ useHandCursor: true });
+  c.setSize(16, 16).setInteractive(new Phaser.Geom.Rectangle(-6, -2, 28, 20), Phaser.Geom.Rectangle.Contains);
+  c.input!.cursor = 'pointer';
   c.on('pointerdown', onClick);
   return c;
 }

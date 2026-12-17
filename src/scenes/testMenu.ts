@@ -8,6 +8,7 @@ import { ZONES } from '../data/zones';
 import Phaser from 'phaser';
 import { KIT, relicColors, bold, text, titleBanner, bottomBar } from './uiKit';
 import { markHud } from './battleCamera';
+import { keyBar } from './keyBar';
 import { audio } from '../audio';
 import { FIGHTERS, HEROES, MOVES, RIVAL_HEROES, WIP_HEROES, MAX_BOOST, ULTIMATE_LEVEL, Fighter, type StageKey } from '../data/fighters';
 import { ALTS, ROLE_LABEL } from '../data/moveAlts';
@@ -83,10 +84,10 @@ export class TestMenu {
     this.root.add(s.add.rectangle(0, 0, W, H, 0x05061a, 0.85).setOrigin(0).setInteractive());
     const ban = titleBanner(s, 'TEST MENU', KIT.green, KIT.greenDark);
     this.root.add([ban.g, ban.t]);
-    this.root.add(text(s, W - 10, 14, '?test   T / X: close', '#8af0a0', 8, '#000000', 3).setOrigin(1, 0));
+    this.root.add(text(s, W - 10, 14, '?test', '#8af0a0', 8, '#000000', 3).setOrigin(1, 0));
     TABS.forEach((t, i) => {
       const g = s.add.graphics();
-      const tt = text(s, 54, 47 + i * TAB_H, t, KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
+      const tt = text(s, 56, 45 + i * TAB_H, t, KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
       const z = s.add.zone(8, 42 + i * TAB_H, 96, 19).setOrigin(0).setInteractive({ useHandCursor: true });
       z.on('pointerover', () => { if (this.tab !== i || this.focus !== 'tabs') { this.focus = 'tabs'; this.setTab(i); } });
       z.on('pointerdown', () => { this.focus = 'tabs'; this.setTab(i); });
@@ -99,8 +100,8 @@ export class TestMenu {
     this.sel = s.add.graphics();
     this.info = text(s, PX + 16, PY + PH - 24, '', KIT.text, 8, '#000000', 3).setWordWrapWidth(PW - 30);
     this.root.add([this.sel, this.info]);
-    const bar = bottomBar(s, '> PICK A TAB', '^v MOVE  Z PICK  X BACK', 232);
-    this.root.add([bar.g, bar.l, bar.r]);
+    const bar = bottomBar(s, '> PICK A TAB', '', 232);
+    this.root.add([bar.g, bar.l, bar.r, keyBar(s, W - 14, 245, [{ k: 'z', label: 'PICK', not: ['touch'] }, { k: 't', label: 'CLOSE', col: 'red', act: () => host.close() }], { align: 'right', up: 8, down: 12 })]);
     this.root.setData('bar', bar.l);
     this.setTab(0);
     audio.sfx('whoosh', { volume: 0.35 });
@@ -198,7 +199,7 @@ export class TestMenu {
     const g = this.s.add.graphics();
     const col = o.on ? KIT.gold : o.col ?? 0x2a3a8a;
     bold(g, x, y, w, h, col, o.on ? KIT.goldDark : darker(col), 5);
-    const t = text(this.s, x + w / 2, y + (h - 8) / 2, label, o.on ? '#000000' : KIT.text, 8, o.on ? '#ffe680' : '#000000', 3).setOrigin(0.5, 0);
+    const t = text(this.s, x + w / 2 + 2, y + Math.floor((h - 7) / 2) - 2, label, o.on ? '#000000' : KIT.text, 8, o.on ? '#ffe680' : '#000000', 3).setOrigin(0.5, 0);
     this.body!.add([g, t]);
     this.zone(x, y, w, h, act, o.info, o.on);
     return w;

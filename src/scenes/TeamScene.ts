@@ -34,7 +34,7 @@ export class TeamScene extends Phaser.Scene {
   }
 
   private step(d: number) {
-    if (this.party.length < 2) return;
+    if (this.party.length < 2 || !d) return;
     this.index = Phaser.Math.Wrap(this.index + d, 0, this.party.length);
     audio.sfx('cursormove');
     this.draw();
@@ -47,8 +47,8 @@ export class TeamScene extends Phaser.Scene {
     this.view = buildCharacterInfo(this, f.def.id, {
       row,
       fighter: f,
-      tabs: { ids: this.party.map(p => p.def.id), index: this.index, fainted: this.party.map(p => p.fainted) },
-      footer: this.party.length > 1 ? 'Up/Down: details  Left/Right: team  X: close' : 'Up/Down: details    X: close',
+      tabs: { ids: this.party.map(p => p.def.id), index: this.index, fainted: this.party.map(p => p.fainted), onPick: i => this.step(i - this.index) },
+      others: this.party.length > 1 ? 'TEAMMATE' : undefined,
       onClose: () => this.close(),
     });
   }

@@ -5,6 +5,8 @@ import { audio } from '../audio';
 import { clearRun, loadRun } from '../data/save';
 import { FIGHTERS } from '../data/fighters';
 import { KIT, bold, medallion, slab, slant, text } from './uiKit';
+import { BACK, keyBar, liveText, type KeyBar } from './keyBar';
+import { by, controls } from '../controls';
 import { zoneForWave } from '../data/zones';
 /** platte hoofdjes (tab_icons.png) */
 const TAB_ICONS = ['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow'];
@@ -44,7 +46,7 @@ export class TitleScene extends Phaser.Scene {
   private items: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; act: () => void; x: number }> = [];
   private menuLayer?: Phaser.GameObjects.Container;
   private menuRing?: Phaser.GameObjects.Sprite;
-  private menuHint?: Phaser.GameObjects.Text;
+  private menuHint?: KeyBar;
   private cursor = 0;
   private introTimers: Phaser.Time.TimerEvent[] = [];
   private introTweens: Phaser.Tweens.Tween[] = [];
@@ -80,24 +82,31 @@ export class TitleScene extends Phaser.Scene {
     this.press = this.add.container(0, 0).setAlpha(0).setDepth(11);
     const pg = this.add.graphics();
     slab(pg, W / 2 - 80, 198, 150, 22, true, 12);
-    this.press.add([pg, text(this, W / 2 + 6, 205, 'PRESS START', KIT.textInk).setOrigin(0.5, 0),
-      this.add.sprite(W / 2 - 62, 209, 'ui', 'ring_0').setScale(0.8).play('ring_spin')]);
+    this.press.add([pg, liveText(text(this, W / 2 + 12, 205, '', KIT.textInk).setOrigin(0.5, 0), () => by('PRESS START', 'PRESS START', 'TAP TO START')),
+      this.add.sprite(W / 2 - 47, 209, 'ui', 'ring_0').setScale(0.8).play('ring_spin')]);
     this.buildMenu();
     if (TEST_MODE) {
       this.add.text(W / 2, 4, 'TEST MODE: everyone unlocked, nothing is saved', { fontFamily: FONT, fontSize: '8px', color: '#ff6a5a', stroke: '#000000', strokeThickness: 3 })
         .setOrigin(0.5, 0).setDepth(70);
     }
 
+    // met een controller blijft het in sommige browsers stil tot je het scherm een keer aantikt
+    this.soundHint = text(this, 8, H - 14, 'TAP THE SCREEN FOR SOUND', KIT.text, 8, '#000000', 3).setDepth(70).setVisible(false);
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => this.onKey(e.key.toLowerCase()));
     this.input.on('pointerdown', () => { if (this.phase !== 'menu') this.advance(); });
-    this.events.on('resume', () => this.input.keyboard!.resetKeys());
+    // (de knoppen onderin staan anders door Options en How to Play heen)
+    const away = () => { this.menuHint?.setVisible(false); }, back = () => { this.input.keyboard!.resetKeys(); this.menuHint?.setVisible(true); };
+    this.events.on('pause', away).on('resume', back);
+    this.events.once('shutdown', () => { this.events.off('pause', away).off('resume', back); });
 
     if (this.toMenu) { this.startIntro(); this.finishIntro(); this.toPress(); this.openMenu(); }
     else if (booted) this.startIntro();
     else this.showBoot();
   }
 
+  private soundHint?: Phaser.GameObjects.Text;
   update(_t: number, dt: number) {
+    this.soundHint?.setVisible(controls.look === 'pad' && controls.muted && this.phase !== 'boot');
     this.sea?.update(dt);
     this.updateSeaFx(dt);
     // één camera: zee, eiland/lucht, zon en meeuwen hangen allemaal aan dezelfde horizon
@@ -110,7 +119,7 @@ export class TitleScene extends Phaser.Scene {
   private showBoot() {
     const c = this.add.container(0, 0).setDepth(60);
     c.add(this.add.rectangle(0, 0, W, H, 0x000000).setOrigin(0));
-    const t = this.add.text(W / 2, H / 2, 'PRESS ANY BUTTON', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setOrigin(0.5);
+    const t = liveText(this.add.text(W / 2, H / 2, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setOrigin(0.5), () => by('PRESS ANY BUTTON', 'PRESS ANY BUTTON', 'TAP TO START'));
     this.tweens.add({ targets: t, alpha: 0.2, duration: 600, yoyo: true, repeat: -1 });
     c.add(t);
     this.bootLayer = c;
@@ -387,7 +396,7 @@ export class TitleScene extends Phaser.Scene {
     slant(g, MENU.panelX, 0, 260, H, 70, KIT.blue, KIT.blueDark, 0.96);
     g.fillStyle(0xffffff, 0.07);
     for (let i = MENU.panelX; i < MENU.panelX + 330; i += 10) g.fillTriangle(i + 70, 0, i + 75, 0, i, H);
-    this.menuHint = text(this, W - 10, H - 14, 'Z select   M options', '#cfe0ff').setOrigin(1, 0);
+    this.menuHint = keyBar(this, W - 8, H - 22, [{ k: 'z', label: 'SELECT', not: ['touch'] }, { k: 'm', label: 'OPTIONS', not: ['touch'] }], { align: 'right' });
     layer.add([g, this.menuHint]);
     entries.forEach(([label, act], i) => {
       const x = MENU.x - i * 9, y = MENU.y + i * MENU.step;
@@ -461,7 +470,7 @@ export class TitleScene extends Phaser.Scene {
     }
     if (this.phase === 'boot') { this.startIntro(); return; }
     if (this.phase !== 'menu') {
-      if (['z', 'enter', ' ', 'x', 'escape'].includes(k)) this.advance();
+      if (['z', 'enter', ' ', 'x', 'escape', 'm'].includes(k)) this.advance();
       return;
     }
     // omhoog/omlaag (links/rechts werkt ook)
@@ -514,7 +523,7 @@ export class TitleScene extends Phaser.Scene {
       c.add([bg, t, hit]);
       this.contBtns.push({ g: bg, x: x as number, w: w as number });
     });
-    c.add(text(this, 237, 218, 'Z pick   X back', '#cfe0ff').setOrigin(0.5, 0));
+    c.add(keyBar(this, 238, 211, [{ k: 'z', label: 'PICK', not: ['touch'] }, { ...BACK, act: () => this.closeContinue() }], { align: 'center', up: 2, down: 10 }));
     // binnenkomen: kort van onderen
     c.setY(16).setAlpha(0);
     this.tweens.add({ targets: c, y: 0, alpha: 1, duration: 160, ease: 'Cubic.easeOut' });

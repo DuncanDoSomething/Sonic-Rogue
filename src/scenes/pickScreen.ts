@@ -8,6 +8,8 @@ import { richText, wrapChars, RICH } from './richText';
 import { costLabel, hitsLabel } from './characterInfo';
 import { markHud } from './battleCamera';
 import { audio } from '../audio';
+import { onlyPicks } from '../controls';
+import { BACK, keyBar } from './keyBar';
 import { MAX_BOOST, MOVES, movePower, type Fighter } from '../data/fighters';
 
 const W = 480, H = 270;
@@ -84,7 +86,12 @@ export function pickScreen(s: Phaser.Scene, o: PickOptions): { key: (k: string) 
     }
     const hit = s.add.zone(0, 0, t.w + 4, t.h).setOrigin(0).setInteractive({ useHandCursor: !t.disabled });
     hit.on('pointerover', () => go(i));
-    hit.on('pointerdown', () => { go(i); pick(); });
+    hit.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (t.disabled) { audio.sfx('errorclick'); return; }
+      const was = sel === i;
+      go(i);
+      if (!onlyPicks(p, was)) pick();
+    });
     k.add(hit);
     c.add(k);
     // van onderen naar binnen, kort na elkaar
@@ -94,17 +101,17 @@ export function pickScreen(s: Phaser.Scene, o: PickOptions): { key: (k: string) 
   });
 
   // ---- onderin: toetsen en de extra knop
-  c.add(text(s, o.extra ? 16 : W / 2, 254, `Z: ${o.verb ?? 'GIVE'}${o.cancel ? '   X: BACK' : ''}`, '#c8d0ff', 8, '#000000', 3).setOrigin(o.extra ? 0 : 0.5, 0));
+  c.add(keyBar(s, o.extra ? 16 : W / 2, 250, [{ k: 'z', label: o.verb ?? 'GIVE' }, ...(o.cancel ? [BACK] : [])], { align: o.extra ? 'left' : 'center', down: 10 }));
   let extraOn: Phaser.GameObjects.Graphics | undefined;
   if (o.extra) {
     const ex = s.add.container(W - 158, 250), g = s.add.graphics(), off = !!o.extra.disabled;
     extraOn = s.add.graphics().setVisible(false);
     slant(extraOn, -5, -3, 148, 20, 6, KIT.gold);
     bold(g, 0, 0, 138, 14, off ? 0x50566e : KIT.blue, off ? 0x2a2e40 : KIT.blueDark, 5);
-    const hit = s.add.zone(0, -2, 144, 18).setOrigin(0).setInteractive({ useHandCursor: !off });
+    const hit = s.add.zone(0, -8, 144, 30).setOrigin(0).setInteractive({ useHandCursor: !off });
     hit.on('pointerover', () => go(EXTRA));
     hit.on('pointerdown', () => { go(EXTRA); pick(); });
-    ex.add([extraOn, g, text(s, 72, 3, o.extra.label.toUpperCase(), off ? '#9aa0b8' : KIT.text, 8, '#000000', 3).setOrigin(0.5, 0), hit]);
+    ex.add([extraOn, g, text(s, 72, 2, o.extra.label.toUpperCase(), off ? '#9aa0b8' : KIT.text, 8, '#000000', 3).setOrigin(0.5, 0), hit]);
     c.add(ex);
   }
 

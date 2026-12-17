@@ -9,6 +9,8 @@ import { HEROES } from '../data/fighters';
 import type { Exchange, Mood } from '../data/dialogue';
 import type { RunSummary } from '../data/summary';
 import { playTalk, type TalkHandle } from './talk';
+import { keyBar, liveText } from './keyBar';
+import { by, controls } from '../controls';
 
 const W = 480;
 const H = 270;
@@ -64,8 +66,7 @@ export class EndingScene extends Phaser.Scene {
     this.tweens.add({ targets: art, y: -pan, duration: 11000, ease: 'Sine.easeInOut' });
     this.cameras.main.fadeIn(600, 255, 255, 255);
 
-    const skip = this.add.text(W - 8, 6, 'X: skip', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#281060', strokeThickness: 3 }).setOrigin(1, 0).setDepth(70);
-    skip.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.finish());
+    keyBar(this, W - 8, 6, [{ k: 'x', label: 'SKIP', col: 'red', act: () => this.finish() }], { align: 'right', down: 12 }).setDepth(70);
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       if (['x', 'X', 'Escape', 'Backspace'].includes(e.key)) this.finish();
       else if (['z', 'Z', 'Enter', ' '].includes(e.key)) this.talk?.next();
@@ -118,10 +119,11 @@ export class EndingScene extends Phaser.Scene {
       const s = this.add.image(W / 2 + Phaser.Math.Between(-170, 170), 40 + Phaser.Math.Between(-16, 16), 'spark').setDepth(61).setTint(0xffd23a);
       this.tweens.add({ targets: s, alpha: 0, scale: 2, duration: 700, delay: i * 60, onComplete: () => s.destroy() });
     }
-    const hint = this.add.text(W / 2, H - 14, 'Press Z', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#281060', strokeThickness: 3 }).setOrigin(0.5).setDepth(60);
+    const hint = this.add.text(W / 2, H - 14, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#281060', strokeThickness: 3 }).setOrigin(0.5).setDepth(60);
+    liveText(hint, () => by('Press Z', `Press ${controls.name('z')}`, 'Tap to go on'));
     this.tweens.add({ targets: hint, alpha: 0.3, duration: 500, yoyo: true, repeat: -1 });
     await new Promise<void>(r => {
-      this.input.keyboard?.once('keydown-Z', () => r());
+      this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { if (['z', 'Z', 'Enter', ' '].includes(e.key)) r(); });
       this.input.once('pointerdown', () => r());
     });
     this.finish();

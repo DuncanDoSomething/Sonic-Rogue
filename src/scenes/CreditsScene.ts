@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { BACK, keyBar } from './keyBar';
 
 const W = 480;
 const H = 270;
@@ -105,7 +106,7 @@ export class CreditsScene extends Phaser.Scene {
     for (let i = 0; i < 20; i++) {
       fade.fillStyle(0x05060c, 1 - i / 20).fillRect(0, i, W, 1).fillRect(0, H - 1 - i, W, 1);
     }
-    this.add.text(W - 8, H - 12, 'X: close', { fontFamily: FONT, fontSize: '8px', color: '#6b7493' }).setOrigin(1, 0);
+    keyBar(this, W - 8, H - 20, [{ ...BACK, act: () => this.close() }], { align: 'right', up: 14, down: 10 });
 
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -113,11 +114,14 @@ export class CreditsScene extends Phaser.Scene {
       else if (['arrowup', 'w'].includes(k)) this.list.y = Math.min(H, this.list.y + 20);
       else if (['arrowdown', 's'].includes(k)) this.list.y = Math.max(-this.listH, this.list.y - 20);
     });
-    this.input.on('pointerdown', () => this.close());
+    // slepen of met het wieltje scrollen
+    const scroll = (d: number) => { this.list.y = Phaser.Math.Clamp(this.list.y + d, -this.listH, H); };
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) scroll(p.worldY - p.prevPosition.y); });
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => scroll(-dy * 0.3));
   }
 
   update(_t: number, dt: number) {
-    this.list.y -= dt * 0.025;
+    if (!this.input.activePointer.isDown) this.list.y -= dt * 0.025;
     if (this.list.y < -this.listH) this.list.y = H;
   }
 

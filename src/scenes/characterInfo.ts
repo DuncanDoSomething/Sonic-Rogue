@@ -4,6 +4,8 @@
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { richLine } from './richText';
+import { BACK, keyBar, liveText } from './keyBar';
+import { by } from '../controls';
 import { moveTypeIcon, type FighterType, BOSS_HEROES, CHAIN_MAX, FIGHTERS, Fighter, MAX_BOOST, MAX_DEBRIS, MOVES, SPEED_POWER, ULTIMATE_LEVEL, fusionOf, polishStep, type MoveDef } from '../data/fighters';
 import { HERO_COLORS, KIT, bold, boldBar, bottomBar, medallion, slab, slant, text } from './uiKit';
 
@@ -16,8 +18,9 @@ export interface InfoOptions {
   /** nog op slot: alleen "???" */
   locked?: boolean;
   /** tabjes met hoofdjes bovenin (je team), `index` is de geselecteerde */
-  tabs?: { ids: string[]; index: number; fainted?: boolean[] };
-  footer: string;
+  tabs?: { ids: string[]; index: number; fainted?: boolean[]; onPick?: (i: number) => void };
+  /** links/rechts gaat naar een ander ("TEAMMATE", "CHARACTER") */
+  others?: string;
   onClose: () => void;
   /** welke regel geselecteerd is (passive, moves, ultimate); blijft staan als je van teammate wisselt */
   row?: number;
@@ -88,7 +91,8 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
   const CX = 8, CY = 8, CW = 150, CH = 228, CL = 18;
   const g = scene.add.graphics();
   bold(g, CX, CY, CW, CH, c1, c2, CL);
-  c.add(g);
+  // (klikken naast de kaarten sluit; op de kaarten zelf niet)
+  c.add([scene.add.zone(0, 0, W, 240).setOrigin(0).setInteractive(), g]);
   // tabjes: hoofdjes van je team in medaillons bovenop de kaart
   if (o.tabs) {
     o.tabs.ids.forEach((tid, i) => {
@@ -97,7 +101,9 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
       medallion(mg, hx, hy, 11, sel, o.tabs!.fainted?.[i] && !sel ? 0x8088a0 : undefined);
       const head = scene.add.image(hx, hy, 'ui', `head_${tid}`);
       if (o.tabs!.fainted?.[i]) head.setTint(0x30344a);
-      c.add([mg, head]);
+      const hit = scene.add.zone(hx, hy, 32, 32).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => o.tabs!.onPick?.(i));
+      c.add([mg, head, hit]);
     });
   }
   const sx = CX + CL / 2 + CW / 2;
@@ -133,10 +139,13 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
   }
   if (f?.fainted) c.add(text(scene, sx, CY + 60, 'KO', '#ff8a8a', 16, '#000000', 4).setOrigin(0.5, 0));
 
-  // ---- onderbalk met de toetsen
-  const bar = bottomBar(scene, o.footer.toUpperCase(), '', 240);
+  // ---- onderbalk met de knoppen
+  const bar = bottomBar(scene, '', '', 240);
   c.add([bar.g, bar.l, bar.r]);
-  if (bar.l.width > 452) bar.l.setText(o.footer);
+  if (o.others) c.add(keyBar(scene, 12, 249, [{ k: 'ArrowLeft', label: 'PREV', col: 'dark' }, { k: 'ArrowRight', label: 'NEXT', col: 'dark' }]));
+  if (o.others) c.add(liveText(text(scene, 166, 253, '', KIT.textBlue), () => by(`${o.others}   UP/DOWN: DETAILS`, `${o.others}   UP/DOWN: DETAILS`, o.others!)));
+  else c.add(liveText(text(scene, 14, 253, '', KIT.textBlue), () => by('UP/DOWN: DETAILS', 'UP/DOWN: DETAILS', 'TAP A LINE FOR DETAILS')));
+  c.add(keyBar(scene, 468, 249, [{ ...BACK, act: o.onClose }], { align: 'right' }));
 
   const RX = 176, RW = 292;
   if (locked) {

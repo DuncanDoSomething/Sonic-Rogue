@@ -9,6 +9,7 @@ import { charDelay } from '../data/settings';
 import { FIGHTERS } from '../data/fighters';
 import type { Exchange } from '../data/dialogue';
 import { HUD, sonicPanel } from './hud';
+import { keyBar, nextMark } from './keyBar';
 
 const W = 480;
 const H = 270;
@@ -47,8 +48,8 @@ export function playTalk(scene: Phaser.Scene, lines: Exchange, allyId: string, r
   const tagBg = add(scene.add.graphics().setDepth(depth + 3));
   const tag = add(scene.add.text(0, PANEL_Y - 5, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#281060', strokeThickness: 3 }).setDepth(depth + 4));
   const text = add(scene.add.text(20, PANEL_Y + 12, '', { fontFamily: FONT, fontSize: '8px', color: HUD.ink, lineSpacing: 5, wordWrap: { width: W - 52 } }).setDepth(depth + 3));
-  const z = add(scene.add.text(W - 18, PANEL_Y + PANEL_H - 8, 'Z', { fontFamily: FONT, fontSize: '8px', color: HUD.ink }).setOrigin(1, 1).setDepth(depth + 3));
-  const skipHint = add(scene.add.text(20, PANEL_Y + PANEL_H - 8, 'X: skip', { fontFamily: FONT, fontSize: '8px', color: HUD.inkMuted }).setOrigin(0, 1).setDepth(depth + 3));
+  const z = add(nextMark(scene, W - 16, PANEL_Y + PANEL_H - 6).setDepth(depth + 3));
+  add(keyBar(scene, 20, PANEL_Y + PANEL_H - 21, [{ k: 'x', label: 'SKIP', col: 'red', act: () => close() }], { up: 8, down: 14 }).setDepth(depth + 3));
   scene.tweens.add({ targets: z, alpha: 0.2, duration: 400, yoyo: true, repeat: -1 });
 
   let i = -1;
@@ -113,7 +114,6 @@ export function playTalk(scene: Phaser.Scene, lines: Exchange, allyId: string, r
     show();
   };
   dim.on('pointerdown', next);
-  skipHint.setInteractive({ useHandCursor: true }).on('pointerdown', () => close());
   first = scene.time.delayedCall(200, show);
   return { next, skip: close, done };
 }

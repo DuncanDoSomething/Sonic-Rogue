@@ -41,3 +41,15 @@ Earlier: `showHudTip` now draws through `richTip` (it also shrinks to short text
 1. **#1, #2 and #3** together: these are the texts you see in every run; the first one is a single change.
 2. **#4, #5 and #6:** small, the same kind of work.
 3. **#7:** the summary gets its own small redesign (mock-up first).
+
+## Controls: keys, mouse, touch and controller
+
+- **One input path.** Every screen listens to keys. A controller (`src/controls.ts`) and the on-screen buttons (`src/scenes/keyBar.ts`) press those same keys, so a new screen works with everything as soon as its keys work.
+- **Key hints are buttons.** Never write "Z pick  X back" as plain text: use `keyBar(...)`. It draws the letter, the controller button or just the word, and it can be clicked. Full screens have a red `BACK` on the bottom right. In a battle there is no BACK: the move box and (for the second hero of a duo) the text box have a small arrow in their bottom right corner (`backArrow`), and panels that pop up (stats, enemy, zone, types, relics) close when you tap the field.
+- **Centred.** The font is 7 x 7 px, and an outline pushes the letters 2 px right and down. `keyBar` takes care of that; for other buttons that gain or lose their outline use `outline(...)` from uiKit, so the word does not jump.
+- **Yes / No.** A question with two answers shows as two buttons in the bottom right corner, where Fight and Party are.
+- **Controller** is still in testing: it only works with `?test` in the URL (`PADS` in controls.ts).
+- **Sentences that name a key** use `by(keys, pad, touch)` and `controls.name('c')`.
+- **Cards and lists with an explanation:** on touch the first tap only picks (so you can read it), a tap on the gold one takes it. Use `onlyPicks(pointer, wasPicked)`. Plain buttons (Fight, Yes/No, menus) react to the first tap.
+- **Tap areas** are bigger than the drawing and touch each other where possible; a phone needs about 28 game pixels.
+- **Explanations on hover** go through `tipOn(...)` in BattleScene: on touch they stay until you tap somewhere else.

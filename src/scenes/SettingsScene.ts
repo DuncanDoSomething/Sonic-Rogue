@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { BATTLE_SPEEDS, BATTLE_STYLES, FLASH_OPTIONS, TALK_OPTIONS, TEXT_SPEEDS, TIP_OPTIONS, VOLUMES, saveSettings, settings } from '../data/settings';
 import { audio } from '../audio';
-import { KIT, checker, glass, slant, text } from './uiKit';
+import { KIT, checker, glass, outline, slant, text } from './uiKit';
+import { BACK, keyBar, liveText } from './keyBar';
+import { by } from '../controls';
 
 const W = 480;
 const H = 270;
@@ -51,24 +53,35 @@ export class SettingsScene extends Phaser.Scene {
     glass(tg, -10, 10, 186, 24);
     checker(tg, 0, 36, 176);
     text(this, 16, 14, 'OPTIONS', KIT.text, 16, '#0a0a30', 5);
-    text(this, W - 14, ROW_Y + ROWS.length * ROW_STEP + 5, 'Arrows change   X / M close', '#8a94e0').setOrigin(1, 0);
+    liveText(text(this, W - 88, ROW_Y + ROWS.length * ROW_STEP + 5, '', '#8a94e0').setOrigin(1, 0), () => by('< > CHANGE', '< > CHANGE', ''));
 
     [...ROWS.map(r => r.label), 'Close'].forEach((label, i) => {
       const y = ROW_Y + i * ROW_STEP;
       const c = this.add.container(ROW_X - i * 2, y);
       const g = this.add.graphics();
       const isClose = i === ROWS.length;
-      const lab = text(this, isClose ? ROW_W / 2 - 60 : 20, 5, label, KIT.text, 8, '#0a0a30', 3).setOrigin(isClose ? 0.5 : 0, 0);
+      const lab = text(this, isClose ? ROW_W / 2 - 56 : 20, 5, label, KIT.text, 8, '#0a0a30', 3).setOrigin(isClose ? 0.5 : 0, 0);
       const hit = this.add.zone(isClose ? ROW_W / 2 - 130 : 0, -2, isClose ? 150 : ROW_W, ROW_H + 4).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => { if (this.row !== i) { this.row = i; audio.sfx('cursormove'); this.refresh(); } });
       c.add([g, lab]);
       let val = lab, arrows: Phaser.GameObjects.Text[] = [];
-      if (isClose) hit.on('pointerdown', () => this.close());
+      if (isClose) { hit.on('pointerdown', () => this.close()); hit.setSize(150, ROW_H + 16); }
       else {
-        hit.on('pointerdown', () => { this.row = i; this.change(1); });
+        // volume: tik of sleep over de blokjes; andere regels: volgende keuze
+        const vol = VOLUME_KEYS.includes(ROWS[i].key);
+        const slide = (p: Phaser.Input.Pointer) => {
+          const n = Phaser.Math.Clamp(Math.ceil((p.worldX - c.x - VAL.x - 12) / 10), 0, 10);
+          this.row = i;
+          if (n !== settings[ROWS[i].key]) this.change(n - settings[ROWS[i].key]); else this.refresh();
+        };
+        const inBar = (p: Phaser.Input.Pointer) => vol && p.worldX - c.x > VAL.x - 2 && p.worldX - c.x < VAL.x + VAL.w;
+        hit.on('pointerdown', (p: Phaser.Input.Pointer) => { if (inBar(p)) slide(p); else { this.row = i; this.change(1); } });
+        hit.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown && this.row === i && inBar(p)) slide(p); });
         val = text(this, VAL.x + VAL.w / 2, 5, '', KIT.text).setOrigin(0.5, 0);
-        const left = text(this, VAL.x - 12, 5, '<', '#8a94e0').setInteractive({ useHandCursor: true });
-        const right = text(this, VAL.x + VAL.w + 6, 5, '>', '#8a94e0').setInteractive({ useHandCursor: true });
+        // (de pijltjes zijn klein, dus het raakvlak steekt er ruim omheen)
+        const wide = { hitArea: new Phaser.Geom.Rectangle(-14, -6, 34, ROW_STEP), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true };
+        const left = text(this, VAL.x - 12, 5, '<', '#8a94e0').setInteractive({ ...wide });
+        const right = text(this, VAL.x + VAL.w + 6, 5, '>', '#8a94e0').setInteractive({ ...wide, hitArea: new Phaser.Geom.Rectangle(-4, -6, 34, ROW_STEP) });
         left.on('pointerdown', () => { this.row = i; this.change(-1); });
         right.on('pointerdown', () => { this.row = i; this.change(1); });
         arrows = [left, right];
@@ -81,6 +94,8 @@ export class SettingsScene extends Phaser.Scene {
       c.x = x - 30; c.setAlpha(0);
       this.tweens.add({ targets: c, x, alpha: 1, duration: 160, delay: i * 22, ease: 'Cubic.easeOut', onComplete: () => this.refresh() });
     });
+
+    keyBar(this, W - 12, ROW_Y + ROWS.length * ROW_STEP + 1, [{ ...BACK, act: () => this.close() }], { align: 'right', down: 20 });
 
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -132,7 +147,7 @@ export class SettingsScene extends Phaser.Scene {
         } else r.val.setText(ROWS[i].options[v]);
         r.arrows.forEach(a => a.setColor(sel ? KIT.textNavy : '#8a94e0'));
       }
-      r.lab.setColor(sel ? KIT.textNavy : KIT.text).setStroke('#0a0a30', sel ? 0 : 3);
+      outline(r.lab.setColor(sel ? KIT.textNavy : KIT.text), '#0a0a30', sel ? 0 : 3);
       const base = ROW_X - i * 2;
       (r.c.getData('xt') as Phaser.Tweens.Tween | undefined)?.stop();
       if (r.c.alpha === 1) r.c.setData('xt', this.tweens.add({ targets: r.c, x: base + (sel ? 8 : 0), duration: 90, ease: 'Cubic.easeOut' }));
