@@ -3,7 +3,7 @@
 // het doet) en hoe het er nu voor staat. De tooltips in het gevecht blijven daardoor kort.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
-import { KIT, bold, text } from './uiKit';
+import { KIT, bold, text, centerIn } from './uiKit';
 import { richText, RICH } from './richText';
 import { markHud } from './battleCamera';
 import type { ZoneEffect } from '../data/zones';
@@ -147,11 +147,13 @@ export class ZonePanel {
     const title = text(s, x + 30, top - 9, I.zone.toUpperCase(), KIT.text, 8, '#000000', 3);
     const tg = s.add.graphics();
     bold(tg, x + 16, top - 13, title.width + 24, 17, 0xe8b020, 0x7a5000, 6);
+    centerIn(title, x + 16, top - 13, title.width + 24, 17, 6);
     c.add([tg, title]);
     if (I.effect) {
-      const name = text(s, x + w - 14, top - 9, I.effect.name, KIT.text, 8, '#000000', 3).setOrigin(1, 0);
+      const name = text(s, 0, 0, I.effect.name, KIT.text, 8, '#000000', 3), nw = name.width + 24, nx = x + w - 4 - nw;
       const eg = s.add.graphics();
-      bold(eg, name.x - name.width - 14, top - 13, name.width + 24, 17, col.clone().darken(15).color, col.clone().darken(50).color, 6);
+      centerIn(name, nx, top - 13, nw, 17, 6);
+      bold(eg, nx, top - 13, nw, 17, col.clone().darken(15).color, col.clone().darken(50).color, 6);
       c.add([eg, name]);
     }
   }

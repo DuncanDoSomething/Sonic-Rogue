@@ -171,6 +171,10 @@ describe('rewards', () => {
     R('shard').apply(c);
     expect(c.party.map(f => f.level)).toEqual([11, 12, 11]);
   });
+  it('level-up items: Level Capsule is uncommon, Emerald Shard is rare', () => {
+    expect(R('level').tier).toBe('uncommon');
+    expect(R('shard').tier).toBe('rare');
+  });
   it('levelUp geeft de extra max-HP er ook bij als HP', () => {
     const f = new Fighter('knuckles', 10);
     const gap = f.maxHp - f.hp;

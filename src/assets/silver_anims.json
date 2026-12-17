@@ -174,30 +174,82 @@
    },
    {
     "frame": "silver_victory_1",
-    "duration": 90
+    "duration": 70
    },
    {
     "frame": "silver_victory_2",
-    "duration": 90
+    "duration": 70
    },
    {
     "frame": "silver_victory_3",
-    "duration": 130
+    "duration": 60
    },
    {
     "frame": "silver_victory_4",
-    "duration": 90
+    "duration": 60
    },
    {
     "frame": "silver_victory_5",
-    "duration": 120
+    "duration": 60
    },
    {
     "frame": "silver_victory_6",
-    "duration": 90
+    "duration": 60
    },
    {
     "frame": "silver_victory_7",
+    "duration": 60
+   },
+   {
+    "frame": "silver_victory_8",
+    "duration": 60
+   },
+   {
+    "frame": "silver_victory_9",
+    "duration": 60
+   },
+   {
+    "frame": "silver_victory_10",
+    "duration": 60
+   },
+   {
+    "frame": "silver_victory_11",
+    "duration": 60
+   },
+   {
+    "frame": "silver_victory_12",
+    "duration": 60
+   },
+   {
+    "frame": "silver_victory_13",
+    "duration": 70
+   },
+   {
+    "frame": "silver_victory_14",
+    "duration": 70
+   },
+   {
+    "frame": "silver_victory_15",
+    "duration": 90
+   },
+   {
+    "frame": "silver_victory_16",
+    "duration": 500
+   },
+   {
+    "frame": "silver_victory_17",
+    "duration": 70
+   },
+   {
+    "frame": "silver_victory_18",
+    "duration": 70
+   },
+   {
+    "frame": "silver_victory_19",
+    "duration": 90
+   },
+   {
+    "frame": "silver_victory_20",
     "duration": 900
    }
   ],

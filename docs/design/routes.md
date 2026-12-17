@@ -96,10 +96,10 @@ This gives events/shop/campfire a natural place without a separate map screen.
 ## Built (Dec 2026)
 
 - **Code:** rules in `src/data/routes.ts` (`ZONE_TIERS`, `routeOptions`, `applyRouteChoice`, `WILD`, `CALM_HEAL`, `WILD_TIER_ODDS`, `WILD_BOSS_TIER_ODDS`), the map in `src/scenes/MapScene.ts` (choose mode), hooks in `BattleScene.startWave`, `calmRest`, `isWild`, `refreshWildTag`, `offerRelics` and the ring and reward code.
-- **Map:** one dotted line per offered zone, the selected one red, a red ! on the Wild zone's marker. The bottom box is bold red/blue with the zone name, its effect in one line, CALM / WILD! and I Info. Left/right (or click) picks, I opens the info box, Z (or a second click) walks there.
+- **Map:** one dotted line per offered zone, the selected one red, a red ! on the Wild zone's marker. The bottom box has a picture of both zones (their own background, the name and a CALM / WILD! tag, `src/scenes/zoneCards.ts`). Left/right picks; Z or a click opens a window with tabs like How to Play (`src/data/zoneGuide.ts`): the zone effect, every part of it, what Calm / Wild does and the badniks (up/down or a click picks a tab). On its edge: the WILD / CALM tag, the arrow back (X) and READY (Z again) to walk there. The band behind the two zones is blue with the finish flag on top, slightly see-through (`zoneBar`).
 - **Seeded:** the two options come from the run seed (`STREAM.route`), so a reload shows the same choice; after choosing, the save remembers it (`routeStep`) and you don't choose again.
 - **Save:** `zoneOrder` (the chosen zone is swapped into its slot), `wild` (the Wild zone ids) and `routeStep`.
-- **During a Wild zone:** a red WILD! tab left of the wave title (hover: what Wild does).
+- **During a Wild zone:** a red WILD! tab below the wave title (hover: what Wild does).
 - **Wild boss:** after its normal rewards (and after the Eggman relic on a main boss), a "WILD BONUS" pick of 3 relics (skippable).
 - **Test menu (?test, T):** WAVE tab, the WILD button makes the zone of that wave Wild.
 - **Not yet:** the sim doesn't choose routes (it plays the rolled order, all Calm).

@@ -8,6 +8,8 @@ export interface ItemDef {
   id: string;
   name: string;
   desc: string;
+  /** één korte regel voor in de shop (max 18 tekens) */
+  short: string;
   /** prijs als veelvoud van baseValue(wave) (zie hieronder) */
   priceMult: number;
   /** de prijs op deze wave; wordt ingevuld door shopStock() */
@@ -50,9 +52,9 @@ export function bagCount(bag: Record<string, number>) {
  * characters hebben ongeveer half zoveel HP, anders was hij altijd al een volle heal.
  */
 const healer = (id: string, name: string, flat: number, part: number, priceMult: number, minWave: number, rings: number, extra: Partial<ItemDef> = {}): ItemDef =>
-  ({ id, name, desc: `Heals ${flat} HP or ${Math.round(part * 100)}%`, priceMult, minWave, rings, heals: [flat, part], use: f => `${f.name} recovered ${heal(f, flat, part)} HP!`, ...extra });
+  ({ id, name, desc: `Heals ${flat} HP or ${Math.round(part * 100)}%`, short: `+${flat} HP or ${Math.round(part * 100)}%`, priceMult, minWave, rings, heals: [flat, part], use: f => `${f.name} recovered ${heal(f, flat, part)} HP!`, ...extra });
 const reviver = (id: string, name: string, part: number, priceMult: number, minWave: number): ItemDef =>
-  ({ id, name, desc: `Revives a KO teammate with ${Math.round(part * 100)}% HP`, priceMult, minWave, rings: 0, revive: part,
+  ({ id, name, desc: `Revives a KO teammate with ${Math.round(part * 100)}% HP`, short: `KO > ${Math.round(part * 100)}% HP`, priceMult, minWave, rings: 0, revive: part,
     use: f => { f.hp = Math.max(1, Math.ceil(f.maxHp * part)); f.cleanse(); return `${f.name} is back in the fight with ${f.hp} HP!`; } });
 
 /** Vanaf de shop na deze wave is een Revive te koop. */
@@ -62,11 +64,11 @@ export const ITEMS: Record<string, ItemDef> = {
   healthRing: healer('healthRing', 'Health Ring', 20, 0.1, 0.35, 1, 1),
   superRing:  healer('superRing', 'Super Ring', 50, 0.25, 0.8, 11, 2),
   hyperRing:  healer('hyperRing', 'Hyper Ring', 100, 0.5, 1.6, 31, 3),
-  chiliDog:   healer('chiliDog', 'Chili Dog', 0, 1, 3, 51, 0, { desc: 'Fully heals HP', use: f => `Delicious! ${f.name} recovered ${heal(f, 0, 1)} HP!` }),
+  chiliDog:   healer('chiliDog', 'Chili Dog', 0, 1, 3, 51, 0, { desc: 'Fully heals HP', short: 'Full heal', use: f => `Delicious! ${f.name} recovered ${heal(f, 0, 1)} HP!` }),
   // (pas na wave 30: wie eerder KO gaat, blijft KO tot de zone-boss verslagen is)
   revive:     reviver('revive', 'Revive', 0.5, 4, REVIVE_WAVE),
   // statussen en verlaagde stats blijven aan je character hangen (ook op de bank) tot dit item of de zone-boss
-  cureRing: { id: 'cureRing', name: 'Cure Ring', desc: 'Cures statuses and lowered stats', priceMult: 1, minWave: 1, rings: 0, cure: true,
+  cureRing: { id: 'cureRing', name: 'Cure Ring', desc: 'Cures statuses and lowered stats', short: 'Cures ailments', priceMult: 1, minWave: 1, rings: 0, cure: true,
     use: f => { f.cleanse(); return `${f.name} feels fresh again!`; } },
 };
 

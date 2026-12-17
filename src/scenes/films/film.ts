@@ -572,7 +572,7 @@ export class Film {
   skip() {
     if (this.skipped || this.done) return;
     this.skipped = true;
-    audio.hush();
+    audio.stopSounds();
     const no = [...this.rejects];
     this.rejects.clear();
     no.forEach(r => r(SKIP));

@@ -44,8 +44,9 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
   { showOn: 'command', focus: 'heads', text: () => `I'm in! Your team is shown above your box. ${by('Press I', `Press ${controls.name('i')}`, 'Tap INFO')} anytime to read our moves.` },
   { prep: 'finish', focus: 'move:any', serious: true, text: "Let's finish this: pick FIGHT and any attack!", allow: ['cmd:0', 'move:*'], waitFor: 'win' },
   { showOn: 'reward', focus: 'cards', text: 'We won! After every wave you pick one free reward. The colour shows how rare it is.' },
-  { focus: 'shop', text: 'On the left is the shop: spend rings on hearts for your bag, or reroll the rewards.' },
-  { focus: 'team', text: 'Down here you see the HP and Boost of the whole team.' },
+  { focus: 'shop', text: 'On the left is the shop: spend rings on hearts for your team or your bag.' },
+  { focus: 'roll', text: 'Nothing you like? REROLL costs rings and gives you new rewards.' },
+  { focus: 'team', text: 'TEAM shows the HP, Boost and moves of everyone.' },
   { focus: 'cards', text: 'Pick a reward to finish the practice!', allow: ['reward:*'], waitFor: 'reward-picked' },
 ];
 

@@ -328,7 +328,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     await setup(page, "s.forceDuo = true; s.wave = 12; s.menu = 'busy'; s.startWave();");
     await waitForMenu(page, 'command');
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').duo)).toBe(true);
-    await page.evaluate(() => (window as any).game.scene.getScene('Battle').scene.start('Title', { toMenu: true }));
+    // (met accolades: zonder geeft scene.start een groot Phaser-object terug, en dat kopiëren kost Playwright seconden)
+    await page.evaluate(() => { (window as any).game.scene.getScene('Battle').scene.start('Title', { toMenu: true }); });
     await expect.poll(() => activeScenes(page)).toContain('Title');
     await startBattleWith(page, ['sonic', 'tails']);
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').duo)).toBe(false);
@@ -945,8 +946,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     await press(page, 'ArrowLeft', 'z', 'z');  // finish it
     await atStep(11);
     expect((await tut()).menu).toBe('reward');
-    await press(page, 'z', 'z', 'z');          // rewards, shop, team
-    await atStep(14);
+    await press(page, 'z', 'z', 'z', 'z');     // rewards, shop, reroll, team
+    await atStep(15);
     await press(page, 'z');                    // pick a reward
     await waitForMenu(page, 'choice');         // Start a run / Back to title
     await press(page, 'ArrowDown', 'z');
@@ -1048,6 +1049,87 @@ test.describe('Sonic Rogue smoke tests', () => {
     const size = boss.max / 5;
     expect(Math.abs(hp / size - Math.round(hp / size))).toBeLessThan(0.05);   // precies op een grens
     expect(errors).toEqual([]);
+  });
+
+  test('rewards: REROLL and SKIP below the cards; SKIP takes nothing and goes on', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startRun(page);
+    await setup(page, "s.menu = 'busy'; s.rings = 500; s.bag = {}; s.openRewards();");
+    await waitForMenu(page, 'reward');
+    const st = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { row: s.rewardRow, cursor: s.cursor, rings: s.rings, rerolls: s.rerolls, wave: s.wave }; });
+    await press(page, 'ArrowDown', 'ArrowDown');   // van de middelste kaart langs de onderste naar REROLL
+    expect(await st()).toMatchObject({ row: 2, cursor: 0 });
+    await press(page, 'z');
+    await expect.poll(async () => (await st()).rerolls).toBe(1);
+    const { rings } = await st();
+    expect(rings).toBeLessThan(500);
+    await press(page, 'ArrowUp', 'x');             // X wijst SKIP aan, meer niet
+    expect(await st()).toMatchObject({ row: 2, cursor: 1, rings });
+    await press(page, 'z');
+    await expect.poll(async () => (await st()).wave).toBe(2);
+    expect((await st()).rings).toBe(rings);
+    await waitForMenu(page, 'choice');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').panelBar.visible)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('world map: pick a zone, read its window, go back, and READY takes you there', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'amy']);
+    await setup(page, "s.zoneOrder = ['route99', 'leafforest', 'musicplant', 'toy', 'sunset', 'twinkle', 'iceparadise', 'hotcrater', 'skycanyon']; s.went = 0; void s.showMap('leafforest', 'musicplant', 2, [{ zone: 'musicplant', wild: true }, { zone: 'toy', wild: false }]).then(o => { s.went = o; });");
+    await expect.poll(() => activeScenes(page)).toContain('Map');
+    await page.waitForTimeout(900);
+    const windows = () => page.evaluate(() => (window as any).game.scene.getScene('Map').children.list.filter((o: any) => o.depth === 30).length);
+    await press(page, 'ArrowRight', 'z');
+    await expect.poll(windows).toBe(1);
+    // tabs: pijltjes lopen erdoorheen (Toy Kingdom: het effect, 6 ballen, Calm en de badniks), het venster blijft open
+    const texts = () => page.evaluate(() => { const out: string[] = []; const walk = (o: any) => { if (o.text) out.push(o.text); (o.list ?? []).forEach(walk); }; walk((window as any).game.scene.getScene('Map').children.list.find((o: any) => o.depth === 30)); return out; });
+    expect((await texts()).filter(t => t === 'GACHAPOP')).toHaveLength(2);   // op de tab en als kop
+    await press(page, 'ArrowUp');
+    expect((await texts()).filter(t => t === 'BADNIKS')).toHaveLength(2);
+    await press(page, 'ArrowUp');
+    expect((await texts()).join(' ')).toContain('CALM AREA');
+    expect(await windows()).toBe(1);
+    await press(page, 'x');
+    await expect.poll(windows).toBe(0);
+    expect(await activeScenes(page)).toContain('Map');
+    // met de muis: op het linkervak, en dan READY
+    const box = (await page.locator('canvas').boundingBox())!;
+    await page.mouse.click(box.x + box.width * (110 / 480), box.y + box.height * (235 / 270));
+    await expect.poll(windows).toBe(1);
+    await page.waitForTimeout(250);
+    await press(page, 'z');
+    await expect.poll(windows).toBe(0);
+    await page.waitForTimeout(400);
+    await press(page, 'z');
+    await page.waitForTimeout(300);
+    await press(page, 'z');
+    await expect.poll(() => inBattle(page, 's.went && s.went.zone'), { timeout: 20_000 }).toBe('musicplant');
+    expect(errors).toEqual([]);
+  });
+
+  test('sounds do not pile up while you are in another window', async ({ page }) => {
+    await openGame(page);
+    await startBattleWith(page, ['sonic']);
+    const added = await page.evaluate(async () => {
+      const g = (window as any).game, s = g.scene.getScene('Battle');
+      (window as any).settings.sfxVolume = 5;
+      let n = 0;
+      const add = g.sound.add.bind(g.sound);
+      g.sound.add = (...a: unknown[]) => { n++; return add(...a); };
+      await g.sound.context.resume();
+      s.statArrows(s.hero, true);
+      const here = n;
+      window.dispatchEvent(new Event('blur'));     // ander venster: de browser zet het geluid stil
+      await g.sound.context.suspend();
+      await new Promise(r => setTimeout(r, 300));
+      n = 0;
+      for (let i = 0; i < 5; i++) s.statArrows(s.hero, true);
+      return { here, state: g.sound.context.state, away: n, playing: g.sound.sounds.filter((x: any) => x.isPlaying).length };
+    });
+    expect(added).toEqual({ here: 1, state: 'suspended', away: 0, playing: 0 });
   });
 
   test('you can toss an item from the bag on the reward screen', async ({ page }) => {
@@ -1177,17 +1259,32 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('relic damage bonuses add up, and clicking a relic opens the overview', async ({ page }) => {
+  test('relic damage bonuses add up; RELICS, BUFFS and BATTLE LOG open their windows', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
     await startBattleWith(page, ['sonic']);
-    await setup(page, "s.relics = ['lifeBelt', 'darkGaiaShard', 'flameRing']; s.relicState.lifeBelt = 35; s.refreshRelicRow();");
+    await setup(page, "s.relics = ['lifeBelt', 'darkGaiaShard', 'flameRing']; s.relicState.lifeBelt = 35;");
     expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.relicDmgBonus(s.player); })).toBeCloseTo(1.85, 5);
     const box = (await page.locator('canvas').boundingBox())!;
-    await page.mouse.click(box.x + box.width * ((52 + 18 + 8) / 480), box.y + box.height * (12 / 270));
-    await expect.poll(() => page.evaluate(() => !!(window as any).game.scene.getScene('Battle').relicPick?.info)).toBe(true);
-    await press(page, 'x');
-    await expect.poll(() => page.evaluate(() => !!(window as any).game.scene.getScene('Battle').relicPick)).toBe(false);
+    const open = () => page.evaluate(() => !!(window as any).game.scene.getScene('Battle').relicPick?.info);
+    const click = (x: number, y: number) => page.mouse.click(box.x + box.width * (x / 480), box.y + box.height * (y / 270));
+    for (const [x, k] of [[82, 'j'], [140, 'k'], [210, 'l']] as const) {   // RELICS, BUFFS, BATTLE LOG: met de muis en met de toets
+      await click(x, 10);
+      await expect.poll(open).toBe(true);
+      await press(page, 'x');
+      await expect.poll(open).toBe(false);
+      await press(page, k);
+      await expect.poll(open).toBe(true);
+      await click(5, 265);                        // ernaast klikken sluit
+      await expect.poll(open).toBe(false);
+    }
+    // de log: wie deed wat, met de schade in procenten
+    await setup(page, "s.relics = []; s.enemy.level = 30; s.enemy.hp = s.enemy.maxHp; s.pickEnemyMove = () => window.MOVES.harden; s.effectRoll = () => 1; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000 });");
+    await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
+    await waitForMenu(page, 'command');
+    const rows = await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { rows: s.log.rows.filter((r: any) => r.kind === 'move').map((r: any) => ({ who: r.who.def.id, title: r.title, dmg: Math.round(r.dmg), turn: r.turn })), part: Math.round((1 - s.enemy.hp / s.enemy.maxHp) * 100) }; });
+    expect(rows.rows).toContainEqual({ who: 'sonic', title: 'Attack', dmg: rows.part, turn: 1 });
+    expect(rows.rows.map((r: { title: string }) => r.title)).toContain('Harden');
     expect(errors).toEqual([]);
   });
 
@@ -1340,14 +1437,14 @@ test.describe('Sonic Rogue smoke tests', () => {
     await startBattleWith(page, ['tails']);
     // Copter Octo: zijn ritme is Drill Ram -> Charge Up ("!" erboven) -> Drill Ram; de klap erna is dubbel en de lading is op
     await meet(page, 'octo');
-    expect((await foeState(page)).badge).toBe('CHARGE');
+    expect((await foeState(page)).badge).toBe('TRAITS');
     await turn(page, `s.enemy.hp = 9999; s.player.hp = 9999; s.enemy.patternStep = 1; s.runTurn(${HIT});`);
     expect((await foeState(page)).charged).toBe(true);
     await turn(page, `s.pickEnemyMove = () => ({ ...window.MOVES.bodyCheck, accuracy: 1000 }); s.runTurn(${HIT});`);
     expect((await foeState(page)).charged).toBe(false);
     // Buzz Cannon: gif, 1/16 HP aan het eind van elke beurt
     await meet(page, 'bee');
-    expect((await foeState(page)).badge).toBe('POISON');
+    expect((await foeState(page)).badge).toBe('TRAITS');
     await turn(page, `s.enemy.hp = 9999; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.stingShot, accuracy: 1000 }); s.runTurn(${HIT});`);
     expect((await foeState(page)).poison).toBe(2);
     const before = await foeState(page);
@@ -1537,7 +1634,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     const st = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('CharSelect'); return { name: s.nameText.text, up: s.arrows.up.visible, down: s.arrows.down.visible, picked: s.picked.length }; });
     const open = async (url: string) => {
       await openGame(page, url);
-      await page.evaluate(() => (window as any).game.scene.getScene('Title').scene.start('CharSelect'));
+      await page.evaluate(() => { (window as any).game.scene.getScene('Title').scene.start('CharSelect'); });
       await page.waitForFunction(() => !!(window as any).game.scene.getScene('CharSelect')?.arrows?.up);
       await page.waitForTimeout(700);
     };

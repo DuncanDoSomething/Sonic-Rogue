@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { audio } from '../audio';
 import { EMERALDS } from '../data/zones';
 import { BACK, keyBar } from './keyBar';
-import { KIT, medallion, slab, slant, text } from './uiKit';
+import { KIT, medallion, slab, slant, text, centerIn } from './uiKit';
 
 const W = 480;
 const H = 270;
@@ -71,7 +71,7 @@ export class PauseScene extends Phaser.Scene {
         const cx = 40 + i * 46, cy = 108;
         const mg = this.add.graphics();
         medallion(mg, cx, cy, 17, false, m.fainted ? 0x8088a0 : KIT.paper);
-        const head = this.add.image(cx, cy, 'ui', `head_${m.id}`).setScale(1.6);
+        const head = this.add.image(cx, cy, 'ui', `head_${m.id}`).setScale(2);
         if (m.fainted) head.setTint(0x30344a);
         const lv = text(this, cx, cy + 22, m.fainted ? 'KO' : `Lv${m.level}`, m.fainted ? '#ff8a8a' : KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
         this.left.add([mg, head, lv]);
@@ -99,7 +99,8 @@ export class PauseScene extends Phaser.Scene {
       const c = this.add.container(x, y);
       const g = this.add.graphics();
       const t = text(this, 36, 6, label, KIT.textInk, 16);
-      if (t.width > 180) t.setFontSize(8).setY(10);
+      if (t.width > 180) t.setFontSize(8);
+      centerIn(t, 0, 0, 214, 26, 12);
       const hit = this.add.zone(0, -6, 226, 38).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => { if (this.row !== i) { this.row = i; audio.sfx('cursormove'); this.refresh(); } });
       hit.on('pointerdown', () => { this.row = i; this.pick(); });

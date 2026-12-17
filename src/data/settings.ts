@@ -15,11 +15,16 @@ export const TALK_OPTIONS = ['On', 'Off'] as const;
 export const FLASH_OPTIONS = ['On', 'Off'] as const;
 export const VOLUMES = Array.from({ length: 11 }, (_, i) => (i === 0 ? 'Off' : '|'.repeat(i)));
 
-export interface Settings { textSpeed: number; battleSpeed: number; musicVolume: number; sfxVolume: number; voiceVolume: number; battleStyle: number; tips: number; talk: number; flashes: number; }
+export interface Settings { textSpeed: number; battleSpeed: number; musicVolume: number; sfxVolume: number; voiceVolume: number; battleStyle: number; tips: number; talk: number; flashes: number; /** welke volume-schaal hierin staat (zie VOLUME_SCALE) */ scale?: number; }
 
 const KEY = 'sonic-rogue-settings';
-// (volume: zacht beginnen; wie meer wil zet het hoger in de instellingen)
-const DEFAULTS: Settings = { textSpeed: 1, battleSpeed: 0, musicVolume: 2, sfxVolume: 2, voiceVolume: 2, battleStyle: 0, tips: 0, talk: 0, flashes: 0 };
+/**
+ * De standen van de volumes betekenen sinds dec 2026 iets anders (zachter, zie audio.ts). Wie al eens iets in de instellingen
+ * veranderde had het oude volume opgeslagen, vaak nog 7 of 8: dat begint opnieuw op de standaard. Alleen "uit" blijft uit.
+ */
+const VOLUME_SCALE = 2;
+// (zacht beginnen; wie meer wil zet het hoger in de instellingen)
+const DEFAULTS: Settings = { textSpeed: 1, battleSpeed: 0, musicVolume: 4, sfxVolume: 4, voiceVolume: 4, battleStyle: 0, tips: 0, talk: 0, flashes: 0, scale: VOLUME_SCALE };
 
 function load(): Settings {
   try {
@@ -27,7 +32,9 @@ function load(): Settings {
     if (raw) {
       const old = JSON.parse(raw) as Partial<Settings>;
       // (stemmen zaten eerst vast aan Sound FX: wie al speelde begint op dat volume)
-      return { ...DEFAULTS, voiceVolume: old.sfxVolume ?? DEFAULTS.voiceVolume, ...old };
+      const s: Settings = { ...DEFAULTS, voiceVolume: old.sfxVolume ?? DEFAULTS.voiceVolume, ...old, scale: VOLUME_SCALE };
+      if (old.scale !== VOLUME_SCALE) for (const k of ['musicVolume', 'sfxVolume', 'voiceVolume'] as const) if (s[k]) s[k] = DEFAULTS[k];
+      return s;
     }
   } catch { /* geen storage beschikbaar: defaults */ }
   return { ...DEFAULTS };

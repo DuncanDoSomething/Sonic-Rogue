@@ -7,7 +7,7 @@ import {
   hitCount, meanHits, drainOf, banditCharge, stealBoost, BANDIT_START, shieldRage, stagesAfterSwitch, FORMS, sabotageStat, isDebuffed, drawCard, multiHitCount, MULTI_HIT_ODDS, applyFoeKit, HEAL_POWER_MAX, GUARDIAN_TURNS, GUARDIAN_TAKEN,
   shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, chaosControlled, chaosSpearSplash, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
-import { DEBRIS_TAKEN, MAX_DEBRIS, WIP_HEROES, debrisFor, moveType, psychoStat, emerlDef, liftDebris, startStorm, usesDebris } from '../src/data/fighters';
+import { DEBRIS_TAKEN, HARDEN_HITS, hardenHit, MAX_DEBRIS, WIP_HEROES, debrisFor, moveType, psychoStat, emerlDef, liftDebris, startStorm, usesDebris } from '../src/data/fighters';
 import { ALTS } from '../src/data/moveAlts';
 import { inhibitorDmg } from '../src/data/relics';
 import { fighterFromSave, fighterToSave } from '../src/data/save';
@@ -602,10 +602,10 @@ describe('boss-schilden (PokéRogue)', () => {
   it('per gebroken schild een random stat +1; bij het laatste schild van een boss `last`; bij een KO niets', () => {
     const f = new Fighter('eggman', 20);
     f.segments = 4;
-    f.hp = Math.round(f.maxHp * 0.75);
+    f.hp = Math.round(f.maxHp * 0.75); f.shieldsBroken = 1;
     expect(shieldRage(f, 1, () => 0)).toEqual({ raises: [['atk', 1]], last: false });
     expect(shieldRage(f, 0)).toEqual({ raises: [], last: false });
-    f.hp = Math.round(f.maxHp / 4);
+    f.hp = Math.round(f.maxHp / 4); f.shieldsBroken = 3;
     expect(shieldRage(f, 2, () => 0.99)).toEqual({ raises: [['spd', 1], ['spd', 1]], last: true });
     // een stat op het max doet niet meer mee
     f.stages.spd = 6;
@@ -651,6 +651,34 @@ describe('boss-schilden (PokéRogue)', () => {
     f.hp = Math.round((f.maxHp / 4) * 1) - 1;          // onder de laatste grens
     expect(shieldCap(f, 9999).damage).toBe(9999);
     expect(MAIN_BOSS_SHIELDS).toBe(5);
+  });
+  it('een kapot schild blijft kapot: helen erboven geeft geen nieuw schild, en ENRAGE komt maar één keer', () => {
+    const f = boss(), size = f.maxHp / 4;
+    // eerste schild breekt
+    let r = shieldCap(f, Math.ceil(size * 1.2));
+    expect(r.broken).toBe(1);
+    f.hp -= r.damage;
+    expect(f.shieldsBroken).toBe(1);
+    // hij heelt helemaal: de grens van 75% telt niet meer, de klap gaat door tot de grens van 50%
+    f.hp = f.maxHp;
+    r = shieldCap(f, Math.ceil(size * 1.5));
+    expect(r.broken).toBe(0);
+    expect(r.damage).toBe(Math.ceil(size * 1.5));
+    f.hp -= r.damage;
+    r = shieldCap(f, Math.ceil(size));
+    expect(r.broken).toBe(1);
+    f.hp -= r.damage;
+    expect(f.hp).toBe(Math.round(size * 2));
+    expect(f.shieldsBroken).toBe(2);
+    // laatste schild: ENRAGE
+    r = shieldCap(f, Math.ceil(size * 1.2));
+    f.hp -= r.damage;
+    expect(shieldRage(f, r.broken, () => 0).last).toBe(true);
+    // weer helen en opnieuw raken: geen schilden meer, geen ENRAGE, geen stats
+    f.hp = f.maxHp;
+    r = shieldCap(f, Math.ceil(size * 3.5));
+    expect(r).toEqual({ damage: Math.ceil(size * 3.5), broken: 0 });
+    expect(shieldRage(f, r.broken)).toEqual({ raises: [], last: false });
   });
 });
 
@@ -1154,5 +1182,20 @@ describe('Silver: puin verzamelen', () => {
     expect(HEROES).not.toContain('silver');
     expect(RIVAL_HEROES).not.toContain('silver');
     expect(emerlDef('silver').type).toBe(FIGHTERS.shadow.type);
+  });
+});
+
+describe('Hardening', () => {
+  it('pas na elke derde klap gaat zijn DEF 1 omhoog', () => {
+    const f = new Fighter('beetle', 20);
+    f.counters = ['hardening'];
+    const ups = Array.from({ length: 7 }, () => hardenHit(f));
+    expect(HARDEN_HITS).toBe(3);
+    expect(ups).toEqual([false, false, true, false, false, true, false]);
+  });
+  it('zonder Hardening, of met DEF al op +6: niks', () => {
+    const a = new Fighter('beetle', 20), b = new Fighter('beetle', 20);
+    b.counters = ['hardening']; b.stages.def = 6;
+    for (let i = 0; i < 6; i++) { expect(hardenHit(a)).toBe(false); expect(hardenHit(b)).toBe(false); }
   });
 });

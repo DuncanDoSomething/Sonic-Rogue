@@ -5,7 +5,7 @@ import { TEAM_GAUGE_MAX } from '../data/duo';
 import { EFFECTS, FIRST_RIVAL_WAVE, MAIN_BOSS_BOOST, RIVAL_CHANCE, ZONE_BOSS_HEAL, ZONES, ZONE_HELP } from '../data/zones';
 import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT } from '../data/items';
 import { TIER_COLOR, TIER_NAME, TIERS } from '../data/rewards';
-import { KIT, bold, bottomBar, slab, slant, text, titleBanner } from './uiKit';
+import { KIT, bold, bottomBar, slab, slant, text, titleBanner, centerIn } from './uiKit';
 import { richLine } from './richText';
 import { BACK, keyBar, liveText } from './keyBar';
 import { PADS, PAD_NAMES, by, controls } from '../controls';
@@ -278,6 +278,7 @@ export function categories(): Category[] {
             ...TIERS.map(t => `    ${TIER_NAME[t]}`),
             '',
             'After a boss the odds go up.',
+            'REROLL costs rings, SKIP is free.',
           ],
           icons: TIERS.map((t, i) => ({ row: 4 + i, color: TIER_COLOR[t] })),
         },
@@ -401,7 +402,7 @@ function controlPages(): Page[] {
   const row = (key: string, what: string) => key.padEnd(16) + what;
   const keys: Page = { title: 'KEYBOARD', lines: [
     'Arrows / WASD   move', 'Z / Enter       confirm', 'X / Esc         back', 'C               stats, move info', 'I               character kits', 'V               enemy panel',
-    'B               zone effect', 'T               type matchups', 'H               How to Play', 'M               pause menu',
+    'B               zone effect', 'T               type matchups', 'J / K / L       relics/buffs/log', 'H               How to Play', 'M               pause menu',
   ] };
   const padPage: Page = { title: 'CONTROLLER', lines: [
     row('D-pad / stick', 'move'), row(n('z'), 'confirm'), row(n('x'), 'back'), row(`${n('c')} (hold)`, 'stats, move info'), row(n('i'), 'character kits'), row(n('v'), 'enemy panel'),
@@ -409,7 +410,7 @@ function controlPages(): Page[] {
   ] };
   const touch: Page = { title: 'MOUSE & TOUCH', lines: [
     'Touch: tap a card to read it,', 'tap it again to take it.', '', 'Mouse: hover to read, click to', 'take. Right click goes back.', '',
-    'Tap or click the enemy, your own', 'HP bar, the bag or any icon for', 'more info.', '', 'In a duo battle, tap the enemy', 'you want to hit.',
+    'Tap or click the enemy, your own', 'HP bar, the bag or any icon for', 'more info. At the top left: your', 'relics, buffs and the battle log.', '', 'In a duo battle, tap the enemy', 'you want to hit.',
   ] };
   return { keys: [keys, touch, padPage], pad: [padPage, keys, touch], touch: [touch, keys, padPage] }[controls.look].filter(p => PADS || p !== padPage);
 }
@@ -467,7 +468,7 @@ export class HelpScene extends Phaser.Scene {
     // (de teksten noemen toetsen of knoppen: mee wisselen als je met iets anders gaat spelen)
     this.events.once('shutdown', controls.onChange(() => { this.cats = categories(); this.draw(); }));
     this.add.rectangle(0, 0, W, H, 0x05061a, 0.82).setOrigin(0).setInteractive();
-    titleBanner(this, 'HOW TO PLAY', KIT.blue, KIT.blueDark, -16, 8).t.setFontSize(16).setY(16);
+    titleBanner(this, 'HOW TO PLAY', KIT.blue, KIT.blueDark, -16, 8, 16);
 
     const n = this.entries.length;
     const step = Math.min(22, Math.floor(190 / n));
@@ -533,7 +534,8 @@ export class HelpScene extends Phaser.Scene {
       slant(tb.g, -2, -2, tw + 4, step + 0, 6, sel ? KIT.paper : KIT.ink);
       slant(tb.g, 0, 0, tw, step - 4, 6, tb.col[0], tb.col[1]);
       tb.g.fillStyle(0xffffff, 0.3).fillRect(7, 1, tw - 6, 1);
-      this.listTexts[i].setX(22 + (sel ? 16 : 0));
+      // (bij de gekozen tab staat links de ring)
+      centerIn(this.listTexts[i], sel ? 10 : 0, 0, tw, step - 4, 6, sel ? 18 : 0);
       tb.g.setX(sel ? 10 : 0);
     });
     const tc = this.tabs[this.cat].c;
@@ -562,7 +564,7 @@ export class HelpScene extends Phaser.Scene {
       const btn = this.add.container(x0 + 150, y0 + 166);
       const bg = this.add.graphics();
       slab(bg, -60, -10, 116, 20, true);
-      const label = liveText(text(this, 4, -4, '', KIT.textInk).setOrigin(0.5, 0), () => by('Z: START', `${controls.name('z')}: START`, 'START'));
+      const label = liveText(text(this, 4.5, -3, '', KIT.textInk).setOrigin(0.5, 0), () => by('Z: START', `${controls.name('z')}: START`, 'START'));
       btn.add([bg, label]).setSize(120, 22).setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => this.startTutorial());
       this.tweens.add({ targets: btn, scale: 1.05, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });

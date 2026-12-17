@@ -3,7 +3,7 @@
 // (je team met wat het item voor hem doet, een move, je inzet, of je relics). Zelfde stijl als het New Move-scherm.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
-import { HERO_COLORS, KIT, bold, boldBar, medallion, slant, text, titleBanner } from './uiKit';
+import { HERO_COLORS, KIT, bold, boldBar, medallion, slant, text, titleBanner, centerIn } from './uiKit';
 import { richText, wrapChars, RICH } from './richText';
 import { costLabel, hitsLabel } from './characterInfo';
 import { markHud } from './battleCamera';
@@ -54,18 +54,23 @@ export function pickScreen(s: Phaser.Scene, o: PickOptions): { key: (k: string) 
     const x = 92, y = 52, w = 300, h = 46 + more, g = s.add.graphics();
     bold(g, x, y, w, h, it.color, dark(it.color, 45), 8);
     medallion(g, x + 28, y + 23, 15);
-    bold(g, x + 52, y + 4, 190, 14, KIT.paper, KIT.paperDark, 4);
-    head.add([g, it.icon(x + 28, y + 23, 22), text(s, x + 63, y + 7, it.name.toUpperCase(), '#1a2050', 8, '#ffffff', 3)]);
+    // (korter als er een tabje met de zeldzaamheid naast zit)
+    const nw = Math.max(it.name.length * 8 + 14, Math.min(190, it.tag ? w - 79 - it.tag.length * 8 : 190));
+    bold(g, x + 52, y + 4, nw, 14, KIT.paper, KIT.paperDark, 4);
+    head.add([g, it.icon(x + 28, y + 23, 22), centerIn(text(s, 0, 0, it.name.toUpperCase(), '#1a2050', 8, '#ffffff', 3), x + 52, y + 4, nw, 14, 4)]);
     richText(s, x + 52, y + 22, it.desc, 29, 11, '#ffffff', head, undefined, '#000000');
     if (it.tag) {
       const tt = text(s, x + w - 4, y - 5, it.tag, KIT.text, 8, '#000000', 3).setOrigin(1, 0), tg = s.add.graphics();
       bold(tg, x + w - tt.width - 14, y - 9, tt.width + 18, 15, dark(it.color, 15), dark(it.color, 50), 5);
+      centerIn(tt, x + w - tt.width - 14, y - 9, tt.width + 18, 15, 5);
       head.add([tg, tt]);
     }
   };
   // ---- de vraag op een witte balk
   const qg = s.add.graphics(), q = text(s, W / 2 + 2, 112 + more, o.question.toUpperCase(), '#1a4ad8', 8, '#ffffff', 3).setOrigin(0.5, 0);
-  bold(qg, W / 2 - q.width / 2 - 16, 108 + more, q.width + 28, 15, KIT.paper, KIT.paperDark, 5);
+  const qx = Math.round(W / 2 - q.width / 2 - 16);
+  bold(qg, qx, 108 + more, q.width + 28, 15, KIT.paper, KIT.paperDark, 5);
+  centerIn(q, qx, 108 + more, q.width + 28, 15, 5);
   c.add([qg, q]);
 
   // ---- de tegels, per rij gecentreerd in de ruimte tussen de vraag en de onderrand
@@ -81,7 +86,9 @@ export function pickScreen(s: Phaser.Scene, o: PickOptions): { key: (k: string) 
     if (t.disabled) {
       k.each((ob: Phaser.GameObjects.GameObject) => { if (ob !== on) (ob as unknown as Phaser.GameObjects.Components.Alpha).setAlpha?.(0.45); });
       const wg = s.add.graphics(), wt = text(s, t.w / 2 + 4, t.h / 2 - 4, t.disabled, KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
-      bold(wg, t.w / 2 - wt.width / 2 - 8, t.h / 2 - 8, wt.width + 18, 15, 0x6a7090, 0x2a2e40, 5);
+      const wx = Math.round(t.w / 2 - wt.width / 2 - 8);
+      bold(wg, wx, t.h / 2 - 8, wt.width + 18, 15, 0x6a7090, 0x2a2e40, 5);
+      centerIn(wt, wx, t.h / 2 - 8, wt.width + 18, 15, 5);
       k.add([wg, wt]);
     }
     const hit = s.add.zone(0, 0, t.w + 4, t.h).setOrigin(0).setInteractive({ useHandCursor: !t.disabled });
@@ -174,9 +181,7 @@ export function mateTile(s: Phaser.Scene, f: Fighter, preview: string, disabled?
     }
     if (preview) {
       bold(g, 5, 64, w - 8, 16, 0x10206a, 0x060a2a, 4);
-      const line = text(s, w / 2 + 2, 68, '', RICH.good, 8, '#000000', 3).setOrigin(0.5, 0);
-      line.setText(preview);
-      c.add(line);
+      c.add(centerIn(text(s, 0, 0, preview, RICH.good, 8, '#000000', 3), 5, 64, w - 8, 16, 4));
     }
   } };
 }

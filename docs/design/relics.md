@@ -9,7 +9,7 @@ Design for the roguelite update. Status: **built** (see the implementation notes
 - **Elites are removed for now.** A rival takes their place on wave 5 of every zone. The zone bosses (wave 10 / 30 / 50 / 70) are the real "elites".
 - **Every relic is Speed, Fly, Power or neutral.** 3 or 5 of one type give a set bonus.
 - **Relics are allowed to be broken**: a high roll should feel great. That only works if **the game gets a lot harder**: faster enemies that hit harder, last longer and counter your build. That is a separate design (see "Difficulty" below) and has to come with relics.
-- **On screen:** relic row top left behind an emerald counter, Heroes cards for new relics and set bonuses, a flash when a relic triggers.
+- **On screen:** a RELICS button top left behind the emerald counter (since 17 Dec 2026; first a row of icons). It opens a window with every relic and your set progress, and opens up for a moment when a relic does something. Heroes cards for new relics and set bonuses, a flash when a relic triggers.
 
 ## Where relics come from
 
@@ -89,7 +89,7 @@ Reworked 2026-12-13 from Duncan's updated document ("Sonic rogue rogelikelements
 | Uncommon | EXP Scope | +1% EXP for every 10 rings you hold (max +50%). Replaces Treasure Scope; still needs balancing |
 | Uncommon | Chao Egg | Hatches after 10 waves into a random rare relic |
 | Uncommon | Shield | Use 3+ Boost on a move: the next hit you take this fight does 30% less damage (doesn't stack) |
-| Rare | Sunglasses | Zone effects don't affect your team (was uncommon) |
+| Rare | Sunglasses | Heat, Frostbite, Winds and Mirror Ice don't affect your team (was uncommon). Groove and Gachapop stay, they can help you (17 Dec 2026) |
 | Rare | Crystal Ring | Ultimates cost 1 Boost less |
 | Rare | Ancient Light | At the start of a rival or boss fight, pick a stance: Attack (ATK +3) or Defend (DEF +3) |
 | Rare | Healing Ring | Every heal on your team hits the enemy for 2% of your rings (was 20%: far too strong). Replaces Emerald Radar |
@@ -119,7 +119,7 @@ Pick 1 of 3. Very strong, always with a catch.
 | Phantom Ruby | +5% damage and −3% damage taken per raised stat step (was +35% damage) | Start of a wave: 25% chance to reset all changes of 1 random stat (was: 20% of waves become a zone boss) |
 | Death Egg Blueprint | 4 reward monitors instead of 3 | 80% chance at least one is an Eggman Monitor, 30% chance two are |
 | Egg Mobile Core | Shop prices -50% | You no longer heal after bosses |
-| Chaos Emerald Replica | Counts as an extra Chaos Emerald, and +3% damage per Chaos Emerald | Bosses and rivals have 1 extra shield and 1 extra trait |
+| Chaos Emerald Replica | Counts as an extra Chaos Emerald, and +8% damage per Chaos Emerald (was +3%) | Bosses and rivals have 1 extra shield and 1 extra trait |
 | Mimic Chip (new, name open) | In rival and boss fights your team copies their traits | All allies permanently lose 50% max HP |
 | Egg Anchor (new, name open) | +10% damage for every SPD stage you are slower than the enemy | Priority moves lower your SPD by 1 |
 | Badnik Battery | Basic Attack gives +1 extra Boost, and moves cost 1 Boost less (not ultimates) | Getting hit gives no Boost |
@@ -152,7 +152,7 @@ Built: the start screen shows a random Speed, Fly and Power starter relic plus a
 | Speed | Ring Energy | +1% damage per 25 rings you hold (up to +50%) |
 | Speed | Training Weights | Until wave 30, start each wave at SPD -1 (doesn't lower SPD that is already raised, so Sonic and Shadow can work around it), but gain 50% more EXP. From wave 31, start each wave at SPD +1 (unless higher) |
 | Fly | Bubble Shield | Waves 1-10: 40% less damage. After that: 50% chance every wave to halve the next hit |
-| Fly | Master Emerald Shard | -20% damage and +20% damage taken until your first Chaos Emerald, then +6% damage per emerald (was -15% / +8%) (the +5% max HP per emerald was removed) |
+| Fly | Master Emerald Shard | -20% damage and +20% damage taken until your first Chaos Emerald, then +10% damage per emerald (was +6%, before that -15% / +8%) (the +5% max HP per emerald was removed) |
 | Fly | Tails' Toolbox | One extra bag slot right away, and one more after the first main boss. You can use 2 items per fight. Must not break the bag UI |
 | Fly | Mystery Chao Egg | After wave 25, choose 1 of 3 rare relics |
 | Power | Flame Shield | Waves 1-10: your first attack each wave does double damage. After wave 10: +25% |
@@ -263,3 +263,18 @@ Round 2: Master Emerald Shard without the HP bonus: 21% win (was 38.7%), now abo
 
 The sim now picks its start relic at random (it couldn't compare starters and always took the Speed one). With a random pick out of the 4, HARD wins 11.3% (mean wave 49.3; deaths zone 2-4 44%, zone 5-8 41%). Eggman relics as a *start* pick are weak (Egg Engine 3.7%, Death Egg Blueprint 4.1%, Replica 6.1%): their bonuses grow with emeralds and waves.
 
+## Emerald relics (17 Dec 2026)
+
+Damage bonuses add up since 16 Dec, so the emerald relics got more. Sim, 1600 runs per row, every run starts with that relic (a normal start wins 14.5%):
+
+| Relic | Per emerald | Wins | Average wave |
+|---|---|---|---|
+| Master Emerald Shard | +6% (old) | 16.1% | 53.3 |
+| Master Emerald Shard | +8% | 19.6% | 55.2 |
+| Master Emerald Shard | **+10%** | 20.6% | 55.7 |
+| Chaos Emerald Replica | +3% (old) | 3.1% | 36.9 |
+| Chaos Emerald Replica | +6% | 4.6% | 39.7 |
+| Chaos Emerald Replica | **+8%** | 6.9% | 41.6 |
+| Chaos Emerald Replica | +10% | 7.3% | 42.3 |
+
+For comparison, also from wave 1: Phantom Ruby 11.6%, Egg Anchor 9.6%. The extra shield and trait of the Replica cost more than its damage gives, also at +10%.

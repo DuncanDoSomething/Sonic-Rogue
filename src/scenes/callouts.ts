@@ -8,7 +8,7 @@
 // - tekst met kleur-markup voor het tekstvak ({e}45 EXP{/}).
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
-import { FONT, KIT, bold, text } from './uiKit';
+import { FONT, KIT, bold, slant, text } from './uiKit';
 import { RICH } from './richText';
 
 const hex = (c: string) => Phaser.Display.Color.HexStringToColor(c).color;
@@ -75,10 +75,19 @@ export const STATUS_COL: Record<StatusCode, string> = { STN: '#ffe14a', FRZ: '#9
 export const STATUS_WORD: Record<StatusCode, string> = { STN: 'STUNNED', FRZ: 'FROZEN', PSN: 'POISONED', SHK: 'SHOCKED' };
 
 /** Linksboven = (0,0) van de tekst; het vlak loopt van x-6 tot x-6+w. data: w, off (= -6), num (het getal). */
-export function statusTag(s: Phaser.Scene, code: StatusCode, turns: number) {
+export function statusTag(s: Phaser.Scene, code: StatusCode, turns: number, small = false) {
   const col = STATUS_COL[code];
-  const t = text(s, 0, 0, code, '#ffffff', 8, '#000000', 3);
-  const num = text(s, t.width + 6, 0, String(turns), '#ffffff', 8, '#000000', 3);
+  // op een duo-kaart: precies zo hoog als de regel waar anders het level staat
+  if (small) {
+    const t = text(s, 0, 0, code, '#10131c'), num = text(s, t.width + 5, 0, String(turns), '#10131c'), g = s.add.graphics(), w = t.width + 20;
+    slant(g, -5, -2, w + 1, 11, 3, KIT.ink);
+    slant(g, -4, -1, w - 1, 9, 3, hex(col), shade(col, 18));
+    const c = s.add.container(0, 0, [g, t, num]);
+    c.setData('w', w); c.setData('off', -4); c.setData('num', num);
+    return c;
+  }
+  const t = text(s, 0, -1, code, '#ffffff', 8, '#000000', 3);
+  const num = text(s, t.width + 6, -1, String(turns), '#ffffff', 8, '#000000', 3);
   const w = t.width + 22, h = 13;
   const g = s.add.graphics();
   bold(g, -6, -2, w, h, hex(col), shade(col, 45), 6);
@@ -89,7 +98,7 @@ export function statusTag(s: Phaser.Scene, code: StatusCode, turns: number) {
 
 /** Label zoals BOSS / SHELL / LOCK-ON. Linksboven = (0,0) van de tekst; het vlak loopt van x-9 tot x-9+w. */
 export function plainTag(s: Phaser.Scene, label: string, top: number, bottom: number) {
-  const t = text(s, 0, 0, label, KIT.text, 8, '#000000', 3);
+  const t = text(s, 2, -1, label, KIT.text, 8, '#000000', 3);
   const g = s.add.graphics();
   bold(g, -9, -2, t.width + 16, 13, top, bottom, 6);
   const c = s.add.container(0, 0, [g, t]);

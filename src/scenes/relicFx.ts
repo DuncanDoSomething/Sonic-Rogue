@@ -2,7 +2,7 @@
 // Grote relic-momenten: de Ancient Light-houding (2 Heroes-kaarten) en de Mimic Chip-cut-in.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
-import { KIT, bold, slant, text, titleBanner, bottomBar, medallion } from './uiKit';
+import { KIT, bold, slant, text, titleBanner, bottomBar, medallion, centerIn } from './uiKit';
 import { markHud } from './battleCamera';
 import { audio } from '../audio';
 import { onlyPicks } from '../controls';
@@ -37,6 +37,7 @@ export function stanceCards(s: Phaser.Scene, fight: string, wait: number): { key
     const nb = s.add.graphics();
     bold(nb, 14, 104, cw - 8, 22, KIT.paper, KIT.paperDark, 8);
     const nt = text(s, cw / 2 + 10, 110, name, ink, 8, '#ffffff', 3).setOrigin(0.5, 0).setScale(1.25);
+    centerIn(nt, 14, 104, cw - 8, 22, 8);
     const d1 = text(s, cw / 2 + 6, 134, l1, KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
     const d2 = text(s, cw / 2 + 4, 147, l2, KIT.textGold, 8, '#000000', 3).setOrigin(0.5, 0);
     const hit = s.add.zone(0, 0, cw + 20, ch).setOrigin(0).setInteractive({ useHandCursor: true });

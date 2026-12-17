@@ -1,14 +1,13 @@
 import Phaser from 'phaser';
 import { audio } from '../audio';
-import { EMERALDS, ZONES, ZONE_HELP, ZONE_TIP } from '../data/zones';
+import { EMERALDS, ZONES } from '../data/zones';
 import { MAP_SCALE, MAP_SPOTS } from '../data/worldMap';
-import { CALM_HEAL, WILD, type RouteOption } from '../data/routes';
+import type { RouteOption } from '../data/routes';
 import { addMapDetails } from './mapDetails';
 import { heroesCover } from './waveCards';
 import { battleTimeScale } from '../data/settings';
-import { KIT, bold, slab } from './uiKit';
-import { BACK, keyBar } from './keyBar';
-import { richText, RICH } from './richText';
+import { onlyPicks } from '../controls';
+import { CARD, zoneBar, zoneCard, zoneWindow } from './zoneCards';
 
 const W = 480;
 const H = 270;
@@ -18,9 +17,9 @@ const HEADER_H = 44;
 const MARKER_SCALE = 2;
 /** het hoofdje staat óp de marker: zijn onderkant net onder het midden van het rondje */
 const HEAD_FOOT = 3;
-/** het info-vak bij het kiezen: bovenkant op het scherm, en hoeveel de camera daarvoor mag zakken */
-const PANEL_TOP = H - 50;
-const PANEL_DROP = 40;
+/** het vak met de twee zones: bovenkant op het scherm, en hoeveel de camera daarvoor mag zakken */
+const PANEL_TOP = H - 82;
+const PANEL_DROP = 72;
 
 export interface MapSceneData {
   /** scène die gepauzeerd is en daarna verder gaat (krijgt het event 'mapdone', met de gekozen optie) */
@@ -45,7 +44,8 @@ type Pt = { x: number; y: number };
 /**
  * Wereldkaart in de stijl van Sonic Advance 2: na een zone-boss schuift het beeld naar de kaart en loopt het hoofdje
  * van je character over een stippellijn naar de volgende zone. Bovenin de zone, onderin je Chaos Emeralds.
- * Met een routekeuze (docs/design/routes.md): eerst kies je een van de twee zones (links/rechts, I = info, Z = gaan).
+ * Met een routekeuze (docs/design/routes.md): eerst kies je een van de twee zones (links/rechts). Z of een klik opent het
+ * venster met alles over die zone (pijltjes = de tabs); READY (nog een keer Z) = gaan, het pijltje op de rand (X) = terug.
  * Een toets of klik slaat het lopen over; daarna gaat de kaart vanzelf (of met een toets) weer weg.
  */
 export class MapScene extends Phaser.Scene {
@@ -97,7 +97,7 @@ export class MapScene extends Phaser.Scene {
   create() {
     const { d } = this;
     // de kaart staat onder de band (niet erachter), zodat je hem helemaal ziet
-    this.add.rectangle(0, 0, 2000, H, 0x0080f8).setOrigin(0);
+    this.add.rectangle(0, 0, 2000, H + PANEL_DROP, 0x0080f8).setOrigin(0);
     const map = this.add.image(0, HEADER_H, 'world_map').setOrigin(0).setScale(MAP_SCALE);
     const cam = this.cameras.main;
     cam.setBounds(0, 0, map.displayWidth, H);
@@ -147,7 +147,8 @@ export class MapScene extends Phaser.Scene {
     const mapW = this.textures.get('world_map').getSourceImage().width * MAP_SCALE;
     cam.setBounds(0, 0, mapW, H + PANEL_DROP);
     cam.centerOn(pts.reduce((n, p) => n + p.x, 0) / pts.length, H / 2);
-    const aimY = () => Phaser.Math.Clamp(this.spot(options[this.choice].zone).y - PANEL_TOP + 16, 0, PANEL_DROP);
+    // (jijzelf blijft ook in beeld, zolang de zone niet onder de band bovenin verdwijnt)
+    const aimY = () => { const y = this.spot(options[this.choice].zone).y, drop = (v: number) => v - PANEL_TOP + 16; return Phaser.Math.Clamp(Math.max(drop(y), Math.min(drop(from.y), y - HEADER_H - 22)), 0, PANEL_DROP); };
     cam.scrollY = aimY();
     this.hud.right.setText('CHOOSE YOUR ZONE').setAlpha(1);
     const lines = this.add.graphics().setDepth(2);
@@ -161,13 +162,25 @@ export class MapScene extends Phaser.Scene {
       this.add.text(p.x + 9.5, p.y - 8.5, '!', { fontFamily: FONT, fontSize: '8px', color: '#ffffff' }).setOrigin(0.5).setDepth(4);
     }
     let blink: Phaser.Time.TimerEvent | undefined;
-    let panel: Phaser.GameObjects.Container | undefined;
-    let info: Phaser.GameObjects.Container | undefined;
+    let win: ReturnType<typeof zoneWindow> | undefined;
+    // onderin: het vak met de twee zones, elk met zijn eigen achtergrond
+    const box = this.add.container(0, 0).setDepth(22), bg = this.add.graphics();
+    zoneBar(bg, PANEL_TOP);
+    box.add(bg);
+    const gap = Math.round((W - 2 * CARD.w) / 3);
+    const cards = options.map((o, i) => zoneCard(this, gap + i * (CARD.w + gap), PANEL_TOP + 16, o, {
+      over: () => { if (!win && this.choice !== i) { this.choice = i; audio.sfx('cursormove'); draw(); } },
+      tap: () => { if (win || performance.now() < readyAt) return; this.choice = i; draw(); open(); },
+    }));
+    cards.forEach(c => box.add(c.c));
+    box.setScrollFactor(0, 0, true);
+    cards.forEach(c => c.c.each((q: Phaser.GameObjects.GameObject) => (q as unknown as Phaser.GameObjects.Components.ScrollFactor).setScrollFactor?.(0)));
     const draw = () => {
       lines.clear();
       options.forEach((o, i) => {
         const on = i === this.choice;
         for (const p of this.route(from, this.spot(o.zone)).slice(1, -1)) this.dot(lines, p, on ? 1 : 0.4, on ? 0xe8302a : 0xffffff);
+        cards[i].set(on);
       });
       // de gekozen zone knippert
       blink?.remove();
@@ -176,26 +189,28 @@ export class MapScene extends Phaser.Scene {
       let lit = true;
       target.setTexture('map_marker_target');
       blink = this.time.addEvent({ delay: 220, loop: true, callback: () => { lit = !lit; target.setTexture(lit ? 'map_marker_target' : 'map_marker_open'); } });
-      panel?.destroy();
-      panel = this.zonePanel(options[this.choice]);
-      if (info) { info.destroy(); info = this.infoBox(options[this.choice], () => toggleInfo()); }
       this.tweens.killTweensOf(cam);
       this.tweens.add({ targets: cam, scrollY: aimY(), duration: 260, ease: 'Sine.easeOut' });
     };
-    let toggleInfo = () => {};
-    draw();
-    const move = (dir: number) => { if (info) return; this.choice = (this.choice + dir + options.length) % options.length; audio.sfx('cursormove'); draw(); };
-    toggleInfo = () => {
-      if (info) { info.destroy(); info = undefined; audio.sfx('back'); return; }
-      info = this.infoBox(options[this.choice], () => toggleInfo());
+    const still = (c: Phaser.GameObjects.Container) => { c.setScrollFactor(0); c.each((q: Phaser.GameObjects.GameObject) => { if (q instanceof Phaser.GameObjects.Container) still(q); else (q as unknown as Phaser.GameObjects.Components.ScrollFactor).setScrollFactor?.(0); }); };
+    const close = () => { if (!win) return; win.c.destroy(); win = undefined; audio.sfx('back'); };
+    const open = () => {
+      if (win) return;
+      // (wat er in het venster bijgetekend wordt, moet ook stil blijven staan)
+      win = zoneWindow(this, options[this.choice], { ready: () => go(), back: close, redraw: () => { if (win) still(win.c); } });
+      win.c.setDepth(30).setAlpha(0);
+      still(win.c);
+      this.tweens.add({ targets: win.c, alpha: 1, duration: 140 });
       audio.sfx('confirm', { volume: 0.6 });
     };
+    const move = (dir: number) => { if (win) { win.move(dir); return; } this.choice = Phaser.Math.Wrap(this.choice + dir, 0, options.length); audio.sfx('cursormove'); draw(); };
     const go = () => {
-      if (info) { toggleInfo(); return; }
-      audio.sfx('confirm');
+      if (!win) return;
+      audio.sfx('confirm2');
       this.input.keyboard!.off('keydown', onKey);
       blink?.remove();
-      panel?.destroy();
+      win.c.destroy();
+      box.destroy();
       lines.clear();
       this.hud.right.setAlpha(0);
       const o = options[this.choice];
@@ -211,84 +226,21 @@ export class MapScene extends Phaser.Scene {
     };
     const onKey = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (k === 'arrowleft' || k === 'arrowup' || k === 'a' || k === 'w') move(-1);
-      else if (k === 'arrowright' || k === 'arrowdown' || k === 'd' || k === 's') move(1);
-      else if (k === 'i') toggleInfo();
-      else if (k === 'x' || k === 'escape') { if (info) toggleInfo(); }
-      else if (k === 'z' || k === 'enter' || k === ' ') go();
+      if (['arrowleft', 'arrowup', 'a', 'w'].includes(k)) move(-1);
+      else if (['arrowright', 'arrowdown', 'd', 's'].includes(k)) move(1);
+      else if (['x', 'escape', 'backspace'].includes(k)) close();
+      else if (['z', 'enter', ' ', 'i'].includes(k) && !e.repeat) { if (!win) open(); else if (k === 'i') close(); else go(); }
     };
-    // ook met de muis: een zone aanklikken = kiezen (nog een keer = gaan)
+    draw();
+    const readyAt = performance.now() + 400;
+    // ook de zones op de kaart zelf: aanwijzen en openen
     options.forEach((o, i) => {
       const p = this.spot(o.zone);
       const z = this.add.zone(p.x, p.y, 34, 34).setInteractive({ useHandCursor: true }).setDepth(6);
-      z.on('pointerdown', () => { if (info) return; if (this.choice === i) go(); else { this.choice = i; audio.sfx('cursormove'); draw(); } });
+      z.on('pointerdown', (q: Phaser.Input.Pointer) => { if (win || performance.now() < readyAt) return; const was = this.choice === i; this.choice = i; draw(); if (onlyPicks(q, was)) audio.sfx('cursormove'); else open(); });
     });
     // even wachten, zodat de Z die de boss versloeg niet meteen kiest
     this.time.delayedCall(400, () => this.input.keyboard!.on('keydown', onKey));
-  }
-
-  private effectOf(zone: string) { return ZONES.find(z => z.id === zone)?.effect; }
-
-  /** Onderin: naam van de zone, het zone-effect in één regel, CALM / WILD! en "I Info". */
-  private zonePanel(o: RouteOption) {
-    const c = this.add.container(0, 0).setScrollFactor(0).setDepth(22);
-    const z = ZONES.find(x => x.id === o.zone);
-    const e = this.effectOf(o.zone);
-    const h = 46, y0 = H - h - 4;
-    const g = this.add.graphics();
-    bold(g, 2, y0, W - 16, h, o.wild ? KIT.red : KIT.blue, o.wild ? KIT.redDark : KIT.blueDark, 10);
-    const st = (x: number, y: number, t: string, color: string, size = 8) =>
-      this.add.text(x, y, t, { fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#000000', strokeThickness: size > 8 ? 5 : 3 });
-    c.add([g, st(20, y0 + 6, (z?.name ?? o.zone).toUpperCase(), '#ffffff', 16)]);
-    c.add(st(20, y0 + 29, e ? `${e.name}: ${ZONE_HELP[e.kind]}` : 'No zone effect', '#ffffff'));
-    const tg = this.add.graphics();
-    slab(tg, W - 112, y0 - 10, 84, 18, o.wild, 8);
-    c.add([tg, this.add.text(W - 66, y0 - 1, o.wild ? 'WILD!' : 'CALM', { fontFamily: FONT, fontSize: '8px', color: o.wild ? '#7a1020' : KIT.textBlue }).setOrigin(0.5)]);
-    const keys = keyBar(this, W - 24, y0 + 26, [{ k: 'i', label: 'INFO', col: 'dark' }, { k: 'z', label: 'GO', col: 'gold' }], { align: 'right', up: 10, down: 10 });
-    c.add(keys);
-    c.setScrollFactor(0, 0, true);
-    keys.fix();
-    return c;
-  }
-
-  /** I: groot vak met het zone-effect en wat Calm / Wild doet, in de kleuren van de rest van de game. */
-  private infoBox(o: RouteOption, onClose: () => void) {
-    const c = this.add.container(0, 0).setScrollFactor(0).setDepth(30);
-    const z = ZONES.find(x => x.id === o.zone);
-    const e = this.effectOf(o.zone);
-    const dim = this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0);
-    c.add(dim);
-    const bw = 340, x0 = (W - bw) / 2 - 4, y0 = 56;
-    const body = this.add.container(0, 0);
-    let y = y0 + 36;
-    const head = (t: string) => { body.add(this.add.text(x0 + 18, y, t, { fontFamily: FONT, fontSize: '8px', color: KIT.textGold, stroke: '#000000', strokeThickness: 3 })); y += 13; };
-    const para = (t: string) => { y += richText(this, x0 + 22, y, t, 37, 11, '#ffffff', body, undefined, '#000000') * 11 + 4; };
-    head('ZONE EFFECT');
-    para(e ? `{s}${e.name}{/}: ${ZONE_TIP[e.kind]}` : 'No zone effect here.');
-    head(o.wild ? 'WILD AREA' : 'CALM AREA');
-    if (o.wild) {
-      para(`- Enemies {b}+${Math.round((WILD.foeHp - 1) * 100)}% HP{/} and {b}ATK{/}`);
-      para(`- {b}${WILD.duo}x duo battles{/}, rival {b}+${WILD.rivalShields} shield{/}`);
-      para(`- Rings {n}x${WILD.rings}{/}, {g}better reward cards{/}`);
-      para('- The zone boss drops a {g}relic{/}');
-    } else {
-      para('- Normal enemies');
-      para(`- Team {g}heals ${Math.round(CALM_HEAL * 100)}%{/} on arrival`);
-    }
-    const bh = y - y0 + 14;
-    const g = this.add.graphics();
-    bold(g, x0, y0, bw, bh, o.wild ? 0xa82430 : 0x1a3cb0, o.wild ? 0xa82430 : 0x1a3cb0, 10);
-    c.add([g, this.add.text(x0 + 22, y0 + 8, (z?.name ?? o.zone).toUpperCase(), { fontFamily: FONT, fontSize: '16px', color: '#ffffff', stroke: '#000000', strokeThickness: 5 }), body]);
-    const tg = this.add.graphics();
-    slab(tg, x0 + bw - 86, y0 + 8, 70, 18, o.wild, 8);
-    c.add([tg, this.add.text(x0 + bw - 47, y0 + 17, o.wild ? 'WILD!' : 'CALM', { fontFamily: FONT, fontSize: '8px', color: o.wild ? '#7a1020' : KIT.textBlue }).setOrigin(0.5)]);
-    // (overal tikken sluit; de zones eronder doen dan niet mee)
-    dim.setScrollFactor(0).setInteractive().on('pointerdown', onClose);
-    const keys = keyBar(this, x0 + bw - 12, y0 + bh + 6, [{ ...BACK, act: onClose }], { align: 'right', down: 12 });
-    c.add(keys);
-    keys.fix();
-    void RICH;
-    return c;
   }
 
   // ---------------------------------------------------------------- lopen naar de zone

@@ -227,7 +227,7 @@ export type CounterId = 'lockOn' | 'hardening' | 'steady' | 'quick' | 'critArmor
 export interface CounterDef { id: CounterId; name: string; desc: string; /** zo kort mogelijk, voor de tooltip */ short: string; }
 export const COUNTERS: Record<CounterId, CounterDef> = {
   lockOn:      { id: 'lockOn', name: 'Lock-On', desc: 'Its attacks never miss and can\'t be dodged.', short: "Can't miss or be dodged." },
-  hardening:   { id: 'hardening', name: 'Hardening', desc: 'Every hit on it raises its DEF by 1.', short: 'Each hit on it: DEF +1.' },
+  hardening:   { id: 'hardening', name: 'Hardening', desc: 'Every 3 hits on it raise its DEF by 1.', short: 'Every 3 hits on it: DEF +1.' },
   steady:      { id: 'steady', name: 'Steady', desc: 'It can\'t be stunned or frozen.', short: "Can't be stunned or frozen." },
   quick:       { id: 'quick', name: 'Quick', desc: 'It always goes first.', short: 'Always goes first.' },
   critArmor:   { id: 'critArmor', name: 'Crit Armor', desc: 'It can\'t be hit critically.', short: "Can't take crits." },
@@ -245,6 +245,14 @@ export function rivalCounter(party: string[], last: CounterId | undefined, rng: 
   const fresh = opts.filter(c => c !== last);
   const pool = fresh.length ? fresh : (Object.keys(COUNTERS) as CounterId[]).filter(c => c !== last);
   return pool[Math.floor(rng() * pool.length)];
+}
+/** Hardening: na zoveel klappen DEF +1. */
+export const HARDEN_HITS = 3;
+/** Hij vangt een klap: is dit de derde? Dan gaat zijn DEF omhoog. */
+export function hardenHit(f: Fighter): boolean {
+  if (!f.has('hardening') || f.fainted || f.stage('def') >= 6 || ++f.hardHits < HARDEN_HITS) return false;
+  f.hardHits = 0;
+  return true;
 }
 /** Kan dit doelwit verdoofd of bevroren worden? (Steady niet) */
 export const canStun = (f: Fighter) => !f.counters.includes('steady');
@@ -296,13 +304,9 @@ export function traitEndOfTurn(e: Fighter, rings: number) {
 // ---------------------------------------------------------------- de eindbaas (Super Egg Robo Z, wave 90)
 /** Type per fase: zo is geen team de hele tijd in het nadeel (en wisselen loont). */
 export const FINAL_PHASE_TYPES: FighterType[] = ['power', 'speed', 'fly'];
-/** Fase hoort bij het aantal gebroken schilden: elke 2 een fase verder. */
-export function finalPhaseFor(segmentsTotal: number, hp: number, maxHp: number) {
-  // schilden over: tel de grenzen (zelfde afronding als shieldCap) die nog onder de HP liggen
-  const size = maxHp / segmentsTotal;
-  let left = hp > 0 ? 1 : 0;
-  for (let k = 1; k < segmentsTotal; k++) if (Math.round(size * k) < hp) left++;
-  return Math.min(3, 1 + Math.floor((segmentsTotal - left) / 2));
+/** Fase hoort bij het aantal gebroken schilden: elke 2 een fase verder (helen zet hem niet terug). */
+export function finalPhaseFor(e: Fighter) {
+  return Math.min(3, 1 + Math.floor(e.shieldsBroken / 2));
 }
 /** Zet de nieuwe fase: ander type, ATK +1. Geeft true als de fase veranderde. */
 export function enterFinalPhase(e: Fighter, phase: number) {
@@ -1168,6 +1172,8 @@ export class Fighter {
   superTaken = SUPER_VULNERABLE;
   /** Boss-schilden (zoals PokéRogue): de HP-balk is in zoveel stukken verdeeld (0 = geen schilden). */
   segments = 0;
+  /** Hoeveel schilden al kapot zijn (van boven af). Kapot blijft kapot: heelt hij erboven, dan komt er geen schild terug. */
+  shieldsBroken = 0;
   /** Hard Shell / Shell Up: de volgende klap doet SHELL_FACTOR schade. */
   shell = false;
   /** Silver: brokstukken die om hem heen zweven (0 tot MAX_DEBRIS), en hoeveel hij er de laatste keer gooide */
@@ -1175,6 +1181,8 @@ export class Fighter {
   debrisThrown = 0;
   /** Psychokinesis: deze wave al een stat erbij gekregen */
   psychoDone = false;
+  /** Hardening: hoeveel klappen hij al ving (na HARDEN_HITS begint het opnieuw) */
+  hardHits = 0;
   /** Storm Front: deze beurt breekt er geen brokstuk */
   debrisSafe = false;
   /** Debris Storm: zoveel beurten draait Silvers puin nog om dit doelwit, hoe hard, en van wie */
@@ -1476,21 +1484,24 @@ export function calcHit(attacker: Fighter, target: Fighter, move: MoveDef, rng: 
  * Boss-schilden, zoals in PokéRogue: de HP-balk is verdeeld in `segments` stukken. Een klap die over een grens
  * gaat, stopt precies op die grens: zo breek je één schild per klap. Alleen een hele harde klap breekt er meer:
  * wat er over is moet minstens 2x een stuk zijn voor het tweede schild, 4x voor het derde, enzovoort.
- * Geeft de echte schade terug en hoeveel schilden er braken.
+ * Een gebroken schild blijft weg (`shieldsBroken`): heelt de vijand weer boven die grens, dan telt hij niet meer.
+ * Geeft de echte schade terug en hoeveel schilden er braken, en telt die meteen bij `target.shieldsBroken`.
  */
 export function shieldCap(target: Fighter, damage: number): { damage: number; broken: number } {
   const n = target.segments;
   if (n < 2 || damage <= 0) return { damage, broken: 0 };
   const size = target.maxHp / n;
   const thr = (k: number) => Math.round(size * k);
-  // eerstvolgende grens onder de huidige HP
+  // eerstvolgende grens onder de huidige HP, van de schilden die nog heel zijn
   let k0 = 0;
-  for (let k = n - 1; k >= 1; k--) if (thr(k) < target.hp) { k0 = k; break; }
+  for (let k = n - 1 - target.shieldsBroken; k >= 1; k--) if (thr(k) < target.hp) { k0 = k; break; }
   if (k0 === 0 || target.hp - damage > thr(k0)) return { damage, broken: 0 };
   const extra = damage - (target.hp - thr(k0));
   let bypass = 0;
   while (bypass < k0 && extra >= Math.round(size * 2 ** (bypass + 1))) bypass++;
   const landAt = bypass >= k0 ? 0 : thr(k0 - bypass);
+  // alles vanaf grens k0 - bypass is nu kapot (ook een grens waar gif of terugslag hem eerder al onder bracht)
+  target.shieldsBroken = Math.min(n - 1, n - k0 + bypass);
   return { damage: Math.min(damage, target.hp - landAt), broken: bypass + 1 };
 }
 
@@ -1504,7 +1515,8 @@ export const SHIELD_STATS = ['atk', 'def', 'spd'] as const;
  */
 export function shieldRage(target: Fighter, broken: number, rng: () => number = Math.random): { raises: Array<[StageKey, number]>; last: boolean } {
   if (!broken || target.fainted || target.segments < 2) return { raises: [], last: false };
-  const last = target.segments >= LAST_SHIELD_FROM && target.hp <= Math.round(target.maxHp / target.segments);
+  // (het laatste schild breekt maar één keer: dan staan er nog segments - 1 kapot, en vóór deze klap nog niet)
+  const all = target.segments - 1, last = target.segments >= LAST_SHIELD_FROM && target.shieldsBroken >= all && target.shieldsBroken - broken < all;
   const raises: Array<[StageKey, number]> = [];
   for (let i = 0; i < broken; i++) {
     const open = SHIELD_STATS.filter(k => target.stages[k] + raises.filter(r => r[0] === k).reduce((n, r) => n + r[1], 0) < MAX_STAGE);

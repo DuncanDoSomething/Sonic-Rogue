@@ -39,8 +39,15 @@ export const HERO_COLORS: Record<string, [number, number]> = {
   rouge: [0xd83a8a, 0x4a0a3a],
 };
 
+/** Naamkleur van een held op een donker vlak. */
+export const HERO_TEXT: Record<string, string> = { sonic: '#7aa8ff', tails: '#ffc050', knuckles: '#ff7a6a', amy: '#ff9ac8', cream: '#ffe0a0', shadow: '#c0c0d8', silver: '#8af0e4' };
+
 /** Kleuren van een relic: de type-kleur, en een character-relic in de kleur van dat character. */
 export const relicColors = (r: RelicDef): [number, number] => (r.hero ? HERO_COLORS[r.hero] : undefined) ?? RELIC_COLOR[r.type];
+
+/** Naam van een relic op een donker of blauw vlak: de kleur van zijn set, of van het character waar hij bij hoort. */
+const RELIC_TEXT: Record<string, string> = { speed: '#6ad8ff', fly: '#ffd23a', power: '#ff7a6a', neutral: '#d0d6ee', eggman: '#f09ae0' };
+export const relicText = (r: RelicDef) => (r.hero ? HERO_TEXT[r.hero] : undefined) ?? RELIC_TEXT[r.type];
 
 /** de vaste helling van alle schuine vormen (px per hele hoogte van een knop) */
 export const LEAN = 10;
@@ -69,6 +76,18 @@ export function outline(t: Phaser.GameObjects.Text, color: string, thick: 0 | 3)
   t.setStroke(color, thick);
   t.setDisplayOrigin(right ? t.width / 2 : thick ? 2 : 0, thick ? 2 : 0);
   return t;
+}
+
+/**
+ * Zet een regel tekst precies in het midden van een (schuin) vlak: dezelfde x, y, w, h en lean als waarmee je het vlak tekent.
+ * De letters van het font zijn 7 van de 8 px breed en hoog, en een rand duwt ze een paar px op; hier telt alleen wat je echt ziet.
+ * `left`: zoveel ruimte is links al bezet (een icoontje of de ring), de tekst komt in het midden van wat overblijft.
+ */
+export function centerIn<T extends Phaser.GameObjects.Text>(t: T, x: number, y: number, w: number, h: number, lean = 0, left = 0): T {
+  const rim = Math.ceil((t.style.strokeThickness || 0) / 2), k = parseInt(String(t.style.fontSize), 10) / 8, iw = (t.text.length * 8 - 1) * k * t.scaleX, ih = 7 * k * t.scaleY;
+  return t.setPosition(
+    Math.round(x + lean / 2 + left + (w - left - iw) / 2) + (t.displayOriginX - rim) * t.scaleX,
+    Math.floor(y + (h - ih) / 2) + (t.displayOriginY - rim) * t.scaleY);
 }
 
 /** Glass-plaat (Advance): rand, glanzend blauw verloop, lichtrandje bovenaan; met `sel` goud. */
@@ -127,12 +146,23 @@ export function medallion(g: Phaser.GameObjects.Graphics, cx: number, cy: number
   return g;
 }
 
-/** Grote kop in een schuin kleurvlak linksboven (PAUSE, PARTY, REWARD...). */
-export function titleBanner(s: Phaser.Scene, label: string, top: number, bottom: number, x = -16, y = 9) {
-  const g = s.add.graphics();
-  bold(g, x, y, 200, 32, top, bottom, 16);
-  const t = text(s, x + 30, y + 4, label, KIT.text, 24, '#000000', 6);
-  return { g, t };
+/** hoe ver de kop van de linkerrand staat, en hoe breed hij dan is tot de schuine kant: links en rechts van het woord evenveel ruimte */
+const TITLE_X = 17;
+const titleWidth = (chars: number, size: number) => chars * size - size / 8 + TITLE_X * 2;
+/** Grote kop in een schuin kleurvlak linksboven (PAUSE, PARTY, REWARD...); het vlak is zo breed als het woord. `note`: een klein woord erachter. */
+export function titleBanner(s: Phaser.Scene, label: string, top: number, bottom: number, x = -16, y = 9, size = 24, note = '') {
+  const g = s.add.graphics(), extra = note ? note.length * 8 + 12 : 0, w = titleWidth(label.length, size) + extra - x - 8;
+  bold(g, x, y, w, 32, top, bottom, 16);
+  const t = centerIn(text(s, 0, 0, label, KIT.text, size, '#000000', size > 16 ? 6 : 5), 0, y, titleWidth(label.length, size), 32);
+  const n = note ? centerIn(text(s, 0, 0, note, KIT.textGold, 8, '#000000', 3), 0, y, note.length * 8, 32).setX(titleWidth(label.length, size) - TITLE_X + 12) : undefined;
+  return { g, t, n };
+}
+/** Dezelfde kop in glass-stijl, met een finish-vlag eronder (OPTIONS, ITEMS). */
+export function glassTitle(s: Phaser.Scene, label: string, y: number) {
+  const g = s.add.graphics(), w = titleWidth(label.length, 16);
+  glass(g, -10, y, w + 5, 24);
+  checker(g, 0, y + 26, w - 5);
+  return { g, t: centerIn(text(s, 0, 0, label, KIT.text, 16, '#0a0a30', 5), 0, y, w, 24) };
 }
 
 /** HP-balk in glass-stijl (schuin, met glans). */

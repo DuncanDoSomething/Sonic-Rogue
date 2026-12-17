@@ -46,10 +46,36 @@ Earlier: `showHudTip` now draws through `richTip` (it also shrinks to short text
 
 - **One input path.** Every screen listens to keys. A controller (`src/controls.ts`) and the on-screen buttons (`src/scenes/keyBar.ts`) press those same keys, so a new screen works with everything as soon as its keys work.
 - **Key hints are buttons.** Never write "Z pick  X back" as plain text: use `keyBar(...)`. It draws the letter, the controller button or just the word, and it can be clicked. Full screens have a red `BACK` on the bottom right. In a battle there is no BACK: the move box and (for the second hero of a duo) the text box have a small arrow in their bottom right corner (`backArrow`), and panels that pop up (stats, enemy, zone, types, relics) close when you tap the field.
-- **Centred.** The font is 7 x 7 px, and an outline pushes the letters 2 px right and down. `keyBar` takes care of that; for other buttons that gain or lose their outline use `outline(...)` from uiKit, so the word does not jump.
+- **Centred.** The font is 7 x 7 px, and an outline pushes the letters 2 px right and down. Put every word on a plate with `centerIn(text, x, y, w, h, lean)` from uiKit, with the same numbers as the plate; never guess the offset by hand. Titles at the top left go through `titleBanner` or `glassTitle`, which make the plate as wide as the word. On a slanted card the middle moves to the right the higher you go. `keyBar` takes care of itself; for other buttons that gain or lose their outline use `outline(...)` from uiKit, so the word does not jump.
 - **Yes / No.** A question with two answers shows as two buttons in the bottom right corner, where Fight and Party are.
 - **Controller** is still in testing: it only works with `?test` in the URL (`PADS` in controls.ts).
 - **Sentences that name a key** use `by(keys, pad, touch)` and `controls.name('c')`.
 - **Cards and lists with an explanation:** on touch the first tap only picks (so you can read it), a tap on the gold one takes it. Use `onlyPicks(pointer, wasPicked)`. Plain buttons (Fight, Yes/No, menus) react to the first tap.
 - **Tap areas** are bigger than the drawing and touch each other where possible; a phone needs about 28 game pixels.
 - **Explanations on hover** go through `tipOn(...)` in BattleScene: on touch they stay until you tap somewhere else.
+
+## Windows at the top left (17 Dec 2026)
+
+- **RELICS, BUFFS and BATTLE LOG** (`src/scenes/hudTabs.ts`, keys J / K / L) are Heroes bold buttons on the same line as the emerald counter, each in its own colour (orange, green, purple), without a count. A button lights up when something in it changes. There are no loose buff, relic or set icons on the battlefield any more.
+- **Relics and buffs** share one window (`gridWindow.ts`): icons in a grid, the text of the selected one below. Red = it works against you. The relic window also shows your sets (`setBar.ts`), the same bar as on the relic pick screen. Point at a set (or arrow down to it) and the same text box explains both bonuses; on the pick screen they show in a tooltip (hover, tap, or hold C).
+- **Battle log** (`battleLog.ts`): one row per action, grouped per turn, blue = your team, red = the enemy. Damage and healing in % of max HP between brackets. New effects show up by themselves when they use `popWord`, `changeStage`, `relicToast` or change HP; use `log.zone(...)` for something the zone does.
+- **During a team move film** the HUD is hidden. Anything the player has to see (a banner, stat arrows) goes into `afterFilm` and plays after it; otherwise the picture stands still for seconds.
+- **Back arrow:** `backArrow(..., flat = true)` inside a glass box; `wide` on the edge of a window (battle log, relics, zones).
+- **Faces:** `head_*` in the ui atlas are the Sonic Battle life icons (ripped by Cyb, `tools/build_life_icons.py`), everywhere except the character select screen. Silver keeps his own face with the same finish. Draw them at 1x or 2x, never in between.
+- **Rival fights use cards, bosses use the big banner.** `foeBanner(...)` picks: in a rival fight `foeCard` shows the rival's face, a title and what it does (with colour markup) below his HP box. Always write what it does to the player, not only the name.
+
+## Types and traits (18 Dec 2026)
+
+- **Type icons** have a thin white edge (`tools/build_type_icons.py`): `type_x` 16 px, `type_x_s` 14 px for on a portrait, `type_x_core` 10 px without an edge for in a row of text or on a coloured plate. Never scale them.
+- **Your type** is on the name bar above the text box: face on the left, the name in the middle, the type on the right, with the green or orange arrow in front of it in a 1v1. It follows whoever is choosing. The HP box has no type icon, so notes and the snowflake always fit.
+- **Enemy type:** see below (small, left of the level).
+- **Silver's moves** each have a type: a slanted block in the colour of the type in front of the name, which becomes one shape with the gold bar when you pick it.
+- **Boss traits** are icons in the same style, see difficulty.md.
+- **Enemy type** (18 Dec 2026, Duncan's picks): always the small 14 px icon (`type_x_s`, "cleaner"), directly left of the level, in the HP box and on duo cards. On a duo card a status (STN 2) takes the place of the level and the icon moves left of it. Enemy duo cards are 3 px taller than yours, so the icon fits between a two-line name and the HP bar. The enemy box is as wide as yours (178).
+
+## Options (18 Dec 2026)
+
+- Three tabs right of the OPTIONS title: **GAME** (text speed, battle speed, battle style, Tails' tips, rival talk), **SOUND** (music, sound FX, voices) and **SCREEN** (full screen, screen flashes). New settings go in the tab they belong to, so the list never gets too long.
+- Keys: up from the first row reaches the tabs, left/right there switches tab; Z on a tab goes to its first row. Tabs can be clicked or tapped.
+- **Full screen** uses the browser (`scale.toggleFullscreen`): a key press or the release of a click/tap, because browsers only allow it then. It is not saved; the browser leaves full screen with Esc, and the row follows that. Where the browser can't (iPhone), the row says "Not here".
+

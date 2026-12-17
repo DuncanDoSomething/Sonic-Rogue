@@ -29,7 +29,9 @@ const R = (id: string, name: string, type: RelicType, tier: RelicTier, desc: str
 /** Master Emerald Shard: DMG zonder emeralds, hoeveel harder je dan geraakt wordt, en DMG per emerald. */
 export const SHARD_NONE = -0.2;
 export const SHARD_TAKEN = 1.2;
-export const SHARD_PER = 0.06;
+export const SHARD_PER = 0.1;
+/** Chaos Emerald Replica: DMG per emerald (de Replica telt zelf ook mee). */
+export const REPLICA_PER = 0.08;
 /** De kleine neutrale relics. */
 export const STAR_POST_HEAL = 0.15;
 export const DISCOUNT = 0.8;
@@ -89,7 +91,7 @@ export const RELIC_LIST: RelicDef[] = [
   R('expScope', 'EXP Scope', 'neutral', 'uncommon', '+1% EXP for every 10 rings you hold (max +50%).', ['ui', 'monitor_ring5']),
   R('chaoEgg', 'Chao Egg', 'neutral', 'uncommon', 'Hatches after 10 waves into a random rare relic.', ['chaosdrive']),
   R('shield', 'Shield', 'neutral', 'uncommon', 'Use 3+ Boost on a move: the next hit you take this fight does 30% less damage.', ['ui', 'monitor_shield']),
-  R('sunglasses', 'Sunglasses', 'neutral', 'rare', "Zone effects don't affect your team.", ['mon_badmoon']),
+  R('sunglasses', 'Sunglasses', 'neutral', 'rare', "Heat, Frostbite, Winds and Mirror Ice don't affect your team.", ['mon_badmoon']),
   R('crystalRing', 'Crystal Ring', 'neutral', 'rare', 'Ultimates cost 1 Boost less.', ['ui', 'bigring_0']),
   R('ancientLight', 'Ancient Light', 'neutral', 'rare', 'Rival and boss fights: pick a stance, ATK +3 or DEF +3.', ['ui', 'sparkle_1']),
   R('healingRing', 'Healing Ring', 'neutral', 'rare', 'Every heal on your team hits the enemy for 2% of your rings.', ['shard']),
@@ -106,7 +108,7 @@ export const RELIC_LIST: RelicDef[] = [
   R('phantomRuby', 'Phantom Ruby', 'eggman', 'eggman', 'For every +1 in a stat: +5% DMG and -3% damage taken.', ['mon_alert'], { catch: 'Start of a wave: 25% chance that a random stat resets (ATK, DEF or SPD).' }),
   R('deathEggBlueprint', 'Death Egg Blueprint', 'eggman', 'eggman', '4 reward monitors instead of 3.', ['ui', 'head_eggman'], { catch: 'Often 1-2 are Eggman Monitors.' }),
   R('eggMobileCore', 'Egg Mobile Core', 'eggman', 'eggman', 'Shop prices -50%.', ['mon_eggman'], { catch: 'You no longer heal after bosses.' }),
-  R('emeraldReplica', 'Chaos Emerald Replica', 'eggman', 'eggman', 'Counts as an extra Chaos Emerald. +3% DMG per emerald.', ['shard'], { catch: 'Bosses and rivals get 1 extra shield and trait.' }),
+  R('emeraldReplica', 'Chaos Emerald Replica', 'eggman', 'eggman', 'Counts as an extra Chaos Emerald. +8% DMG per emerald.', ['shard'], { catch: 'Bosses and rivals get 1 extra shield and trait.' }),
   R('mimicChip', 'Mimic Chip', 'eggman', 'eggman', 'Rival and boss fights: your team copies their traits.', ['mon_badswirl'], { catch: 'Your team has 50% less max HP.' }),
   R('eggAnchor', 'Egg Anchor', 'eggman', 'eggman', '+10% DMG for every SPD stage you are below the enemy.', ['mon_badmoon'], { catch: 'Priority moves lower your SPD by 1.' }),
   // ---- starter relics (alleen bij de start, zoals Neow; tellen mee voor de sets)
@@ -115,7 +117,7 @@ export const RELIC_LIST: RelicDef[] = [
   R('ringEnergy', 'Ring Energy', 'speed', 'starter', '+1% DMG per 25 rings you hold (max +50%).', ['ui', 'ring_0']),
   R('trainingWeights', 'Training Weights', 'speed', 'starter', 'Until wave 30: SPD -1 but +50% EXP. Then SPD +1.', ['ui', 'monitor_power']),
   R('bubbleShield', 'Bubble Shield', 'fly', 'starter', 'Waves 1-10: -40% damage taken. Then 50% chance per wave to halve the next hit.', ['ui', 'monitor_shield']),
-  R('masterShard', 'Master Emerald Shard', 'fly', 'starter', 'Until your 1st emerald: -20% DMG and +20% damage taken. Then +6% DMG per emerald.', ['shard']),
+  R('masterShard', 'Master Emerald Shard', 'fly', 'starter', 'Until your 1st emerald: -20% DMG and +20% damage taken. Then +10% DMG per emerald.', ['shard']),
   R('tailsToolbox', "Tails' Toolbox", 'fly', 'starter', '+1 bag slot (+2 after wave 20). 2 items per fight.', ['ui', 'oneup_tails']),
   R('mysteryChaoEgg', 'Mystery Chao Egg', 'fly', 'starter', 'After wave 25, choose 1 of 3 rare relics.', ['chaosdrive']),
   R('flameShield', 'Flame Shield', 'power', 'starter', 'Waves 1-10: first attack 2x damage. Then +25% DMG.', ['ui', 'monitor_thunder']),

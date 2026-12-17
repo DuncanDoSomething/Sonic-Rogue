@@ -120,13 +120,13 @@ export class SummaryScene extends Phaser.Scene {
     // wat ze deze run deden: witte chips onderaan
     const chip = (dx: number, l: string, v: string, col: string) => {
       const cg = this.add.graphics(); slab(cg, sx + dx, y + 40, 74, 12, false, 6);
-      c.add([cg, text(this, sx + dx + 8, y + 42, l, KIT.textNavy), text(this, sx + dx + 76, y + 42, v, col).setOrigin(1, 0)]);
+      c.add([cg, text(this, sx + dx + 8, y + 42, l, KIT.textNavy), text(this, sx + dx + 73, y + 42, v, col).setOrigin(1, 0)]);
     };
     chip(0, 'DMG', short(f.dmg), '#b86a00'); chip(80, 'KOS', `${f.kos}`, '#1a8a2a'); chip(160, 'DOWN', `${f.downs}`, '#c8401a');
     if (mvp) {
       const nx = x + 58 + f.name.length * 16 + 8;
       const mg = this.add.graphics(); slab(mg, nx, y + 8, 44, 13, true, 6);
-      c.add([mg, text(this, nx + 25, y + 10, 'MVP', KIT.textNavy).setOrigin(0.5, 0)]);
+      c.add([mg, text(this, nx + 25.5, y + 11, 'MVP', KIT.textNavy).setOrigin(0.5, 0)]);
     }
     c.x = W + 20;
     this.tweens.add({ targets: c, x: 0, duration: 380, delay: 150 + i * 110, ease: 'Cubic.easeOut' });
@@ -193,7 +193,7 @@ export class SummaryScene extends Phaser.Scene {
     if (mvp) {
       // MVP op de bovenrand van de kaart, rechts: nooit over de sprite
       const mg = this.add.graphics(); slab(mg, x + w - 44, y - 6, 46, 13, true, 6);
-      c.add([mg, text(this, x + w - 19, y - 4, 'MVP', KIT.textNavy).setOrigin(0.5, 0)]);
+      c.add([mg, text(this, x + w - 17.5, y - 3, 'MVP', KIT.textNavy).setOrigin(0.5, 0)]);
     }
     this.tweens.add({ targets: c, y: 0, duration: 380, delay: 150 + i * 110, ease: 'Cubic.easeOut' });
   }

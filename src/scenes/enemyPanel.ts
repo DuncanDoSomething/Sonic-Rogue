@@ -167,8 +167,8 @@ export class EnemyPanel {
   /** kop: type, naam, rank, level, HP-balk, status + stages. Geeft de y eronder terug. */
   private head(c: Phaser.GameObjects.Container, f: Fighter, x: number, y: number, w: number) {
     const s = this.s;
-    c.add(s.add.image(x + 6, y + 4, `type_${f.type}`));
-    this.t(c, x + 16, y, shortName(f), KIT.textGold);
+    c.add(s.add.image(x + 8, y + 5, `type_${f.type}_s`));
+    this.t(c, x + 17, y, shortName(f), KIT.textGold);
     const lv = this.t(c, x + w - 2, y, `Lv.${f.level}`, '#ffffff').setOrigin(1, 0);
     const rank = this.host.rank();
     if (rank) this.t(c, lv.x - lv.width - 8, y, rank.text, rank.color).setOrigin(1, 0);
@@ -205,10 +205,11 @@ export class EnemyPanel {
     this.t(c, tx, y, 'IT HITS', '#8a94e0').setOrigin(1, 0);
     y += 11;
     for (const v of this.info(f).vs) {
-      c.add(this.s.add.image(x + 4, y + 4, `type_${v.h.type}`).setScale(0.8));
-      this.t(c, x + 12, y, v.h.name.toUpperCase(), '#ffffff');
-      this.t(c, dx - 8, y, mult(v.deal), v.deal > 1 ? RICH.good : v.deal < 1 ? '#ff6a5a' : '#c0c8e8').setOrigin(1, 0);
-      this.t(c, tx - 8, y, mult(v.take), v.take > 1 ? '#ff6a5a' : v.take < 1 ? RICH.good : '#c0c8e8').setOrigin(1, 0);
+      c.add(this.s.add.image(x + 6, y + 5, `type_${v.h.type}_core`));
+      this.t(c, x + 13, y, v.h.name.toUpperCase(), '#ffffff');
+      // (midden onder hun kopje)
+      this.t(c, dx - 29.5, y, mult(v.deal), v.deal > 1 ? RICH.good : v.deal < 1 ? '#ff6a5a' : '#c0c8e8').setOrigin(0.5, 0);
+      this.t(c, tx - 29.5, y, mult(v.take), v.take > 1 ? '#ff6a5a' : v.take < 1 ? RICH.good : '#c0c8e8').setOrigin(0.5, 0);
       y += 11;
     }
     return y;

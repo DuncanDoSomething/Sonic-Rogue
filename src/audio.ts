@@ -48,6 +48,15 @@ export const SFX_FILES = [
 ] as const;
 export type SfxKey = typeof SFX_FILES[number];
 
+// Even hard maken: de bestanden die van zichzelf harder zijn dan de rest gaan omlaag (gemeten met ffmpeg, dec 2026:
+// geluiden naar gemiddeld -18,5 dB, muziek naar -17,5 LUFS). Nooit iemand omhoog.
+const LOUD_SFX: Partial<Record<SfxKey, number>> = { bigexplosion: 0.5, confirm: 0.89, errorclick: 0.72, freeze: 0.49, jump: 0.91, punch: 0.87, rockethit: 0.91, statdown: 0.52, statup: 0.56, whoosh: 0.53 };
+const LOUD_MUSIC: Partial<Record<MusicKey, number>> = { boss: 0.9, charselect2: 0.73, eggman: 0.78, eggmanpinch: 0.67, ending: 0.94, finalboss: 0.78, hotcrater: 0.93, iceparadise: 0.78, leafforest: 0.81, route99: 0.9, sunset: 0.92, title: 0.76, victory: 0.52 };
+/** Alles samen: op vol volume is de game nog steeds niet oorverdovend. */
+const MASTER = { music: 0.32, sfx: 0.5, voice: 0.42 };
+/** Het streepje in de instellingen (0-10) loopt niet recht op: zo zit er ook onderin verschil tussen de standen. */
+const level = (v: number) => Math.pow(v / 10, 1.4);
+
 export const VOICE_FILES = [
   'sonicalright', 'sonicyeah', 'tailsalright', 'tailsyeah', 'knucklesalright', 'knucklescool',
   'creamalright', 'creamyeah', 'amywohoo', 'amyyeah', 'eggmanow',
@@ -86,11 +95,42 @@ class AudioManager {
     const unlock = () => { if (this.pending) this.music?.play().then(() => { this.pending = false; }).catch(() => {}); };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
+    // (eerst wij, dan de schermen: het geluid van de knop waar je op drukt mag wel meteen mee)
+    const wake = () => { const c = this.context; if (c && c.state !== 'running') { this.wokeAt = performance.now(); void c.resume().catch(() => {}); } };
+    for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, wake, true);
+    this.limit();
+    // ander venster: wat er nog klinkt stopt, anders gaat het verder als je terugkomt
+    game.events.on(Phaser.Core.Events.BLUR, () => this.stopSounds());
   }
 
-  private get musicVol() { return settings.musicVolume / 10 * 0.6; }
-  private get sfxVol() { return settings.sfxVolume / 10; }
-  private get voiceVol() { return settings.voiceVolume / 10; }
+  /** Veel klappen tegelijk tellen bij elkaar op: een begrenzer houdt de pieken laag. */
+  private limit() {
+    const sm = this.game?.sound as Phaser.Sound.WebAudioSoundManager | undefined, c = this.context, out = sm?.masterVolumeNode;
+    if (!c || !out) return;
+    try {
+      const comp = c.createDynamicsCompressor(), trim = c.createGain();
+      comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 8; comp.attack.value = 0.003; comp.release.value = 0.18;
+      out.disconnect();
+      // (de browser maakt alles na een compressor zelf harder, hier 2,17 keer: dat gaat er weer af)
+      trim.gain.value = 0.46;
+      out.connect(comp).connect(trim).connect(c.destination);
+    } catch { /* dan maar zonder */ }
+  }
+  /**
+   * Staat het geluid van de browser stil (nog nergens op geklikt, of je bent naar een ander venster), dan wachten geluiden
+   * die je start allemaal, om later tegelijk en keihard af te gaan. Dus die starten we dan niet.
+   */
+  private get awake() { const c = this.context; return !c || c.state === 'running' || performance.now() - this.wokeAt < 250; }
+  private get context() { return (this.game?.sound as Phaser.Sound.WebAudioSoundManager | undefined)?.context; }
+  private wokeAt = -Infinity;
+  /** Alle korte geluiden en stemmen houden op (de muziek niet). */
+  stopSounds() { try { this.game?.sound.removeAll(); } catch { /* negeren */ } this.lastVoice = undefined; }
+
+  private get musicVol() { return level(settings.musicVolume) * MASTER.music * (LOUD_MUSIC[this.playing ?? 'title'] ?? 1); }
+  private get sfxVol() { return level(settings.sfxVolume) * MASTER.sfx; }
+  private get voiceVol() { return level(settings.voiceVolume) * MASTER.voice; }
+  /** welke track (of jingle) er nu klinkt, voor zijn eigen volume */
+  private playing?: MusicKey;
 
   /** Start een track (met korte crossfade). Zelfde track = niks doen. */
   playMusic(key: MusicKey, loop = true) {
@@ -102,6 +142,7 @@ class AudioManager {
     el.volume = 0;
     this.music = el;
     this.musicKey = key;
+    this.playing = key;
     el.play().catch(() => { this.pending = true; });
     this.fadeTo(el, this.musicVol, 300);
   }
@@ -120,6 +161,7 @@ class AudioManager {
     this.stopMusic(150);
     this.stopJingle();
     const el = new Audio(BASE + MUSIC[key]);
+    this.playing = key;
     el.volume = this.musicVol;
     this.jingle = el;
     el.play().catch(() => {});
@@ -174,7 +216,7 @@ class AudioManager {
   /** Stemmen onderbreken elkaar (snel door het select-scherm scrollen = geen koor). */
   voice(key: VoiceKey, volume = 1) {
     const k = `voice_${key}`;
-    if (!this.game || !this.game.cache.audio.exists(k) || this.voiceVol <= 0) return;
+    if (!this.game || !this.game.cache.audio.exists(k) || this.voiceVol <= 0 || !this.awake) return;
     try {
       this.lastVoice?.stop();
       this.lastVoice?.destroy();
@@ -190,17 +232,15 @@ class AudioManager {
     const mine = this.lastVoice;
     if (rest.length && this.voiceVol > 0) mine?.once('complete', () => { if (this.lastVoice === mine) this.voices(rest, volume); });
   }
-  /** Wie er praat houdt op (een film overgeslagen). */
-  hush() { try { this.lastVoice?.stop(); this.lastVoice?.destroy(); } catch { /* negeren */ } this.lastVoice = undefined; }
   private lastVoice?: Phaser.Sound.BaseSound;
 
   private playKey(key: string, opts: { volume?: number; rate?: number; throttle?: number }) {
-    if (!this.game || !this.game.cache.audio.exists(key) || this.sfxVol <= 0) return;
+    if (!this.game || !this.game.cache.audio.exists(key) || this.sfxVol <= 0 || !this.awake) return;
     const now = performance.now();
     if (opts.throttle && now - (this.lastPlayed[key] ?? 0) < opts.throttle) return;
     this.lastPlayed[key] = now;
     try {
-      this.game.sound.play(key, { volume: (opts.volume ?? 1) * this.sfxVol, rate: opts.rate ?? 1 });
+      this.game.sound.play(key, { volume: (opts.volume ?? 1) * this.sfxVol * (LOUD_SFX[key.slice(4) as SfxKey] ?? 1), rate: opts.rate ?? 1 });
     } catch { /* geluid mag nooit de game laten crashen */ }
   }
 }

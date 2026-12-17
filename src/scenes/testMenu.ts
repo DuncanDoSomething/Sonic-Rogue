@@ -6,7 +6,7 @@
 import { BALL_INFO, type Ball } from '../data/zoneFx';
 import { ZONES } from '../data/zones';
 import Phaser from 'phaser';
-import { KIT, relicColors, bold, text, titleBanner, bottomBar } from './uiKit';
+import { KIT, relicColors, bold, text, titleBanner, bottomBar, centerIn } from './uiKit';
 import { markHud } from './battleCamera';
 import { keyBar } from './keyBar';
 import { audio } from '../audio';
@@ -87,7 +87,7 @@ export class TestMenu {
     this.root.add(text(s, W - 10, 14, '?test', '#8af0a0', 8, '#000000', 3).setOrigin(1, 0));
     TABS.forEach((t, i) => {
       const g = s.add.graphics();
-      const tt = text(s, 56, 45 + i * TAB_H, t, KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
+      const tt = centerIn(text(s, 0, 0, t, KIT.text, 8, '#000000', 3), 8, 42 + i * TAB_H, 92, 18, 8);
       const z = s.add.zone(8, 42 + i * TAB_H, 96, 19).setOrigin(0).setInteractive({ useHandCursor: true });
       z.on('pointerover', () => { if (this.tab !== i || this.focus !== 'tabs') { this.focus = 'tabs'; this.setTab(i); } });
       z.on('pointerdown', () => { this.focus = 'tabs'; this.setTab(i); });
@@ -199,7 +199,7 @@ export class TestMenu {
     const g = this.s.add.graphics();
     const col = o.on ? KIT.gold : o.col ?? 0x2a3a8a;
     bold(g, x, y, w, h, col, o.on ? KIT.goldDark : darker(col), 5);
-    const t = text(this.s, x + w / 2 + 2, y + Math.floor((h - 7) / 2) - 2, label, o.on ? '#000000' : KIT.text, 8, o.on ? '#ffe680' : '#000000', 3).setOrigin(0.5, 0);
+    const t = centerIn(text(this.s, 0, 0, label, o.on ? '#000000' : KIT.text, 8, o.on ? '#ffe680' : '#000000', 3), x, y, w, h, 5);
     this.body!.add([g, t]);
     this.zone(x, y, w, h, act, o.info, o.on);
     return w;

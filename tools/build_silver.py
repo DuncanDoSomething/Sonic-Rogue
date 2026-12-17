@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 sys.path.insert(0, os.path.dirname(__file__))
 from _label import dilate, label
-from _moveatlas import MoveAtlas
+from _moveatlas import MoveAtlas, feet_x
 
 SHEET, OUT = sys.argv[1:3]
 a = np.array(Image.open(SHEET).convert('RGBA'))
@@ -52,7 +52,13 @@ A.pose('silver_run', '3.0 3.1', 55, -1, 'head')
 A.pose('silver_spin', '6.0 6.1 6.2', 42, -1, 'mid')
 A.pose('silver_hurt', '26.3 26.4', 90, 0, 'head')
 A.pose('silver_ko', '26.3 26.6 26.7 27.0 27.3 27.4', [90, 70, 80, 90, 110, 400], 0, 'mid')
-A.pose('silver_victory', '22.6 4.1 2.2 29.0 29.2 29.3 29.2 29.5', [90, 90, 90, 130, 90, 120, 90, 900])
+# victory: een break dance (Duncans idee, 18 dec): op zijn handen, de benen twee keer rond, een handstand die hij even vasthoudt
+# (een "freeze") en dan springt hij op. Het midden van zijn lijf staat stil: met de voeten als ankerpunt sprong hij 14 px opzij
+# zodra zijn handen de grond raakten. (Het eerste frame half, dan sluit het aan op hoe hij stond.)
+A.pose('silver_victory', '10.0 10.1 10.2 10.3 10.4 10.5 10.6 10.7 10.3 10.4 10.5 10.6 10.7 11.0 11.1 11.2 11.3 11.4 11.5 11.6 11.7',
+       [90, 70, 70, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 70, 70, 90, 500, 70, 70, 90, 900])
+_v = A.anims['silver_victory']
+_v['dx'] = [(np.nonzero(np.array(f)[:, :, 3])[1].mean() - feet_x(f)) * (0.5 if i == 0 else 1) for i, f in enumerate(_v['frames'])]
 # ---------------------------------------------------------------- bewegen
 A.pose('slv_prep', '16.0 16.1 16.2', 45)
 A.pose('slv_rocket', '16.3 16.4 16.5', 45, -1, 'head')

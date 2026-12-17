@@ -88,8 +88,8 @@ export class RingCounter {
     g.fillStyle(HUD.blueBottom).fillCircle(RingCounter.RING_X, RingCounter.RING_Y, 9);
     g.fillStyle(HUD.blueTop).slice(RingCounter.RING_X, RingCounter.RING_Y, 9, Math.PI, 0, false).fillPath();
     this.root.add(g);
-    this.digits = scene.add.text(RingCounter.W - 10, RingCounter.DIGITS_Y, '0',
-      { fontFamily: '"Press Start 2P", monospace', fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(1, 0);
+    this.digits = scene.add.text(50.5, RingCounter.DIGITS_Y, '0',
+      { fontFamily: '"Press Start 2P", monospace', fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 0);
     this.root.add(this.digits);
     // draaiende ring in het medaillon (de rings uit een wave vliegen hierheen)
     this.ring = scene.add.sprite(x + RingCounter.RING_X, y + RingCounter.RING_Y, 'ui', 'ring_0').setDepth(20).play('ring_spin');

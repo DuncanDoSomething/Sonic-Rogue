@@ -29,28 +29,37 @@ The normal odds are exactly PokéRogue's.
 | Uncommon | Chaos Drive | Red ATK +2, purple SPD +2, green DEF +2, yellow HP +4 for a teammate you pick. Flat points on top of the level stats. Max 5 per stat per character. |
 | Uncommon | Move Polish | +8 power (+3 per hit for multi-hits) for one move. Max 3 per move. |
 | Uncommon | 1-Up | Heal 60 HP or 50% (pick a teammate) |
+| Uncommon | Level Capsule | +1 level for a teammate you pick (was rare until 17 Dec 2026) |
 | Uncommon | Double or Nothing | Bet 25%, 50% or all your rings on a coin |
 | Rare | Move upgrade | One random new move |
 | Rare | Rouge's Trade | Swap a relic for a random one of the same rarity (never an Eggman relic) |
-| Rare | Level Capsule | +1 level for a teammate you pick |
 | Rare | Memory Chip | Get back a move you replaced (only offered when you replaced one) |
 | Rare | EXP Charm | +20% EXP, once per run |
 | Rare | Critical Lens | Team +10% crit chance, max 2 |
 | Rare | Weather Machine | Only in zones with an effect. Frostbite: everyone warm again. Winds: the clock back to 0. Heat and Mirror Ice: off for 5 turns. |
+| Rare | Emerald Shard | Whole team +1 level (was super rare until 17 Dec 2026) |
 | Super rare | Ultimate upgrade | One random new ultimate, only for characters of level 30 or higher |
-| Super rare | Emerald Shard | Whole team +1 level |
 | Super rare | Super EXP Charm | +50% EXP, once per run (adds up with the EXP Charm) |
 | Super rare | Impact Ring | All attacks +5% chance to flinch, max 3. Not on moves that already flinch. |
 | Ultra rare | Chaos Fusion | One of your new moves gets 1.5x power. Once per move, not on normal moves. |
 | Ultra rare | Chaos Echo | Every attack hits again for 25%, damage only. Not for ultimates and multi-hits. |
 
 - **Upgrade cards** are one fixed, random move for a random teammate, not a choice. Clicking one shows the old and the new move; BACK keeps the card.
-- **After a zone boss** (waves 10, 30, 50, 70) the cards are new moves instead of rewards: one for each teammate. Waves 10, 30 and 70: one card is always a normal move, the others are 75% an Attack, 20% a move, 5% an ultimate (level 30+). Wave 50: every card is a new **ultimate**, and a reroll shows the other ones. "Keep my moves" gives a Ring Monitor's rings instead. The shop and the reroll work as usual.
-- **Four cards** (Death Egg Blueprint) show the name and one short line; the full text is in the text box.
+- **After a zone boss** (waves 10, 30, 50, 70) the cards are new moves instead of rewards: one for each teammate. Waves 10, 30 and 70: one card is always a normal move, the others are 75% an Attack, 20% a move, 5% an ultimate (level 30+). Wave 50: every card is a new **ultimate**, and a reroll shows the other ones. SKIP keeps your moves and gives a Ring Monitor's rings instead. The shop and the reroll work as usual.
+- **Four cards** (Death Egg Blueprint) show the name and one short line.
 - **Only via the Death Egg Blueprint:** Eggman Monitor (4x rings, team -25% HP).
 - **PokéRogue's vitamin cap** is the Pokémon's IV for that stat (0-31) at +10% each; ours is a flat 5. We tried +3% and +2 points per Drive: in the sim both reach wave 50 equally often (20% and 19%), so the clearer flat points won.
 - **Left the pool:** Speed Shoes, Super Boost, Magnet Shield, Invincibility, Invincibility+, Amy's Hammer, Shield+, Move Chip, Eggman Alarm.
 - **Idea for later:** learn a move of a character who is not in your team (was "Fifth Slot").
+
+## The screen (17 Dec 2026)
+
+Full screen: the text box and the team panel at the bottom are gone while you pick.
+
+- **Left:** the shop. Every item shows what it does below its name (`short` in `src/data/items.ts`, max 18 characters). With few items Tails stands at the counter.
+- **Right:** the reward cards, with **REROLL** (and its price) and **SKIP** below them. SKIP takes nothing; after a zone boss it keeps your moves and pays rings. X points at SKIP, it never skips by itself.
+- **Top right:** TEAM (I) opens the team screen, TOSS (C) the bag.
+- **Messages:** what you can't do is a red label above the button (`refuse`), what happened is a green note (`rewardNote`).
 
 ## Money
 

@@ -195,7 +195,7 @@ Enemies that punish one-sided builds. **Mainly for rivals and bosses.** Badniks 
 | Counter trait | Effect | Counters | Badnik ok |
 |---|---|---|---|
 | Lock-On | Can't be dodged; its attacks never miss | Sonic, Speed set, Spring | yes |
-| Hardening | Every hit on it gives it DEF +1 | Knuckle Punch, Homing Attack's double hit, multi-hit | yes |
+| Hardening | Every 3 hits on it give it DEF +1 (until 17 Dec 2026: every hit) | Knuckle Punch, Homing Attack's double hit, multi-hit | yes |
 | Steady | Can't be stunned or frozen | Tails (Glove Punch), Air Necklace stun chances | yes |
 | Quick | Always goes first | Speed advantage | yes |
 | Crit Armor | Immune to crits | Amy, Air Shoes, Hammer Gloves | |
@@ -211,7 +211,8 @@ The existing traits (Hard Shell, Spikes, Mirror Shine, Ring Thief, Bomb Toss, Ch
 - Badniks with a counter trait: Lock-On (Dome Turret, Clam Cannon, Kuraa, Mosqui), Hardening (Mogu, Pine Tank, Dome Diver), Steady (Shell Tank, Pierrot, Bell Bot, Roller Shell), Quick (Leon, Toy Racer, Mantis, Hammerhead, Stealth Bat). Zone 1 has none.
 - Zone bosses: Chaos 0 (Crit Armor + Steady), Chaos Gamma (Lock-On + Hardening), Gemerl (Null Field + Boost Jammer). Eggman: Enrage (ATK +2 below half HP; acting twice comes later).
 - Rivals: one counter trait against a random character in your team (Sonic → Lock-On, Tails → Steady, Knuckles → Hardening, Amy → Crit Armor, Cream → Anti-Heal, Shadow → Boost Jammer), never the same as the previous rival.
-- On screen: purple bold tags under the enemy HP box, one per row under BOSS / RIVAL; hovering shows what they do. Bosses and rivals also announce them when they appear.
+- On screen: one small purple icon per trait next to the BOSS / RIVAL tag (`trait_*`, made by `tools/build_type_icons.py`); point at it or tap it to read what it does. A boss or rival shows a card with every icon, its name and what it does at the start of the fight; a normal badnik only does that the first time you meet the trait in a run.
+- Normal badniks (18 Dec 2026): no more labels like ATK DOWN or HARD SHELL. They get one teal TRAITS tag (point at it: everything on one list) and an icon per thing they do: their trait (Hard Shell, Charge, Spikes, Piggy Bank, Shell Up, Bomb Toss, Mirror Shine, Ring Thief) and every move with a side effect (ATK/DEF/SPD/ACC DOWN, POISON, FREEZE, BOOST DRAIN, FIRST STRIKE) in teal, counter traits in purple. Bomb and thief count down on their icon, a cracked shell goes dim, a shining mirror gets a gold square. The first time you meet each one in a run, a card explains it.
 - Sim, NORMAL difficulty: with counter traits runs end at wave 54 on average (63 without) and 5.5% win (11% without).
 
 ## 4. Stats and scaling

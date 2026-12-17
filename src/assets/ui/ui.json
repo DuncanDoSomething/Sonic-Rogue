@@ -819,13 +819,93 @@
     "w": 26,
     "h": 29
    }
+  },
+  "head_rouge": {
+   "frame": {
+    "x": 0,
+    "y": 228,
+    "w": 16,
+    "h": 16
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "sourceSize": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  "head_gamma": {
+   "frame": {
+    "x": 18,
+    "y": 228,
+    "w": 16,
+    "h": 16
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "sourceSize": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  "head_chaos0": {
+   "frame": {
+    "x": 36,
+    "y": 228,
+    "w": 16,
+    "h": 16
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "sourceSize": {
+    "w": 16,
+    "h": 16
+   }
+  },
+  "head_emerl": {
+   "frame": {
+    "x": 54,
+    "y": 228,
+    "w": 16,
+    "h": 16
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 16,
+    "h": 16
+   },
+   "sourceSize": {
+    "w": 16,
+    "h": 16
+   }
   }
  },
  "meta": {
   "image": "ui.png",
   "size": {
    "w": 256,
-   "h": 228
+   "h": 246
   },
   "scale": "1",
   "credits": "Sonic Advance 3 rings and monitors, ripped by Spitfya"

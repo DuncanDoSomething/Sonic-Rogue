@@ -2,7 +2,7 @@
 // Type-overzicht (knopje onder de ?, of T): Speed > Fly > Power > Speed, als driehoek met pijlen.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
-import { KIT, bold, text } from './uiKit';
+import { KIT, bold, centerIn, text } from './uiKit';
 import { FIGHTER_TYPES, TYPE_BEATS, TYPE_STRONG, TYPE_WEAK, type BaseType, type FighterType } from '../data/fighters';
 
 /** opening (graden) tussen een icoon en het begin/de punt van een pijl */
@@ -63,7 +63,7 @@ export function buildTypeChart(scene: Phaser.Scene, W: number, H: number, chaos 
   // Heroes bold venster met een gouden titelplaatje erop
   bold(g, px, py, pw, ph, KIT.blue, KIT.blueDark, 10);
   bold(g, px + 18, py - 9, 138, 18, KIT.gold, KIT.goldDark, 6);
-  c.add(text(scene, px + 30, py - 4, 'TYPE MATCHUPS', KIT.textInk, 8));
+  c.add(centerIn(text(scene, 0, 0, 'TYPE MATCHUPS', KIT.textInk), px + 18, py - 9, 138, 18, 6));
 
   // driehoek: Speed boven, Fly rechtsonder, Power linksonder; de pijl wijst naar wie je verslaat
   const cx = W / 2 + 4, cy = py + 100, r = 60;

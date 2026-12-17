@@ -156,7 +156,7 @@ export class FrostBadge {
     this.root = scene.add.container(0, 0);
     this.bg = scene.add.graphics();
     this.flake = scene.add.image(-5, 0, 'snowflake').setOrigin(0.5).setVisible(!mini);
-    this.num = scene.add.text(mini ? 0 : 7, 0.5, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5);
+    this.num = scene.add.text(mini ? 1.5 : 8.5, 0.5, '', { fontFamily: FONT, fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5);
     this.root.add([this.bg, this.flake, this.num]);
     this.w = mini ? 15 : 25;
     // (ook als hij met een kaart of box mee verdwijnt: de draaiende sneeuwvlok stopt)

@@ -13,7 +13,7 @@ Non-commercial fan project. Not affiliated with SEGA or Sonic Team.
 |---|---|
 | ![Title screen](docs/title.png) | ![Character select](docs/character-select.png) |
 | ![Battle in Music Plant](docs/battle.png) | ![Switching characters: HP and Boost per teammate](docs/team.png) |
-| ![Buff icons with hover info](docs/hud-tooltip.png) | ![Rewards and shop, with your whole team](docs/rewards.png) |
+| ![The battle log](docs/battle-log.png) | ![Rewards and shop](docs/rewards.png) |
 | ![Ultimate cut-in](docs/cut-in.png) | ![Super Sonic's Super Combo](docs/super-sonic.png) |
 | ![Knuckles' Maximum Heat](docs/maximum-heat.png) | ![Character kits (I)](docs/kits.png) |
 | ![Practice fight with Tails](docs/tutorial.png) | ![How to Play, by topic](docs/how-to-play.png) |
@@ -35,7 +35,7 @@ Non-commercial fan project. Not affiliated with SEGA or Sonic Team.
 - **Stat stages.** Some moves and passives raise ATK, DEF or SPD by a stage (+25% each, up to +6). Stages reset after every zone boss.
 - **Nine zones** from Sonic Advance 2 and 3, each with its own music. Every run starts in Route 99 and Leaf Forest; after that the zones are shuffled within groups (Sunset Hill with Music Plant and Toy Kingdom back to back, then the snow zones, then Hot Crater and Sky Canyon), so every run feels different but the hardest zones stay at the end. Some zones affect your team, like the heat in Hot Crater or the cold in Twinkle Snow.
 - **Bosses and Chaos Emeralds.** Every tenth wave is a boss. Beat it to collect a Chaos Emerald. After a zone boss everyone gets back up to at least 50% HP; after waves 20, 40, 60 and 80 the whole team is fully healed with at least 3 Boost.
-- **Sonic-style battle HUD** based on the Tiny Chao Garden UI: a ring counter, your bag and active buffs always on screen (hover for details), and every teammate's HP and Boost in the party menu and during rewards.
+- **Sonic-style battle HUD** based on the Tiny Chao Garden UI: a ring counter and your bag always on screen, coloured buttons for your relics, your buffs and a **battle log** that shows every move with its damage in percent, and every teammate's HP and Boost in the party menu.
 - **Rewards and a shop** after every wave. Rewards come in five rarities with PokéRogue's odds: Cores and rings, permanent Chaos Drives, new moves that replace your old ones, relic trades with Rouge, and the ultra rare Chaos Fusion and Chaos Echo. Healing mostly costs rings, your bag only holds two items, and income and prices follow one money curve, like PokéRogue. Design notes: [docs/design/rewards.md](docs/design/rewards.md).
 - **Exp. Share** after wave 10 (50%, then 80% after wave 20). The character in the fight always levels fastest.
 - **KOs last.** A teammate who goes down stays down until you beat the zone boss. The shop only sells Revives after wave 30.
@@ -53,6 +53,7 @@ Non-commercial fan project. Not affiliated with SEGA or Sonic Team.
 | I | Character kits: passive, moves and ultimate (arrows switch teammates), also while picking a reward |
 | V | Enemy: HP, stat stages, traits, type matchup |
 | B | Zone: what the zone effect does and how it stands now |
+| J / K / L | Your relics / buffs / the battle log (also buttons at the top left) |
 | T | Type matchups |
 | H | How to play |
 | M | Pause menu: settings, how to play, save & quit |
@@ -79,7 +80,7 @@ Requires Node.js 18 or newer.
 npm install
 npm run dev      # dev server with hot reload at http://localhost:5173
 npm test         # unit tests
-npm run e2e      # end-to-end tests (builds the game first)
+npm run e2e      # end-to-end tests (builds the game first; 4 browsers at a time, at a lower priority so the PC stays usable)
 npm run sim      # balance simulation (whole runs, every team)
 npm run build    # production build in dist/
 ```

@@ -14,22 +14,18 @@ describe('final boss: Super Egg Robo Z (wave 90)', () => {
   });
 
   it('elke 2 kapotte schilden een fase verder (max fase 3)', () => {
-    const n = FINAL_BOSS_SHIELDS, max = 600, seg = max / n;
-    expect(finalPhaseFor(n, max, max)).toBe(1);
-    expect(finalPhaseFor(n, max - seg, max)).toBe(1);
-    expect(finalPhaseFor(n, max - 2 * seg, max)).toBe(2);
-    expect(finalPhaseFor(n, max - 3 * seg, max)).toBe(2);
-    expect(finalPhaseFor(n, max - 4 * seg, max)).toBe(3);
-    expect(finalPhaseFor(n, 1, max)).toBe(3);
+    const e = new Fighter('eggrobo', 60);
+    e.segments = FINAL_BOSS_SHIELDS;
+    expect([0, 1, 2, 3, 4, 5].map(b => { e.shieldsBroken = b; return finalPhaseFor(e); })).toEqual([1, 1, 2, 2, 3, 3]);
   });
 
   it('fase klopt ook als de schild-grens afgerond is (zoals shieldCap afrondt)', () => {
     const e = new Fighter('eggrobo', 60);
     e.segments = FINAL_BOSS_SHIELDS;
-    e.hp = Math.ceil(e.maxHp * 4 / 6) + 1;
+    e.hp = Math.ceil(e.maxHp * 4 / 6) + 1; e.shieldsBroken = 1;
     const cap = shieldCap(e, 5);
     expect(cap.broken).toBe(1);
-    expect(finalPhaseFor(FINAL_BOSS_SHIELDS, e.hp - cap.damage, e.maxHp)).toBe(2);
+    expect(finalPhaseFor(e)).toBe(2);
   });
 
   it('nieuwe fase: ander type en ATK +1; terug of dezelfde fase doet niks', () => {

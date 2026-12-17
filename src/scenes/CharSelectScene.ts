@@ -101,7 +101,7 @@ export class CharSelectScene extends Phaser.Scene {
     this.nameText = text(this, 20, 190, '', KIT.text, 24, '#000000', 6);
     this.typeText = text(this, 22, 218, '', KIT.textGold, 8, '#000000', 3);
 
-    titleBanner(this, 'TEAM SELECT', KIT.ink, 0x202028, -16, 8).t.setFontSize(16).setY(16);
+    titleBanner(this, 'TEAM SELECT', KIT.ink, 0x202028, -16, 8, 16);
     this.buildTeamTray();
 
     // rechts: een dik schuin vlak per character, in zijn eigen kleur

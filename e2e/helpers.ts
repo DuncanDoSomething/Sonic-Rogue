@@ -5,6 +5,10 @@ import { expect, type Page } from '@playwright/test';
  * The tests drive the game with the keyboard (like a player) and read the game state
  * through `window.game`, which main.ts exposes. No pixel or screenshot comparisons,
  * so the tests survive UI changes.
+ *
+ * Keep what `page.evaluate` returns small (numbers, strings, plain objects). A Phaser object (scene.start(...) returns the
+ * ScenePlugin) gets copied with the whole game attached: that took 3 seconds per call, and 20 on a busy PC.
+ * Wrap such a call in braces: `() => { ...scene.start('X'); }`.
  */
 
 export interface BattleState {

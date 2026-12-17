@@ -3,7 +3,7 @@
 // zodat je precies ziet wat je inruilt.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
-import { HERO_COLORS, KIT, bold, medallion, slant, text, titleBanner } from './uiKit';
+import { HERO_COLORS, KIT, bold, medallion, slant, text, titleBanner, centerIn } from './uiKit';
 import { richText, RICH } from './richText';
 import { costLabel, powerLabel } from './characterInfo';
 import { markHud } from './battleCamera';
@@ -39,20 +39,22 @@ export function moveUpgradeScreen(s: Phaser.Scene, options: MoveUpgrade[], wait:
     slant(on, -cw / 2 - 5, -4, cw + 10, ch + 8, 8, KIT.gold);
     const g = s.add.graphics();
     bold(g, -cw / 2, 0, cw, ch, top, bottom, 8);
-    medallion(g, 3, 24, 14);
-    const head = s.add.image(3, 24, 'ui', `head_${u.f.def.id}`);
+    medallion(g, 6, 24, 14);
+    const head = s.add.image(6, 24, 'ui', `head_${u.f.def.id}`);
     // naambalk
-    bold(g, -cw / 2 - 3, 43, cw + 6, 16, KIT.paper, KIT.paperDark, 4);
+    bold(g, -cw / 2 - 1, 43, cw + 6, 16, KIT.paper, KIT.paperDark, 4);
     const ink = Phaser.Display.Color.ValueToColor(top);
-    const name = text(s, 2, 47, m.name.toUpperCase(), ink.clone().darken(ink.v > 0.8 ? 40 : 10).rgba, 8, '#ffffff', 3).setOrigin(0.5, 0);
+    const name = centerIn(text(s, 0, 0, m.name.toUpperCase(), ink.clone().darken(ink.v > 0.8 ? 40 : 10).rgba, 8, '#ffffff', 3), -cw / 2 - 1, 43, cw + 6, 16, 4);
     const [role, roleCol] = ROLE_LABEL[ALTS[u.to].role];
-    const kind = text(s, 0, 64, role, roleCol, 8, '#000000', 3).setOrigin(0.5, 0);
+    const kind = text(s, 3, 64, role, roleCol, 8, '#000000', 3).setOrigin(0.5, 0);
     // de oude move die hij vervangt: gedimd
-    const old = text(s, -2, 79, MOVES[u.from].name.toUpperCase(), '#b4bce4', 8, '#000000', 3).setOrigin(0.5, 0);
+    const old = text(s, 2, 79, MOVES[u.from].name.toUpperCase(), '#b4bce4', 8, '#000000', 3).setOrigin(0.5, 0);
     // tabje met de zeldzaamheid
     const tier = altTier(u.to), tc = TIER_COLOR[tier];
     const tab = s.add.graphics(), tt = text(s, 8, -5, TIER_NAME[tier], KIT.text, 8, '#000000', 3).setOrigin(0.5, 0);
-    bold(tab, 8 - tt.width / 2 - 10, -9, tt.width + 18, 15, tc, Phaser.Display.Color.ValueToColor(tc).darken(40).color, 5);
+    const tx = Math.round(8 - tt.width / 2 - 11);
+    bold(tab, tx, -9, tt.width + 18, 15, tc, Phaser.Display.Color.ValueToColor(tc).darken(40).color, 5);
+    centerIn(tt, tx, -9, tt.width + 18, 15, 5);
     k.add([on, g, head, name, kind, old, tab, tt]);
     k.setSize(cw, ch * 2).setInteractive(new Phaser.Geom.Rectangle(0, ch, cw, ch), Phaser.Geom.Rectangle.Contains);
     k.on('pointerover', () => { if (sel !== i) { sel = i; audio.sfx('cursormove'); draw(); } });
@@ -73,6 +75,7 @@ export function moveUpgradeScreen(s: Phaser.Scene, options: MoveUpgrade[], wait:
     cmp.add(bold(s.add.graphics(), x, y, w, h, colors[0], colors[1], 8));
     const tab = s.add.graphics(), tl = text(s, x + 26, y - 6, label, fresh ? KIT.textGold : '#c8d0f0', 8, '#000000', 3);
     bold(tab, x + 16, y - 10, tl.width + 20, 15, fresh ? 0xb06a00 : 0x3a4470, fresh ? 0x5a3000 : 0x161c3a, 5);
+    centerIn(tl, x + 16, y - 10, tl.width + 20, 15, 5);
     cmp.add([tab, tl]);
     const nm = text(s, x + 18, y + 11, m.name.toUpperCase(), '#ffffff', 8, '#000000', 3), type = moveTypeIcon(f, m);
     cmp.add(nm);

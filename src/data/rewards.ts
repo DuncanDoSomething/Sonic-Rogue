@@ -263,7 +263,7 @@ export const REWARDS: RewardDef[] = [
   upgradeReward('moveUp', 'rare', 7),
   { id: 'trade', name: "Rouge's Trade", tier: 'rare', icon: 'type_fly', weight: 1.5, desc: () => 'Swap a relic for a random one of the same rarity', short: () => 'Swap one of your relics',
     available: c => !!c.interactive && (c.relics ?? 0) > 0, apply: () => '' },
-  { id: 'level', name: 'Level Capsule', tier: 'rare', icon: 'monitor_random', weight: 2, desc: () => '+1 level for one teammate', target: 'pick',
+  { id: 'level', name: 'Level Capsule', tier: 'uncommon', icon: 'monitor_random', weight: 2, desc: () => '+1 level for one teammate', target: 'pick',
     preview: f => `LV ${f.level} > ${f.level + 1}`,
     apply: (_c, t) => { levelUp(t!); return `${t!.name} grew to Lv.${t!.level}!`; } },
   { id: 'memory', name: 'Memory Chip', tier: 'rare', icon: 'movechip', desc: () => 'Get back an old move that you replaced', short: () => 'Get an old move back', target: 'pick',
@@ -279,7 +279,7 @@ export const REWARDS: RewardDef[] = [
     available: c => !!c.zoneReset, apply: c => c.zoneReset!.run() },
   // ---- super rare
   upgradeReward('ultUp', 'superRare', 3),
-  { id: 'shard', name: 'Emerald Shard', tier: 'superRare', icon: 'shard', weight: 2, desc: () => 'Whole team +1 level',
+  { id: 'shard', name: 'Emerald Shard', tier: 'rare', icon: 'shard', weight: 2, desc: () => 'Whole team +1 level',
     apply: c => { c.party.forEach(levelUp); return 'A shard of the Master Emerald! The whole team grew a level.'; } },
   { id: 'superExp', name: 'Super EXP Charm', tier: 'superRare', icon: 'monitor_ring10', weight: 1.5, desc: () => `+${Math.round(SUPER_EXP * 100)}% EXP for the whole run`, short: () => `+${Math.round(SUPER_EXP * 100)}% EXP, whole run`,
     available: c => !c.buffs.superExp, apply: c => { c.buffs.superExp = true; return `The team gets ${Math.round(SUPER_EXP * 100)}% more EXP for the rest of the run!`; } },

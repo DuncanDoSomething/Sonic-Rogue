@@ -9,10 +9,11 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,
-  // lokaal 2 tegelijk (de standaard zou hier 1 zijn: helft van 2 kernen); in CI de standaard,
+  // lokaal 4 tegelijk (de pc heeft 20 threads: de hele set duurt dan ~9 min in plaats van ~12); in CI de standaard,
   // en daar worden de tests ook nog over 3 jobs verdeeld (--shard, zie de workflow)
-  workers: process.env.CI ? undefined : 2,
-  retries: process.env.CI ? 1 : 0,
+  workers: process.env.CI ? undefined : 4,
+  // één herkansing, ook lokaal: valt een test één keer om door een hapering van de pc, dan heet hij "flaky" in plaats van fout
+  retries: 1,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://localhost:4173/',

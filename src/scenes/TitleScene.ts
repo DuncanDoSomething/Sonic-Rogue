@@ -4,12 +4,10 @@ import { Mode7 } from './Mode7';
 import { audio } from '../audio';
 import { clearRun, loadRun } from '../data/save';
 import { FIGHTERS } from '../data/fighters';
-import { KIT, bold, medallion, slab, slant, text } from './uiKit';
-import { BACK, keyBar, liveText, type KeyBar } from './keyBar';
+import { KIT, bold, medallion, slab, slant, text, centerIn } from './uiKit';
+import { BACK, keyBar, liveText } from './keyBar';
 import { by, controls } from '../controls';
 import { zoneForWave } from '../data/zones';
-/** platte hoofdjes (tab_icons.png) */
-const TAB_ICONS = ['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow'];
 
 const W = 480;
 /** menu rechts: het blauwe vlak, en de opties (eerste x/y, stap, maat) */
@@ -46,7 +44,6 @@ export class TitleScene extends Phaser.Scene {
   private items: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; act: () => void; x: number }> = [];
   private menuLayer?: Phaser.GameObjects.Container;
   private menuRing?: Phaser.GameObjects.Sprite;
-  private menuHint?: KeyBar;
   private cursor = 0;
   private introTimers: Phaser.Time.TimerEvent[] = [];
   private introTweens: Phaser.Tweens.Tween[] = [];
@@ -94,10 +91,10 @@ export class TitleScene extends Phaser.Scene {
     this.soundHint = text(this, 8, H - 14, 'TAP THE SCREEN FOR SOUND', KIT.text, 8, '#000000', 3).setDepth(70).setVisible(false);
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => this.onKey(e.key.toLowerCase()));
     this.input.on('pointerdown', () => { if (this.phase !== 'menu') this.advance(); });
-    // (de knoppen onderin staan anders door Options en How to Play heen)
-    const away = () => { this.menuHint?.setVisible(false); }, back = () => { this.input.keyboard!.resetKeys(); this.menuHint?.setVisible(true); };
-    this.events.on('pause', away).on('resume', back);
-    this.events.once('shutdown', () => { this.events.off('pause', away).off('resume', back); });
+    // (terug uit Options of How to Play: geen toets die nog ingedrukt lijkt)
+    const back = () => { this.input.keyboard!.resetKeys(); };
+    this.events.on('resume', back);
+    this.events.once('shutdown', () => { this.events.off('resume', back); });
 
     if (this.toMenu) { this.startIntro(); this.finishIntro(); this.toPress(); this.openMenu(); }
     else if (booted) this.startIntro();
@@ -376,7 +373,6 @@ export class TitleScene extends Phaser.Scene {
     layer.setVisible(true).setX(W - MENU.panelX + 20);
     this.items.forEach(it => it.c.setAlpha(0));
     this.menuRing?.setVisible(false);
-    this.menuHint?.setVisible(false);
     this.tweens.add({ targets: layer, x: MENU.peek, duration: 420, ease: 'Back.easeOut' });
     this.time.addEvent({ delay: 1800, loop: true, callback: () => this.sparkle(this.logo.x + Phaser.Math.Between(-130, 130), this.logo.y + Phaser.Math.Between(-24, 30)) });
   }
@@ -396,13 +392,13 @@ export class TitleScene extends Phaser.Scene {
     slant(g, MENU.panelX, 0, 260, H, 70, KIT.blue, KIT.blueDark, 0.96);
     g.fillStyle(0xffffff, 0.07);
     for (let i = MENU.panelX; i < MENU.panelX + 330; i += 10) g.fillTriangle(i + 70, 0, i + 75, 0, i, H);
-    this.menuHint = keyBar(this, W - 8, H - 22, [{ k: 'z', label: 'SELECT', not: ['touch'] }, { k: 'm', label: 'OPTIONS', not: ['touch'] }], { align: 'right' });
-    layer.add([g, this.menuHint]);
+    // (geen knoppen onderin: je klikt of tikt op een optie, of kiest met de pijltjes en Z/spatie; M opent nog steeds de options)
+    layer.add(g);
     entries.forEach(([label, act], i) => {
       const x = MENU.x - i * 9, y = MENU.y + i * MENU.step;
       const c = this.add.container(x, y);
       const sg = this.add.graphics();
-      const t = text(this, 34, 8, label, KIT.textInk);
+      const t = centerIn(text(this, 0, 0, label, KIT.textInk), 0, 0, MENU.w, MENU.h, 12);
       const hit = this.add.zone(0, -4, MENU.w + 14, MENU.h + 8).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => { if (this.phase === 'menu' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshMenu(); } });
       hit.on('pointerdown', () => { if (this.phase === 'menu') { this.cursor = i; act(); } });
@@ -431,7 +427,7 @@ export class TitleScene extends Phaser.Scene {
     this.menuRing?.setVisible(false);
     // de opties verschijnen kort na elkaar, daarna de ring
     this.items.forEach((it, i) => { it.c.setAlpha(0); this.tweens.add({ targets: it.c, alpha: 1, duration: 140, delay: 160 + i * 50 }); });
-    this.time.delayedCall(160 + this.items.length * 50, () => { this.menuRing?.setVisible(true); this.menuHint?.setVisible(true); });
+    this.time.delayedCall(160 + this.items.length * 50, () => { this.menuRing?.setVisible(true); });
   }
 
   /** De gekozen optie wordt goud en schuift iets naar links; de ring staat ervoor. */
@@ -502,9 +498,9 @@ export class TitleScene extends Phaser.Scene {
     bold(g, 92, 120, 290, 112, KIT.blue, KIT.blueDark, 14);
     c.add([dim, g, text(this, 116, 128, 'SAVED RUN', KIT.text, 8, '#000000', 3)]);
     sv.party.slice(0, 3).forEach((f, i) => {
-      const cx = 128 + i * 32, cy = 160, ti = TAB_ICONS.indexOf(f.id);
+      const cx = 128 + i * 32, cy = 160;
       medallion(g, cx, cy, 12, false, f.hp <= 0 ? 0x8088a0 : undefined);
-      const head = ti >= 0 ? this.add.image(cx, cy, 'tabicons', ti) : this.add.image(cx, cy, 'ui', `head_${f.id}`);
+      const head = this.add.image(cx, cy, 'ui', `head_${f.id}`);
       if (f.hp <= 0) head.setTint(0x30344a);
       c.add(head);
     });
@@ -516,7 +512,7 @@ export class TitleScene extends Phaser.Scene {
     this.contBtns = [];
     [['CONTINUE', 112, 124], ['NEW RUN', 250, 112]].forEach(([label, x, w], i) => {
       const bg = this.add.graphics();
-      const t = text(this, (x as number) + (w as number) / 2 + 4, 193, label as string, KIT.textInk).setOrigin(0.5, 0);
+      const t = centerIn(text(this, 0, 0, label as string, KIT.textInk), x as number, 188, w as number, 18, 8);
       const hit = this.add.zone(x as number, 186, (w as number) + 8, 22).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => { if (this.contChoice !== i) { this.contChoice = i; audio.sfx('cursormove'); this.refreshContinue(); } });
       hit.on('pointerdown', () => this.pickContinue(i));

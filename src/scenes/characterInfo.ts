@@ -7,7 +7,7 @@ import { richLine } from './richText';
 import { BACK, keyBar, liveText } from './keyBar';
 import { by } from '../controls';
 import { moveTypeIcon, type FighterType, BOSS_HEROES, CHAIN_MAX, FIGHTERS, Fighter, MAX_BOOST, MAX_DEBRIS, MOVES, SPEED_POWER, ULTIMATE_LEVEL, fusionOf, polishStep, type MoveDef } from '../data/fighters';
-import { HERO_COLORS, KIT, bold, boldBar, bottomBar, medallion, slab, slant, text } from './uiKit';
+import { HERO_COLORS, KIT, bold, boldBar, bottomBar, medallion, slab, slant, text, centerIn } from './uiKit';
 
 const W = 480;
 const H = 270;
@@ -119,7 +119,7 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
   bold(nb, CX + 2, CY + 132, CW + 6, 18, KIT.paper, KIT.paperDark, 6);
   c.add(nb);
   const nameCol = locked ? '#e8443a' : Phaser.Display.Color.ValueToColor((HERO_COLORS[def.id] ?? [KIT.blue])[0]).darken(15).rgba;
-  c.add(text(scene, sx, CY + 137, locked ? '???' : def.name.toUpperCase(), nameCol, 8, '#ffffff', 3).setOrigin(0.5, 0));
+  c.add(centerIn(text(scene, 0, 0, locked ? '???' : def.name.toUpperCase(), nameCol, 8, '#ffffff', 3), CX + 2, CY + 132, CW + 6, 18, 6));
   if (!locked) {
     c.add(text(scene, sx, CY + 156, `${f ? `LV ${f.level}  ` : ''}${def.type.toUpperCase()}`, KIT.textGold, 8, '#000000', 3).setOrigin(0.5, 0));
     // stats: echte waarden van je teamgenoot, of de basis (level 1) in character select
@@ -181,10 +181,10 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
   const rowObjs = rows.map((r, i) => {
     const rc = scene.add.container(RX + 6 - i * 3, rowsTop + i * ROW_H);
     const rg = scene.add.graphics();
-    const tag = text(scene, 22, 5, r.tag, '#000000');
+    const tag = centerIn(text(scene, 0, 0, r.tag, '#000000'), 14, 3, 62, ROW_H - 10, 4);
     const name = text(scene, 22 + 70, 5, r.name, r.learned ? KIT.textInk : '#6b7080');
     rc.add([rg, tag, name]);
-    if (r.type) rc.add(scene.add.image(RW - 42, 8, `type_${r.type}`).setAlpha(r.learned ? 1 : 0.5));
+    if (r.type) rc.add(scene.add.image(RW - 42, 8, `type_${r.type}_s`).setAlpha(r.learned ? 1 : 0.5));
     const hit = scene.add.zone(0, 0, RW, ROW_H - 2).setOrigin(0).setInteractive({ useHandCursor: true });
     hit.on('pointerover', () => select(i));
     hit.on('pointerdown', (_p: unknown, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); select(i); });

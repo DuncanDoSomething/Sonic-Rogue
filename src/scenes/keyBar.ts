@@ -178,15 +178,28 @@ export const BACK: KeyBtn = { k: 'x', label: 'BACK', col: 'red' };
 /** Pijltje terug (11 x 8). */
 const ARROW = ['...##......', '..###......', '.########..', '##########.', '.########## '.trim(), '..###...###', '...##...##.', '.....#####.'];
 
-/** Klein knopje met een pijltje terug, voor in de hoek van een kader. (x, y) is de linkerbovenhoek; `hit` steekt er links, boven, rechts en onder omheen. */
-export function backArrow(s: Phaser.Scene, x: number, y: number, act: () => void, hit: [number, number, number, number] = [6, 6, 6, 6]) {
-  const w = 25, h = 12, c = s.add.container(x, y), g = s.add.graphics();
+/**
+ * Klein knopje met een pijltje terug, voor in de hoek van een kader. (x, y) is de linkerbovenhoek; `hit` steekt er links, boven,
+ * rechts en onder omheen. `flat`: een recht glazen vakje, voor in een glazen kader (anders schuin, zoals de Heroes-vensters).
+ * `wide`: breder en hoger, voor op de rand van een venster.
+ */
+export function backArrow(s: Phaser.Scene, x: number, y: number, act: () => void, hit: [number, number, number, number] = [6, 6, 6, 6], flat = false, wide = 0) {
+  const w = wide || (flat ? 22 : 25), h = wide ? 16 : flat ? 13 : 12, lean = wide ? 5 : 3, ax = Math.round((w - 3 + lean - 11) / 2) + (wide ? 0 : 1), ay = Math.floor((h - 8) / 2), c = s.add.container(x, y), g = s.add.graphics();
   const draw = (on: boolean) => {
     g.clear();
-    slant(g, -1, -1, w - 3 + 2, h + 2, 3, on ? KIT.gold : KIT.navy);
-    slant(g, 0, 0, w - 3, h, 3, KIT.glassTop, KIT.glassBottom);
-    g.fillStyle(0xffffff, 0.35).fillRect(4, 1, w - 6, 1);
-    ARROW.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') g.fillStyle(0xffffff).fillRect(7 + i, 2 + j, 1, 1); }));
+    if (flat) {
+      // zelfde rand, verloop en streepjes als het kader eromheen (sonicPanel)
+      g.fillStyle(on ? KIT.gold : KIT.navy).fillRect(1, 0, w - 2, h).fillRect(0, 1, w, h - 2);
+      g.fillGradientStyle(KIT.glassTop, KIT.glassTop, KIT.glassBottom, KIT.glassBottom, 1).fillRect(1, 1, w - 2, h - 2);
+      g.fillStyle(0xffffff, 0.3).fillRect(2, 1, w - 4, 1).fillStyle(KIT.cyan, 0.75).fillRect(1, h - 2, w - 2, 1);
+      ARROW.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') g.fillStyle(on ? 0xffffff : 0xc8d0ff).fillRect(5 + i, 2 + j, 1, 1); }));
+      return;
+    }
+    if (wide) slant(g, -2, -2, w + 1, h + 4, lean, on ? KIT.gold : KIT.ink);
+    else slant(g, -1, -1, w - 3 + 2, h + 2, lean, on ? KIT.gold : KIT.navy);
+    slant(g, 0, 0, w - 3, h, lean, wide ? 0x3aa8f0 : KIT.glassTop, wide ? 0x0a4a9a : KIT.glassBottom);
+    g.fillStyle(0xffffff, 0.35).fillRect(lean + 1, 1, w - 6, 1);
+    ARROW.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') g.fillStyle(0xffffff).fillRect(ax + i, ay + j, 1, 1); }));
   };
   draw(false);
   const z = s.add.zone(-hit[0], -hit[1], w + hit[0] + hit[2], h + hit[1] + hit[3]).setOrigin(0).setInteractive({ useHandCursor: true });

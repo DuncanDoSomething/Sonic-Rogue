@@ -336,12 +336,12 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
 
 ## 10. Counter traits
 
-Purple tags on the enemy's HP box. Rivals from zone 2 get one, aimed at a random hero in your party, never the same as the previous rival's.
+Purple icons under the enemy's HP box, explained on a card at the start of the fight. Rivals from zone 2 get one, aimed at a random hero in your party, never the same as the previous rival's.
 
 | Counter | Effect | Who has it (rival: aimed at) |
 |---|---|---|
 | **Lock-On** | Never misses; Sonic Speed and the Speed set can't dodge it | Dome Turret, Clam Cannon, Kuraa, Mosqui, Gamma (rival vs Sonic) |
-| **Hardening** | Every hit you land raises its DEF by 1 (max +6) | Mogu, Pine Tank, Dome Diver, Gamma (rival vs Knuckles) |
+| **Hardening** | Every 3 hits you land raise its DEF by 1 (max +6). The icon counts the hits | Mogu, Pine Tank, Dome Diver, Gamma (rival vs Knuckles) |
 | **Steady** | Can't be stunned or frozen (team-move stuns and Chaos Meteor included) | Pierrot, Bell Bot, Roller Shell, Shell Tank, Chaos 0 (rival vs Tails) |
 | **Quick** | Always goes first (above every priority) | Leon, Toy Racer, Mantis, Hammerhead, Stealth Bat |
 | **Crit Armor** | Can never be crit | Chaos 0 (rival vs Amy) |
@@ -431,6 +431,7 @@ Purple tags on the enemy's HP box. Rivals from zone 2 get one, aimed at a random
   - Its moves get heavier each phase, ending with Missile Barrage every 2nd turn.
 - **Shields** (bosses and rivals): a single hit stops at the next shield line. A big hit can break extra shields only if its leftover damage is large enough: 2x / 4x / 8x / 16x a shield's HP for 1 / 2 / 3 / 4 extra (same formula as PokéRogue).
   - **Every broken shield** raises ATK, DEF or SPD of that boss or rival by 1 at random (not a maxed stat). Replaces the old Enrage trait. The last shield of a boss gets the ENRAGE! banner. Super Egg Robo Z gets it too, on top of his phases. Bosses are clearly harder because of it (Duncan wants to play it first); boss HP ×1.6 instead of ×1.8 would make them about as hard as before.
+  - **Broken stays broken** (18 Dec 2026): a shield breaks once. If the enemy heals above its line (Cream's Chao Revival, a heal move), it does not come back, so it gives no new stat raise and no second ENRAGE!. The bar only draws the lines of the shields that are still there (`shieldsBroken` on the fighter, counted in `shieldCap`). Super Egg Robo Z's phase follows the broken shields too.
 - **Extra zone bosses**
   - **Source:** Eggman Alarm (the next eligible wave).
   - **Fight:** 4 shields, boss stats, level +2. Never the last zone boss, and never the one at the end of this zone.
@@ -449,7 +450,7 @@ Purple tags on the enemy's HP box. Rivals from zone 2 get one, aimed at a random
 | Sky Canyon | **WINDS**: a gust swaps your fighter out every 3-4 turns (see 12.1) |
 
 - **Ways around a zone effect:**
-  - the **Sunglasses** relic (your team ignores it; Gachapop and Winds don't happen at all);
+  - the **Sunglasses** relic (your team ignores Heat, Frostbite, Mirror Ice and Winds; Groove and Gachapop stay);
   - **Shadow** (immune: no notes, no frostbite, the wind can't move him, no mirror);
   - **Chao Army**, one of Cream's new ultimates (Heat, Frostbite, Mirror Ice and Winds stop for 3 turns).
 - **When it comes back:** the effect returns after every boss wave.
@@ -518,7 +519,7 @@ Staccato details:
 - **Once per move:** costs and side effects happen once: Boost cost, Amy's Tornado Hammer recoil (50% HP), Maximum Heat spending ATK, damage scaling (calculated once, then split).
 - **Per hit:** crit rolls and on-hit effects (Chaos Spear DEF −1 ×2, Chao Attack ATK −1 ×2, Thunder Shoot DEF −1 ×2).
 - Knuckle Punch (2-5 hits) becomes 4-10 hits.
-- In the way: an enemy with Hardening gets DEF +2 (once per hit); Crit Armor blocks both crit rolls.
+- In the way: both hits count for an enemy with Hardening; Crit Armor blocks both crit rolls.
 
 Syncope details:
 - Helps slow hitters (Knuckles, Amy, Cream) and anyone hit by Freeze or SPD drops.
@@ -691,7 +692,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - EXP Scope (uncommon): +1% EXP per 10 rings you hold, max +50% (replaces Treasure Scope; numbers still to balance).
   - Chao Egg (uncommon): hatches into a rare relic after 10 wins.
   - Shield (uncommon): a move you pay 3 or more Boost for puts up a shield; the next hit that lands on your team this fight does 30% less damage. Doesn't stack. A free Chaos Control doesn't count; a dodged or blocked hit doesn't use it up. Replaces the old Shield reward card.
-  - Sunglasses (rare): no zone effects.
+  - Sunglasses (rare): no Heat, Frostbite, Winds or Mirror Ice.
   - Crystal Ring (rare): ultimates −1 Boost.
   - Ancient Light (rare): at the start of a rival or boss fight, pick a stance on two big cards (STANCE screen) for the fighter(s) on the field: Attack (ATK +3) or Defend (DEF +3).
   - Healing Ring (rare): every heal on your team in a fight hits the enemy for 2% of your rings (needs 50+ rings) (never a KO; replaces Emerald Radar).
@@ -707,7 +708,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Phantom Ruby: every raised stat step (+1 ATK, DEF or SPD) of a fighter gives that fighter +5% DMG and −3% damage taken. No cap; lowered stats and accuracy don't count → at the start of a wave 25% chance that it strikes: 1 of the 3 stats at random, and all changes of that stat (raised and lowered) are reset for the whole team. It can hit a stat without changes, then nothing happens.
   - Death Egg Blueprint: 4 monitors → 30% two Eggman Monitors, 50% one, 20% none.
   - Egg Mobile Core: shop −50% → no recovery after bosses.
-  - Chaos Emerald Replica: counts as +1 emerald, +3% damage per emerald → bosses and rivals +1 shield and +1 random counter trait.
+  - Chaos Emerald Replica: counts as +1 emerald, +8% damage per emerald → bosses and rivals +1 shield and +1 random counter trait.
   - Mimic Chip: in rival and boss fights your team copies their counter traits (a purple MIMIC CHIP! cut-in shows which) (Lock-On, Hardening, Steady, Quick, Crit Armor, Null Field, ...) → the team's max HP ×0.5.
   - Egg Anchor: +10% damage per SPD stage you are below the enemy → priority moves lower your SPD by 1 (and that sticks).
   - Badnik Battery: Attack +1 Boost, other moves −1 cost → getting hit gives no Boost.
@@ -720,7 +721,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
     - Training Weights: until wave 30 SPD −1 and +50% EXP; after that SPD ≥ +1.
   - **Fly:**
     - Bubble Shield: waves 1–10 damage ×0.6; after that 50% chance per wave to halve the next hit.
-    - Master Emerald Shard: at 0 emeralds −20% DMG and +20% damage taken; then +6% DMG per emerald.
+    - Master Emerald Shard: at 0 emeralds −20% DMG and +20% damage taken; then +10% DMG per emerald.
     - Tails' Toolbox: bag +1 (+2 after wave 20), 2 items per fight.
     - Mystery Chao Egg: after wave 25 pick 1 of 3 rare relics.
   - **Power:**
@@ -772,7 +773,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **Crit Armor** blocks Amy's crits, Tornado Hammer, Hammer Launch, Chaos Hammer, Super Barrage crits, Air Shoes crits and the crit side of Hammer Gloves and Warrior Feather.
 - **Boost Jammer** does not touch the basic Attack or ultimates.
 - **Anti-Heal** halves item heals in battle, Chao Care, Chao Cheer, Hammer Twirl and Chao Blessing, but not team-move heals.
-- **Hardening** punishes multi-hits (Knuckle Punch: each hit raises its DEF).
+- **Hardening** punishes multi-hits (Knuckle Punch: every third hit raises its DEF).
 
 **Hits that hurt you back**
 - **Spikes and Mirror** hurt you for each hit, but never KO you.
