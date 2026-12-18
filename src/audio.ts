@@ -38,7 +38,7 @@ export const SFX_FILES = [
   'explosion', 'explosion2', 'heal1', 'hurtrings', 'jump', 'levelup', 'monitorbreak', 'ringchime',
   'ringcollect', 'spindash', 'statup', 'statdown', 'whoosh', 'punch',
   // Sonic Advance 3 (tools/build_sa3_sfx.py)
-  'spinrelease', 'dash', 'cheese', 'creamfly', 'shield', 'spikes', 'speedup', 'freeze',
+  'spinrelease', 'dash', 'cheese', 'creamfly', 'shield', 'spikes', 'speedup', 'freeze', 'skid',
   // Super Sonics laser (Super Combo)
   'beamcharge', 'laser',
   // gekozen op de luisterpagina (tools/build_voices.py)
@@ -84,6 +84,8 @@ class AudioManager {
   private game?: Phaser.Game;
   private music?: HTMLAudioElement;
   private musicKey?: MusicKey;
+  /** welke track er nu loopt (of net gestart is) */
+  get track() { return this.musicKey; }
   private fadeTimer?: number;
   private pending = false;
   private lastPlayed: Record<string, number> = {};

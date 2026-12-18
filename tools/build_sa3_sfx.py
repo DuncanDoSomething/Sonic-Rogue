@@ -16,6 +16,7 @@ SOUNDS = {
     'whoosh':      (121, 'SE_TAILS__TAIL_HIT', None, 0, 1.0),        # korte zwiep (staartslag)
     'punch':       (533, 'SE_533 (Knuckles)', None, 0, 1.0),         # Knuckles' klap
     'spinrelease': (110, 'SE_SPIN_RELEASE', None, 0, 1.0),           # Spin Dash loslaten
+    'skid':        (115, 'SE_STOPPING', None, 0, 1.0),               # remmen (Sonic Factory)
     'dash':        (112, 'SE_112 (boost)', None, 0, 1.0),            # Sonic's boost / homing-sprint
     'cheese':      (528, 'SE_CREAM__CHEESE_ATTACK', None, 0, 1.0),
     'creamfly':    (227, 'SE_CREAM__FLYING', None, 0, 1.0),

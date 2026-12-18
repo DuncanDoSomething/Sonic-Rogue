@@ -107,6 +107,10 @@ import silverEspPng from '../assets/silveresp.png';
 import silverEspAtlas from '../assets/silveresp.json';
 import silverEspAnims from '../assets/silveresp_anims.json';
 import silverFxPng from '../assets/silverfx.png';
+// de Sonic Factory (hub): Sonic en de schermen (tools/build_factory.py)
+import factoryPng from '../assets/factory/factory.png';
+import factoryAtlas from '../assets/factory/factory.json';
+import factoryAnims from '../assets/factory/factory_anims.json';
 import battleFxPng from '../assets/battlefx.png';
 import battleFxAtlas from '../assets/battlefx.json';
 import battleFxAnims from '../assets/battlefx_anims.json';
@@ -176,6 +180,7 @@ import { preloadSounds } from '../audio';
 const BG_IMAGES = {
   ...import.meta.glob('../assets/bg/*.png', { eager: true, query: '?url', import: 'default' }),
   ...import.meta.glob('../assets/menu/*.png', { eager: true, query: '?url', import: 'default' }),
+  ...import.meta.glob('../assets/factory/factory_*.png', { eager: true, query: '?url', import: 'default' }),
 } as Record<string, string>;
 // grote artworks voor de ultimate cut-in (key = cutin_<id>)
 const CUTINS = import.meta.glob('../assets/cutin/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -224,6 +229,7 @@ const CHARACTERS: Array<[string, string, unknown, Record<string, CharAnim>]> = [
   ['creamkit', creamKitPng, creamKitAtlas, creamKitAnims as Record<string, CharAnim>],
   ['teamsonic', teamSonicPng, teamSonicAtlas, teamSonicAnims as Record<string, CharAnim>],
   ['teamtails', teamTailsPng, teamTailsAtlas, teamTailsAnims as Record<string, CharAnim>],
+  ['factory', factoryPng, factoryAtlas, factoryAnims as Record<string, CharAnim>],
 ];
 
 export class BootScene extends Phaser.Scene {

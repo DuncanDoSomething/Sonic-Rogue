@@ -806,13 +806,17 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // verdiende Chaos Emeralds uit een save meteen tonen
     this.updateEmeraldCounter();
     
-    // nieuwe run: eerst de start-relic kiezen (niet in de tutorial, en niet als je een run voortzet)
-    if (!sv && !this.tutorialMode && !(window as unknown as { __skipStartRelic?: boolean }).__skipStartRelic) void this.runStartRelic().then(() => { this.freshRun = true; return this.startWave(); });
+    // nieuwe run: eerst de start-relic kiezen, dan de Sonic Factory (je springt de monitor van Route 99 in), dan wave 1
+    // (niet in de tutorial, en niet als je een run voortzet). Het relic-scherm blijft onder de Factory staan; na de Factory
+    // is het scherm dicht (de Heroes-panelen) en gaat de zone-wipe van wave 1 vanaf daar verder.
+    if (!sv && !this.tutorialMode && !(window as unknown as { __skipStartRelic?: boolean }).__skipStartRelic) void this.runStartRelic().then(() => this.showMap('', this.zoneOrder[0], 0, undefined, true)).then(() => { this.freshRun = true; this.fromHub = true; return this.startWave(); });
     else this.startWave();
   }
 
   /** net begonnen: de omroeper telt af bij de eerste wave */
   private freshRun = false;
+  /** net uit de Sonic Factory aan het begin van de run: het scherm is al dicht (de zone-wipe begint dicht) */
+  private fromHub = false;
   /**
    * Battle speed geldt alleen tijdens een aanval: tweens, timers en de animatie van de
    * aanvaller. Idle-animaties, de ring en de rest van de HUD blijven op normale snelheid.
@@ -3218,7 +3222,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     // nieuwe zone: de Sonic Heroes-wipe (de achtergrond wisselt als het scherm dicht is)
     if (!this.tutorialMode && waveInZone(this.wave) === 1) {
       const z = zoneForWave(this.wave, this.zoneOrder);
-      await zoneIntro(this, z.name, Math.floor((this.wave - 1) / 10) + 1, this.wave, battleTimeScale(), () => { this.startOverlay?.destroy(); this.startOverlay = undefined; this.setBackdrop(z.backdrop, 0); }, !!trip);
+      const covered = !!trip || this.fromHub;
+      this.fromHub = false;
+      await zoneIntro(this, z.name, Math.floor((this.wave - 1) / 10) + 1, this.wave, battleTimeScale(), () => { this.startOverlay?.destroy(); this.startOverlay = undefined; this.setBackdrop(z.backdrop, 0); }, covered);
     }
     // nieuwe wave: het bord draait terug van het peace-handje naar wie er vecht
     void this.goalSign(this.player.def.id);
@@ -3282,7 +3288,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.elite = elite;
     // een speciaal gevecht krijgt de klassieke titelkaart (een gewone wave niet, anders wordt het te veel)
     if (!this.tutorialMode && waveInZone(this.wave) !== 1 && (boss || this.rival || elite)) {
-      await waveCard(this, boss ? 'BOSS!' : this.rival ? 'RIVAL!' : 'ELITE!', this.wave, zone.name, battleTimeScale());
+      // (de eindbaas vecht niet meer in de zone van wave 81-89, maar in de Final Battle: zo heet hij ook bovenin)
+      await waveCard(this, boss ? 'BOSS!' : this.rival ? 'RIVAL!' : 'ELITE!', this.wave, finalBoss ? 'Final Battle' : zone.name, battleTimeScale());
     }
     if (ruby) await waveCard(this, 'BOSS!', this.wave, zone.name, battleTimeScale());
     // main boss (wave 20, 40, ...): Eggman of Shadow; zone-boss: die van de zone
@@ -3426,10 +3433,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.startHover();
     this.tweens.add({ targets: this.eBox.root, alpha: 1, duration: 250 });
     if (boss) this.cameras.main.shake(300, 0.006);
-    // (rivals: de Heroes-titelkaart RIVAL! staat er al; de oude rode banner niet meer)
+    // (rivals en bosses: de Heroes-titelkaart staat er al; de oude rode banner met het hoofdje is weg)
     if (this.rival) { await this.rivalTalk('intro'); if (id === 'rouge') audio.voice('rougesee'); }
-    else if (id === 'eggrobo') { await this.rivalBanner('FINAL BOSS!'); await this.finalTalk(); }
-    else if (mainBoss) await this.rivalBanner('BOSS!');
+    else if (id === 'eggrobo') await this.finalTalk();
     if (id === 'shadow' && boss) audio.voice('shadowlaugh');
     else if (id === 'eggman') audio.voice('eggmanlaugh');
     const rt = this.rival && this.enemy.rivalTrait ? RIVAL_TRAITS[this.enemy.def.id] : undefined;
@@ -9066,27 +9072,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (Math.floor(this.statusClock / 220) !== Math.floor((this.statusClock - 16) / 220)) this.ghost(this.foe, 0xff9a3a);
   }
 
-  /** "RIVAL!"-balk met het hoofdje van de rival (schuift van rechts in beeld). */
-  private async rivalBanner(label = 'RIVAL!') {
-    const c = this.add.container(W + 10, 84).setDepth(45);
-    const g = this.add.graphics();
-    g.fillGradientStyle(0x9a1830, 0x9a1830, 0x3a0818, 0x3a0818, 0.95).fillRect(0, 0, 250, 46);
-    checkerBand(g, 0, 0, 250, 1, 4);
-    checkerBand(g, 0, 42, 250, 1, 4);
-    g.fillStyle(HUD.outline).fillRect(0, 4, 250, 1).fillRect(0, 41, 250, 1);
-    const own = this.textures.exists(`head_${this.enemy.def.id}`);
-    const head = own ? this.add.image(14, 23, `head_${this.enemy.def.id}`).setOrigin(0, 0.5)
-      : this.add.image(18, 23, 'ui', `head_${this.enemy.def.id}`).setScale(2).setOrigin(0, 0.5);
-    const t1 = this.add.text(62, 10, label, { fontFamily: FONT, fontSize: '8px', color: '#e8443a' }).setScale(2);
-    const t2 = this.add.text(62, 30, this.enemy.name.toUpperCase(), { fontFamily: FONT, fontSize: '8px', color: '#ffffff' });
-    c.add([g, head, t1, t2]);
-    audio.sfx('confirm', { volume: 0.7 });
-    await this.tween({ targets: c, x: W - 250, duration: 350, ease: 'Cubic.easeOut' });
-    await this.wait(1100);
-    await this.tween({ targets: c, x: W + 10, duration: 300, ease: 'Cubic.easeIn' });
-    c.destroy();
-  }
-
   /** Nieuw character vrijgespeeld: een gouden kaartje, glinsters en "Alright!" van het character. */
   private async unlockBanner(id: string, name: string) {
     const lines: Record<string, string> = { sonic: 'sonicalright', tails: 'tailsalright', knuckles: 'knucklesalright', cream: 'creamalright', amy: 'amywohoo', shadow: 'shadowhuh' };
@@ -9096,14 +9081,14 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       { gold: true, wide: true, sound: 'confirm2', hold: 1700 });
   }
 
-  /** Wereldkaart (MapScene): het gevecht pauzeert, het hoofdje van je character loopt naar de volgende zone. */
-  private showMap(fromZone: string, toZone: string, step: number, options?: RouteOption[]) {
+  /** De Sonic Factory (FactoryScene; vroeger de wereldkaart): het gevecht pauzeert, je loopt rond en springt een monitor in. */
+  private showMap(fromZone: string, toZone: string, step: number, options?: RouteOption[], first = false) {
     return new Promise<RouteOption | undefined>(resolve => {
       this.events.once('mapdone', (pick?: RouteOption) => resolve(pick));
       this.scene.pause();
-      this.scene.launch('Map', {
+      this.scene.launch('Factory', {
         from: this.scene.key, order: this.zoneOrder, fromZone, toZone, step,
-        hero: this.player.def.id, emeralds: this.emeralds, options,
+        hero: this.player.def.id, emeralds: this.emeralds, options, first, rings: this.rings,
       });
     });
   }

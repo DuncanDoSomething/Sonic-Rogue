@@ -13,11 +13,11 @@ Related: zone effects in [mechanics.md §12.1](mechanics.md), rewards in [reward
 
 ## 1. When you choose
 
-- On the **world map**, after every zone boss / main boss (waves 10, 20, ..., 80), before the next zone starts.
+- In the **Sonic Factory** (the hub, [hub.md](hub.md); before that the world map), after every zone boss / main boss (waves 10, 20, ..., 80), before the next zone starts.
 - **Route 99** is always the first zone (no choice; the tutorial zone).
 - **Leaf Forest** is always zone 2 and never Wild (no choice).
 - From zone 3 on you choose the next zone out of 2. One of them can be Wild.
-- When only one zone is open (the last zone of a tier), there is no choice: the map just shows the walk, like now, and that zone is never Wild.
+- When only one zone is open (the last zone of a tier), there is no choice: the hub shows the row of 9 monitors with only that zone open, and that zone is never Wild.
 - Wave 90 (final boss) has no choice.
 
 ## 2. Which zones are offered (A)
@@ -72,6 +72,9 @@ This gives events/shop/campfire a natural place without a separate map screen.
 
 ## 5. Map screen
 
+(This was the world map. Since Dec 2026 the choice happens in the Sonic Factory hub: the row of 9 monitors stays, and the 2 choices are open with a blinking CALM / WILD! caption and a blue or red arrow under them. The same zone cards and zone window sit behind ZONES and INFO. See [hub.md](hub.md).)
+
+
 - Like now: the character's head stands on the zone it just cleared; the visited trail is faded.
 - **One line per zone:** a single dotted line (SA2 style) leads to each offered zone. The selected zone blinks. A Wild zone has a red badge on its marker.
 - **Choosing:** left/right picks a zone, confirm walks there (like now). No second prompt.
@@ -97,6 +100,7 @@ This gives events/shop/campfire a natural place without a separate map screen.
 
 - **Code:** rules in `src/data/routes.ts` (`ZONE_TIERS`, `routeOptions`, `applyRouteChoice`, `WILD`, `CALM_HEAL`, `WILD_TIER_ODDS`, `WILD_BOSS_TIER_ODDS`), the map in `src/scenes/MapScene.ts` (choose mode), hooks in `BattleScene.startWave`, `calmRest`, `isWild`, `refreshWildTag`, `offerRelics` and the ring and reward code.
 - **Map:** one dotted line per offered zone, the selected one red, a red ! on the Wild zone's marker. The bottom box has a picture of both zones (their own background, the name and a CALM / WILD! tag, `src/scenes/zoneCards.ts`). Left/right picks; Z or a click opens a window with tabs like How to Play (`src/data/zoneGuide.ts`): the zone effect, every part of it, what Calm / Wild does and the badniks (up/down or a click picks a tab). On its edge: the WILD / CALM tag, the arrow back (X) and READY (Z again) to walk there. The band behind the two zones is blue with the finish flag on top, slightly see-through (`zoneBar`).
+- **Hub (Dec 2026, branch `factory-hub`):** the Sonic Factory replaces the map. All 9 monitors stay; the two options are open, with a CALM / WILD! caption and a blue or red arrow. Jumping into one opens its card (GO / INFO / BACK). ZONES opens the zone cards (Calm left, Wild right) and the zone window above. See [hub.md](hub.md).
 - **Seeded:** the two options come from the run seed (`STREAM.route`), so a reload shows the same choice; after choosing, the save remembers it (`routeStep`) and you don't choose again.
 - **Save:** `zoneOrder` (the chosen zone is swapped into its slot), `wild` (the Wild zone ids) and `routeStep`.
 - **During a Wild zone:** a red WILD! tab below the wave title (hover: what Wild does).

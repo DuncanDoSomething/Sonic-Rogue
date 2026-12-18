@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { activeScenes, battle, fixReward, openGame, press, setup, startBattleWith, startRun, toCharacterSelect, trackErrors, waitForMenu } from './helpers';
+import { activeScenes, battle, fixReward, openGame, press, setup, startBattleWith, startRun, throughFactory, toCharacterSelect, trackErrors, waitForMenu } from './helpers';
 
 test.describe('Sonic Rogue smoke tests', () => {
   test('the game boots without errors', async ({ page }) => {
@@ -361,6 +361,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     await expect.poll(() => activeScenes(page)).not.toContain('Team');
     await fixReward(page);
     await press(page, 'z');
+    await throughFactory(page);                 // Route 99 clear, into Leaf Forest
     await waitForMenu(page, 'choice');          // "Will you switch characters?"
     await press(page, 'ArrowDown', 'z');        // No
     await waitForMenu(page, 'command');
@@ -832,6 +833,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     await waitForMenu(page, 'reward');
     await fixReward(page);
     await press(page, 'z');
+    await throughFactory(page);                 // the last monitor: the final zone
     // Eggman praat eerst (gesprekjes staan aan voor deze test), daarna de wissel-vraag
     const talking = () => page.evaluate(() => !!(window as any).game.scene.getScene('Battle').talkBox);
     await expect.poll(talking, { timeout: 20_000 }).toBe(true);
@@ -1074,19 +1076,23 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('world map: pick a zone, read its window, go back, and READY takes you there', async ({ page }) => {
+  test('sonic factory: all nine monitors, the calm and wild ones open; ZONES opens the zone cards and window, READY takes you there', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
     await startBattleWith(page, ['sonic', 'amy']);
     await setup(page, "s.zoneOrder = ['route99', 'leafforest', 'musicplant', 'toy', 'sunset', 'twinkle', 'iceparadise', 'hotcrater', 'skycanyon']; s.went = 0; void s.showMap('leafforest', 'musicplant', 2, [{ zone: 'musicplant', wild: true }, { zone: 'toy', wild: false }]).then(o => { s.went = o; });");
-    await expect.poll(() => activeScenes(page)).toContain('Map');
-    await page.waitForTimeout(900);
-    const windows = () => page.evaluate(() => (window as any).game.scene.getScene('Map').children.list.filter((o: any) => o.depth === 30).length);
-    await press(page, 'ArrowRight', 'z');
+    await expect.poll(() => activeScenes(page)).toContain('Factory');
+    await page.waitForTimeout(700);
+    // the whole row stays (9 zones and the final at the end); the two choices are open in their own spots (Music Plant = Wild, Toy Kingdom = Calm)
+    const tvs = await page.evaluate(() => (window as any).game.scene.getScene('Factory').tvs.map((t: any) => `${t.m.zone}:${t.m.state}${t.m.option ? (t.m.option.wild ? ':wild' : ':calm') : ''}`).join(' '));
+    expect(tvs).toBe('route99:clear leafforest:clear sunset:locked musicplant:open:wild toy:open:calm twinkle:locked iceparadise:locked hotcrater:locked skycanyon:locked final:locked');
+    const windows = () => page.evaluate(() => (window as any).game.scene.getScene('Factory').children.list.filter((o: any) => o.depth === 41).length);
+    // ZONES (B): the zone cards; Z opens the window of Toy Kingdom (left)
+    await press(page, 'b', 'z');
     await expect.poll(windows).toBe(1);
-    // tabs: pijltjes lopen erdoorheen (Toy Kingdom: het effect, 6 ballen, Calm en de badniks), het venster blijft open
-    const texts = () => page.evaluate(() => { const out: string[] = []; const walk = (o: any) => { if (o.text) out.push(o.text); (o.list ?? []).forEach(walk); }; walk((window as any).game.scene.getScene('Map').children.list.find((o: any) => o.depth === 30)); return out; });
-    expect((await texts()).filter(t => t === 'GACHAPOP')).toHaveLength(2);   // op de tab en als kop
+    // tabs: arrows go through them (Toy Kingdom: the effect, 6 balls, Calm and the badniks), the window stays open
+    const texts = () => page.evaluate(() => { const out: string[] = []; const walk = (o: any) => { if (o.text) out.push(o.text); (o.list ?? []).forEach(walk); }; walk((window as any).game.scene.getScene('Factory').children.list.find((o: any) => o.depth === 41)); return out; });
+    expect((await texts()).filter(t => t === 'GACHAPOP')).toHaveLength(2);   // on the tab and as the heading
     await press(page, 'ArrowUp');
     expect((await texts()).filter(t => t === 'BADNIKS')).toHaveLength(2);
     await press(page, 'ArrowUp');
@@ -1094,17 +1100,12 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await windows()).toBe(1);
     await press(page, 'x');
     await expect.poll(windows).toBe(0);
-    expect(await activeScenes(page)).toContain('Map');
-    // met de muis: op het linkervak, en dan READY
+    expect(await activeScenes(page)).toContain('Factory');
+    // with the mouse: the right card (Music Plant), then READY
     const box = (await page.locator('canvas').boundingBox())!;
-    await page.mouse.click(box.x + box.width * (110 / 480), box.y + box.height * (235 / 270));
+    await page.mouse.click(box.x + box.width * (370 / 480), box.y + box.height * (235 / 270));
     await expect.poll(windows).toBe(1);
     await page.waitForTimeout(250);
-    await press(page, 'z');
-    await expect.poll(windows).toBe(0);
-    await page.waitForTimeout(400);
-    await press(page, 'z');
-    await page.waitForTimeout(300);
     await press(page, 'z');
     await expect.poll(() => inBattle(page, 's.went && s.went.zone'), { timeout: 20_000 }).toBe('musicplant');
     expect(errors).toEqual([]);

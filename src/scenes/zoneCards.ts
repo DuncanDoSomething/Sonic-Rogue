@@ -40,7 +40,7 @@ export function zoneArt(s: Phaser.Scene, zone: string): string {
   return key;
 }
 /** Dat plaatje, bijgesneden tot w x h met de linkerbovenhoek op (x, y). Altijd vanaf hetzelfde stuk, dus kaart en venster zijn gelijk. */
-function artBox(s: Phaser.Scene, zone: string, x: number, y: number, w: number, h: number) {
+export function artBox(s: Phaser.Scene, zone: string, x: number, y: number, w: number, h: number) {
   const cx = 9, cy = Math.min(ART_H - h, CROP_Y[zone] ?? 40);
   return s.add.image(x - cx, y - cy, zoneArt(s, zone)).setOrigin(0).setCrop(cx, cy, w, h);
 }
@@ -94,7 +94,7 @@ const WIN = { x: 18, y: 24, w: 444, h: 214 }, HEAD = 40;
 const LIST = { x: WIN.x + 9, y: WIN.y + HEAD + 12, w: 122 }, PAGE = { x: WIN.x + 146, y: WIN.y + HEAD + 10, w: WIN.w - 158, h: WIN.h - HEAD - 26 };
 
 /** Alles over een zone. Op de rand: links WILD / CALM, rechts het pijltje terug en onderaan READY. */
-export function zoneWindow(s: Phaser.Scene, o: RouteOption, act: { ready: () => void; back: () => void; redraw: () => void }) {
+export function zoneWindow(s: Phaser.Scene, o: { zone: string; wild?: boolean }, act: { ready: () => void; back: () => void; redraw: () => void }) {
   const { x, y, w, h } = WIN, c = s.add.container(0, 0), z = ZONES.find(q => q.id === o.zone), e = z?.effect, topics = zoneTopics(o.zone, o.wild);
   const col = e ? int(e.color) : Phaser.Display.Color.ValueToColor(0x5a8aff), edge = col.clone().lighten(5).color;
   const dim = s.add.rectangle(0, 0, W, H, 0x000000, 0.4).setOrigin(0).setInteractive(), g = s.add.graphics();
@@ -139,7 +139,7 @@ export function zoneWindow(s: Phaser.Scene, o: RouteOption, act: { ready: () => 
   };
   const select = (i: number) => { const n = Phaser.Math.Wrap(i, 0, topics.length); if (n === cur) return; cur = n; audio.sfx('cursormove'); draw(); };
   // ---- op de rand: WILD / CALM, terug en READY
-  tagOf(s, head, x + 14, y - 10, o.wild, 74, 17);
+  if (o.wild !== undefined) tagOf(s, head, x + 14, y - 10, o.wild, 74, 17);
   const ready = s.add.container(W / 2 - 108, y + h - 12), rg = s.add.graphics(), bits: Phaser.GameObjects.GameObject[] = [];
   const paint = (over: boolean) => {
     bits.splice(0).forEach(q => q.destroy());

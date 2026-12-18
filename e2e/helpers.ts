@@ -84,6 +84,19 @@ export async function waitForMenu(page: Page, menu: string) {
   await expect.poll(async () => (await battle(page)).menu, { timeout: 30_000 }).toBe(menu);
 }
 
+/**
+ * Between two zones you walk through the Sonic Factory. With one open monitor: ZONES (B) opens its card, Z = GO.
+ * (The card only takes a key after 350 ms, so the jump key doesn't count as GO.)
+ */
+export async function throughFactory(page: Page) {
+  await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('Factory');
+  await page.waitForTimeout(400);
+  await press(page, 'b');
+  await page.waitForTimeout(450);
+  await press(page, 'z');
+  await expect.poll(() => activeScenes(page), { timeout: 15_000 }).not.toContain('Factory');
+}
+
 /** From a fresh page: boot screen, skip the intro, title menu, Game Start. */
 export async function toCharacterSelect(page: Page) {
   await press(page, 'z');                       // "press any button" (unlocks audio)

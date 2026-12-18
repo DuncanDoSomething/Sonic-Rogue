@@ -39,6 +39,8 @@
 - [x] Enemy variety: every badnik plays differently (Hard Shell, Charge with an intent icon, Spikes, Piggy Bank, poison, freeze, Boost drain, stat drops, first strike), Shell Tank's Shell Up, and elites with a random trait (Armored, Enraged, Regenerating, Swift)
 - [x] Badniks that make you react, from Sonic Advance 1: Kiki's bomb counts down, Mirror bounces hits back every other turn, Slot steals your rings and flies off. Badniks have 1.3x HP and 1.5x ATK so they are a real threat
 - [x] Type advantage arrow next to your type, a toss-item button in the reward screen, and a calmer kit screen (a short list, details for the line under your cursor)
+- [x] Route choices: after Leaf Forest you pick the next zone, one Calm and one Wild
+- [x] The Sonic Factory hub instead of the world map: walk around as Sonic (SA3 movement and animations) and jump into a monitor
 - [x] Classic mode ends at wave 90: Super Egg Robo Z as the final boss (6 shields, 3 phases that change its type, a broken head in the last phase), the Sonic Advance 3 ending art with a short team chat, and a PokéRogue-style run summary after a win or a game over
 
 ## Next
@@ -53,6 +55,8 @@
 
 - [ ] EXP changes: an EXP reward and level caps
 - [ ] Balance pass after the reward revamp: price growth and enemy damage
+
+- [ ] A shop in the Sonic Factory (the red pipe; ideas in [docs/design/shop.md](docs/design/shop.md)), and more characters to walk around with
 
 ## Later
 - [ ] Chao Garden with eggs to work towards

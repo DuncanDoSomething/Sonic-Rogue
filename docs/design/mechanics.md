@@ -30,9 +30,9 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 
 ## 1. Run structure
 
-- **Start:** pick up to 3 characters (the first is the leader). The party starts at **Lv 5** with **100 rings**. A new run opens Tails' starter-relic screen first.
+- **Start:** pick up to 3 characters (the first is the leader). The party starts at **Lv 5** with **100 rings**. A new run opens Tails' starter-relic screen, then the **Sonic Factory** (only Route 99's monitor is open), then wave 1.
 - **Length:** Classic mode, **90 waves**: 9 zones of 10 waves.
-- **Zone order:** Route 99, Leaf Forest, then you choose: after every zone the world map offers 2 open zones of the lowest tier that still has open zones ({Sunset Hill, Music Plant, Toy Kingdom}, {Twinkle Snow, Ice Paradise}, {Hot Crater, Sky Canyon}). One is Calm (team heals 25% on arrival), one is Wild (tougher, better rewards). With 1 open zone there is no choice. See [routes.md](routes.md).
+- **Zone order:** Route 99, Leaf Forest, then you choose: after every zone the Sonic Factory opens 2 monitors (in its row of 9) with open zones of the lowest tier that still has open zones ({Sunset Hill, Music Plant, Toy Kingdom}, {Twinkle Snow, Ice Paradise}, {Hot Crater, Sky Canyon}). One is Calm (team heals 25% on arrival), one is Wild (tougher, better rewards). With 1 open zone there is no choice. See [routes.md](routes.md).
 - **Special waves:**
   - wave 5 of each zone: **rival** (waves 5 and 85 are always **Emerl**);
   - wave 10: the **intro boss**, Eggman in the Egg Hammer 3 (counts as a zone boss);
@@ -42,7 +42,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - An extra zone-boss fight can be added by the Eggman Alarm (currently not in the reward pool).
   - Elites are switched off in the code.
 - **Duo battles (2v2)** can happen on normal waves from wave 2 (see [13](#13-duo-battles)).
-- **World map:** at the start of every zone after the first (and before wave 90). From zone 3 it is where you pick the next zone (see [routes.md](routes.md)).
+- **Sonic Factory (the hub, replaces the world map):** at the start of the run, at the start of every zone after the first, and before wave 90. You walk around as Sonic (movement and animations 1:1 with Sonic Advance 3) and jump into a monitor to go to a zone; ZONES does the same with the mouse or on touch. From zone 3 it is where you pick the next zone. The last monitor in the row is the final zone; it opens before wave 90. See [hub.md](hub.md) and [routes.md](routes.md).
 - **Saving:** the run auto-saves at the start of every wave, and after a win before the rewards (as wave + 1). Save & Quit goes back to the title. The run has a seed: the enemy, rival, duo roll and rewards of a wave are the same after reloading. In-fight luck (damage roll, crits, accuracy, dodges, multi-hit counts) is not seeded.
 - **End:** losing (nobody left alive) deletes the save and shows the Summary. Winning wave 90 shows the Ending, then the Summary.
 - **Battle Style "Switch"** (default): before every wave after wave 1 the game asks whether you want to switch characters (free).
@@ -810,3 +810,4 @@ Things that exist in the code but do nothing at the moment, and comments that di
 - The Chao Care comment says 10%; the code uses 5% (field) and 1–5% (bench).
 - The Exp Share comment says 50% / 80%; the code uses 30% / 50%.
 - A comment in `zones.ts` mentions `?hard`; HARD is the default and `?normal` is the flag.
+- `MapScene` (the world map) and `src/data/worldMap.ts` are not used since the Sonic Factory hub took over ([hub.md](hub.md)); they can go if the hub stays.

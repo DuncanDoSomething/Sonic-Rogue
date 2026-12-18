@@ -77,14 +77,15 @@ const TOPICS: Record<ZoneEffect['kind'], ZoneTopic[]> = {
 };
 
 /** De tabs van een zone: het effect met al zijn onderdelen, Wild of Calm, en de badniks. */
-export function zoneTopics(zone: string, wild: boolean): ZoneTopic[] {
+export function zoneTopics(zone: string, wild?: boolean): ZoneTopic[] {
   const z = ZONES.find(q => q.id === zone);
   return [
     ...(z?.effect ? TOPICS[z.effect.kind] : [{ name: 'NO EFFECT', col: '#c8cee8', text: ['No zone effect here: just you and the badniks.'] }]),
-    wild ? { name: 'WILD', title: 'WILD AREA', col: '#ff7a6a', text: [
+    // (Calm of Wild alleen bij een routekeuze)
+    ...(wild === undefined ? [] : [wild ? { name: 'WILD', title: 'WILD AREA', col: '#ff7a6a', text: [
       `Enemies get {b}+${Math.round((WILD.foeHp - 1) * 100)}% HP and ATK{/}, there are {b}${WILD.duo}x duo battles{/}, and the rival has {b}+${WILD.rivalShields} shield{/}.`,
       `You get {n}${WILD.rings}x rings{/} and {g}better rewards{/}, and the zone boss drops a {g}relic{/}.`,
-    ] } : { name: 'CALM', title: 'CALM AREA', col: STAT, text: ['Normal enemies.', `Your team {g}heals ${Math.round(CALM_HEAL * 100)}%{/} when you arrive.`] },
+    ] } : { name: 'CALM', title: 'CALM AREA', col: STAT, text: ['Normal enemies.', `Your team {g}heals ${Math.round(CALM_HEAL * 100)}%{/} when you arrive.`] }]),
     { name: 'BADNIKS', col: '#ff8ac0', text: [], foes: z?.enemies ?? [] },
   ];
 }

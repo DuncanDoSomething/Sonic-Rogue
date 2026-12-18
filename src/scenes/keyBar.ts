@@ -83,6 +83,8 @@ export class KeyBar extends Phaser.GameObjects.Container {
   /** de knoppen die er nu staan, met hun plek */
   private spots: Array<{ b: KeyBtn; x: number; w: number }> = [];
   private over = -1;
+  /** de knop die met de pijltjes gekozen is (goud omrand, net als met de muis eroverheen); -1 = geen */
+  private sel = -1;
   private sig = '';
 
   constructor(scene: Phaser.Scene, x: number, y: number, private btns: KeyBtn[], private o: KeyBarOptions = {}) {
@@ -99,6 +101,14 @@ export class KeyBar extends Phaser.GameObjects.Container {
   set(btns: KeyBtn[]) { this.btns = btns; this.layout(); return this; }
   /** Staat stil als de camera beweegt (de raakvlakken moeten dat ook weten). */
   fix() { this.setScrollFactor(0); this.zones.forEach(z => z.setScrollFactor(0)); return this; }
+  /** Een knop kiezen met de pijltjes (goud omrand); -1 = geen. */
+  focus(i: number) { this.sel = i; this.paint(); return this; }
+  /** De gekozen knop indrukken (wat een klik doet). */
+  pressFocused() {
+    const b = this.spots[this.sel]?.b;
+    if (!b) return;
+    if (b.act) b.act(this.scene.input.activePointer); else controls.press(b.k);
+  }
   /** De ruimte die de knoppen innemen. */
   get span() { return this.spots.reduce((n, s) => Math.max(n, s.x + s.w), 0) - Math.min(0, ...this.spots.map(s => s.x)); }
 
@@ -153,9 +163,10 @@ export class KeyBar extends Phaser.GameObjects.Container {
     this.bits.forEach(b => b.destroy());
     this.bits = [];
     this.spots.forEach(({ b, x, w }, i) => {
-      const [top, bottom] = COLORS[b.col ?? 'blue'], on = i === this.over, dark = b.col === 'gold';
+      const [top, bottom] = COLORS[b.col ?? 'blue'], on = this.over >= 0 ? i === this.over : i === this.sel, dark = b.col === 'gold';
       // het schuine vlak loopt onderaan van x tot x + w - LEAN, en bovenaan LEAN verder naar rechts
-      slant(g, x - 2, -2, w - LEAN + 4, PAD_H + 4, LEAN, on ? KIT.gold : KIT.ink);
+      // (gekozen of de muis erop: een gouden rand; een gouden knop krijgt een witte, anders zie je hem niet)
+      slant(g, x - 2, -2, w - LEAN + 4, PAD_H + 4, LEAN, on ? (b.col === 'gold' ? KIT.paper : KIT.gold) : KIT.ink);
       slant(g, x, 0, w - LEAN, PAD_H, LEAN, top, bottom);
       g.fillStyle(0xffffff, 0.35).fillRect(x + LEAN + 1, 1, w - LEAN - 3, 1);
       // inhoud precies in het midden: letters van 7 hoog en een toets van 11 hoog in een knop van 15
