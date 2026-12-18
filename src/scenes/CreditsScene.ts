@@ -71,7 +71,7 @@ const CREDITS: Array<[string, string?]> = [
   [''],
   ['BUILT WITH', 'head'],
   ['Phaser 3 + TypeScript'],
-  ['Code: Duncan and Claude'],
+  ['Code: Duncan, assisted by Claude'],
   [''],
   ['Non-commercial. Not affiliated', 'warn'],
   ['with SEGA.', 'warn'],
