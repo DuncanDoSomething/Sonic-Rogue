@@ -193,6 +193,7 @@ Duncan: shop and training prices no longer grow with the wave; income grows a li
 
 Balatro and Teamfight Tactics pay interest every round, with a cap. Hades (Golden Touch) and PokéRogue (Coin Case) pay it once per region, and that fits us best: our region is the zone, and you arrive in the Sonic Factory with your savings.
 - Ours: when you walk into the Sonic Factory, +10% of the rings you bring, at most 100. The cap keeps it small (Balatro: "bank to the cap, spend the rest").
+- Shown as what it is (Duncan, 19 Dec 2026: "10%" alone didn't tell him what it meant): the RING BANK line says "10% OF 340" (or "10%, MAX 100"), and Tails' zone-rank tip says "saving pays: the Ring Bank adds 10% of the rings you have (max 100)".
 - It fits the training: saving for a Move 2 pays a little extra, but skipping heals for it is a risk.
 - Could start as a relic, to test it before it becomes a rule.
 

@@ -16,6 +16,11 @@ export const W = 480, H = 270;
 const SET = 62, CAST = 66, OVER = 80;
 /** het gras in forest() */
 export const FOREST_Y = 212;
+/**
+ * Waar een staande sprite (origin onderaan) moet staan om met zijn voeten óp het gras van forest() te staan, zoals in de hub: elke cel
+ * heeft 2 px rand onder de voeten, en de zolen zakken 1 px in de grasrand (Duncan, 20 dec 2026: op 214 zweefden ze er net boven).
+ */
+export const onGrass = (scale = 3) => FOREST_Y + 2 * scale + 1;
 export const SKIP = Symbol('skip');
 
 /**

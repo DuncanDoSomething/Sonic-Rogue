@@ -34,7 +34,8 @@
   - A **Golden Ticket** pays any other slot: Move 1, Move 2 or the ultimate. It is a super rare reward, and the zone boss of wave 50 gives one, so every run can get an ultimate.
   - At first a Training Ticket also paid Move 1, a Golden Ticket only Move 2 or the ultimate, and both showed up more often (weight 2 and 1.5 in their tier, now 1). In the sim they piled up (5 by wave 41), so rings hardly mattered.
 - **The training opens after zone 1** (Duncan, 19 Dec 2026): with 100 rings and no tickets you can't buy anything before wave 1 anyway, so on the first visit it is shut. The little screen above the pipe shows static with CLOSED (like a locked monitor), the banner under it says "Opens after zone 1", TRAIN is not in the top bar, jumping in bonks with CLOSED! and V says OPENS AFTER ZONE 1. Tails tells you it opens after your first zone. On the visit after zone 1 the screen is the machine's own blinking SA3 arrow again, the banner says "Now open!", and the chao starts with "The TRAINING is open now!" (an OPEN! caption and a gold arrow under the pipe were tried; Duncan had them removed). The sim only trains from wave 11 too.
-- **A ticket shows:** while you have a Training Ticket or Golden Ticket, TRAIN has a gold border and a white arrow bobs under the pipe, so you don't leave the hub without using it (Duncan, 19 Dec 2026).
+- **A ticket shows:** while you have a Training Ticket or Golden Ticket, TRAIN has a gold border that breathes (a soft gold glow going slowly up and down) and a white arrow bobs under the pipe, so you don't leave the hub without using it (Duncan, 19 Dec 2026).
+- **Silver's types:** in the training each of his options sits in a bar in its type colour, and the explanation starts with "SPEED: strong vs FLY." (or CHAOS: even vs all types), because his bought moves can have another type than his own.
 - **Rules:**
   - The ultimate slot opens at level 30.
   - Your own move and moves you bought before are free to take back (`Fighter.owned`, kept in the save).
@@ -58,6 +59,7 @@
   - Arrows or WASD move; Z picks, then trains; X goes back.
   - Mouse: point to choose, click to train. Touch: the first tap chooses, the second trains.
   - After training, LEARNED! (or SWAPPED! for a free swap) pops up, and the ring counter counts down.
+  - Can't train it: the page shakes, and the text box at the bottom (where "TRAIN ...?" asks) says NOT ENOUGH RINGS with the price, your rings and how many you still need (or NEEDS LV 30 for an ultimate, with your level). It stays until you move the cursor (Duncan, 20 Dec 2026: before, only the page shook).
 - **The run:** the battle passes your team, rings and tickets to the Factory and reads them back after it. It saves straight away if you spent something.
 
 ### Balance (sim, 19 Dec 2026)

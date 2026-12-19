@@ -82,7 +82,7 @@ Before, every amount was a multiple of a base value per wave, like PokéRogue (`
 
 ## Boss schedule (next update)
 
-- Waves 10 / 30 / 50 / 70: zone bosses (as now). Afterwards KO'd teammates get back up with 50% HP, and anyone below 50% is patched up to 50%. **Built.**
+- Waves 10 / 30 / 50 / 70: zone bosses (as now). Afterwards KO'd teammates get back up with 50% HP, and anyone below 50% is patched up to 50%. **Built.** (Since 19 Dec 2026 a zone boss heals the whole team fully too, like a main boss.)
 - Waves 20 / 40 / 60 / 80: main bosses. Eggman is the common one, with a chance of Chaos, Shadow or other bosses. Afterwards the whole team is fully healed, KO'd teammates included, and everyone has at least 3 Boost (stat stages reset as usual). **The heal is built** and already happens after the current boss on these waves.
 - Wave 90: super boss, only after collecting all seven Chaos Emeralds.
 

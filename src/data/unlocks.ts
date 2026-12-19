@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // Welke characters je hebt vrijgespeeld. Je begint met Sonic, Tails en Amy; de rest
-// unlock je door ze als rival te verslaan. Wordt bewaard in localStorage.
+// unlock je door ze als rival (of Shadow als boss) te verslaan, en Silver door de game uit te spelen.
+// Wordt bewaard in localStorage.
 // ---------------------------------------------------------------------------
 
 import { TEST_MODE } from './testMode';
@@ -8,6 +9,8 @@ import { TEST_MODE } from './testMode';
 const KEY = 'sonicrogue_unlocked';
 /** Speelbaar vanaf het begin; Knuckles en Cream unlock je als rival. */
 const START = ['sonic', 'tails', 'amy'];
+/** Vrij na de eindbaas (Super Egg Robo Z): Silver (Duncan, 19 dec 2026: hij is voorlopig geen rival). */
+export const FINAL_UNLOCKS = ['silver'];
 
 let cache: Set<string> | null = null;
 

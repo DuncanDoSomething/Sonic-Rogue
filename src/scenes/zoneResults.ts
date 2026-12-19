@@ -3,7 +3,7 @@
 // Ontwerp: docs/design/rings.md (Duncans keuzes, 19 dec 2026). Sprites: atlas 'rankfx' (tools/build_rankfx.py).
 import Phaser from 'phaser';
 import { audio } from '../audio';
-import type { Rank, ZonePay } from '../data/ranks';
+import { RING_BANK, type Rank, type ZonePay } from '../data/ranks';
 import { markHud } from './battleCamera';
 import { KIT, bold, centerIn, slant, text } from './uiKit';
 
@@ -60,7 +60,8 @@ function digits(s: Phaser.Scene, c: Phaser.GameObjects.Container, right: number,
 
 /** Laat de uitslag zien en wacht op Z (of een tik). Z tijdens het tellen springt naar het eind. */
 export function zoneResults(s: Phaser.Scene, d: ZoneResultsData): Promise<void> {
-  const c = markHud(s.add.container(0, 0).setDepth(70)).setAlpha(0);
+  // (de naam: zodat de e2e-tests weten dat de uitslag in beeld staat)
+  const c = markHud(s.add.container(0, 0).setDepth(70)).setAlpha(0).setName('zoneResults');
   c.add(s.add.rectangle(0, 0, W, H, 0x000010, 0.92).setOrigin(0).setInteractive());
   const bg = s.add.graphics();
   slant(bg, -40, 112, W + 80, 72, 40, 0x10207a, 0x081040, 0.8);
@@ -82,11 +83,14 @@ export function zoneResults(s: Phaser.Scene, d: ZoneResultsData): Promise<void> 
   const subW = t8(s, `WAVES ${d.firstWave}-${lastWave}`, '#8a94c8').setPosition(30 + sub.width, 40).setAlpha(0);
   c.add([sub, subW]);
 
-  // de waves: een rank-letter per wave, met het nummer eronder
+  // de waves: een rank-letter per wave, met het nummer eronder. SS is breder: passen ze niet meer in de rij, dan schuiven ze
+  // een stukje over elkaar (zoals een waaier kaarten), zodat ze nooit onder ZONE RANK en de grote letter lopen
+  const ROW_W = 310, widths = d.ranks.map(r => s.textures.getFrame('rankfx', `rank_${r}`).width);
+  const gap = d.ranks.length > 1 ? Math.min(3, Math.floor((ROW_W - widths.reduce((a, b) => a + b, 0)) / (d.ranks.length - 1))) : 3;
   let left = 20;
   const icons = d.ranks.map((r, i) => {
-    const iw = s.textures.getFrame('rankfx', `rank_${r}`).width, cx = left + iw / 2;
-    left += iw + 3;
+    const iw = widths[i], cx = left + iw / 2;
+    left += iw + gap;
     const im = s.add.image(cx, 70, 'rankfx', `rank_${r}`).setScale(0);
     const nr = centerIn(t8(s, String(d.firstWave + i), '#8a94c8'), cx - 12, 86, 24, 10).setAlpha(0);
     c.add([im, nr]);
@@ -111,7 +115,9 @@ export function zoneResults(s: Phaser.Scene, d: ZoneResultsData): Promise<void> 
     nums.push(n);
   };
   row(118, 0, 'RANK BONUS', `${d.pay.points} PTS${d.multNote ? `  ${d.multNote}` : ''}`);
-  row(140, 4, 'RING BANK', '10%');
+  // (wat de Ring Bank is, in de regel zelf: 10% van wat je meebracht; op het maximum MAX 100)
+  const pct = `${Math.round(RING_BANK.rate * 100)}%`;
+  row(140, 4, 'RING BANK', d.pay.carried * RING_BANK.rate > RING_BANK.max ? `${pct}, MAX ${RING_BANK.max}` : `${pct} OF ${d.pay.carried}`);
   row(162, 8, 'TOTAL', '', true);
   const show = (bonus: number, bank: number, total: number) => {
     nums.forEach(n => n.removeAll(true));

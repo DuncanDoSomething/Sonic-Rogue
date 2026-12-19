@@ -271,7 +271,7 @@ What the sim showed:
 
 Harder hits with the same heals become a death spiral. The bag stays small (2 slots), but:
 
-- The patch-up after zone bosses (to 50%) and the full heal after main bosses stay.
+- The patch-up after zone bosses (to 50%) and the full heal after main bosses stay. (19 Dec 2026, Duncan: now every boss heals the team fully, since you go to the Sonic Factory after every zone; the Calm heal on arrival is gone.)
 - Heal prices in the shop are checked again in the sim.
 - Rest stops come with route forks later; events can heal too.
 

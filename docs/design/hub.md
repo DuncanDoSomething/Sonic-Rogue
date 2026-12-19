@@ -25,7 +25,9 @@ Related: route choices (Calm / Wild) in [routes.md](routes.md), the run structur
 - **After every zone boss / main boss** (waves 10, 20, ..., 80), before the next zone. From zone 3 this is where you pick the next zone (see [routes.md](routes.md)).
 - **Before wave 90:** all 9 zones are cleared, and the last monitor at the end of the row opens: FINAL, with a red arrow.
 
-Before the Factory opens at the start of a new zone, `BattleScene.payZone` shows the zone results ("GOT THROUGH", the rank of every wave, RANK BONUS + RING BANK = TOTAL; see [rings.md](rings.md)) and adds the rings, so they are there for the training. `BattleScene.showMap` then pauses the fight and launches `Factory` with the same data the old `MapScene` got. The hub answers with `mapdone` and the chosen route option.
+Before the Factory opens at the start of a new zone, `BattleScene.payZone` shows the zone results ("GOT THROUGH", the rank of every wave, RANK BONUS + RING BANK = TOTAL; see [rings.md](rings.md)) and adds the rings, so they are there for the training. `BattleScene.showMap` then pauses the fight and launches `Factory` (`FactoryData`: the zone order, from/to, the step, the route options, your team and wallet for the training). The hub answers with `mapdone` and the chosen route option. The team arrives fully healed: every boss heals everyone now (see mechanics.md, section 6), and the music of the cleared zone plays until you are here.
+
+**Pause menu (Duncan, 19 Dec 2026):** **M** or **Esc** while you walk around, or the menu button (three stripes) at the top right next to TRAIN and ZONES, opens the same pause menu as in a fight (`PauseScene`, here with SONIC FACTORY instead of a wave). The Factory is the last scene in the list, so the pause menu, Settings and How to Play are brought on top. **Save & Quit** sends `savequit`: the fight under the Factory copies back what the training changed (rings, tickets) and saves, then both scenes stop. **Continue** puts you back in the Factory (at the start of a run with Tails if you had not taken the start relic yet, `startHub` in the save). Once you leave the Factory the run saves again with `hubDone`, so Save & Quit in that first fight of the zone continues straight in the fight. Not while Tails' choice, a card, the training or ZONES is open.
 
 ## 2. The room
 
@@ -44,7 +46,7 @@ The room is SA3's own Sonic Factory, from Spitfya's level map (two layers). It i
   1. The shop is to the left, and the spring takes you up to the monitors.
   2. ZONES and TRAIN at the top work from anywhere.
 
-  The box is a Heroes bold box with keyword colours. Tap it to skip ahead. It closes when you walk far away or go up onto the machine.
+  The box is a Heroes bold box with keyword colours. Tap it, or press **Z** or **Enter**, to finish the text or go to the next page; **X**, **Esc** or **Backspace** closes it right away (Duncan, 20 Dec 2026; Tails' talk too, and what comes after it still happens). Esc first closes the talk; press it again for the pause menu. Space still jumps, so you can keep walking and jumping while it talks. With ZONES or the training open, the keys belong to that window. It closes when you walk far away or go up onto the machine.
 - **Music:** one of the two character select themes. When you come straight from character select, that track keeps playing.
 
 ## 3. The monitors
@@ -74,8 +76,8 @@ The room is SA3's own Sonic Factory, from Spitfya's level map (two layers). It i
 - **Mouse and touch:**
   - **ZONES** (B) with one open zone (Route 99 and Leaf Forest, the final zone, or a tier with one zone left) shows **NEXT ZONE**: the same band with that one zone over its full width (name and zone effect, or "NO ZONE EFFECT"), INFO and BACK under it, and a big **GO!** under those (Duncan, 19 Dec 2026). Z, Enter or a click on the band also goes there. The final zone has no INFO.
   - On a choice, ZONES shows both zones in a wide band across the middle of the screen, split by a slanted line with OR on it. Calm is on the left and Wild on the right (Duncan's mix of the VS and banner mock-ups, 19 Dec 2026).
-    - Each part shows the level itself (its battle backdrop at 2x), the name, the zone effect in its colour, and what Calm or Wild means ("Team heals 25% on arrival" / "Tougher enemies, more loot"). The CALM / WILD! tag sits on top.
-    - The arrows (or A/D) or the mouse pick a part: it lights up with a white edge, and the other one darkens.
+    - Each part shows the level itself (its battle backdrop at 2x), the name, the zone effect in its colour, and what Calm or Wild means ("Normal enemies" / "Tougher enemies, x1.5 rings"; Calm healed 25% until 19 Dec 2026). The CALM / WILD! tag sits on top.
+    - Left / A picks the left part (Calm), right / D the right one (Wild), or the mouse: it lights up with a white edge, and the other one darkens. (Until 19 Dec 2026 every arrow flipped the choice, so left on Calm picked Wild.)
     - **The part you point at moves:** the still picture is swapped for the real battle backdrop with its ambience, masked to that part (the spotlights of Ice Paradise sweep, snow falls on Twinkle Snow, embers in Hot Crater, ...). Pointing elsewhere puts the still picture back. `liveZone` in zoneCards.ts; `startAmbience` can run in a box for this.
     - A click or Z goes to that zone; on touch, the first tap only picks it.
     - **INFO** (I, left of BACK) opens the zone window of the chosen zone. Left/right on the keyboard switches it to the other zone, up/down goes through the tabs, and READY goes to the zone shown.
@@ -104,7 +106,8 @@ The room is SA3's own Sonic Factory, from Spitfya's level map (two layers). It i
   - The Factory itself shows just its name, centred: the chao, the monitors and ZONES already explain the room. The zone number is on the zone card (ZONE n).
   - Under a monitor, the banner shows the zone and its effect, plus CALM / WILD! on a choice.
   - A cleared zone says "Cleared!"; a locked one shows ??? and what you have to clear first.
-- **Control hints** at the bottom fade out after your first move, or after 6 seconds. On touch they stay ("TAP ZONES TO PICK A ZONE").
+- **Control hints** at the bottom stay until you move or jump yourself (not when you land from the spawn, and no timer: a new player who waits still sees them). On touch they stay ("TAP ZONES TO PICK A ZONE"). With keys they read "WASD MOVE    SPACE JUMP" (Duncan, 20 Dec 2026: shorter and clearer than "A D MOVE  S DUCK  SPACE JUMP"; W looks up and S ducks, so WASD covers it).
+- While Tails or the chao talk to Sonic, or the relic window is open, he stays standing (his wait timer does not run); after the talk he lies down again after the usual 6 seconds.
 
 ## 5. Movement (1:1 with SA3)
 
@@ -192,12 +195,12 @@ Sounds (SA3): jump, spin dash charge, release, spring and skid (SE_STOPPING, 115
   - `tests/hub.test.ts`: SA3 acceleration, braking, jump heights, roll, spin dash, the room, the spring from the side, the ledge, push and teeter, solid monitors, and the monitor plans (the full row, also on a choice).
   - e2e: `sonic factory: all nine monitors, the calm and wild ones open; ZONES opens the zone cards and window, READY takes you there`.
   - The boss tests walk through the hub with `throughFactory`.
+  - e2e: `sonic factory pause menu (M): Save & Quit there continues in the Factory; Save & Quit in the next battle continues in that battle`.
 
 ## Open
 
 - **The training** in the pipe (and behind the TRAIN button) is built; ideas for more Factory things (Tails' Workshop, ...) are in [shop.md](shop.md).
 - **More characters** than Sonic in the hub.
-- **`MapScene`** and the world map art are no longer used. Delete them if the hub stays.
 
 ## Start relic in the Sonic Factory (built 19 Dec 2026)
 

@@ -5,7 +5,6 @@
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { audio } from '../audio';
-import { HEROES } from '../data/fighters';
 import type { Exchange, Mood } from '../data/dialogue';
 import type { RunSummary } from '../data/summary';
 import { playTalk, type TalkHandle } from './talk';
@@ -24,6 +23,8 @@ const CHEER: Record<string, [Mood, string]> = {
   amy: ['happy', 'We did it! Eggman\'s ultimate weapon, smashed to pieces!'],
   cream: ['happy', 'We won! Cheese, we really won!'],
   shadow: ['smug', "The doctor's ultimate weapon... It wasn't ultimate enough."],
+  // (Duncan, 20 dec 2026: Silver zegt ook iets aan het eind; hij komt uit een verwoeste toekomst)
+  silver: ['happy', "It's over. Eggman's machine won't ruin anyone's future now."],
 };
 /** Antwoord van een teamgenoot. */
 const REPLY: Record<string, [Mood, string]> = {
@@ -33,6 +34,7 @@ const REPLY: Record<string, [Mood, string]> = {
   amy: ['happy', "Let's celebrate! I'll bake a cake for everyone!"],
   cream: ['happy', 'Thank you all so much! Let\'s have a picnic together!'],
   shadow: ['normal', "...You fought well. Don't let it go to your head."],
+  silver: ['normal', 'In my time, this battle was only a legend. Now I was part of it.'],
 };
 /** Slotzin van wie begon. */
 const CLOSE: Record<string, [Mood, string]> = {
@@ -42,6 +44,7 @@ const CLOSE: Record<string, [Mood, string]> = {
   amy: ['happy', 'Come on, everyone! Let\'s go home!'],
   cream: ['happy', 'Come on, Cheese! Let\'s go home!'],
   shadow: ['normal', "Hmph. Until next time, Doctor."],
+  silver: ['happy', '...The past is strange. But I think I like it here.'],
 };
 
 export class EndingScene extends Phaser.Scene {
@@ -90,7 +93,8 @@ export class EndingScene extends Phaser.Scene {
       { who: 'rival', mood: REPLY[b][0], text: REPLY[b][1] },
       { who: 'ally', mood: CLOSE[a][0], text: CLOSE[a][1] },
     ];
-    if (HEROES.includes(a) && HEROES.includes(b)) {
+    // (iedereen met tekst hierboven: ook Silver, die geen gewone held is)
+    if (CHEER[a] && REPLY[b]) {
       this.talk = playTalk(this, lines, a, b, true);
       await this.talk.done;
       this.talk = undefined;

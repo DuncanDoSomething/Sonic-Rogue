@@ -17,7 +17,7 @@ import { audio } from '../audio';
 import { by, onlyPicks } from '../controls';
 import { randomStarter, type RelicDef } from '../data/relics';
 import { keyBar, liveText, type KeyBar } from './keyBar';
-import { richText, wrapChars } from './richText';
+import { richTextCentered, wrapChars } from './richText';
 import { KIT, bold, centerIn, relicColors, slab, slant, text } from './uiKit';
 
 const W = 480;
@@ -91,21 +91,7 @@ function relicIcon(s: Phaser.Scene, r: RelicDef, x: number, y: number, size: num
 
 const t8 = (s: Phaser.Scene, v: string, c = '#ffffff') => text(s, 0, 0, v, c, 8, '#000000', 3);
 
-/** Rijke tekst (de woorden in hun kleur), elke regel in het midden tussen x en x + w. Geeft het aantal regels. */
-function centerRich(s: Phaser.Scene, x: number, y: number, w: number, t: string, cols: number, lineH: number, parent: Phaser.GameObjects.Container) {
-  const tmp = s.add.container(0, 0);
-  const n = richText(s, 0, y, t, cols, lineH, '#ffffff', tmp, undefined, '#000000');
-  const rows = new Map<number, Phaser.GameObjects.Text[]>();
-  for (const o of tmp.list as Phaser.GameObjects.Text[]) rows.set(o.y, [...(rows.get(o.y) ?? []), o]);
-  for (const row of rows.values()) {
-    const x0 = Math.min(...row.map(o => o.x)), x1 = Math.max(...row.map(o => o.x + o.width));
-    const dx = Math.round(x + (w - (x1 - x0)) / 2 - x0);
-    row.forEach(o => o.setX(o.x + dx));
-  }
-  parent.add([...tmp.list]);
-  tmp.destroy();
-  return n;
-}
+const centerRich = (s: Phaser.Scene, x: number, y: number, w: number, t: string, cols: number, lineH: number, parent: Phaser.GameObjects.Container) => richTextCentered(s, x, y, w, t, cols, lineH, parent);
 const bare = (t: string) => t.replace(/\{[a-z/]\}/g, '');
 
 export class TailsGift {

@@ -2,7 +2,7 @@
 // Alles over een zone, in onderwerpen (de tabs in het venster bij het kiezen van een zone): het effect, elk onderdeel daarvan
 // met wat meer uitleg, en wat Calm of Wild doet. Tekst met kleur-markup: {g}goed{/} {b}slecht{/} {n}getal{/} {s}stat{/}.
 // ---------------------------------------------------------------------------
-import { CALM_HEAL, WILD } from './routes';
+import { WILD } from './routes';
 import { ZONES, type ZoneEffect } from './zones';
 import { BALL_INFO, BREATHER_HEAL, FROST_TURNS, FROST_WARM, GACHA_COMMON, GACHA_HURT, GACHA_LOCK, GACHA_RINGS, NOTE_INFO, STACCATO_POWER, WIND_CHANCE, WIND_MAYBE, WIND_SURE, type Ball, type Note } from './zoneFx';
 
@@ -84,8 +84,8 @@ export function zoneTopics(zone: string, wild?: boolean): ZoneTopic[] {
     // (Calm of Wild alleen bij een routekeuze)
     ...(wild === undefined ? [] : [wild ? { name: 'WILD', title: 'WILD AREA', col: '#ff7a6a', text: [
       `Enemies get {b}+${Math.round((WILD.foeHp - 1) * 100)}% HP and ATK{/}, there are {b}${WILD.duo}x duo battles{/}, and the rival has {b}+${WILD.rivalShields} shield{/}.`,
-      `You get {n}${WILD.rings}x rings{/} and {g}better rewards{/}, and the zone boss drops a {g}relic{/}.`,
-    ] } : { name: 'CALM', title: 'CALM AREA', col: STAT, text: ['Normal enemies.', `Your team {g}heals ${Math.round(CALM_HEAL * 100)}%{/} when you arrive.`] }]),
+      `Your zone rank pays {n}${WILD.rings}x rings{/}, you get {g}better rewards{/}, and the zone boss drops a {g}relic{/}.`,
+    ] } : { name: 'CALM', title: 'CALM AREA', col: STAT, text: ['Normal enemies and normal rewards: {g}the safer way{/}.', 'Wild pays more, but it is harder.'] }]),
     { name: 'BADNIKS', col: '#ff8ac0', text: [], foes: z?.enemies ?? [] },
   ];
 }

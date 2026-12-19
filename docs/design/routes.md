@@ -13,7 +13,7 @@ Related: zone effects in [mechanics.md §12.1](mechanics.md), rewards in [reward
 
 ## 1. When you choose
 
-- In the **Sonic Factory** (the hub, [hub.md](hub.md); before that the world map), after every zone boss / main boss (waves 10, 20, ..., 80), before the next zone starts.
+- In the **Sonic Factory** (the hub, [hub.md](hub.md); before that the world map, now removed), after every zone boss / main boss (waves 10, 20, ..., 80), before the next zone starts.
 - **Route 99** is always the first zone (no choice; the tutorial zone).
 - **Leaf Forest** is always zone 2 and never Wild (no choice).
 - From zone 3 on you choose the next zone out of 2. One of them can be Wild.
@@ -53,9 +53,9 @@ The 7 zones after Leaf Forest are in 3 tiers, so the heavy zones still come late
 | Enemies | normal | +15% HP and ATK |
 | 2v2 duo battles | normal chance | 2x chance |
 | Rival (wave 5) | normal | +1 shield |
-| Rings | normal | x1.5 |
+| Rings | normal | x1.5 (on the zone rank's RANK BONUS in GOT THROUGH) |
 | Reward cards | normal | a better chance at a higher tier |
-| On arrival | the team heals 25% max HP | nothing |
+| On arrival | nothing (until 19 Dec 2026: +25% HP; now every boss heals the team fully) | nothing |
 | Zone boss | normal rewards | also drops a relic (pick 1 of 3) |
 
 Duncan: these rewards are fine for now (tune with the sim later).
@@ -92,22 +92,22 @@ This gives events/shop/campfire a natural place without a separate map screen.
 ## Open questions
 
 - Relics can change this later (e.g. an Eggman relic: both zones Wild, or a Wild zone on single-option maps too).
-- **The Calm heal (25% on arrival):** with 1 Calm + 1 Wild per choice map, the heal fits the Calm zone you pick there. Proposal: zones without a choice (5, 7, 9) don't heal, so it doesn't buff the base game.
+- ~~**The Calm heal (25% on arrival)**~~ (removed 19 Dec 2026, Duncan: with the Sonic Factory between zones you are fully healed after every boss anyway, so Calm is now just the safer zone and Wild the one that pays more).
 - **Wild relic:** from any rarity, or common/uncommon only?
 - Does the route also change the zone effect (e.g. Wild = stronger zone effect)? Proposal: no, keep the zone effect the same so it stays readable.
 
 ## Built (Dec 2026)
 
-- **Code:** rules in `src/data/routes.ts` (`ZONE_TIERS`, `routeOptions`, `applyRouteChoice`, `WILD`, `CALM_HEAL`, `WILD_TIER_ODDS`, `WILD_BOSS_TIER_ODDS`), the map in `src/scenes/MapScene.ts` (choose mode), hooks in `BattleScene.startWave`, `calmRest`, `isWild`, `refreshWildTag`, `offerRelics` and the ring and reward code.
-- **Map:** one dotted line per offered zone, the selected one red, a red ! on the Wild zone's marker. The bottom box has a picture of both zones (their own background, the name and a CALM / WILD! tag, `src/scenes/zoneCards.ts`). Left/right picks; Z or a click opens a window with tabs like How to Play (`src/data/zoneGuide.ts`): the zone effect, every part of it, what Calm / Wild does and the badniks (up/down or a click picks a tab). On its edge: the WILD / CALM tag, the arrow back (X) and READY (Z again) to walk there. The band behind the two zones is blue with the finish flag on top, slightly see-through (`zoneBar`).
-- **Hub (Dec 2026, branch `factory-hub`):** the Sonic Factory replaces the map. All 9 monitors stay; the two options are open, with a CALM / WILD! caption and a blue or red arrow. Jumping into one opens its card (GO / INFO / BACK). ZONES shows both zones in a band split by OR (Calm left, Wild right); the one you point at moves. A click or Z goes there, and INFO opens the zone window, with both zones in its header (click the other one, or left/right, to switch). With one open zone, ZONES shows NEXT ZONE with a big GO!. See [hub.md](hub.md).
+- **Code:** rules in `src/data/routes.ts` (`ZONE_TIERS`, `routeOptions`, `applyRouteChoice`, `WILD`, `WILD_TIER_ODDS`, `WILD_BOSS_TIER_ODDS`), the choice in the Sonic Factory (`src/scenes/FactoryScene.ts`, the old `MapScene` is gone), hooks in `BattleScene.startWave`, `isWild`, `refreshWildTag`, `offerRelics` and the ring and reward code.
+- **Map (gone since the hub):** one dotted line per offered zone, the selected one red, a red ! on the Wild zone's marker. The bottom box has a picture of both zones (their own background, the name and a CALM / WILD! tag, `src/scenes/zoneCards.ts`). Left/right picks; Z or a click opens a window with tabs like How to Play (`src/data/zoneGuide.ts`): the zone effect, every part of it, what Calm / Wild does and the badniks (up/down or a click picks a tab). On its edge: the WILD / CALM tag, the arrow back (X) and READY (Z again) to walk there. The band behind the two zones is blue with the finish flag on top, slightly see-through (`zoneBar`).
+- **Hub (Dec 2026):** the Sonic Factory replaces the map. All 9 monitors stay; the two options are open, with a CALM / WILD! caption and a blue or red arrow. Jumping into one opens its card (GO / INFO / BACK). ZONES shows both zones in a band split by OR (Calm left, Wild right); the one you point at moves. A click or Z goes there, and INFO opens the zone window, with both zones in its header (click the other one, or left/right, to switch). With one open zone, ZONES shows NEXT ZONE with a big GO!. Left / A always picks the left zone (Calm) and right / D the right one (Wild); until 19 Dec 2026 every arrow flipped the choice. See [hub.md](hub.md).
 - **Seeded:** the two options come from the run seed (`STREAM.route`), so a reload shows the same choice; after choosing, the save remembers it (`routeStep`) and you don't choose again.
 - **Save:** `zoneOrder` (the chosen zone is swapped into its slot), `wild` (the Wild zone ids) and `routeStep`.
-- **During a Wild zone:** a red WILD! tab below the wave title (hover: what Wild does).
+- **During a Wild zone:** a red WILD! tab right under the zone-effect chip below the wave title (hover: what Wild does). Next to the chip it ran over BATTLE LOG (Duncan, 19 Dec 2026: he chose mock-up A of `tools/mock/wild_tag/`); in a duo it stays next to the chip, which sits lower there.
 - **Wild boss:** after its normal rewards (and after the Eggman relic on a main boss), a "WILD BONUS" pick of 3 relics (skippable).
 - **Test menu (?test, T):** WAVE tab, the WILD button makes the zone of that wave Wild.
 - **Not yet:** the sim doesn't choose routes (it plays the rolled order, all Calm).
 
 ## Art
 
-The world map (v2, Dec 2026) is a ChatGPT image in Sonic Rush style (one land, every zone its own region, Sky Canyon floating, Eggman's station in space), converted to real pixel art with `tools/build_world_map2.py` (source: `tools/map_ref/world_map_v2_ai.webp`). A commission (about €250) was too expensive for a non-commercial game. Zone spots are `MAP_SPOTS` in `src/data/worldMap.ts`; the moving details (waterfalls, snow, searchlights, crater smoke, clouds, stars) are in `src/scenes/mapDetails.ts`.
+The world map (v2, Dec 2026) was a ChatGPT image in Sonic Rush style, converted to pixel art (a commission of about €250 was too expensive for a non-commercial game). Duncan keeps generative AI out of the game, so it went out when the Sonic Factory hub went live (Dec 2026): `MapScene`, `mapDetails`, `world_map.png`, the map markers, `tools/map_ref` and the `build_world_map*.py` / `build_map_markers.py` tools are deleted. Only `mapTripFor` stayed (now `src/data/zoneTrips.ts`): when a wave goes to the Factory first.

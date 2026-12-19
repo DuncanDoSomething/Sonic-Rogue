@@ -137,6 +137,51 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
+  test('sonic factory pause menu (M): Save & Quit there continues in the Factory; Save & Quit in the next battle continues in that battle', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startRun(page);
+    await setup(page, 's.wave = 10; s.enemy.hp = 1;');
+    await press(page, 'z', 'ArrowRight', 'z');          // win the "boss" wave
+    await waitForMenu(page, 'reward');
+    await fixReward(page);
+    await press(page, 'z');
+    // GOT THROUGH, then the Sonic Factory
+    const results = () => page.evaluate(() => !!(window as any).game.scene.getScene('Battle').children.getByName('zoneResults'));
+    await expect.poll(async () => (await results()) || (await activeScenes(page)).includes('Factory'), { timeout: 30_000 }).toBe(true);
+    for (let i = 0; i < 6 && await results(); i++) { await press(page, 'z'); await page.waitForTimeout(350); }
+    await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('Factory');
+    await page.waitForTimeout(500);
+    await press(page, 'm');
+    await expect.poll(() => activeScenes(page)).toContain('Pause');
+    await press(page, 'ArrowUp', 'z');                  // Save & Quit (last row)
+    await expect.poll(() => activeScenes(page)).toContain('Title');
+    expect(await activeScenes(page)).not.toContain('Factory');
+    await page.waitForTimeout(300);
+    await press(page, 'z', 'z');                        // Game Start, Continue: back in the Factory
+    await expect.poll(() => activeScenes(page), { timeout: 15_000 }).toContain('Factory');
+    // into Leaf Forest; Save & Quit in that first battle: Continue goes straight back into it (not the Factory again)
+    await page.waitForTimeout(500);
+    await press(page, 'b');
+    await page.waitForTimeout(450);
+    await press(page, 'z');
+    await expect.poll(() => activeScenes(page), { timeout: 15_000 }).not.toContain('Factory');
+    await waitForMenu(page, 'choice');                  // "Will you switch characters?"
+    await press(page, 'ArrowDown', 'z');
+    await waitForMenu(page, 'command');
+    await press(page, 'm');
+    await expect.poll(() => activeScenes(page)).toContain('Pause');
+    await press(page, 'ArrowUp', 'z');
+    await expect.poll(() => activeScenes(page)).toContain('Title');
+    await page.waitForTimeout(300);
+    await press(page, 'z', 'z');
+    await expect.poll(() => activeScenes(page)).toContain('Battle');
+    await waitForMenu(page, 'choice');
+    expect(await activeScenes(page)).not.toContain('Factory');
+    expect((await battle(page)).wave).toBe(11);
+    expect(errors).toEqual([]);
+  });
+
   test('Tails: Sabotage lowers an enemy stat on every hit; Glove Punch stuns 2 turns (50%, once per fight), then he swaps out', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
@@ -345,7 +390,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').party[1].hp)).toBeGreaterThan(0);
   });
 
-  test('zone boss patches the team up to 50%; a main boss (wave 20) heals everyone fully with 3+ Boost', async ({ page }) => {
+  test('every boss heals the whole team fully, KO too; a main boss (wave 20) also gives 3+ Boost', async ({ page }) => {
     await openGame(page);
     await startRun(page);
     const team = () => page.evaluate(() => (window as any).game.scene.getScene('Battle').party.map((f: any) => ({ hp: f.hp, max: f.maxHp, boost: f.boost })));
@@ -353,7 +398,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     await press(page, 'z', 'ArrowRight', 'z');
     await waitForMenu(page, 'reward');
     let t = await team();
-    expect(t[1].hp).toBe(Math.ceil(t[1].max / 2));
+    expect(t.map(f => f.hp)).toEqual(t.map(f => f.max));
     // party view during rewards: I opens the team screen
     await press(page, 'i');
     await expect.poll(() => activeScenes(page)).toContain('Team');
@@ -742,8 +787,17 @@ test.describe('Sonic Rogue smoke tests', () => {
     await press(page, 'v');
     await press(page, 'z', 'z');
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Factory').training?.confirm)).toBe(true);
-    await press(page, 'z', 'x', 'x');
+    await press(page, 'z');
     expect(await get<string[]>('s.party[0].moves')).toContain('quickStep');
+    // te weinig rings voor de volgende (Bounce Attack): de pagina schudt en het uitlegvak zegt NOT ENOUGH RINGS, er verandert niks
+    const wallet = (rings?: number) => page.evaluate(r => { const w = (window as any).game.scene.getScene('Factory').d.train.wallet; const was = w.rings; if (r !== undefined) w.rings = r; return was; }, rings);
+    const had = await wallet(0);
+    await press(page, 'ArrowDown', 'z');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Factory').training?.note?.title)).toBe('NOT ENOUGH RINGS');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Factory').training?.confirm)).toBe(false);
+    expect(await get<string[]>('s.party[0].moves')).toContain('quickStep');
+    await wallet(had);
+    await press(page, 'x', 'x');
     // (de training betaalt uit de portemonnee van de Factory; het gevecht leest die terug als je de Factory uit gaat)
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Factory').d.train.wallet.tickets.train)).toBe(0);
     expect(await marks()).toEqual(['TRAIN', false, false]);
@@ -822,7 +876,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(b).toEqual({ elite: false, rank: 'BOSS', boss: true, shields: 4 });
   });
 
-  test('a lost run deletes the save and shows the run summary, then the title screen', async ({ page }) => {
+  test('a lost run deletes the save and shows the run summary; PLAY AGAIN goes to team select', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
     await startRun(page);
@@ -834,8 +888,9 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(sum.party.map((f: { id: string }) => f.id)).toEqual(['sonic', 'tails', 'amy']);
     expect(sum.party[0].dmg).toBe(321);
     await page.waitForTimeout(700);
+    // PLAY AGAIN (Z): meteen weer team kiezen
     await press(page, 'z');
-    await expect.poll(() => activeScenes(page)).toContain('Title');
+    await expect.poll(() => activeScenes(page)).toContain('CharSelect');
     expect(errors).toEqual([]);
   });
 
@@ -887,8 +942,26 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(sum.defeatedBy).toBeUndefined();
     expect(await page.evaluate(() => localStorage.getItem('sonicrogue_run'))).toBeNull();
     await page.waitForTimeout(700);
-    await press(page, 'z');
+    // TITLE SCREEN (X)
+    await press(page, 'x');
     await expect.poll(() => activeScenes(page)).toContain('Title');
+    expect(errors).toEqual([]);
+  });
+
+  test('first GAME START offers the tutorial: PLAY goes to team select, and the question does not come back', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await page.evaluate(() => localStorage.removeItem('sonicrogue_tutorial_offered'));
+    const phase = () => page.evaluate(() => (window as any).game.scene.getScene('Title').phase);
+    await press(page, 'z');                       // "press any button"
+    await page.waitForTimeout(400);
+    await press(page, 'z', 'z');                  // intro weg, press start -> menu
+    await expect.poll(phase).toBe('menu');
+    await press(page, 'z');                       // GAME START
+    await expect.poll(phase).toBe('offer');
+    await press(page, 'ArrowRight', 'z');         // PLAY
+    await expect.poll(() => activeScenes(page)).toContain('CharSelect');
+    expect(await page.evaluate(() => localStorage.getItem('sonicrogue_tutorial_offered'))).toBe('1');
     expect(errors).toEqual([]);
   });
 
@@ -1714,8 +1787,11 @@ test.describe('Sonic Rogue smoke tests', () => {
     await expect.poll(async () => (await st()).picked).toBe(1);
     await press(page, 'ArrowDown');                        // rond: weer bovenaan
     expect(await st()).toEqual({ name: 'SONIC', up: false, down: true, picked: 1 });
-    await open('/');                                       // gewoon spel: zes characters, geen pijltjes
-    expect(await st()).toEqual({ name: 'SONIC', up: false, down: false, picked: 0 });
+    await open('/');                                       // gewoon spel: Silver staat er ook (op slot, tot je de game uitspeelt)
+    expect(await st()).toEqual({ name: 'SONIC', up: false, down: true, picked: 0 });
+    for (let i = 0; i < 6; i++) await press(page, 'ArrowDown');
+    expect(await st()).toEqual({ name: '???', up: true, down: false, picked: 0 });
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('CharSelect').typeText.text)).toBe('BEAT THE GAME TO UNLOCK');
     expect(errors).toEqual([]);
   });
 

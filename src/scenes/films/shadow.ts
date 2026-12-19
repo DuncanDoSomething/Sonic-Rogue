@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Lone Wolf: Shadow doet niet aan samenwerken. Hij zet de tijd stil met de groene Chaos Emerald,
 // doet een combo waar niemand bij is, en loopt weg.
-// De film is voor alle vijf zijn partners dezelfde, maar wat ze hem vragen, wat hij met ze doet terwijl de tijd
+// De film is voor alle zes zijn partners dezelfde, maar wat ze hem vragen, wat hij met ze doet terwijl de tijd
 // stilstaat en hoe ze daarna reageren is elke keer anders.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
@@ -22,7 +22,7 @@ interface Partner {
   outro(f: Film, w: World): Promise<void>;
 }
 /** Alles wat op het veld staat terwijl Shadow bezig is. */
-interface World { p: Spr; home: Pt; sh: Spr; shHome: Pt; foes: Spr[]; go?: (dt: number) => void; extra?: Spr; paper?: Phaser.GameObjects.Graphics }
+interface World { p: Spr; home: Pt; sh: Spr; shHome: Pt; foes: Spr[]; go?: (dt: number) => void; extra?: Spr; paper?: Phaser.GameObjects.Graphics; /** Silver: zijn rotsen */ rocks?: Spr[] }
 
 const face = (f: Film, frame: string, who: string) => { f.stripes(who); f.img('filmart', frame, W / 2, 132, 4, 'film', 66); f.punch(1.15); };
 
@@ -37,6 +37,72 @@ function paper(f: Film, x: number, y: number, k: number, where: 'field' | 'over'
 }
 
 const PARTNERS: Record<string, Partner> = {
+  // Silver (Duncan, 19 dec 2026): in hun eigen game kunnen ze allebei Chaos Control, dus als Shadow de tijd stilzet, beweegt Silver gewoon
+  // door. Hij "helpt" (rotsen om de vijanden), en Shadow maakt het geïrriteerd af.
+  silver: {
+    async ask(f) {
+      f.stripes('silver'); f.img('cutin_silver', undefined, 236, 276, 2, 'film', 66).setOrigin(0.5, 1); f.punch(1.12);
+      await f.say('silver', null, 'Shadow. The future *depends* on this. We fight *together*.', { ms: 2100 });
+    },
+    async start(f, w) {
+      // hij gaat alvast puin optillen, om toch te helpen
+      f.act(w.p, 'slv_gatherloop', 1);
+      const rocks = w.rocks = [0, 1, 2].map(i => f.spr(i === 1 ? 'dbr_big' : 'dbr_rock', w.p.x - 26 + i * 26, w.p.y + 16, { field: true, ground: false, scale: 1.3, hold: true, depth: 12 }));
+      let t = 0;
+      w.go = dt => { t += dt; rocks.forEach((r, i) => { const top = w.p.y - 76 - (i % 2) * 12; r.y = r.y > top ? r.y - dt * 0.14 : top + Math.sin(t / 200 + i) * 2; }); };
+      await f.say('silver', 'normal', 'Then I will *help* from here.', { ms: 1300, right: true });
+    },
+    async frozen(f, w) {
+      // ...maar Silver staat niet stil: hij gaat over naar de filmcamera, dus hij blijft in kleur (zoals Shadow)
+      const sv = w.extra = f.spr('silver_idle', w.p.x, w.p.y, { depth: 71, dir: 1 });
+      w.p.setVisible(false);
+      const lifted = (w.rocks ?? []).map(r => { const c = f.spr(r.anims.currentAnim?.key ?? 'dbr_rock', r.x, r.y, { ground: false, scale: r.scaleX, hold: true, depth: 71 }); r.setVisible(false); return c; });
+      await f.wait(300);
+      f.act(sv, 'slv_turn', 1, { once: true }); f.emote(sv, '?', 600);
+      await f.wait(240);
+      await f.say('silver', 'normal', '...Why did everything *stop*?', { ms: 1250 });
+      f.emote(w.sh, '!', 500);
+      await f.say('shadow', 'angry', 'You can still *move*?!', { ms: 1150, right: true });
+      f.act(sv, 'slv_pose', 1, { once: true });
+      await f.say('silver', 'smug', 'Chaos Control. I know it *too*.', { ms: 1300 });
+      f.hush(); f.voice('shadowhmph'); f.emote(w.sh, '...', 500);
+      await f.wait(420);
+      // hij helpt toch: zijn rotsen gaan om de vijanden heen hangen, en er komen er nog wat bij
+      f.act(sv, 'slv_gatherloop', 1); f.sfx('rocketup', 0.45, 1.3);
+      const more = w.foes.flatMap((x, i) => [0, 1].map(j => {
+        const m = mid(x), r = f.spr(j ? 'dbr_rock' : 'dbr_big', sv.x, sv.y - 60, { ground: false, scale: 1.2, hold: true, depth: 71 });
+        f.bg(() => f.tween(r, { x: m.x + (j ? 46 : -44), y: m.y - 30 + j * 10, duration: 420, delay: (i * 2 + j) * 60, ease: 'Back.easeOut' }));
+        return r;
+      }));
+      lifted.forEach((r, i) => { const m = mid(w.foes[i % w.foes.length]); f.bg(() => f.tween(r, { x: m.x + rnd(-30, 30), y: m.y - 48 - i * 6, duration: 460, ease: 'Back.easeOut' })); });
+      w.rocks = [...lifted, ...more];
+      await f.wait(560);
+    },
+    resume(f, w) {
+      // de tijd loopt weer: Silver hoort weer bij het veld, en zijn rotsen slaan meteen in
+      const sv = w.extra;
+      if (sv) { w.p.setPosition(sv.x, sv.y).setVisible(true); f.act(w.p, 'slv_push', 1, { once: true }); f.drop(sv); w.extra = undefined; }
+      const rocks = (w.rocks ?? []).map(r => { const c = f.spr('dbr_rock', r.x, r.y, { field: true, ground: false, scale: r.scaleX, hold: true, depth: 14 }); f.drop(r); return c; });
+      w.rocks = undefined;
+      rocks.forEach((r, i) => f.bg(async () => {
+        const x = w.foes[i % w.foes.length];
+        await f.wait(i * 45);
+        const m = mid(x);
+        await f.tween(r, { x: m.x, y: m.y, rotation: 6, duration: 130, ease: 'Quad.easeIn' });
+        f.drop(r); f.tap(x, { burst: 'kfx_boom' });
+      }));
+    },
+    async outro(f, w) {
+      const d = side(w), s = f.spr('silver_idle', w.home.x, w.home.y, { field: true, dir: d });
+      await f.say('shadow', 'angry', 'I said I work *ALONE*.', { voice: 'shadowhuh', ms: 1300, right: w.home.x < w.shHome.x });
+      await f.say('silver', 'normal', 'You did. I did not *listen*.', { ms: 1400, right: w.home.x > w.shHome.x });
+      f.hush();
+      f.act(w.sh, 'shd_turnaway', -d as 1 | -1, { once: true }); f.voice('shadowhmph');
+      f.emote(s, '...', 500);
+      await f.wait(480);
+      await f.say('silver', 'happy', '...I think he *likes* me.', { ms: 1400, right: w.home.x > w.shHome.x });
+    },
+  },
   sonic: {
     async ask(f) { face(f, 'face_sonic_point', 'sonic'); await f.say('sonic', null, 'Hey, Shadow! Time for a *team move!*', { ms: 1700 }); },
     async start(f, w) {
@@ -231,6 +297,18 @@ async function loneCard(f: Film, who: string, chips: Array<[string, string]>, ne
   f.sfx('punch', 0.9); f.flash(110, 0xe8203a, 0.5); f.cam.over!.shake(200, 0.012);
   mate.setDepth(D + 5);
   f.bg(() => f.tween(mate, { x: W + 160, y: 60, angle: 400, duration: 520, ease: 'Quad.easeOut' }));
+  // Silver laat zich niet wegduwen: hij zweeft terug, in zijn eigen gloed (en Shadow vindt dat niks)
+  if (who === 'silver') f.bg(async () => {
+    await f.wait(600);
+    mate.setPosition(W + 120, 100).setAngle(0);
+    const glow = over(s.add.image(mate.x, mate.y, ...artOf(who)).setOrigin(0.5, 1).setScale(mate.scale * 1.08).setTintFill(0x40f0d8).setAlpha(0.5).setDepth(D + 4.9));
+    const stick = f.frame((_, t) => glow.setPosition(mate.x, mate.y + 3).setAlpha(0.42 + Math.sin(t / 90) * 0.12));
+    f.sfx('beamcharge', 0.5, 1.6);
+    await f.tween(mate, { x: 382, y: 184, duration: 560, ease: 'Back.easeOut' });
+    f.sfx('shield', 0.5); f.flash(80, 0x40f0d8, 0.3);
+    await f.tween(art, { angle: 3, duration: 60, yoyo: true, repeat: 2 });
+    stick();
+  });
   const plate = over(s.add.container(0, 80).setDepth(D + 6)), sg = s.add.graphics(), title = 'LONE WOLF!', sw = 220;
   slab(sg, W / 2 - sw / 2 - 7, 190, sw, 26, true, 14);
   plate.add([sg, text(s, W / 2, 197, title, KIT.textNavy, 16).setOrigin(0.5, 0)]);
@@ -464,4 +542,4 @@ function loneWolf(id: string): FilmScript {
   };
 }
 
-export const SHADOW_FILMS = { loneSonic: loneWolf('sonic'), loneTails: loneWolf('tails'), loneKnuckles: loneWolf('knuckles'), loneAmy: loneWolf('amy'), loneCream: loneWolf('cream') };
+export const SHADOW_FILMS = { loneSonic: loneWolf('sonic'), loneTails: loneWolf('tails'), loneKnuckles: loneWolf('knuckles'), loneAmy: loneWolf('amy'), loneCream: loneWolf('cream'), loneSilver: loneWolf('silver') };

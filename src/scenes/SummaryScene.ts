@@ -32,7 +32,7 @@ export class SummaryScene extends Phaser.Scene {
 
   constructor() { super('Summary'); }
 
-  init(data: RunSummary) { this.data_ = data; this.leaving = false; }
+  init(data: RunSummary) { this.data_ = data; this.leaving = false; this.ready = false; }
 
   create() {
     const d = this.data_;
@@ -50,12 +50,17 @@ export class SummaryScene extends Phaser.Scene {
     if (d.victory) this.victoryLayout(d, mvp); else this.gameOverLayout(d, mvp);
     bottomBar(this, '', `${d.mode.toUpperCase()} MODE${d.test ? ' (TEST)' : ''}`, 246);
 
-    keyBar(this, 12, 252, [{ k: 'z', label: 'TITLE SCREEN' }]);
+    // PLAY AGAIN = meteen een nieuwe run (team kiezen), of terug naar het titelscherm (Duncan, 19 dec 2026)
+    keyBar(this, 12, 252, [
+      { k: 'z', label: 'PLAY AGAIN', col: 'gold', act: () => this.leave(true) },
+      { k: 'x', label: 'TITLE SCREEN', col: 'dark', act: () => this.leave(false) },
+    ]);
 
     // even wachten zodat een Z die nog van het gevecht komt het scherm niet meteen wegklikt
-    this.time.delayedCall(600, () => {
-      this.input.keyboard?.on('keydown', (e: KeyboardEvent) => { if (['z', 'Z', 'Enter', ' ', 'x', 'X', 'Escape'].includes(e.key)) this.leave(); });
-      this.input.on('pointerdown', () => this.leave());
+    this.time.delayedCall(600, () => { this.ready = true; });
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if (['z', 'Z', 'Enter', ' '].includes(e.key)) this.leave(true);
+      else if (['x', 'X', 'Escape', 'Backspace'].includes(e.key)) this.leave(false);
     });
   }
 
@@ -198,11 +203,17 @@ export class SummaryScene extends Phaser.Scene {
     this.tweens.add({ targets: c, y: 0, duration: 380, delay: 150 + i * 110, ease: 'Cubic.easeOut' });
   }
 
-  private leave() {
-    if (this.leaving) return;
+  /** wacht even (een Z uit het gevecht telt niet), dan mag je kiezen */
+  private ready = false;
+  private leave(again: boolean) {
+    if (this.leaving || !this.ready) return;
     this.leaving = true;
-    audio.sfx('confirm', { volume: 0.7 });
+    audio.sfx(again ? 'confirm2' : 'confirm', { volume: 0.7 });
     this.cameras.main.fadeOut(300, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Title', { toMenu: true }));
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      this.input.keyboard?.removeAllListeners();
+      if (again) this.scene.start('CharSelect');
+      else this.scene.start('Title', { toMenu: true });
+    });
   }
 }

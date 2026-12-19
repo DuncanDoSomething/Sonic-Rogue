@@ -88,6 +88,9 @@ export class KeyBar extends Phaser.GameObjects.Container {
   /** de knop die met de pijltjes gekozen is (goud omrand, net als met de muis eroverheen); -1 = geen */
   private sel = -1;
   private sig = '';
+  /** de gloed om een gemarkeerde knop (mark), en zijn ademhaling */
+  private glow?: Phaser.GameObjects.Graphics;
+  private breath?: Phaser.Tweens.Tween;
 
   constructor(scene: Phaser.Scene, x: number, y: number, private btns: KeyBtn[], private o: KeyBarOptions = {}) {
     super(scene, x, y);
@@ -95,7 +98,7 @@ export class KeyBar extends Phaser.GameObjects.Container {
     this.g = scene.add.graphics();
     this.add(this.g);
     const off = controls.onChange(() => this.layout(true));
-    this.once(Phaser.GameObjects.Events.DESTROY, off);
+    this.once(Phaser.GameObjects.Events.DESTROY, () => { off(); this.breath?.remove(); });
     this.layout();
   }
 
@@ -178,8 +181,34 @@ export class KeyBar extends Phaser.GameObjects.Container {
       this.bits.push(dark ? text(this.scene, tx, 4, b.label, KIT.textInk) : text(this.scene, tx - 2, 2, b.label, KIT.text, 8, '#000000', 3));
     });
     this.add(this.bits);
+    this.breathe();
     // (de raakvlakken bovenop)
     this.zones.forEach(z => this.bringToTop(z));
+  }
+
+  /**
+   * Een gemarkeerde knop ademt (Duncan, 19 dec 2026: TRAIN met een ticket): om zijn gouden rand een zachte gouden gloed die
+   * langzaam aan en uit gaat. Geen knipperen: hij gaat nooit helemaal uit en wisselt in ruim een seconde.
+   */
+  private breathe() {
+    const marked = this.spots.filter(s => s.b.mark);
+    if (!marked.length) {
+      this.breath?.remove();
+      this.glow?.destroy();
+      this.glow = this.breath = undefined;
+      return;
+    }
+    if (!this.glow) {
+      this.glow = this.scene.add.graphics();
+      this.addAt(this.glow, 0);
+      this.breath = this.scene.tweens.add({ targets: this.glow, alpha: { from: 0.25, to: 1 }, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    this.glow.clear();
+    // (achter de knop: alleen de 3 px buiten zijn rand zie je, buiten zacht en binnen fel)
+    for (const { x, w } of marked) {
+      slant(this.glow, x - 5, -5, w - LEAN + 10, PAD_H + 10, LEAN, KIT.gold, KIT.gold, 0.35);
+      slant(this.glow, x - 4, -4, w - LEAN + 8, PAD_H + 8, LEAN, 0xfff07a, 0xffc020, 0.8);
+    }
   }
 }
 

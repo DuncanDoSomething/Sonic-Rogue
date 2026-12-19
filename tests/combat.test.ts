@@ -5,9 +5,9 @@ import {
   speedBonus, critChance, BASE_CRIT, stagesPower, STAGES_POWER_MAX, RIVAL_SABOTAGE_CHANCE, FIGHTERS,
   SUPER_VULNERABLE, FREEZE_DMG, FREEZE_SPD, FREEZE_TURNS, HEROES, RIVAL_HEROES, ULT_CHAIN_MAX, LIFEFORM_KO_BOOST, dodgeChance, DODGE_CAP, DODGE_PER_RATIO, shieldCap, benchExpRate, BLESS_BONUS, CHAO_CARE_HEAL, chaoCareBench, isGuardian, GUARDIAN_SURVIVE_CHANCE, critMult, luckyExtraChance, luckyInfo, applyRival, RIVAL_SHIELDS, RIVAL_TRAITS, rivalOptions, ironWill, chaoRevival,
   hitCount, meanHits, drainOf, banditCharge, stealBoost, BANDIT_START, shieldRage, stagesAfterSwitch, FORMS, sabotageStat, isDebuffed, drawCard, multiHitCount, MULTI_HIT_ODDS, applyFoeKit, HEAL_POWER_MAX, GUARDIAN_TURNS, GUARDIAN_TAKEN,
-  shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, chaosControlled, chaosSpearSplash, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
+  BOSS_DEF_MAX, shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, chaosControlled, chaosSpearSplash, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
-import { DEBRIS_TAKEN, HARDEN_HITS, hardenHit, MAX_DEBRIS, WIP_HEROES, debrisFor, moveType, psychoStat, emerlDef, liftDebris, startStorm, usesDebris } from '../src/data/fighters';
+import { DEBRIS_TAKEN, HARDEN_HITS, hardenHit, MAX_DEBRIS, EXTRA_HEROES, debrisFor, moveType, psychoStat, emerlDef, liftDebris, startStorm, usesDebris } from '../src/data/fighters';
 import { ALTS } from '../src/data/moveAlts';
 import { inhibitorDmg } from '../src/data/relics';
 import { fighterFromSave, fighterToSave } from '../src/data/save';
@@ -415,7 +415,7 @@ describe('Shadow: nieuwe moves', () => {
   it('Super Shadow: zelfde vorm-regels als Super Sonic, maar met ATK en Chaos Nightmare', () => {
     const s = new Fighter('shadow', 40);
     s.enterForm('superShadow');
-    expect([s.formTurns, s.moves.join(), critChance(s), dodgeChance(s, new Fighter('sonic', 40)), s.anim('idle')]).toEqual([3, 'chaosNightmare', 1, 0.5, 'shadowss_idle']);
+    expect([s.formTurns, s.moves.join(), critChance(s), dodgeChance(s, new Fighter('sonic', 40)), s.anim('idle')]).toEqual([3, 'chaosNightmare', 1, 0.7, 'shadowss_idle']);
     expect(FORMS.superShadow.raises).toEqual({ atk: 2 });
     expect(s.canUse(MOVES.chaosNightmare)).toBe(true);
   });
@@ -583,12 +583,12 @@ describe('boss-schilden (PokéRogue)', () => {
     f.dodged = true;
     expect(movePower(MOVES.bounceAttack, f)).toBe(100);
   });
-  it('Super Sonic: altijd crit, vaste 50% ontwijken (niet bij zijn passive op), maar één aanval; zijn eigen moves blijven bewaard', () => {
+  it('Super Sonic: altijd crit, vaste 70% ontwijken (niet bij zijn passive op), maar één aanval; zijn eigen moves blijven bewaard', () => {
     const f = new Fighter('sonic', 40), slow = new Fighter('knuckles', 5);
     const own = f.learned;
     f.enterForm('superSonic');
     expect(critChance(f)).toBe(1);
-    expect(dodgeChance(f, slow)).toBe(0.5);
+    expect(dodgeChance(f, slow)).toBe(0.7);
     expect(f.moves).toEqual(['superDash']);
     expect(f.learned).toEqual(own);
     expect(f.anim('idle')).toBe('sonicss_idle');
@@ -638,6 +638,32 @@ describe('boss-schilden (PokéRogue)', () => {
     const r = shieldCap(f, Math.ceil(size * 1.5));
     expect(r.broken).toBe(1);
     expect(f.hp - r.damage).toBe(Math.round(size * 3));
+  });
+  it('een team ult (pierce) gaat dwars door de schilden: de hele klap, en elk schild waar hij overheen gaat breekt', () => {
+    const f = boss();
+    const size = f.maxHp / 4;
+    const r = shieldCap(f, Math.ceil(size * 1.5), true);   // over 1 grens, de hele klap komt door
+    expect(r).toEqual({ damage: Math.ceil(size * 1.5), broken: 1 });
+    expect(f.shieldsBroken).toBe(1);
+    const g = boss();
+    const r2 = shieldCap(g, Math.ceil(size * 2.5), true);  // over 2 grenzen
+    expect(r2).toEqual({ damage: Math.ceil(size * 2.5), broken: 2 });
+    expect(g.shieldsBroken).toBe(2);
+    const h = boss();
+    expect(shieldCap(h, h.maxHp + 50, true)).toEqual({ damage: h.maxHp + 50, broken: 3 });   // alles weg, ook de boss zelf
+  });
+  it('bosses: DEF hooguit +2 (ook uit kwade schilden), ATK en SPD gewoon tot +6', () => {
+    const f = boss();
+    f.stageCap = { def: BOSS_DEF_MAX };
+    f.raise('def', 5);
+    expect(f.stages.def).toBe(2);
+    f.raise('atk', 6);
+    expect(f.stages.atk).toBe(6);
+    f.raise('def', -1);
+    expect(f.stages.def).toBe(1);
+    f.stages.def = 2; f.stages.spd = 6;
+    f.hp = Math.round(f.maxHp * 0.75);
+    expect(shieldRage(f, 2, () => 0.5).raises).toEqual([]);   // ATK op +6, DEF op +2, SPD op +6: niks meer open
   });
   it('alleen een hele harde klap breekt er twee (2x een schild over)', () => {
     const f = boss();
@@ -789,7 +815,7 @@ describe('Move Upgrades van Knuckles en Cream', () => {
       f.enterForm(form);
       for (; f.formTurns > 0; f.formTurns--) seen.push(movePower(m, f, foe));
       expect(seen, form).toEqual([80, 100, 150]);
-      expect([m.alwaysCrit, m.sure, FORMS[form].dodge], form).toEqual([true, true, 0.5]);
+      expect([m.alwaysCrit, m.sure, FORMS[form].dodge], form).toEqual([true, true, 0.7]);
     }
     expect(FORMS.superSonic.raises).toEqual({ spd: 2, atk: 1 });
   });
@@ -1177,8 +1203,8 @@ describe('Silver: puin verzamelen', () => {
     expect(f.moves).toContain('grabAll');
   });
 
-  it('nog in aanbouw: niet bij de gewone characters of de rivals, en Emerl kopieert hem nog niet', () => {
-    expect(WIP_HEROES).toContain('silver');
+  it('speelbaar maar geen rival (vrij na de eindbaas), en Emerl kopieert hem nog niet', () => {
+    expect(EXTRA_HEROES).toContain('silver');
     expect(HEROES).not.toContain('silver');
     expect(RIVAL_HEROES).not.toContain('silver');
     expect(emerlDef('silver').type).toBe(FIGHTERS.shadow.type);

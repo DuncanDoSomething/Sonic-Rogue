@@ -53,8 +53,9 @@ export interface TeamMoveDef {
   heal?: number;
   /** de volgende klap op je team doet de helft */
   shield?: boolean;
-  /** je team doet TEAM_BLESS_BONUS meer schade, zoveel beurten */
+  /** je team doet meer schade (blessBonus, anders TEAM_BLESS_BONUS), zoveel beurten */
   bless?: number;
+  blessBonus?: number;
   /** Boost voor beide teamgenoten */
   boost?: number;
   /** zoveel brokstukken voor Silver (ook als hij op de bank zit) */
@@ -69,8 +70,13 @@ export interface TeamMoveDef {
   parts?: Array<[string, string]>;
   desc: string;
 }
-/** Friendship Heart: zoveel meer schade voor je team. */
+/** Meer schade voor je team uit een team move (als die zelf niks zegt). */
 export const TEAM_BLESS_BONUS = 0.25;
+/**
+ * Cream's deel van elke team move (Duncan, 20 dec 2026: alleen een kleine heal was te weinig, je koos altijd een ander): bovenop haar
+ * heal doen de helden in het veld 50% meer schade, 4 beurten.
+ */
+export const CREAM_BLESS = { bless: 4, blessBonus: 0.5 } as const;
 
 /**
  * Elke team move heeft iets van allebei: Sonic is snelheid en Boost, Tails saboteert en vindt zwakke plekken, Knuckles is
@@ -85,30 +91,31 @@ export const TEAM_MOVES: TeamMoveDef[] = [
     parts: [['sonic', 'SONIC SPD +1'], ['knuckles', 'KNUCKLES ATK +1']], desc: 'Ignores DEF raises. The race fires them up: Sonic SPD +1, Knuckles ATK +1.' },
   { id: 'hammerLaunch', name: 'Hammer Launch', pair: ['sonic', 'amy'], kind: 'finisher', power: 140, alwaysCrit: true, evade: 'sonic',
     parts: [['sonic', 'DODGES THE NEXT HIT'], ['amy', 'ALWAYS CRITS']], desc: "Always crits. Sonic runs from Amy's hug and dodges the next attack." },
-  { id: 'cheeseDash', name: 'Cheese Dash', pair: ['sonic', 'cream'], kind: 'support', power: 80, heal: 0.2, boost: 2,
-    parts: [['sonic', 'BOTH +2 BOOST'], ['cream', 'HEALS BOTH 20%']], desc: 'One strong hit. Heals both 20% and gives both +2 Boost.' },
+  { id: 'cheeseDash', name: 'Cheese Dash', pair: ['sonic', 'cream'], kind: 'support', power: 80, heal: 0.2, boost: 2, ...CREAM_BLESS,
+    parts: [['sonic', 'BOTH +2 BOOST'], ['cream', 'HEAL 20%, DMG +50%']], desc: 'One strong hit. Heals both 20%, both +2 Boost, and your team does 50% more damage for 4 turns.' },
   { id: 'loneSonic', name: 'Lone Wolf', pair: ['sonic', 'shadow'], kind: 'blast', power: 75, both: true, skipTurn: true, buffs: [{ who: 'sonic', stages: { spd: 2 } }],
     parts: [['shadow', 'ENEMIES SKIP A TURN'], ['sonic', 'SONIC SPD +2']], desc: 'Shadow stops time and hits both enemies. They skip a turn (once per fight). Sonic wants to outdo him: SPD +2.' },
   { id: 'skyDrop', name: 'Sky Drop', pair: ['tails', 'knuckles'], kind: 'finisher', power: 150, targetStages: { def: -2 }, buffs: [{ who: 'knuckles', stages: { atk: 1 } }],
     parts: [['tails', 'WEAK SPOT: DEF -2'], ['knuckles', 'KNUCKLES ATK +1']], desc: "Tails finds the weak spot: the enemy's DEF -2. Knuckles ATK +1." },
   { id: 'copterHammer', name: 'Copter Hammer', pair: ['tails', 'amy'], kind: 'blast', power: 70, both: true, stunChance: 0.4, sabotage: true,
     parts: [['tails', 'ENEMIES: RANDOM STAT -1'], ['amy', '40% STUN']], desc: 'Hits both enemies, lowers a random stat of each, and has a 40% chance to stun.' },
-  { id: 'flightFormation', name: 'Flight Formation', pair: ['tails', 'cream'], kind: 'support', power: 0, targetStages: { acc: -1 }, both: true, heal: 0.15, boost: 2,
-    parts: [['tails', 'ENEMIES ACC -1, +2 BOOST'], ['cream', 'HEALS BOTH 15%']], desc: "Both enemies' ACC -1. Heals both 15% and gives both +2 Boost." },
+  { id: 'flightFormation', name: 'Flight Formation', pair: ['tails', 'cream'], kind: 'support', power: 0, targetStages: { acc: -1 }, both: true, heal: 0.15, boost: 2, ...CREAM_BLESS,
+    parts: [['tails', 'ENEMIES ACC -1, +2 BOOST'], ['cream', 'HEAL 15%, DMG +50%']], desc: "Both enemies' ACC -1. Heals both 15%, both +2 Boost, and your team does 50% more damage for 4 turns." },
   { id: 'loneTails', name: 'Lone Wolf', pair: ['tails', 'shadow'], kind: 'blast', power: 75, both: true, skipTurn: true, targetStages: { def: -1 },
     parts: [['shadow', 'ENEMIES SKIP A TURN'], ['tails', 'ENEMIES DEF -1']], desc: 'Shadow stops time and hits both enemies. They skip a turn (once per fight). Tails takes notes: the enemies\' DEF -1.' },
   { id: 'powerSmash', name: 'Power Smash', pair: ['knuckles', 'amy'], kind: 'finisher', power: 170, recoil: 0.15, buffs: [{ who: 'both', stages: { atk: 1 } }],
     parts: [['knuckles', 'KNUCKLES ATK +1'], ['amy', 'AMY ATK +1']], desc: 'The hardest hit of all. Both ATK +1, but both lose 15% HP.' },
-  { id: 'guardianCheer', name: 'Guardian Cheer', pair: ['knuckles', 'cream'], kind: 'support', power: 0, shield: true, heal: 0.15, buffs: [{ who: 'knuckles', stages: { atk: 2 } }],
-    parts: [['knuckles', 'HALVES THE NEXT HIT'], ['cream', 'HEAL 15%, KNUX ATK +2']], desc: 'The next hit deals 50% less damage. Heals both 15%. Knuckles ATK +2.' },
+  { id: 'guardianCheer', name: 'Guardian Cheer', pair: ['knuckles', 'cream'], kind: 'support', power: 0, shield: true, heal: 0.15, buffs: [{ who: 'knuckles', stages: { atk: 2 } }], ...CREAM_BLESS,
+    parts: [['knuckles', 'NEXT HIT HALF, ATK +2'], ['cream', 'HEAL 15%, DMG +50%']], desc: 'The next hit deals 50% less damage, and Knuckles ATK +2. Heals both 15%, and your team does 50% more damage for 4 turns.' },
   { id: 'loneKnuckles', name: 'Lone Wolf', pair: ['knuckles', 'shadow'], kind: 'blast', power: 75, both: true, skipTurn: true, buffs: [{ who: 'knuckles', stages: { atk: 2 } }],
     parts: [['shadow', 'ENEMIES SKIP A TURN'], ['knuckles', 'KNUCKLES ATK +2']], desc: 'Shadow stops time and hits both enemies. They skip a turn (once per fight). Knuckles is furious: ATK +2.' },
-  { id: 'friendshipHeart', name: 'Friendship Heart', pair: ['amy', 'cream'], kind: 'support', power: 0, heal: 0.3, bless: 3,
-    parts: [['cream', 'HEALS BOTH 30%'], ['amy', 'DAMAGE +25%']], desc: 'Heals both 30%, and your team does 25% more damage for 3 turns.' },
+  // (Amy's deel was +25% schade voor 3 beurten; nu Cream +50% geeft, juicht Amy ze allebei op: ATK +1)
+  { id: 'friendshipHeart', name: 'Friendship Heart', pair: ['amy', 'cream'], kind: 'support', power: 0, heal: 0.3, ...CREAM_BLESS, buffs: [{ who: 'both', stages: { atk: 1 } }],
+    parts: [['cream', 'HEAL 30%, DMG +50%'], ['amy', 'BOTH ATK +1']], desc: 'Heals both 30%, both ATK +1, and your team does 50% more damage for 4 turns.' },
   { id: 'loneAmy', name: 'Lone Wolf', pair: ['amy', 'shadow'], kind: 'blast', power: 75, both: true, skipTurn: true, buffs: [{ who: 'both', stages: { atk: 1 } }],
     parts: [['shadow', 'ENEMIES SKIP A TURN'], ['amy', 'BOTH ATK +1']], desc: 'Shadow stops time and hits both enemies. They skip a turn (once per fight). Amy cheers him on anyway: both ATK +1.' },
-  { id: 'loneCream', name: 'Lone Wolf', pair: ['cream', 'shadow'], kind: 'blast', power: 75, both: true, skipTurn: true, heal: 0.2,
-    parts: [['shadow', 'ENEMIES SKIP A TURN'], ['cream', 'HEALS BOTH 20%']], desc: 'Shadow stops time and hits both enemies. They skip a turn (once per fight). Cream looks after both of them: heals 20%.' },
+  { id: 'loneCream', name: 'Lone Wolf', pair: ['cream', 'shadow'], kind: 'blast', power: 75, both: true, skipTurn: true, heal: 0.2, ...CREAM_BLESS,
+    parts: [['shadow', 'ENEMIES SKIP A TURN'], ['cream', 'HEAL 20%, DMG +50%']], desc: 'Shadow stops time and hits both enemies. They skip a turn (once per fight). Cream looks after both of them: heals 20%, and your team does 50% more damage for 4 turns.' },
   // Silver (nog in aanbouw): zijn krachten tillen zijn teamgenoot op, en daarna heeft hij weer puin
   { id: 'psychoPinball', name: 'Psycho Pinball', pair: ['sonic', 'silver'], kind: 'blast', power: 75, both: true, debris: 3, buffs: [{ who: 'sonic', stages: { spd: 1 } }],
     parts: [['sonic', 'SONIC SPD +1'], ['silver', 'SILVER +3 DEBRIS']], desc: 'Sonic bounces from rock to rock, through both enemies. Sonic SPD +1, and Silver gets 3 pieces of debris.' },
@@ -118,8 +125,8 @@ export const TEAM_MOVES: TeamMoveDef[] = [
     parts: [['knuckles', 'KNUCKLES ATK +1'], ['silver', 'SILVER +3 DEBRIS']], desc: 'Ignores DEF raises. Knuckles ATK +1, and Silver gets 3 pieces of debris.' },
   { id: 'homeRun', name: 'Home Run', pair: ['amy', 'silver'], kind: 'finisher', power: 130, alwaysCrit: true, debris: 3,
     parts: [['amy', 'ALWAYS CRITS'], ['silver', 'SILVER +3 DEBRIS']], desc: 'Silver pitches, Amy hits. Always crits. Silver gets 3 pieces of debris.' },
-  { id: 'flowerOrbit', name: 'Flower Orbit', pair: ['cream', 'silver'], kind: 'support', power: 0, shield: true, heal: 0.2, debris: 3,
-    parts: [['cream', 'HEALS BOTH 20%'], ['silver', 'SHIELD, +3 DEBRIS']], desc: 'Heals both 20%, and the next hit deals 50% less damage. Silver gets 3 pieces of debris.' },
+  { id: 'flowerOrbit', name: 'Flower Orbit', pair: ['cream', 'silver'], kind: 'support', power: 0, shield: true, heal: 0.2, debris: 3, ...CREAM_BLESS,
+    parts: [['cream', 'HEAL 20%, DMG +50%'], ['silver', 'SHIELD, +3 DEBRIS']], desc: 'Heals both 20%, the next hit deals 50% less damage, and your team does 50% more damage for 4 turns. Silver gets 3 pieces of debris.' },
   { id: 'loneSilver', name: 'Lone Wolf', pair: ['shadow', 'silver'], kind: 'blast', power: 75, both: true, skipTurn: true, debris: 3,
     parts: [['shadow', 'ENEMIES SKIP A TURN'], ['silver', 'SILVER +3 DEBRIS']], desc: 'Hits both enemies. They skip a turn (once per fight). Silver gets 3 pieces of debris.' },
 ];

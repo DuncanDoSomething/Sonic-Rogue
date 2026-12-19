@@ -39,7 +39,7 @@ Faster = more damage and dodging. Ultimate: SPD +3 and 2 sure dodges.
 | S3a ✔ | Light Speed Combo (rare) | **Mirage Dash** | more utility | 2 Boost. 70 power. The enemy's next attack on Sonic misses. |
 | S3b ✔ | Light Speed Combo (rare) | **Sonic Wind** | more utility | 2 Boost. A full Light Speed Combo (50-150 power by speed), and it blows away all stat raises of the enemy. * |
 | S3c ✔ | Light Speed Combo (rare) | **Baton Dash** | more utility | 2 Boost. A full Light Speed Combo, then Sonic swaps out and hands his stat raises to the teammate. * |
-| S4a ✔ | Super Combo (super rare) | **Super Sonic** | plays different | No damage, but he transforms for 3 turns and gets an extra turn right away. Always crits, a flat 50% chance to dodge (his passive and the Speed Set don't add up with it), SPD +2 and ATK +1 now and after every turn. He only has Super Dash: 80 power, then 100, then 150, free, never misses. The form goes on over waves, but switching, a KO or a new zone ends it. * |
+| S4a ✔ | Super Combo (super rare) | **Super Sonic** | plays different | No damage, but he transforms for 3 turns and gets an extra turn right away. Always crits, a flat 70% chance to dodge (was 50% until 19 Dec 2026; his passive doesn't add up with it, the Speed Set's +15% does), SPD +2 and ATK +1 now and after every turn. He only has Super Dash: 80 power, then 100, then 150, free, never misses. The form goes on over waves, but switching, a KO or a new zone ends it. * |
 | S4b ✔ | Super Combo (super rare) | **Super Tempo** | plays different | 120 power, SPD +2, +2 Boost, and Sonic gets another turn right away. * |
 
 ### Tails
@@ -125,7 +125,7 @@ KOs give Boost and free Chaos Controls. Ultimate spends all his Boost.
 | Sh3b ✔ | Chaos Control (rare) | **Chaos Snap** | more utility | 4 Boost. 140 power. The enemy loses its next turn (once per fight). Also free after a KO. |
 | Sh3c ✔ | Chaos Control (rare) | **Chaos Rift** | more utility | 3 Boost. 120 power, then he swaps out. The team's next attack on this enemy does +40%. Also free after a KO. * |
 | Sh4a ✔ | Super Barrage (super rare) | **Chaos Rampage** | more damage | 150 power, always crits, free again after a KO (max 2 times). 3 turns Super: 100% crit, but he takes 2x damage. |
-| Sh4b ✔ | Super Barrage (super rare) | **Super Shadow** | plays different | Transforms for 3 turns and gets an extra turn right away. Always crits, a flat 50% chance to dodge, ATK +2 now and after every turn. He only has Chaos Nightmare: 80 power, then 100, then 150, free, never misses. A berserk mode. The form goes on over waves, but switching, a KO or a new zone ends it. * |
+| Sh4b ✔ | Super Barrage (super rare) | **Super Shadow** | plays different | Transforms for 3 turns and gets an extra turn right away. Always crits, a flat 70% chance to dodge (was 50% until 19 Dec 2026; the Speed Set adds +15%), ATK +2 now and after every turn. He only has Chaos Nightmare: 80 power, then 100, then 150, free, never misses. A berserk mode. The form goes on over waves, but switching, a KO or a new zone ends it. * |
 
 ## Moves and relics of the same type
 

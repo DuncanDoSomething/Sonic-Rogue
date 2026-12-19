@@ -43,6 +43,13 @@ export const HERO_COLORS: Record<string, [number, number]> = {
 export const HERO_TEXT: Record<string, string> = { sonic: '#7aa8ff', tails: '#ffc050', knuckles: '#ff7a6a', amy: '#ff9ac8', cream: '#ffe0a0', shadow: '#c0c0d8', silver: '#8af0e4' };
 
 /** Kleuren van een relic: de type-kleur, en een character-relic in de kleur van dat character. */
+/**
+ * De kleur van een type (boven, onder), zoals de teams in Heroes: snelheid blauw, vliegen goud, kracht rood, CHAOS paars
+ * (Silver). Voor Silvers move-balken in het Fight-menu en in de training. In tekst: {a}SPEED{/}, {o}FLY{/}, {x}POWER{/},
+ * {p}CHAOS{/} (richText).
+ */
+export const TYPE_BAR: Record<string, [number, number]> = { speed: [0x3a8aff, 0x0a2a90], fly: [0xffc030, 0x9a5a00], power: [0xff5a4a, 0x8a1020], chaos: [0x4c2ea2, 0x1c0f52] };
+export const TYPE_WORD: Record<string, string> = { speed: '{a}SPEED{/}', fly: '{o}FLY{/}', power: '{x}POWER{/}', chaos: '{p}CHAOS{/}' };
 export const relicColors = (r: RelicDef): [number, number] => (r.hero ? HERO_COLORS[r.hero] : undefined) ?? RELIC_COLOR[r.type];
 
 /** Naam van een relic op een donker of blauw vlak: de kleur van zijn set, of van het character waar hij bij hoort. */

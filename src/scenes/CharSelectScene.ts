@@ -1,19 +1,19 @@
 import Phaser from 'phaser';
-import { BOSS_HEROES, FIGHTERS, Fighter, MAX_PARTY, WIP_HEROES } from '../data/fighters';
+import { BOSS_HEROES, FIGHTERS, Fighter, MAX_PARTY, EXTRA_HEROES } from '../data/fighters';
 import { buildCharacterInfo, type InfoView } from './characterInfo';
 import { addMenuButton } from './ui';
 import { keyBar, type KeyBar } from './keyBar';
 import { onlyPicks } from '../controls';
 import { audio } from '../audio';
-import { TEST_MODE } from '../data/testMode';
-import { isUnlocked } from '../data/unlocks';
+import { FINAL_UNLOCKS, isUnlocked } from '../data/unlocks';
 import { HERO_COLORS, KIT, boldBar, bottomBar, medallion, slab, slant, text, titleBanner } from './uiKit';
 
 const W = 480;
 const H = 270;
 
 /** Volgorde in het select-scherm. Alleen Sonic is open; de rest unlock je door ze als rival te verslaan. */
-const ROSTER = ['sonic', 'tails', 'knuckles', 'cream', 'amy', 'shadow', ...(TEST_MODE ? WIP_HEROES : [])];   // (Silver: nog in aanbouw)
+// (Silver: vrij te spelen door de eindbaas te verslaan; in de testmodus is iedereen vrij)
+const ROSTER = ['sonic', 'tails', 'knuckles', 'cream', 'amy', 'shadow', ...EXTRA_HEROES];
 /** platte hoofdjes (tab_icons.png); characters zonder eigen hoofdje krijgen het gewone uit de ui-atlas */
 const TAB_ICONS = ['sonic', 'tails', 'knuckles', 'amy', 'cream', 'shadow', 'silver'];
 /** het portret links */
@@ -244,9 +244,10 @@ export class CharSelectScene extends Phaser.Scene {
     // lange namen (later: Silver, Blaze...) iets kleiner, zodat ze in het kleurvlak blijven
     this.nameText.setFontSize(this.nameText.text.length > 8 ? 16 : 24);
     if (!open) {
-      const how = BOSS_HEROES.includes(id) ? 'BEAT AS BOSS TO UNLOCK' : 'BEAT AS RIVAL TO UNLOCK';
+      // (even lang als de andere: langer loopt onder het stat-paneel)
+      const how = FINAL_UNLOCKS.includes(id) ? 'BEAT THE GAME TO UNLOCK' : BOSS_HEROES.includes(id) ? 'BEAT AS BOSS TO UNLOCK' : 'BEAT AS RIVAL TO UNLOCK';
       this.typeText.setText(how);
-    } else this.typeText.setText(`${def.type.toUpperCase()} TYPE${WIP_HEROES.includes(id) ? '   IN PROGRESS' : ''}`);
+    } else this.typeText.setText(`${def.type.toUpperCase()} TYPE`);
     // stats: balken (locked = leeg)
     const g = this.statsG.clear();
     const f = open ? new Fighter(id, 5) : undefined;

@@ -2,7 +2,7 @@
 // De films van Sonic's duo's: met Tails, Knuckles, Amy en Cream. Elke film draait om hoe die twee met elkaar omgaan.
 // Posities op het veld: helden rond (86,198) en (174,208), vijanden rond (296,114) en (380,122); y = de voeten.
 // ---------------------------------------------------------------------------
-import { H, W, lerp, mid, rnd, type Film, type FilmScript, type Pt, type Spr } from './film';
+import { H, W, lerp, mid, onGrass, rnd, type Film, type FilmScript, type Pt, type Spr } from './film';
 
 const BLUE = 0x3a6aff, ORANGE = 0xffa030, RED = 0xff3a2a, PINK = 0xff6fb5, SKY = 0x7ae0ff;
 
@@ -224,8 +224,9 @@ export const doubleSpinDash: FilmScript = {
 
     // --- de race
     f.wind(180, 34, 0xffffff, 0.45);
-    const k = f.spr('knuckles_run', -80, 224, { scale: 3, depth: 67, rate: 1.3 }), s = f.spr('sonic_run', -40, 216, { scale: 3, depth: 66, rate: 1.4 });
-    const dust = f.every(90, () => { f.puff(s.x - 30, 216, 1, { dir: -1 }); f.puff(k.x - 30, 224, 1, { dir: -1 }); });
+    // (Sonic met zijn voeten op het gras; Knuckles loopt een baan ervoor)
+    const k = f.spr('knuckles_run', -80, 224, { scale: 3, depth: 67, rate: 1.3 }), s = f.spr('sonic_run', -40, onGrass(), { scale: 3, depth: 66, rate: 1.4 });
+    const dust = f.every(90, () => { f.puff(s.x - 30, onGrass(), 1, { dir: -1 }); f.puff(k.x - 30, 224, 1, { dir: -1 }); });
     f.sfx('dash', 0.7);
     await f.all(f.tween(s, { x: 300, duration: 620, ease: 'Quad.easeOut' }), f.tween(k, { x: 170, duration: 620, ease: 'Quad.easeOut' }));
     const ps = await f.panel('face_sonic_point', { x: 16, y: 14, w: 168, h: 92, who: 'sonic', oy: -8 });
@@ -485,9 +486,9 @@ export const cheeseDash: FilmScript = {
 
     // --- met z'n drieën over de heuvels
     const w = f.wind(180, 40, 0xffffff, 0.4);
-    const s = f.spr('sonic_run', -60, 218, { scale: 3, depth: 67, rate: 1.3 }), c = f.spr('cream_fly', -160, 180, { scale: 3, depth: 66, rate: 1.4 });
+    const s = f.spr('sonic_run', -60, onGrass(), { scale: 3, depth: 67, rate: 1.3 }), c = f.spr('cream_fly', -160, 180, { scale: 3, depth: 66, rate: 1.4 });
     const ch = f.spr('chz_fly', -200, 120, { scale: 3, depth: 68 });
-    f.every(90, () => f.puff(s.x - 30, 218, 1, { dir: -1 }));
+    f.every(90, () => f.puff(s.x - 30, onGrass(), 1, { dir: -1 }));
     f.bg(() => f.tween(s, { x: 320, duration: 620, ease: 'Quad.easeOut' }));
     f.bg(() => f.tween(c, { x: 130, duration: 1000, ease: 'Sine.easeOut' }));
     await f.tween(ch, { x: 60, duration: 1100, ease: 'Sine.easeOut' });

@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
+import { markTutorialOffered } from '../data/save';
 import { audio } from '../audio';
 import { EMERALD_EXP_BONUS, EXP_SHARE_STEPS, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MAX_STAGE, type PassiveDef, START_BOOST, TYPE_STRONG, TYPE_WEAK, ULTIMATE_LEVEL } from '../data/fighters';
 import { TEAM_GAUGE_MAX } from '../data/duo';
-import { EFFECTS, FIRST_RIVAL_WAVE, MAIN_BOSS_BOOST, RIVAL_CHANCE, ZONE_BOSS_HEAL, ZONES, ZONE_HELP } from '../data/zones';
+import { EFFECTS, FIRST_RIVAL_WAVE, MAIN_BOSS_BOOST, RIVAL_CHANCE, ZONES, ZONE_HELP } from '../data/zones';
 import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT } from '../data/items';
 import { TIER_COLOR, TIER_NAME, TIERS } from '../data/rewards';
 import { KIT, bold, bottomBar, slab, slant, text, titleBanner, centerIn } from './uiKit';
@@ -214,10 +215,10 @@ export function categories(): Category[] {
             'the next. They stay down until',
             'you beat the zone boss.',
             '',
-            `After a zone boss: everyone back`,
-            `up to at least ${Math.round(ZONE_BOSS_HEAL * 100)}% HP.`,
-            'After waves 20, 40, 60 and 80:',
-            `full heal and ${MAIN_BOSS_BOOST}+ Boost each.`,
+            'After every boss: the whole team',
+            'is fully healed, KOs too.',
+            'After waves 20, 40, 60 and 80',
+            `also ${MAIN_BOSS_BOOST}+ Boost each.`,
             '',
             '    Shop after wave 30: Revives.',
           ],
@@ -250,7 +251,7 @@ export function categories(): Category[] {
             'Beat a rival to unlock them. They',
             'can also join your team right',
             'away. Shadow is no rival: he is a',
-            'rare boss.',
+            'rare boss. Silver: beat the game.',
           ],
         },
       ],
@@ -401,7 +402,8 @@ export function categories(): Category[] {
             'shield: the damage stops at the',
             'line. Only a huge hit (2x a',
             'shield of damage left over)',
-            'breaks two at once.',
+            'breaks two at once. A team move',
+            'goes straight through them.',
           ],
           icons: [{ row: 0, key: 'ui', frame: 'head_eggman' }, { row: 1, key: 'ui', frame: 'head_shadow' }],
         },
@@ -625,11 +627,15 @@ export class HelpScene extends Phaser.Scene {
   /** Tutorial starten: alles achter ons dicht en een oefengevecht met Tails als gids. */
   private startTutorial() {
     audio.sfx('confirm2');
+    // (wie hem zo al doet, krijgt hem bij GAME START niet meer aangeboden)
+    markTutorialOffered();
     this.input.keyboard!.removeAllListeners();
     const from = this.scene.get(this.from);
     from.input.keyboard?.removeAllListeners();
     from.input.removeAllListeners();
     this.scene.stop(this.from);
+    // (vanuit het pauzemenu van de Sonic Factory: die staat nog open boven het gevecht; eerst bewaren wat je daar deed)
+    if (this.scene.isPaused('Factory') || this.scene.isActive('Factory')) { this.scene.get('Factory').events.emit('savequit'); this.scene.stop('Factory'); }
     this.scene.start('Battle', { party: ['sonic', 'tails'], tutorial: true });
   }
 

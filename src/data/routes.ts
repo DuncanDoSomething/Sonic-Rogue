@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
 // Routes (docs/design/routes.md): na elke zone kies je de volgende zone uit 2 open zones. Op zo'n keuzekaart is
 // er altijd 1 Calm en 1 Wild zone. Wild = zwaardere gevechten, maar meer rings, betere kaarten en een relic van de boss.
-// Calm (op een keuzekaart) = je team heelt 25% bij aankomst. Is er maar één zone open, dan is er geen keuze.
+// Calm (op een keuzekaart) = gewone vijanden (heelde eerst 25% bij aankomst; nu ben je na elke zone toch weer vol).
+// Is er maar één zone open, dan is er geen keuze.
 // ---------------------------------------------------------------------------
 import { BOSS_TIER_ODDS, type Tier } from './rewards';
 
@@ -24,8 +25,6 @@ export const WILD = {
   /** rings na een gewonnen wave keer dit */
   rings: 1.5,
 };
-/** Calm op een keuzekaart: het team heelt zoveel van zijn max-HP bij aankomst. */
-export const CALM_HEAL = 0.25;
 /** Reward-kaarten in een Wild zone: gewone waves de boss-kansen, de boss zelf nog iets beter. */
 export const WILD_TIER_ODDS: Record<Tier, number> = BOSS_TIER_ODDS;
 export const WILD_BOSS_TIER_ODDS: Record<Tier, number> = { common: 0.45, uncommon: 0.3, rare: 0.17, superRare: 0.062, ultraRare: 0.018 };

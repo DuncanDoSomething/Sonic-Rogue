@@ -16,14 +16,14 @@ import { audio } from '../audio';
 import { by, controls, onlyPicks } from '../controls';
 import { battleTimeScale, charDelay, holdFactor } from '../data/settings';
 import { HUB_PHYS, bodyTop, factoryRoom, floorBelow, hubPlan, hubStep, newBody, tvBlocks, underTv, type HubEvents, type HubBody, type HubMonitor, type HubPlan, type HubRect, type HubRoom } from '../data/hub';
-import type { RouteOption } from '../data/routes';
+import { WILD, type RouteOption } from '../data/routes';
 import { FINAL_WAVE, ZONES, ZONE_HELP, ZONE_TIP } from '../data/zones';
 import { zoneTopics } from '../data/zoneGuide';
 import { BACK, keyBar, liveText, type KeyBar, type KeyBtn } from './keyBar';
-import type { MapSceneData } from './MapScene';
 import { richText, wrapChars } from './richText';
 import { KIT, bold, checker, centerIn, text } from './uiKit';
 import { heroesCover } from './waveCards';
+import { addMenuButton } from './ui';
 import { liveZone, zoneArt, zoneWindow } from './zoneCards';
 import { Training, type TrainData } from './training';
 import { TAILS_REACH, TAILS_X, TailsGift, type StartRelic } from './tailsGift';
@@ -36,6 +36,8 @@ const VIEW_W = W / S, VIEW_H = H / S;
 const SINK = 1;
 /** de banner bovenin (hoogte, op het scherm; eronder nog een zwarte lijn en de gouden vlag) en de tips onderin */
 const BANNER_H = 38, EDGE = 6, HINT_Y = H - 16;
+/** rechterkant van TRAIN en ZONES (daarnaast, helemaal rechts, het pauzeknopje) */
+const KEYS_RIGHT = W - 28;
 /** waar Sonic's voeten in beeld staan (GBA-pixels): op de machine zie je dan de monitors en de rand waar hij op staat */
 const FEET_Y = 120;
 /** het scherm in een tv (in de tv), en de tv zelf: de kast met de voet eronder (om op te tikken; botsen: tvBlocks) */
@@ -61,7 +63,23 @@ const BANNER_Y: Record<string, number> = { leafforest: 40, musicplant: 36, icepa
 /** waar je tegenaan botst: de vloer, de muren, de machine (bovenop sta je), de muur rechtsonder en de veer */
 const ROOM: HubRoom = factoryRoom(room);
 
-export interface FactoryData extends MapSceneData {
+/** Wat het gevecht aan de Sonic Factory meegeeft (vroeger aan de wereldkaart, die is weg). */
+export interface FactoryData {
+  /** scène die gepauzeerd is en daarna verder gaat (krijgt het event 'mapdone', met de gekozen optie) */
+  from: string;
+  /** de zone-volgorde van deze run */
+  order: string[];
+  /** van welke zone naar welke ('final' = de eindbaas) */
+  fromZone: string;
+  toZone: string;
+  /** hoeveelste zone je ingaat (0 = de eerste) */
+  step: number;
+  /** wie er voorop loopt */
+  hero: string;
+  /** aantal verzamelde Chaos Emeralds (voor het pauzemenu) */
+  emeralds: number;
+  /** routekeuze: 2 zones (1 Calm, 1 Wild) om uit te kiezen; anders is toZone de enige */
+  options?: RouteOption[];
   /** het begin van de run (na character select en de start-relic): daarna wave 1 */
   first?: boolean;
   /** je rings: zoals in SA3 trekt Sonic sneller op met meer rings */
@@ -118,8 +136,10 @@ export class FactoryScene extends Phaser.Scene {
   private bannerNow?: Phaser.GameObjects.Container;
   private bannerFor?: string;
   private hints!: Phaser.GameObjects.Text;
-  /** rechtsboven: SHOP en ZONES */
+  /** rechtsboven: TRAIN en ZONES */
   private zones!: KeyBar;
+  /** helemaal rechtsboven: het pauzemenu (M) */
+  private menuBtn!: Phaser.GameObjects.Container;
   /** de plek waar Sonic nu is (de banner wisselt pas als hij er even is) */
   private spotKey = '';
   private spotT = 0;
@@ -211,6 +231,32 @@ export class FactoryScene extends Phaser.Scene {
     this.face();
     this.draw(1);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.removeAllListeners());
+    // het pauzemenu: Save & Quit laat het gevecht eronder de run opslaan (hier, in de Factory); terug = geen toetsen meer ingedrukt
+    const saveQuit = () => this.scene.get(this.d.from).events.emit('hubquit');
+    const back = () => { this.held.clear(); this.jumpTap = false; this.jumpWas = false; };
+    this.events.on('savequit', saveQuit);
+    this.events.on(Phaser.Scenes.Events.RESUME, back);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.events.off('savequit', saveQuit); this.events.off(Phaser.Scenes.Events.RESUME, back); });
+  }
+
+  /**
+   * Het pauzemenu (M of Esc, of het knopje), net als in een gevecht (Duncan, 19 dec 2026). Save & Quit bewaart de run hier:
+   * Continue zet je weer in de Sonic Factory (nog geen start-relic gekozen: Tails wacht er weer). Alleen als je rondloopt
+   * (niet bij Tails' keuze, een kaartje, de training of ZONES).
+   */
+  private openPause() {
+    if (this.mode !== 'walk' || !this.d.train) return;
+    const t = this.d.train;
+    this.held.clear();
+    this.jumpTap = false;
+    audio.sfx('confirm', { volume: 0.6 });
+    this.scene.pause();
+    this.scene.launch('Pause', {
+      from: this.scene.key, alsoStop: this.d.from,
+      info: { zone: 'Sonic Factory', rings: t.wallet.rings, emeralds: this.d.emeralds, team: t.party.map(f => ({ id: f.def.id, level: f.level, fainted: f.fainted })) },
+    });
+    // (de Factory staat als laatste in de lijst met scènes en tekent dus bovenop: het pauzemenu moet daar weer boven)
+    this.scene.bringToTop('Pause');
   }
 
   /**
@@ -341,9 +387,11 @@ export class FactoryScene extends Phaser.Scene {
     checker(this.bannerEdge, 0, BANNER_H + 2, W, 6, 3);
     this.bannerEdge.fillStyle(KIT.ink).fillRect(0, BANNER_H + 5, W, 1);
     // (V en B: op een controller de linker en rechter schouderknop)
-    this.zones = keyBar(this, W - 10, (BANNER_H - 15) / 2, this.hudBtns(), { align: 'right' }).setDepth(22);
+    // (helemaal rechts het pauzeknopje, zoals in een gevecht; TRAIN en ZONES ernaast)
+    this.zones = keyBar(this, KEYS_RIGHT, (BANNER_H - 15) / 2, this.hudBtns(), { align: 'right' }).setDepth(22);
+    this.menuBtn = addMenuButton(this, W - 12, Math.round(BANNER_H / 2), () => this.openPause()).setDepth(22);
     // hoe je beweegt: alleen in het begin (met touch blijft de tip staan: daar kies je met ZONES)
-    this.hints = liveText(text(this, 10, HINT_Y, '', '#ffffff', 8, '#000000', 3), () => by('A D  MOVE    S  DUCK    SPACE  JUMP', 'STICK  MOVE    A  JUMP', 'TAP ZONES TO PICK A ZONE')).setDepth(20);
+    this.hints = liveText(text(this, 10, HINT_Y, '', '#ffffff', 8, '#000000', 3), () => by('WASD  MOVE    SPACE  JUMP', 'STICK  MOVE    A  JUMP', 'TAP ZONES TO PICK A ZONE')).setDepth(20);
   }
 
   /** De tips onderin weg (na een paar seconden, of zodra je beweegt). */
@@ -354,7 +402,7 @@ export class FactoryScene extends Phaser.Scene {
 
   /** De HUD weg (een kaartje of het ZONES-menu is open) of weer terug. */
   private hud(on: boolean) {
-    for (const o of [this.banner, this.bannerEdge, this.zones, this.hints, this.talk]) o?.setVisible(on);
+    for (const o of [this.banner, this.bannerEdge, this.zones, this.menuBtn, this.hints, this.talk]) o?.setVisible(on);
   }
 
   // ---------------------------------------------------------------- de banner
@@ -365,7 +413,8 @@ export class FactoryScene extends Phaser.Scene {
     // (alleen CALM en WILD! krijgen een label; de rest zegt de naam en de regel eronder al)
     if (spot.kind === 'pipe') {
       if (this.trainShut) return { art: 'factory', dim: 0x50506a, name: 'TRAINING', sub: 'Opens after zone 1', subColor: '#c8cee8' };
-      if (this.trainNew) return { art: 'factory', dim: 0x9a8aa0, name: 'TRAINING', sub: 'Now open! Jump in: new moves for rings', subColor: KIT.textGold };
+      // (kort genoeg voor de ruimte links van TRAIN, ZONES en het pauzeknopje)
+      if (this.trainNew) return { art: 'factory', dim: 0x9a8aa0, name: 'TRAINING', sub: 'Now open! Jump in for new moves', subColor: KIT.textGold };
       return { art: 'factory', dim: 0x9a8aa0, name: 'TRAINING', sub: 'Jump in: new moves for rings', subColor: KIT.textGold };
     }
     if (spot.kind === 'factory') {
@@ -373,7 +422,7 @@ export class FactoryScene extends Phaser.Scene {
       return { art: 'factory', name: 'SONIC FACTORY', sub: '', subColor: '#ffffff' };
     }
     const m = spot.tv.m;
-    if (m.state === 'locked') return { art: 'factory', dim: 0x50506a, name: '???', sub: m.zone === 'final' ? 'Clear all 9 zones to open this one' : 'Clear the zones before this one first', subColor: '#c8cee8' };
+    if (m.state === 'locked') return { art: 'factory', dim: 0x50506a, name: '???', sub: m.zone === 'final' ? 'Clear all 9 zones to open this one' : 'Clear the zones before this one', subColor: '#c8cee8' };
     if (m.state === 'clear') return { art: m.zone, dim: 0x8a8aa0, name: this.zoneName(m.zone), sub: 'Cleared!', subColor: '#7cf07c' };
     const fx = ZONES.find(z => z.id === m.zone)?.effect;
     const sub = m.zone === 'final' ? 'The last fight. No way back!' : fx ? `${fx.name}: ${ZONE_HELP[fx.kind]}` : 'No zone effect';
@@ -387,7 +436,7 @@ export class FactoryScene extends Phaser.Scene {
    * SHOP en ZONES), op het kaartje rechts (`beside` = false). Zonder regel staat de naam in het midden. Geeft de delen terug
    * om te laten inschuiven.
    */
-  private drawBanner(c: Phaser.GameObjects.Container, info: BannerInfo, right = W - 18 - this.zones.span, beside = true) {
+  private drawBanner(c: Phaser.GameObjects.Container, info: BannerInfo, right = KEYS_RIGHT - 8 - this.zones.span, beside = true) {
     // (het plaatje is net zo breed als het scherm; eronder donker, voor de zekerheid geen gat aan de rand)
     const cy = BANNER_Y[info.art] ?? 36;
     const art = info.art === 'factory'
@@ -453,10 +502,18 @@ export class FactoryScene extends Phaser.Scene {
       const k = e.key.toLowerCase();
       // (bij Tails: de toetsen kiezen een relic; ingedrukt houden telt daarna niet als lopen)
       if (this.mode === 'relic') { if (!e.repeat) this.gift?.key(k); return; }
+      // een praatje (de chao, Tails): Z of Enter = verder of de tekst meteen af, X of Esc = weg (Duncan, 20 dec 2026: eerst sprong
+      // Sonic bij Z). Spatie blijft springen, dus lopen en springen kan gewoon door. Alleen tijdens het lopen: staat ZONES of de
+      // training open (dat kan terwijl Tails nog praat), dan zijn de toetsen van dat venster
+      if (this.mode === 'walk' && this.talk && !this.talk.getData('closing') && ['z', 'enter', 'x', 'escape', 'backspace'].includes(k)) {
+        if (!e.repeat) { if (k === 'z' || k === 'enter') (this.talk.getData('tap') as (() => void) | undefined)?.(); else this.talk.emit('close'); }
+        return;
+      }
       this.held.add(k);
       if ((k === ' ' || k === 'z') && !e.repeat) this.jumpTap = true;
       if (this.mode === 'walk' && k === 'b' && !e.repeat) this.openMenu();
       if (this.mode === 'walk' && k === 'v' && !e.repeat) this.openShop();
+      if (this.mode === 'walk' && (k === 'm' || k === 'escape') && !e.repeat) this.openPause();
     });
     kb.on('keyup', (e: KeyboardEvent) => { this.held.delete(e.key.toLowerCase()); });
     // venster kwijt: geen toetsen meer ingedrukt
@@ -495,6 +552,8 @@ export class FactoryScene extends Phaser.Scene {
 
   private tick() {
     const b = this.body;
+    // (zelf bewegen of springen: dan pas gaat de uitleg onderin weg)
+    const moving = this.jumpTap || ['a', 'd', 'arrowleft', 'arrowright', 's', 'arrowdown', ' ', 'z'].some(k => this.held.has(k));
     const ev = hubStep(b, this.input0(), this.hub, this.d.rings ?? 0);
     this.ticks++;
     // geluid (de geluiden van SA3) en de veer
@@ -529,8 +588,8 @@ export class FactoryScene extends Phaser.Scene {
     const s = this.spot(), key = s.kind === 'tv' ? `tv:${s.tv.m.slot}` : s.kind;
     if (key !== this.spotKey) { this.spotKey = key; this.spotT = 0; }
     else if (++this.spotT === 12) this.setBanner(s);
-    // de tips weg zodra je beweegt (of na 6 seconden)
-    if (b.vx !== 0 || !b.ground || this.ticks > 360) this.hideHints();
+    // de uitleg onderin weg zodra je zelf beweegt (Duncan: niet na een paar seconden, en niet al bij de val van de spawn)
+    if (moving) this.hideHints();
   }
 
   /** Ergens tegenaan van onderen dat (nog) niet open is: hij kaatst terug, met een woordje erbij. */
@@ -563,7 +622,8 @@ export class FactoryScene extends Phaser.Scene {
     if (ev.turned && b.ground) { this.lockT = this.wasBraking ? 8 : 2; this.start(this.wasBraking ? 'fac_skidturn' : 'fac_turn'); return; }
     if (this.lockT > 0) { this.lockT--; if (b.ground && !b.ball && !ev.jumped && b.vx * b.face >= 0) return; this.lockT = 0; }
     const still = b.ground && sp === 0 && !b.crouch && !b.look && b.dash === 0 && !b.push && !b.edge;
-    this.stillT = still ? this.stillT + 1 : 0;
+    // (praat Tails of de chao met hem, of staat het relic-venster open: dan let hij op en gaat hij niet liggen)
+    this.stillT = still && !this.gift && !this.talk ? this.stillT + 1 : 0;
     let key: string, then: string | undefined, rate = 1;
     if (b.dash > 0) {
       // spin dash: elke keer opladen knijpt de bal samen (de rev-frames), daarna weer de gewone draai
@@ -729,6 +789,8 @@ export class FactoryScene extends Phaser.Scene {
     const b = this.body;
     Object.assign(b, { vx: 0, braking: false, dash: 0, roll: false, ball: false, crouch: false, look: false, push: 0, edge: 0 });
     b.face = b.x >= TAILS_X ? -1 : 1;
+    // (lag hij al, dan staat hij op voor Tails en blijft hij daarna niet meteen weer liggen)
+    this.stillT = 0;
     this.held.clear();
     this.jumpTap = false;
     this.jumpWas = true;
@@ -826,8 +888,10 @@ export class FactoryScene extends Phaser.Scene {
       typing = this.tweens.addCounter({ from: 0, to: all, duration: all * charDelay(), onUpdate: t => show(Math.floor(t.getValue() ?? 0)), onComplete: done });
       finish = () => { typing?.stop(); done(); };
     };
-    // tikken: de tekst meteen af, of het volgende stukje
-    hit.on('pointerdown', () => { if (c.getData('closing')) return; if (finish) finish(); else next(); });
+    // tikken (of Z): de tekst meteen af, of het volgende stukje
+    const tap = () => { if (c.getData('closing')) return; if (finish) finish(); else next(); };
+    c.setData('tap', tap);
+    hit.on('pointerdown', tap);
     next();
   }
 
@@ -836,7 +900,7 @@ export class FactoryScene extends Phaser.Scene {
     if (this.mode !== 'walk' || this.gift?.waiting) return;
     if (this.trainShut) {
       audio.sfx('errorclick', { volume: 0.5 });
-      const t = text(this, W - 10, BANNER_H + 12, 'OPENS AFTER ZONE 1', '#c8cee8', 8, '#000000', 3).setOrigin(1, 0).setDepth(23);
+      const t = text(this, KEYS_RIGHT, BANNER_H + 12, 'OPENS AFTER ZONE 1', '#c8cee8', 8, '#000000', 3).setOrigin(1, 0).setDepth(23);
       this.tweens.add({ targets: t, y: t.y + 10, alpha: 0, duration: 700, delay: 700, onComplete: () => t.destroy() });
       return;
     }
@@ -849,7 +913,7 @@ export class FactoryScene extends Phaser.Scene {
       return;
     }
     audio.sfx('errorclick', { volume: 0.5 });
-    const t = text(this, W - 10 - this.zones.span / 2, BANNER_H + 12, 'SOON!', KIT.textGold, 8, '#000000', 3).setOrigin(0.5, 0).setDepth(23);
+    const t = text(this, KEYS_RIGHT - this.zones.span / 2, BANNER_H + 12, 'SOON!', KIT.textGold, 8, '#000000', 3).setOrigin(0.5, 0).setDepth(23);
     this.tweens.add({ targets: t, y: t.y + 10, alpha: 0, duration: 700, delay: 500, onComplete: () => t.destroy() });
   }
 
@@ -1055,7 +1119,9 @@ export class FactoryScene extends Phaser.Scene {
         else if (['x', 'escape', 'backspace', 'b', 'i'].includes(k) && !e.repeat) closeWin();
         return;
       }
-      if (!one && ['arrowleft', 'a', 'arrowright', 'd', 'arrowup', 'w', 'arrowdown', 's'].includes(k)) { choice = 1 - choice; audio.sfx('cursormove'); draw(); }
+      // (links = de linker zone (Calm), rechts = de rechter (Wild); eerst wisselde elke pijl, dus links op Calm koos Wild)
+      const want = ['arrowleft', 'a'].includes(k) ? 0 : ['arrowright', 'd'].includes(k) ? 1 : -1;
+      if (!one && want >= 0) { if (want !== choice) { choice = want; audio.sfx('cursormove'); draw(); } }
       else if (['z', 'enter', ' '].includes(k) && !e.repeat) pick(choice);
       else if (k === 'i' && !e.repeat) openInfo();
       else if (['x', 'escape', 'backspace', 'b'].includes(k) && !e.repeat) close();
@@ -1090,7 +1156,8 @@ export class FactoryScene extends Phaser.Scene {
       const cx = !two ? W / 2 : i === 0 ? B / 2 : (B + W) / 2;
       const lines: Phaser.GameObjects.Text[] = [text(this, cx, y1 - 52, final ? 'FINAL ZONE' : (z?.name ?? o.zone).toUpperCase(), KIT.text, 16, '#000000', 5).setOrigin(0.5, 0),
         text(this, cx, y1 - 30, final ? 'FINAL BOSS' : fx ? fx.name.toUpperCase() : 'NO ZONE EFFECT', final ? '#ff8a7a' : fx ? fx.color : '#c8cee8', 8, '#000000', 3).setOrigin(0.5, 0)];
-      if (o.wild !== undefined) lines.push(text(this, cx, y1 - 17, o.wild ? 'Tougher enemies, more loot' : 'Team heals 25% on arrival', o.wild ? '#ff8a7a' : '#7cd0ff', 8, '#000000', 3).setOrigin(0.5, 0));
+      // (Calm heelde eerst 25%: nu ben je na elke zone toch weer vol; Wild zegt nu ook hoeveel meer rings)
+      if (o.wild !== undefined) lines.push(text(this, cx, y1 - 17, o.wild ? `Tougher enemies, x${WILD.rings} rings` : 'Normal enemies', o.wild ? '#ff8a7a' : '#7cd0ff', 8, '#000000', 3).setOrigin(0.5, 0));
       else lines.forEach(l => { l.y += 7; });
       const tagBits: Phaser.GameObjects.GameObject[] = [];
       if (o.wild !== undefined) {

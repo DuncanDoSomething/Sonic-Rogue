@@ -3,7 +3,7 @@
 // Speelt elke team-combinatie van 3 characters N keer en schrijft sim/results.json.
 // ---------------------------------------------------------------------------
 import { writeFileSync } from 'node:fs';
-import { HEROES as PLAYABLE, WIP_HEROES } from '../src/data/fighters';
+import { HEROES as PLAYABLE, EXTRA_HEROES } from '../src/data/fighters';
 import { Battle, RunLog } from './engine';
 import { goodPlayer } from './policy';
 import { RELICS } from '../src/data/relics';
@@ -22,7 +22,7 @@ function combos<T>(a: T[], k: number): T[][] {
 }
 
 // --wip: ook de characters die nog in aanbouw zijn (Silver)
-const HEROES = [...PLAYABLE, ...(args.includes('--wip') ? WIP_HEROES : [])];
+const HEROES = [...PLAYABLE, ...(args.includes('--wip') ? EXTRA_HEROES : [])];
 
 // experimenten: --exp naam[,naam]  (verandert getallen alleen voor deze simulatie)
 import { CHARGE_MULTS, FIGHTERS, MOVES, PASSIVE_TUNING } from '../src/data/fighters';

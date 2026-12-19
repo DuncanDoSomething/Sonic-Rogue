@@ -57,7 +57,8 @@ export function ringBank(rings: number) {
   return Math.min(RING_BANK.max, Math.floor(Math.max(0, rings) * RING_BANK.rate));
 }
 
-export interface ZonePay { points: number; perPoint: number; mult: number; bonus: number; bank: number; total: number; letter: Rank }
+/** (`carried`: wat je meebracht, voor de uitleg achter RING BANK op het scherm: "10% OF 340") */
+export interface ZonePay { points: number; perPoint: number; mult: number; bonus: number; bank: number; carried: number; total: number; letter: Rank }
 /**
  * De uitbetaling van een zone. `mult`: Wild zone x1.5, Shovel Claw x1.2, Light Shield x1.1 (die tellen samen op).
  * `rings`: wat je meebrengt (voor de Ring Bank, vóór de uitbetaling).
@@ -65,5 +66,5 @@ export interface ZonePay { points: number; perPoint: number; mult: number; bonus
 export function zonePay(ranks: Rank[], zone: number, rings: number, mult = 1): ZonePay {
   const points = zonePoints(ranks), perPoint = payPerPoint(zone);
   const bonus = Math.round(points * perPoint * mult), bank = ringBank(rings);
-  return { points, perPoint, mult, bonus, bank, total: bonus + bank, letter: zoneLetter(ranks) };
+  return { points, perPoint, mult, bonus, bank, carried: Math.max(0, rings), total: bonus + bank, letter: zoneLetter(ranks) };
 }

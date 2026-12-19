@@ -1,8 +1,8 @@
 # Silver
 
-**Status (2026-12-17): phases 1 and 2 built, test mode only (`?test`).** Phase 1: sprites, debris, his Attack, two moves and ultimate. Phase 2: ten move upgrades (with ESP Silver) and his relic. Also his own type CHAOS, with a type for most upgrades. Everything works in solo and duo battles, in saves and in the sim. He is in `WIP_HEROES`, not in `HEROES`: players can't pick him, he is no rival yet, and Emerl copies Shadow instead. Still open: see the end.
+**Status (2026-12-19): phases 1 and 2 built; he goes into the game with the Sonic Factory version.** Phase 1: sprites, debris, his Attack, two moves and ultimate. Phase 2: ten move upgrades (with ESP Silver) and his relic. Also his own type CHAOS, with a type for most upgrades. Everything works in solo and duo battles, in saves and in the sim. He is in `EXTRA_HEROES` (was `WIP_HEROES`), not in `HEROES`: he is no rival (Duncan, 19 Dec 2026: not for now), and Emerl copies Shadow instead. Still open: see the end.
 
-**Where to play him:** only with `?test` behind the address (also on the live site). There everyone is unlocked and nothing is saved. He is not a rival yet and has no dialogue.
+**Where to play him:** beat the final boss once (Super Egg Robo Z): an UNLOCKED! card comes before the ending, and from then on he is in team select (`FINAL_UNLOCKS` in `src/data/unlocks.ts`). Before that, team select shows him locked: ??? and BEAT THE GAME TO UNLOCK. With `?test` everyone is unlocked (and nothing is saved). He has no talks with rivals yet, but he has his own lines in the ending (20 Dec 2026). The "IN PROGRESS" label in team select is gone.
 
 ## Idea
 
@@ -33,7 +33,7 @@ Duncan's idea (2026-12-17). Silver has a type of his own, with a Chaos Emerald a
 | Ultimate | Meteor Smash | | | | Grand Meteor, ESP Silver (and its 3 moves) |
 
 - A typed move does 1.5x or 0.67x like every other attack, also the throw of It's No Use! and the later hits of Debris Storm. What he takes is always 1x.
-- In the fight menu every move of Silver sits on a slanted bar in the colour of its type (C2, Duncan's pick, 19 Dec 2026), always all four. The chosen bar is bright with a gold edge, the others are dimmer, and a move you can't use is darker still. The green or orange arrow follows the name, like for everyone. The type chart has a CHAOS line when he is in the team.
+- In the fight menu every move of Silver sits on a slanted bar in the colour of its type (C2, Duncan's pick, 19 Dec 2026), always all four. The chosen bar is bright with a gold edge, the others are dimmer, and a move you can't use is darker still. Later on 19 Dec (Duncan: you couldn't really see the gold): the chosen bar is drawn last, so its gold edge shows all the way round (the rows are 2 px apart and the next bar used to cover it), bright gold top to bottom with a dark rim, the bar a little lighter and the others darker; a gold FLY bar gets a white edge instead, like a gold button. In the training each of his options sits in a bar in its type colour too, and the explanation starts with the type and what it beats ("SPEED: strong vs FLY.", "CHAOS: even vs all types."). The green or orange arrow follows the name, like for everyone. The type chart has a CHAOS line when he is in the team.
 - That is 3 Speed, 2 Fly and 2 Power, and every slot has a choice between types.
 
 ## Debris
@@ -125,13 +125,12 @@ Duncan's rule: use the sprite sheets as much as possible, draw as little as poss
 
 ## Still to do
 
-- The real films for five team moves (now a temporary animation).
-- Talks with the rivals and Eggman, ending lines, unlocking (beat him as a rival?), and a kit for Silver as a rival.
-- Wait for an answer from AretMaw and AndreiRei (Duncan wrote to them on 2026-12-17) before he goes live: may their art be used, edited? All artists are in the credits.
+- Talks with the rivals and Eggman, and a kit for Silver as a rival (if he ever becomes one). Unlocking is done: beat the game (19 Dec 2026). Ending lines are done (20 Dec 2026, `EndingScene`): "It's over. Eggman's machine won't ruin anyone's future now.", as a teammate "In my time, this battle was only a legend. Now I was part of it.", and the last line "...The past is strange. But I think I like it here."
+- AretMaw and AndreiRei (Duncan wrote to them on 2026-12-17) have not answered. Duncan, 19 Dec 2026: he goes live anyway; if they answer later and don't want it, the art comes out of the game. All artists are in the credits.
 
-## Team moves: one film, five temporary ones
+## Team moves: six films
 
-Only Psycho Pinball has its real film. The other five work (rules, numbers, balance), but play a short temporary animation without text: Silver floats rocks, the teammate hits them at the enemy (`batFilm` and `flowerOrbit` in `src/scenes/films/silver.ts`). The films below are still ideas.
+All six have their real film (the last five built 19 Dec 2026, Duncan: "kijk goed naar de styles van de andere team moves"): `src/scenes/films/silver.ts`, and Lone Wolf with Silver in `shadow.ts` (a Silver partner in the shared Lone Wolf film). Like the others: a short talk with story panels and close-ups (his own is the AretMaw art), the title card, a set piece in a decor, the hit on the field and a joke to end. Only grunts, no spoken lines (Silver has none). Recordings: `node tools/record_team.mjs <dir> silver+tails` (with `AUDIO=1` for the sound).
 
 Every team move with Silver gives him 3 pieces of debris.
 
@@ -142,11 +141,11 @@ Who he is: he comes from a ruined future and travels back to save it. Honest, se
 | With | Idea | In the film | Effect idea |
 |---|---|---|---|
 | Sonic | **Psycho Pinball** (built) | Silver hangs rocks in the air, Sonic bounces between them as a ball, faster every time, and then through the enemies. Silver has never heard of pinball. | 75 power, hits both. Sonic SPD +1, Silver +3 debris |
-| Tails | **Scrap Cannon** | Silver pulls scrap together, Tails builds it into a cannon, and it fires all the debris. | 140 power, DEF -2 |
-| Knuckles | **Meteor Punch** | Silver lifts one huge boulder, Knuckles punches it to pieces and everything rains down. | 160 power, ignores DEF raises, Knuckles ATK +1 |
-| Amy | **Home Run** | Silver pitches, Amy hits: three rocks, then Silver pitches the enemy itself. | 130 power, always crits |
-| Cream | **Flower Orbit** | Cream and the Chao float in his glow in a ring of flowers. Silver is shy about it. | Heals both 20%, the next hit does half |
-| Shadow | **Lone Wolf, interrupted** | Shadow stops time, but Silver still moves: in the 2006 game they both use Chaos Control. Shadow finishes it annoyed. | 75 power, hits both, enemies skip a turn |
+| Tails | **Scrap Cannon** (built) | Tails asks for "some scrap", Silver lifts the whole junkyard, Tails builds a cannon from it (and stands on it), finds the weak spot and fires every piece. A mouse robot drops on Tails' head at the end. | 140 power, DEF -2 |
+| Knuckles | **Meteor Punch** (built) | "The bigger, the better": Silver lifts a mountain, Knuckles punches it apart, Silver catches every piece and they rain down as meteors, Knuckles last. | 160 power, ignores DEF raises, Knuckles ATK +1 |
+| Amy | **Home Run** (built) | "Is that a weapon?" Silver pitches, Amy hits: a pebble far too slow, a hit, a home run; then he pitches the enemy itself. | 130 power, always crits |
+| Cream | **Flower Orbit** (built) | Cream and Cheese float in his glow in a ring of flowers (drawn in code, like Cream's Flower Toss). He smiles and denies it: "Please do not tell Blaze." | Heals both 20%, the next hit does half |
+| Shadow | **Lone Wolf, interrupted** (built) | Shadow stops time, but Silver still moves: in the 2006 game they both use Chaos Control. He floats back onto the title card, hangs rocks around the frozen enemies, and Shadow finishes it annoyed. | 75 power, hits both, enemies skip a turn |
 
 ## Where it lives
 

@@ -38,7 +38,7 @@ Enemies target mostly at random, with a preference for type advantage and low HP
 
 ## Team gauge
 
-Team moves don't cost Boost: some characters need their Boost to do well, and spending it on a duo attack would feel bad. Instead there's a **team gauge**, shared by your whole team.
+Team moves don't cost Boost: some characters need their Boost to do well, and spending it on a duo attack would feel bad. They also **go straight through boss and rival shields** (Duncan, 19 Dec 2026, after a friend found it unsatisfying that a team ult sometimes did almost nothing): the whole hit lands and every shield it crosses breaks. If that makes them too strong, Duncan tunes it later. Instead there's a **team gauge**, shared by your whole team.
 
 - It fills by **1 for every hit your duo lands or takes** (counters and multi-hit punches count per hit). Full at **12**.
 - Full = the team move of the duo on the field is ready. You release it **whenever you like, as a free bonus**: it costs no turn, it goes off right away, and then both still pick their own move. Using it empties the gauge.
@@ -84,30 +84,37 @@ There are 15 pairs. Three kinds, so the pairs feel different:
 
 Every team move has something of **both** characters: Sonic is speed and Boost, Tails sabotages and finds weak spots, Knuckles is strength and protection, Amy is crits and stuns, and Cream takes care of the team.
 
+**Cream's part (Duncan, 20 Dec 2026):** a small heal alone was too weak, so you always picked another team move. In every team move with Cream, the heroes on the field now also do **50% more damage for 4 turns**, on top of her heal (`CREAM_BLESS` in `src/data/duo.ts`). Duncan said the damage could also replace the heal; for now she does both. A new damage bonus replaces the old one (they don't stack), and in a solo battle it is the hero you have on the field. The effect chip at the top shows it with Cream's head and the name of the team move.
+
 | Pair | Team move | Kind | Power | First character | Second character |
 |---|---|---|---|---|---|
 | Sonic + Tails | Tornado Toss | Blast | 70 each | Team SPD +1 | Lowers a random stat of both enemies |
 | Sonic + Knuckles | Double Spin Dash | Finisher | 160 | Sonic SPD +1 | Ignores DEF raises, Knuckles ATK +1 |
 | Sonic + Amy | Hammer Launch | Finisher | 140 | Sonic dodges the next attack (he runs from her hug) | Always crits |
-| Sonic + Cream | Cheese Dash | Support | 80 | Both +2 Boost | Heals both 20% |
-| Sonic + Silver (only in `?test`) | Psycho Pinball | Blast | 75 each | Sonic SPD +1 | Silver +3 debris |
+| Sonic + Cream | Cheese Dash | Support | 80 | Both +2 Boost | Heals both 20%, team +50% damage for 4 turns |
+| Sonic + Silver | Psycho Pinball | Blast | 75 each | Sonic SPD +1 | Silver +3 debris |
+| Tails + Silver | Scrap Cannon | Finisher | 140 | Finds the weak spot: the enemy's DEF -2 | Silver +3 debris |
+| Knuckles + Silver | Meteor Punch | Finisher | 160 | Knuckles ATK +1 | Ignores DEF raises, Silver +3 debris |
+| Amy + Silver | Home Run | Finisher | 130 | Always crits | Silver +3 debris |
+| Cream + Silver | Flower Orbit | Support | - | Heals both 20%, team +50% damage for 4 turns | The next hit deals half damage, Silver +3 debris |
 | Tails + Knuckles | Sky Drop | Finisher | 150 | Finds the weak spot: the enemy's DEF -2 | Knuckles ATK +1 |
 | Tails + Amy | Copter Hammer | Blast | 70 each | Lowers a random stat of both enemies | 40% chance to stun each enemy |
-| Tails + Cream | Flight Formation | Support | - | Both enemies' ACC -1, both +2 Boost | Heals both 15% |
+| Tails + Cream | Flight Formation | Support | - | Both enemies' ACC -1, both +2 Boost | Heals both 15%, team +50% damage for 4 turns |
 | Knuckles + Amy | Power Smash | Finisher | 170 | Knuckles ATK +1 | Amy ATK +1 (both lose 15% HP) |
-| Knuckles + Cream | Guardian Cheer | Support | - | The next hit deals half damage | Heals both 15%, Knuckles ATK +2 |
-| Amy + Cream | Friendship Heart | Support | - | +25% team damage for 3 turns | Heals both 30% |
+| Knuckles + Cream | Guardian Cheer | Support | - | The next hit deals half damage, Knuckles ATK +2 | Heals both 15%, team +50% damage for 4 turns |
+| Amy + Cream | Friendship Heart | Support | - | Both ATK +1 (was +25% team damage for 3 turns; Cream does that now, stronger) | Heals both 30%, team +50% damage for 4 turns |
 | Sonic + Shadow | Lone Wolf | Blast | 75 each | Sonic SPD +2 (he wants to outdo him) | Both enemies skip a turn (once per fight) |
 | Tails + Shadow | Lone Wolf | Blast | 75 each | Both enemies' DEF -1 (he takes notes) | Both enemies skip a turn |
 | Knuckles + Shadow | Lone Wolf | Blast | 75 each | Knuckles ATK +2 (he is furious) | Both enemies skip a turn |
 | Amy + Shadow | Lone Wolf | Blast | 75 each | Both ATK +1 (she cheers him on anyway) | Both enemies skip a turn |
-| Cream + Shadow | Lone Wolf | Blast | 75 each | Heals both 20% | Both enemies skip a turn |
+| Cream + Shadow | Lone Wolf | Blast | 75 each | Heals both 20%, team +50% damage for 4 turns | Both enemies skip a turn |
+| Silver + Shadow | Lone Wolf | Blast | 75 each | Silver +3 debris | Both enemies skip a turn |
 
 With the cursor on **Team**, the text box shows the move, its power and what each of the two adds, in their own colour. The same two lines are on the title card.
 
 ### Cutscenes
 
-All fifteen pairs have their own cutscene of about 20 seconds (`src/scenes/films/`). Every film is about how those two get along, with a joke that ends it:
+All twenty-one pairs have their own cutscene of about 20 to 30 seconds (`src/scenes/films/`; Silver's six in `silver.ts`, the last five built 19 Dec 2026). Every film is about how those two get along, with a joke that ends it:
 
 | Pair | The film |
 |---|---|
@@ -127,11 +134,19 @@ All fifteen pairs have their own cutscene of about 20 seconds (`src/scenes/films
 | ... + Knuckles | Knuckles counts to three. Shadow moves him out of the way at two. |
 | ... + Amy | She wants to hug him, and later hugs him because she thinks he is Sonic. "Wrong hedgehog." |
 | ... + Cream | Cheese flies into danger. Shadow brings him back and denies it. |
+| ... + Silver | **Lone Wolf, interrupted.** Silver floats back onto the title card after the push. When time stops, he can still move (in their own game both use Chaos Control): "...Why did everything stop?" He hangs his rocks around the frozen enemies, and they slam in with Shadow's combo. "I said I work ALONE." "You did. I did not listen." |
+| Silver + anyone | Silver never touches anyone: his glow lifts things (and people), and everyone keeps their own sprites. He is dead serious and doesn't know the fun things of now. |
+| ... + Sonic | **Psycho Pinball.** "Stand still, I will lift you." Sonic can't, so Silver hangs rocks in the sky and Sonic becomes a pinball, through the enemies. "The past is strange. Again?" |
+| ... + Tails | **Scrap Cannon.** Tails asks for "some scrap"; Silver ("my whole future is scrap") lifts the whole junkyard. Tails builds a cannon from it, stands on it, finds the weak spot and fires every piece, the biggest last. "In my time, nothing works. ...Thank you, Tails." A leftover mouse robot drops on Tails' head: "...Some things never change." |
+| ... + Knuckles | **Meteor Punch.** "The bigger, the better!" Silver lifts a mountain. Knuckles punches it apart anyway, Silver catches every piece ("Show-off."), and they rain down as meteors, with Knuckles as the last one. One rock he forgot lands on Knuckles' head. |
+| ... + Amy | **Home Run.** "Base... ball? Is that a weapon?" Three pitches: a pebble that floats far too slowly (STRIKE ONE!), a hit, a home run. "Then I have a better ball": he pitches the enemy itself. "We should play with Sonic too!" "He was the ball last time." |
+| ... + Cream | **Flower Orbit.** "My power is for fighting, not for floating." He tries anyway: Cream and Cheese float in a ring of flowers and rocks, and he smiles (he says he doesn't). On the field the ring heals both and closes into a shield. "Please do not tell Blaze." |
 
 - **Z, Enter, Space or a click on "Z: SKIP" skips the film at any moment:** the damage and effects happen right away.
+- **Feet on the grass (Duncan, 20 Dec 2026):** in the Leaf Forest scenes everyone stands on the grass line, like in the hub (they floated a few pixels above it). Every sprite cell has 2 px of empty space under the feet, so a standing sprite goes at `onGrass(scale)` = `FOREST_Y + 2 * scale + 1` (215 + 3 = 219 at scale 3): the soles sink 1 px into the grass edge, like the back foot on the platform line in the hub. The Home Run diamond uses the same rule on its mound and sand.
 - A film always plays at normal speed, also with battle speed 2x or 3x.
 - The art is official: story scenes, the sky and the Leaf Forest level tiles from Sonic Advance 2, portraits from Sonic Advance 3 and Sonic Battle (`tools/build_film_art.py`).
-- `tools/record_team.mjs` films a team move (`SKIP=3000` presses Z after 3 seconds, `SOLO=1 WAVE=20` films it in a solo battle).
+- `tools/record_team.mjs` films a team move (`SKIP=3000` presses Z after 3 seconds, `SOLO=1 WAVE=20` films it in a solo battle, `AUDIO=1` records the sounds and grunts too, not the music).
 
 Power is a first guess; the simulation decides.
 
@@ -152,7 +167,7 @@ Power is a first guess; the simulation decides.
 ## What changes elsewhere
 
 - **Simulation:** the sim must play duo waves too before we can balance team moves.
-- **Tips:** a first-time tip for duo battles and one for team moves.
+- **Tips:** ✅ the first duo explains a move for each hero and then which enemy to hit, then the gold SS glow; TEAM ULT gets a tip the first time it is full (solo and duo).
 - **Run summary:** team moves used.
 
 ## Decided
@@ -208,7 +223,7 @@ Team moves cost no turn: they go off at the start of the round, and both still a
 **Built (branch `duo-battles`):** random duo waves, both sides on one big platform, the compact boxes and the team gauge, choosing a move and then a target for each of your two, everything acting in order of priority and speed, Guard covering the partner, Super Combo and Thunder Shoot hitting both enemies, Glove Punch swapping with the bench, KOs (the bench comes in, or you fight on with one), winning with 25% extra from the second enemy, and team moves as a free bonus (Team in the command menu, with a cutscene for every pair). Test mode: key 0 makes the next wave a duo.
 
 **Still to do:**
-2. Tips the first time you meet a duo battle and a team move.
+2. ✅ Tips the first time you meet a duo battle and a full TEAM ULT (19 Dec 2026).
 3. Smooth transitions between the 1 vs 1 and the duo layout (platforms, sprites).
 
 Done since: unit and e2e tests, the picker highlight (a small zoom, the other one dimmed, a gold outline on the box), the charge warning above every enemy, a type hint when you pick a target, shields on both heroes, both heroes cheering, and the partner staying on the field between back-to-back duos.

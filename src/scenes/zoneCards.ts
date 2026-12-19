@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// Een zone kiezen op de wereldkaart: twee plaatjes van de zones naast elkaar onderin, en (na een klik) een venster met alles
-// over die zone, in tabs zoals How to Play: het zone-effect, elk onderdeel daarvan, wat Calm of Wild doet en de badniks.
+// Het zone-venster van de Sonic Factory (ZONES, of INFO op een kaartje): alles over een zone, in tabs zoals How to Play: het
+// zone-effect, elk onderdeel daarvan, wat Calm of Wild doet en de badniks. Plus de plaatjes van de zones (zoneArt, liveZone).
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { audio } from '../audio';
 import { FIGHTERS } from '../data/fighters';
-import type { RouteOption } from '../data/routes';
+import { WILD } from '../data/routes';
 import { zoneTopics, type ZoneTopic } from '../data/zoneGuide';
 import { ZONES } from '../data/zones';
 import { controls } from '../controls';
@@ -59,53 +59,10 @@ export function liveZone(s: Phaser.Scene, zone: string, into: Phaser.GameObjects
 }
 /** Welke achtergrond (BACKDROPS) bij een zone hoort; de eindbaas vecht in de ruimte. */
 export const backdropOf = (zone: string) => zone === 'final' ? 'finalspace' : (ZONES.find(x => x.id === zone) ?? ZONES[0]).backdrop;
-/** Dat plaatje, bijgesneden tot w x h met de linkerbovenhoek op (x, y). Altijd vanaf hetzelfde stuk, dus kaart en venster zijn gelijk. */
-export function artBox(s: Phaser.Scene, zone: string, x: number, y: number, w: number, h: number) {
-  const cx = 9, cy = Math.min(ART_H - h, CROP_Y[zone] ?? 40);
-  return s.add.image(x - cx, y - cy, zoneArt(s, zone)).setOrigin(0).setCrop(cx, cy, w, h);
-}
-/** Donker verloop van onderen, zodat de naam goed te lezen is. */
-const shade = (g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number) => g.fillGradientStyle(0x000000, 0x000000, 0x000000, 0x000000, 0, 0, 0.75, 0.75).fillRect(x, y, w, h);
-
-/** Goud geblokte finish-vlag van twee rijen. */
-function flag(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, size: number, h: number) {
-  for (let row = 0; row < 2; row++) for (let i = 0; i * size < w; i++) g.fillStyle((i + row) % 2 ? KIT.goldDark : KIT.gold).fillRect(x + i * size, y + row * h, Math.min(size, w - i * size), h);
-}
-
 function tagOf(s: Phaser.Scene, c: Phaser.GameObjects.Container, x: number, y: number, wild: boolean, w = wild ? 62 : 54, h = 14) {
   const g = s.add.graphics();
   bold(g, x, y, w, h, wild ? KIT.red : KIT.blue, wild ? KIT.redDark : KIT.blueDark, 5);
   c.add([g, centerIn(text(s, 0, 0, wild ? 'WILD!' : 'CALM', KIT.text, 8, '#000000', 3), x, y, w, h, 5)]);
-}
-
-// ---------------------------------------------------------------- de balk achter de twee zones
-/** Heroes-blauw met de finish-vlag erboven, doorschijnend: je ziet de kaart er nog door. */
-export function zoneBar(g: Phaser.GameObjects.Graphics, top: number) {
-  g.fillGradientStyle(KIT.blue, KIT.blue, KIT.blueDark, KIT.blueDark, 0.82).fillRect(0, top + 4, W, H - top);
-  g.fillStyle(0xffffff, 0.07);
-  for (let x = -60; x < W; x += 14) g.fillTriangle(x + 40, top + 4, x + 47, top + 4, x + 7, H);
-  g.fillStyle(0x000000).fillRect(0, top - 1, W, 1).fillRect(0, top + 5, W, 1);
-  flag(g, 0, top, W, 5, 2.5);
-  return g;
-}
-
-export const CARD = { w: 222, h: 58 };
-/** Eén zone om te kiezen. `set(true)` = deze wijs je aan: gouden rand en in volle kleur. */
-export function zoneCard(s: Phaser.Scene, x: number, y: number, o: RouteOption, on: { over: () => void; tap: (p: Phaser.Input.Pointer) => void }) {
-  const { w, h } = CARD, z = ZONES.find(q => q.id === o.zone), c = s.add.container(x, y);
-  const frame = s.add.graphics(), art = artBox(s, o.zone, 0, 0, w, h), g = s.add.graphics(), dim = s.add.rectangle(0, 0, w, h, 0x05061a, 0.4).setOrigin(0);
-  shade(g, 0, h - 34, w, 34);
-  const name = text(s, 6, h - 22, (z?.name ?? o.zone).toUpperCase(), KIT.text, 16, '#000000', 5);
-  c.add([frame, art, g, dim, name]);
-  tagOf(s, c, w - 70, -6, o.wild);
-  const hit = s.add.zone(-4, -8, w + 8, h + 14).setOrigin(0).setInteractive({ useHandCursor: true });
-  hit.on('pointerover', on.over).on('pointerdown', on.tap);
-  c.add(hit);
-  return { c, set: (sel: boolean) => {
-    frame.clear().fillStyle(KIT.ink).fillRect(-3, -3, w + 6, h + 6).fillStyle(sel ? KIT.gold : 0xffffff, sel ? 1 : 0.55).fillRect(-2, -2, w + 4, h + 4).fillStyle(KIT.ink).fillRect(-1, -1, w + 2, h + 2);
-    dim.setVisible(!sel);
-    c.y = y - (sel ? 2 : 0);
-  } };
 }
 
 // ---------------------------------------------------------------- het venster
@@ -118,7 +75,8 @@ const WIN = { x: 14, y: 12, w: 440, h: 238 }, HEAD = 64, LEAN_W = 12;
 type Rect = { x: number; y: number; w: number; h: number };
 type Zo = { zone: string; wild?: boolean };
 const pts = (q: number[][]) => q.map(([px, py]) => new Phaser.Geom.Point(px, py));
-const CALM_WILD = (wild: boolean) => wild ? ['Tougher enemies, more loot', '#ff8a7a'] : ['Team heals 25% on arrival', '#7cd0ff'];
+// (Calm heelt niet meer: na elke zone ben je toch weer vol; Wild zegt nu ook dat hij x1.5 rings geeft)
+const CALM_WILD = (wild: boolean) => wild ? [`Tougher enemies, x${WILD.rings} rings`, '#ff8a7a'] : ['Normal enemies', '#7cd0ff'];
 const nameOf = (q: Zo) => (q.zone === 'final' ? 'FINAL ZONE' : (ZONES.find(v => v.id === q.zone)?.name ?? q.zone)).toUpperCase();
 const fxOf = (q: Zo): [string, string] => { const f = ZONES.find(v => v.id === q.zone)?.effect; return f ? [f.name.toUpperCase(), f.color] : ['NO ZONE EFFECT', '#c8cee8']; };
 

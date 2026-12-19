@@ -7,13 +7,13 @@
 // De keuzes van de speler (welke move, wie erin, welke reward) maakt een `Policy` (zie policy.ts).
 // ---------------------------------------------------------------------------
 import {
-  BLESS_BONUS, BLESS_TURNS, GUARDIAN_TURNS, GUARDIAN_TAKEN, BOOST_ON_HIT, BOSS_REVIVE_HP, chaoCareBench, CHAO_CARE_HEAL, FIGHTER_TYPES, FLINCH_CHANCE,
+  BLESS_BONUS, BLESS_TURNS, GUARDIAN_TURNS, GUARDIAN_TAKEN, BOOST_ON_HIT, BOSS_DEF_MAX, chaoCareBench, CHAO_CARE_HEAL, FIGHTER_TYPES, FLINCH_CHANCE,
   Fighter, FIGHTERS, HEROES, DEBRIS_TAKEN, MAX_DEBRIS, liftDebris, psychoStat, startStorm, usesDebris, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, rivalCounter, canStun, hitCount, FORMS, MARK_BONUS, SUPER_VULNERABLE, isDebuffed, type CounterId, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
   benchExpRate, calcHit, emptyStages, expShareAfter, shieldCap, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase,
   CHARGE_MULT, COUNTERS, stagesAfterSwitch, shieldRage, banditCharge, stealBoost, BANDIT_START, BANDIT_CHANCE, FREEZE_TURNS, chargeMult, luckyExtraChance, drawCard, CARD_HEAL, CARD_BOOST, CHEER_MAX, ALL_IN_HEAL, SPIKE_TAKEN, TEAM_GUARD_HITS, HEAT_GIFT_MAX, HUG_SHIELD_MAX, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, PIGGY_MAX_DEF, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, hardenHit,
 } from '../src/data/fighters';
 import {
-  EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_HEAL, ZONE_BOSS_SHIELDS, ZoneEffect,
+  EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_SHIELDS, ZoneEffect,
   foeMods, INTRO_BOSS, INTRO_BOSS_MODS, MACHINE_COUNTER, START_RINGS, isBossWave, isEliteWave, isMainBossWave, mainBossFor, rivalChance, rivalLevelBonus, rollZoneOrder, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK,
   rollZoneBosses, zoneBossFor, extraZoneBoss, FIRST_RIVAL_LEVEL_DOWN,
   levelCap,
@@ -168,6 +168,7 @@ export class Battle {
   teamGauge = 0;
   /** Friendship Heart: nog zoveel beurten meer schade. */
   teamBless = 0;
+  teamBlessBonus = TEAM_BLESS_BONUS;
   /** Chaos Meteor liet de vijanden al een beurt overslaan. */
   skipUsed = false;
   log: RunLog;
@@ -322,6 +323,7 @@ export class Battle {
     if (this.charFoe && boss) { applyFoeKit(this.enemy); this.enemy.hpMult = SHADOW_BOSS_HP * foeMods(this.wave, 'boss').hp; this.enemy.hp = this.enemy.maxHp; }
     if (boss) this.enemy.segments = finalBoss ? FINAL_BOSS_SHIELDS : mainBoss ? MAIN_BOSS_SHIELDS : ZONE_BOSS_SHIELDS;
     if (ruby) this.enemy.segments = ZONE_BOSS_SHIELDS;
+    if (boss || ruby) this.enemy.stageCap = { def: BOSS_DEF_MAX };
     if (finalBoss) {
       this.enemy.phase = 1; this.enemy.typeOverride = FINAL_PHASE_TYPES[0];
       if (Battle.opts.roboLevel) this.enemy.level += Battle.opts.roboLevel;
@@ -733,7 +735,7 @@ export class Battle {
     if (att === this.player && blessed) this.buffs.blessTurns--;
     else if (blessed) this.foeBless--;
     let dmgBonus = blessed ? 1 + BLESS_BONUS : 1;
-    if (this.teamBless > 0 && this.party.includes(att)) dmgBonus *= 1 + TEAM_BLESS_BONUS;
+    if (this.teamBless > 0 && this.party.includes(att)) dmgBonus *= 1 + this.teamBlessBonus;
     if (att !== this.player && att.charged && att.chargeReady && move.power > 0) { att.charged = false; dmgBonus *= chargeMult(att); }
     if (att.soothed && isAttack(move)) { att.soothed = false; dmgBonus *= 0.5; }
     if (tgt.markedBy && this.party.includes(att) && isAttack(move)) { tgt.markedBy = ''; dmgBonus *= 1 + MARK_BONUS; }
@@ -836,7 +838,7 @@ export class Battle {
     }
     let dodged = false;
     if (tgt.evade > 0) { tgt.evade--; hit = { ...hit, missed: true, damage: 0, crit: false }; dodged = true; }
-    else if (!hit.missed && !status && !move.sure && (move.cost ?? 0) < MAX_BOOST && this.rng() < this.dodge(tgt, att) + (!tgt.form && this.party.includes(tgt) && this.set('speed') >= 3 && !att.has('lockOn') ? 0.15 : 0)) { hit = { ...hit, missed: true, damage: 0, crit: false }; dodged = true; }
+    else if (!hit.missed && !status && !move.sure && (move.cost ?? 0) < MAX_BOOST && this.rng() < this.dodge(tgt, att) + (this.party.includes(tgt) && this.set('speed') >= 3 && !att.has('lockOn') ? 0.15 : 0)) { hit = { ...hit, missed: true, damage: 0, crit: false }; dodged = true; }
     if (dodged) tgt.dodged = true;
     if (dodged && this.party.includes(tgt) && this.has('bounceBracelet') && !tgt.fainted) tgt.gainBoost(1);
     if (dodged && this.party.includes(tgt) && tgt.def.id === 'sonic' && this.has('chiliDog') && !tgt.fainted && !att.fainted && !move.counter) this.doAttack(tgt, att, { ...MOVES.counterPunch, power: 80 }, undefined, 0, this.relicDamage(tgt, att, MOVES.counterPunch), false);
@@ -857,7 +859,7 @@ export class Battle {
     let dealt = 0;
     if (!hit.missed && !status) {
       hit = { ...hit, damage: shellHit(tgt, hit.damage).damage };
-      const cap = shieldCap(tgt, hit.damage);
+      const cap = shieldCap(tgt, hit.damage, !!move.team);
       hit = { ...hit, damage: cap.damage };
       broken = cap.broken;
       const soak = Math.min(tgt.shieldHp, hit.damage);
@@ -1355,7 +1357,7 @@ export class Battle {
     for (const t of targets) {
       if (t.fainted) continue;
       this.enemy = t;
-      if (tm.power > 0) this.doAttack(lead, t, move, undefined, 0, this.teamBless > 0 ? 1 + TEAM_BLESS_BONUS : 1, false);
+      if (tm.power > 0) this.doAttack(lead, t, move, undefined, 0, this.teamBless > 0 ? 1 + this.teamBlessBonus : 1, false);
       if (t.fainted) continue;
       for (const [k, v] of Object.entries(tm.targetStages ?? {})) t.raise(k as StageKey, v);
       if (tm.sabotage) { const k = sabotageStat(t, this.rng); if (k) t.raise(k, -1); }
@@ -1373,7 +1375,7 @@ export class Battle {
       if (tm.evade === h.def.id) h.evade = Math.max(h.evade, 1);
     }
     if (tm.shield) this.buffs.shieldHit = true;
-    if (tm.bless) this.teamBless = tm.bless;
+    if (tm.bless) { this.teamBless = tm.bless; this.teamBlessBonus = tm.blessBonus ?? TEAM_BLESS_BONUS; }
   }
 
   /**
@@ -1388,12 +1390,12 @@ export class Battle {
     const hurt = p.hp / p.maxHp < 0.5;
     const options = this.party.filter(f => f !== p && !f.fainted).map(mate => ({ mate, tm: teamMoveFor(p.def.id, mate.def.id)! })).filter(o => o.tm);
     if (!options.length) return false;
-    const score = (tm: TeamMoveDef) => soloPower(tm) * (tm.alwaysCrit ? 1.5 : 1) + (tm.skipTurn ? 50 : 0) + (tm.heal ?? 0) * (hurt ? 400 : 60) + (tm.shield ? 30 : 0) + (tm.bless ? 60 : 0) + (tm.buffs?.length ?? 0) * 20;
+    const score = (tm: TeamMoveDef) => soloPower(tm) * (tm.alwaysCrit ? 1.5 : 1) + (tm.skipTurn ? 50 : 0) + (tm.heal ?? 0) * (hurt ? 400 : 60) + (tm.shield ? 30 : 0) + (tm.bless ? 60 * (tm.blessBonus ?? TEAM_BLESS_BONUS) / TEAM_BLESS_BONUS : 0) + (tm.buffs?.length ?? 0) * 20;
     const { mate, tm } = options.sort((a, b) => score(b.tm) - score(a.tm))[0];
     this.teamGauge = 0;
     this.log.duo.soloMoves = (this.log.duo.soloMoves ?? 0) + 1;
     if (tm.power > 0) this.doAttack(p, e, { id: tm.id, name: tm.name, power: Math.round(soloPower(tm) * (Battle.opts.teamPower ?? 1)), accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, team: true, alwaysCrit: tm.alwaysCrit, critDouble: tm.critDouble, ignoreDefBoost: tm.ignoreDefBoost, desc: '' },
-      undefined, 0, this.teamBless > 0 ? 1 + TEAM_BLESS_BONUS : 1, false);
+      undefined, 0, this.teamBless > 0 ? 1 + this.teamBlessBonus : 1, false);
     if (!e.fainted) {
       for (const [k, v] of Object.entries(tm.targetStages ?? {})) e.raise(k as StageKey, v);
       if (tm.sabotage) { const k = sabotageStat(e, this.rng); if (k) e.raise(k, -1); }
@@ -1406,7 +1408,7 @@ export class Battle {
       if (tm.boost) f.gainBoost(tm.boost);
       if (tm.debris && usesDebris(f)) f.debris = Math.min(MAX_DEBRIS, f.debris + tm.debris);
     }
-    if (tm.bless) this.teamBless = tm.bless;
+    if (tm.bless) { this.teamBless = tm.bless; this.teamBlessBonus = tm.blessBonus ?? TEAM_BLESS_BONUS; }
     if (tm.evade) p.evade = Math.max(p.evade, 1);
     for (const b of tm.buffs ?? []) for (const [k, v] of Object.entries(b.stages)) p.raise(k as StageKey, v);
     if (tm.shield) this.buffs.shieldHit = true;
@@ -1521,16 +1523,11 @@ export class Battle {
   /** level cap van de zone (zie levelCap in zones.ts) */
   private cap() { return Battle.opts.noCap ? Infinity : levelCap(this.wave); }
 
+  /** Na elke boss het hele team vol (ook KO); na een main boss ook minstens MAIN_BOSS_BOOST Boost (zoals BattleScene). */
   private bossRecovery() {
     if (this.has('eggMobileCore')) return;
-    if (isMainBossWave(this.wave)) {
-      this.party.forEach(f => { f.hp = f.maxHp; f.boost = Math.max(f.boost, MAIN_BOSS_BOOST); });
-      return;
-    }
-    for (const f of this.party) {
-      if (f.fainted) f.hp = Math.max(1, Math.ceil(f.maxHp * BOSS_REVIVE_HP));
-      else if (f.hp < f.maxHp * ZONE_BOSS_HEAL) f.hp = Math.max(f.hp, Math.ceil(f.maxHp * ZONE_BOSS_HEAL));
-    }
+    const main = isMainBossWave(this.wave);
+    this.party.forEach(f => { f.hp = f.maxHp; if (main) f.boost = Math.max(f.boost, MAIN_BOSS_BOOST); });
   }
 
   rewardCtx(): RewardCtx {

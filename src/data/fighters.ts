@@ -33,6 +33,11 @@ export function typeMultiplier(att?: FighterType, def?: FighterType) {
 export type StageKey = 'atk' | 'def' | 'spd' | 'acc';
 export type Stages = Record<StageKey, number>;
 export const MAX_STAGE = 6;
+/**
+ * Bosses (Duncan, 19 dec 2026): hun DEF gaat hooguit naar +2, anders worden sommige veel te taai. ATK en SPD mogen gewoon
+ * tot +6 (kwade schilden, hun eigen moves). Zie Fighter.stageCap.
+ */
+export const BOSS_DEF_MAX = 2;
 export const STAGE_STEP = 0.25;
 /** +1 = x1.25, +2 = x1.5 ... +6 = x2.5. Omlaag spiegelt: -1 = x0.8, -2 = x0.67 ... -6 = x0.4 (+1 en -1 heffen elkaar dus op). */
 export function stageMultiplier(stage: number) {
@@ -51,10 +56,9 @@ export const ULTIMATE_LEVEL = 30;
 
 // ---------------------------------------------------------------- party
 export const MAX_PARTY = 3;
-/** Wie KO gaat, blijft KO tot de zone-boss verslagen is; dan staat hij weer op met dit deel van zijn HP. */
-export const BOSS_REVIVE_HP = 0.5;
+// (wie KO gaat, blijft KO tot de boss van de zone verslagen is: dan staat hij weer op met volle HP, zie bossRecovery)
 /**
- * Exp Share: na wave 10 krijgt de bank 50% van de EXP, na wave 20 80%.
+ * Exp Share: na wave 10 krijgt de bank 30% van de EXP, na wave 20 50% (Emerl's Exp. Share op wave 5 al 30%).
  * Bewust nooit 100%: wie vecht, levelt het snelst.
  */
 export const EXP_SHARE_STEPS: Array<[number, number]> = [[10, 0.3], [20, 0.5]];
@@ -194,8 +198,9 @@ export const formTurn = (f: Fighter) => f.form ? Math.max(0, Math.min(FORMS[f.fo
 /** "SPD +2 and ATK +1" */
 export const formRaises = (fm: FormDef) => Object.entries(fm.raises).map(([k, v]) => `${k.toUpperCase()} +${v}`).join(' and ');
 export const FORMS: Record<FormId, FormDef> = {
-  superSonic: { name: 'Super Sonic', turns: 3, attack: 'superDash', powers: FORM_POWERS, dodge: 0.5, raises: { spd: 2, atk: 1 }, prefix: 'sonicss' },
-  superShadow: { name: 'Super Shadow', turns: 3, attack: 'chaosNightmare', powers: FORM_POWERS, dodge: 0.5, raises: { atk: 2 }, prefix: 'shadowss' },
+  // (Duncan, 19 dec 2026: 70% ontwijken, was 50%; de Speed Set doet er +15% bij, zie setDodge in BattleScene)
+  superSonic: { name: 'Super Sonic', turns: 3, attack: 'superDash', powers: FORM_POWERS, dodge: 0.7, raises: { spd: 2, atk: 1 }, prefix: 'sonicss' },
+  superShadow: { name: 'Super Shadow', turns: 3, attack: 'chaosNightmare', powers: FORM_POWERS, dodge: 0.7, raises: { atk: 2 }, prefix: 'shadowss' },
   // geen ontwijken, maar elke beurt 6 brokstukken (elke klap op hem is dus de helft), en maar een aanval: Mind Crush
   espSilver: { name: 'ESP Silver', turns: 3, attack: 'mindCrush', debris: true, powers: FORM_POWERS, dodge: 0, raises: { atk: 1 }, prefix: 'silveresp' },
 };
@@ -379,7 +384,7 @@ export function speedBonus(attacker: Fighter, target: Fighter) {
 export const DODGE_PER_RATIO = 0.15;
 export const DODGE_CAP = 0.35;
 export function dodgeChance(target: Fighter, attacker: Fighter) {
-  // Super Sonic: een vaste kans, zijn passive telt er niet bij op
+  // Super Sonic / Super Shadow: een vaste kans (70%), zijn passive telt er niet bij op (de Speed Set wel: BattleScene.setDodge)
   if (target.form) return attacker.has('lockOn') ? 0 : FORMS[target.form].dodge;
   if (target.def.passive?.id !== 'speedster' || attacker.has('lockOn')) return 0;
   const ratio = target.spd / Math.max(1, attacker.spd);
@@ -676,7 +681,7 @@ export const MOVES: Record<string, MoveDef> = {
   homingMark:   { id: 'homingMark', animOf: 'homingAttack', info: "Strikes first, SPD +1. 50%: a second hit. Your team's next attack on the enemy does +40%.", name: 'Homing Mark', power: 50, scaling: 'speed', speedTable: [[4, 80], [3, 70], [2, 60], [1, 50], [0, 40]], accuracy: 100, priority: 1, anim: 'homing', cost: 1, selfStages: { spd: 1 }, extraHit: 0.5, mark: true, desc: "Strikes first and raises SPD by 1. Hits harder the faster Sonic is (40-80), with a 50% chance of a second hit. Leaves a target on the enemy: your team's next attack on it does 40% more damage." },
   sonicWind:    { id: 'sonicWind', animOf: 'spinDash', info: 'Hits harder the faster Sonic is. Blows away all raised stats of the enemy.', name: 'Sonic Wind', power: 70, scaling: 'speed', accuracy: 100, priority: 0, anim: 'dash', cost: 2, ignoreDefBoost: true, blowRaises: true, desc: "Spins up a blast of wind that blows away every raised stat of the enemy. The faster Sonic is than the enemy, the harder it hits (50-150). Ignores the enemy's DEF boosts." },
   batonDash:    { id: 'batonDash', animOf: 'spinDash', info: 'Hits harder the faster Sonic is. Then he swaps out and hands over his raised stats.', name: 'Baton Dash', power: 70, scaling: 'speed', accuracy: 100, priority: 0, anim: 'dash', cost: 2, ignoreDefBoost: true, pivot: true, baton: true, desc: "Hits and throws the baton: Sonic swaps out, and the teammate gets all his raised stats. The faster Sonic is than the enemy, the harder it hits (50-150). Ignores the enemy's DEF boosts." },
-  superSonic:   { id: 'superSonic', info: '3 turns Super and an extra turn: crits, 50% dodge, SPD +2 and ATK +1 every turn.', name: 'Super Sonic', power: 0, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, form: 'superSonic', extraTurn: true, desc: 'The power of the Chaos Emeralds! Super Sonic for 3 turns, and an extra turn. Always crits, dodges 50% of all attacks, SPD +2 and ATK +1 every turn. He only has Super Dash: 80, 100, then 150 power.' },
+  superSonic:   { id: 'superSonic', info: '3 turns Super and an extra turn: crits, 70% dodge, SPD +2 and ATK +1 every turn.', name: 'Super Sonic', power: 0, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, form: 'superSonic', extraTurn: true, desc: 'The power of the Chaos Emeralds! Super Sonic for 3 turns, and an extra turn. Always crits, dodges 70% of all attacks, SPD +2 and ATK +1 every turn. He only has Super Dash: 80, 100, then 150 power.' },
   superDash:    { id: 'superDash', info: 'Always crits, never misses. 80 power, then 100, then 150.', name: 'Super Dash', power: 80, accuracy: 100, priority: 1, anim: 'dash', alwaysCrit: true, sure: true, desc: 'A different attack every turn: 80 power, then 100, and a finisher of 150. Always crits and never misses. Free.' },
   superTempo:   { id: 'superTempo', info: 'Raises SPD by 2 and gives 2 Boost. Sonic gets another turn right away.', name: 'Super Tempo', power: 120, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, boostGain: 2, selfStages: { spd: 2 }, extraTurn: true, desc: 'Dances so fast that time slows down around him. Raises SPD by 2, gives 2 Boost, and Sonic gets another turn right away.' },
   powerGlove:   { id: 'powerGlove', animOf: 'glovePunch', info: 'A hard hit. No stun, and Tails stays in.', name: 'Power Glove', power: 120, accuracy: 100, priority: 0, anim: 'punch', cost: 2, desc: 'A bigger glove with a bigger spring. No stun, and Tails stays in.' },
@@ -713,7 +718,7 @@ export const MOVES: Record<string, MoveDef> = {
   sharedChaos:  { id: 'sharedChaos', animOf: 'chaosBoost', info: 'Gains 3-6 Boost. Everyone else on the team gets 2, also on the bench.', name: 'Shared Chaos', power: 0, accuracy: 100, priority: 0, anim: 'chaos', boostRange: [3, 6], teamBoost: 2, desc: 'Shares the power of the Chaos Emeralds: 3-6 Boost for Shadow and 2 for everyone else on the team, also on the bench. Costs nothing.' },
   chaosFocus:   { id: 'chaosFocus', animOf: 'chaosBoost', info: 'Gains 4-6 Boost, and his next attack always crits.', name: 'Chaos Focus', power: 0, accuracy: 100, priority: 0, anim: 'chaos', boostRange: [4, 6], focus: true, desc: 'Takes a breath and aims: gains 4-6 Boost, and his next attack always crits. Costs nothing.' },
   chaosRift:    { id: 'chaosRift', animOf: 'chaosControl', info: "Shadow swaps out. Your team's next attack on the enemy does +40%. Free again after a KO.", name: 'Chaos Rift', power: 120, accuracy: 100, priority: 0, anim: 'chaos', cost: 3, resets: 'anyKo', mark: true, pivot: true, desc: "Tears open a rift: Shadow swaps out, and your team's next attack on this enemy does 40% more damage. Becomes free once after every KO Shadow lands." },
-  superShadow:  { id: 'superShadow', info: '3 turns Super and an extra turn: always crits, 50% dodge, ATK +2 every turn.', name: 'Super Shadow', power: 0, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, form: 'superShadow', extraTurn: true, desc: 'Lets go of all control! Super Shadow for 3 turns, and an extra turn right away. Always crits, dodges 50% of all attacks and gets ATK +2 every turn. He only has Chaos Nightmare: 80, 100, then 150 power.' },
+  superShadow:  { id: 'superShadow', info: '3 turns Super and an extra turn: always crits, 70% dodge, ATK +2 every turn.', name: 'Super Shadow', power: 0, accuracy: 100, priority: 1, anim: 'ultimate', cost: MAX_BOOST, form: 'superShadow', extraTurn: true, desc: 'Lets go of all control! Super Shadow for 3 turns, and an extra turn right away. Always crits, dodges 70% of all attacks and gets ATK +2 every turn. He only has Chaos Nightmare: 80, 100, then 150 power.' },
   chaosNightmare: { id: 'chaosNightmare', info: 'Always crits, never misses. 80 power, then 100, then 150.', name: 'Chaos Nightmare', power: 80, accuracy: 100, priority: 1, anim: 'chaos', alwaysCrit: true, sure: true, desc: 'A storm of kicks, then spears, then a blast: 80 power, then 100, and a finisher of 150. Always crits and never misses. Free.' },
   chaosSnap:    { id: 'chaosSnap', animOf: 'chaosControl', info: 'The enemy loses its next turn (once per fight). Free again after every KO.', name: 'Chaos Snap', power: 140, accuracy: 100, priority: 0, anim: 'chaos', cost: 4, resets: 'anyKo', stun: [1, 1], stunOnce: true, desc: 'Blinks to the enemy and back before it can react: it loses its next turn (once per fight). Becomes free once after every KO Shadow lands.' },
   tagGuard:     { id: 'tagGuard', animOf: 'guard', info: 'Goes first, blocks and counters. Then he swaps out, and the teammate gets a free hit.', name: 'Tag Guard', power: 0, accuracy: 100, priority: 3, anim: 'glide', cost: 2, guard: true, guardKind: 'tag', desc: 'Goes first, blocks the next hit and counters hard. Then Knuckles swaps out, and the teammate who comes in gets a free hit with a random move. Not twice in a row.' },
@@ -931,7 +936,7 @@ export const FIGHTERS: Record<string, FighterDef> = {
     rivalKit: { moves: ['spinAttack', 'chaosSpear', 'chaosControl'], ultimate: 'superBarrageClassic' },
     expYield: 20, // alleen als rival
   },
-  // (in aanbouw, zie WIP_HEROES en docs/design/silver.md) een hedgehog: veel ATK en SPD, de minste HP; zijn puin vangt klappen op
+  // (geen rival, vrij te spelen na de eindbaas: zie EXTRA_HEROES en docs/design/silver.md) een hedgehog: veel ATK en SPD, de minste HP; zijn puin vangt klappen op
   silver: {
     type: 'chaos', ultimate: 'meteorSmash', passive: PASSIVES.psychokinesis,
     id: 'silver', name: 'Silver', atlas: 'silver', animPrefix: 'silver', scale: 2,
@@ -1058,8 +1063,11 @@ export const FIGHTERS: Record<string, FighterDef> = {
 
 /** Alle speelbare characters (en dus ook mogelijke rivals). */
 export const HEROES = ['sonic', 'tails', 'knuckles', 'cream', 'amy', 'shadow'];
-/** nog in aanbouw: alleen in de testmodus te kiezen (geen rival, niet vrij te spelen) */
-export const WIP_HEROES = ['silver'];
+/**
+ * Speelbaar, maar (nog) geen rival: Silver. Vrij te spelen door de eindbaas te verslaan (Duncan, 19 dec 2026; FINAL_UNLOCKS in
+ * unlocks.ts). Hij heeft nog geen Emerl-sprites: dan doet Emerl Shadow na.
+ */
+export const EXTRA_HEROES = ['silver'];
 /** Deze characters zijn geen rival maar een main boss: verslaan = vrijspelen (zie zones.ts, MAIN_BOSSES). */
 export const BOSS_HEROES = ['shadow'];
 /** Characters die alleen als rival voorkomen (nog niet speelbaar). */
@@ -1078,7 +1086,7 @@ export const EMERL_COPY_MAX = 2;
 /** Emerl als kopie van `hero`: diens type, stats en moves (zonder ultimate en passive), in Emerl's eigen sprites. */
 export function emerlDef(id: string): FighterDef {
   // (Silver heeft nog geen Emerl-sprites: dan doet hij Shadow na)
-  const hero = WIP_HEROES.includes(id) ? 'shadow' : id, h = FIGHTERS[hero];
+  const hero = EXTRA_HEROES.includes(id) ? 'shadow' : id, h = FIGHTERS[hero];
   return {
     ...h, id: EMERL, name: 'Emerl', boxName: undefined, atlas: `emerl_${hero}`, animPrefix: `emerl_${hero}`, scale: 2,
     ultimate: undefined, passive: undefined, rivalKit: undefined, spinGain: undefined, expYield: 25,
@@ -1174,6 +1182,10 @@ export class Fighter {
   segments = 0;
   /** Hoeveel schilden al kapot zijn (van boven af). Kapot blijft kapot: heelt hij erboven, dan komt er geen schild terug. */
   shieldsBroken = 0;
+  /** Lager maximum voor een stat dan MAX_STAGE (bosses: DEF tot BOSS_DEF_MAX). */
+  stageCap: Partial<Record<StageKey, number>> = {};
+  /** Hoe hoog deze stat hooguit kan (MAX_STAGE, of lager voor een boss). */
+  stageMax(k: StageKey) { return Math.min(MAX_STAGE, this.stageCap[k] ?? MAX_STAGE); }
   /** Hard Shell / Shell Up: de volgende klap doet SHELL_FACTOR schade. */
   shell = false;
   /** Silver: brokstukken die om hem heen zweven (0 tot MAX_DEBRIS), en hoeveel hij er de laatste keer gooide */
@@ -1376,7 +1388,8 @@ export class Fighter {
     // Fired Up (Knuckles): stat-verhogingen tellen dubbel
     if (by > 0 && this.def.passive?.id === 'flinch') by *= 2;
     const before = this.stages[k];
-    this.stages[k] = Math.max(-MAX_STAGE, Math.min(MAX_STAGE, before + by));
+    // (stond hij al boven zijn maximum, dan blijft dat zo: omhoog gaat dan niet, omlaag wel)
+    this.stages[k] = Math.max(-MAX_STAGE, Math.min(Math.max(this.stageMax(k), before), before + by));
     if (this.stages[k] === before) return `${this.name}'s ${STAGE_NAMES[k]} won't go any ${by > 0 ? 'higher' : 'lower'}!`;
     return `${this.name}'s ${STAGE_NAMES[k]} ${by > 0 ? 'rose' : 'fell'}${Math.abs(by) > 1 ? ' sharply' : ''}!`;
   }
@@ -1489,7 +1502,7 @@ export function calcHit(attacker: Fighter, target: Fighter, move: MoveDef, rng: 
  * Een gebroken schild blijft weg (`shieldsBroken`): heelt de vijand weer boven die grens, dan telt hij niet meer.
  * Geeft de echte schade terug en hoeveel schilden er braken, en telt die meteen bij `target.shieldsBroken`.
  */
-export function shieldCap(target: Fighter, damage: number): { damage: number; broken: number } {
+export function shieldCap(target: Fighter, damage: number, pierce = false): { damage: number; broken: number } {
   const n = target.segments;
   if (n < 2 || damage <= 0) return { damage, broken: 0 };
   const size = target.maxHp / n;
@@ -1498,6 +1511,15 @@ export function shieldCap(target: Fighter, damage: number): { damage: number; br
   let k0 = 0;
   for (let k = n - 1 - target.shieldsBroken; k >= 1; k--) if (thr(k) < target.hp) { k0 = k; break; }
   if (k0 === 0 || target.hp - damage > thr(k0)) return { damage, broken: 0 };
+  // `pierce` (team ults, Duncan 19 dec 2026: soms deden ze bijna niks omdat ze op een schild stopten): de hele klap komt
+  // door, en elk schild waar hij overheen gaat breekt
+  if (pierce) {
+    const after = target.hp - damage;
+    let low = k0;
+    while (low > 1 && thr(low - 1) >= after) low--;
+    target.shieldsBroken = Math.min(n - 1, n - low);
+    return { damage, broken: k0 - low + 1 };
+  }
   const extra = damage - (target.hp - thr(k0));
   let bypass = 0;
   while (bypass < k0 && extra >= Math.round(size * 2 ** (bypass + 1))) bypass++;
@@ -1521,7 +1543,7 @@ export function shieldRage(target: Fighter, broken: number, rng: () => number = 
   const all = target.segments - 1, last = target.segments >= LAST_SHIELD_FROM && target.shieldsBroken >= all && target.shieldsBroken - broken < all;
   const raises: Array<[StageKey, number]> = [];
   for (let i = 0; i < broken; i++) {
-    const open = SHIELD_STATS.filter(k => target.stages[k] + raises.filter(r => r[0] === k).reduce((n, r) => n + r[1], 0) < MAX_STAGE);
+    const open = SHIELD_STATS.filter(k => target.stages[k] + raises.filter(r => r[0] === k).reduce((n, r) => n + r[1], 0) < target.stageMax(k));
     if (!open.length) break;
     raises.push([open[Math.floor(rng() * open.length)], 1]);
   }
@@ -1543,8 +1565,8 @@ export function patternMove(e: Fighter, rng: () => number = Math.random): MoveDe
     const id = Array.isArray(step) ? step[Math.floor(rng() * step.length)] : step;
     const m = MOVES[id];
     if (m.charge && e.charged) continue;
-    // status-move die niks meer doet (DEF al op +6): door naar de volgende
-    if (m.power === 0 && m.selfStages && Object.entries(m.selfStages).every(([k, v]) => (v ?? 0) <= 0 || e.stages[k as StageKey] >= MAX_STAGE)) continue;
+    // status-move die niks meer doet (DEF al op +6, of een boss al op zijn maximum): door naar de volgende
+    if (m.power === 0 && m.selfStages && Object.entries(m.selfStages).every(([k, v]) => (v ?? 0) <= 0 || e.stages[k as StageKey] >= e.stageMax(k as StageKey))) continue;
     return m;
   }
   return MOVES[e.def.moves[0]];

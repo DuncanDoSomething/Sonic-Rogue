@@ -2,10 +2,11 @@ import Phaser from 'phaser';
 import { TEST_MODE } from '../data/testMode';
 import { Mode7 } from './Mode7';
 import { audio } from '../audio';
-import { clearRun, loadRun } from '../data/save';
+import { clearRun, loadRun, markTutorialOffered, tutorialOffered } from '../data/save';
 import { FIGHTERS } from '../data/fighters';
 import { KIT, bold, medallion, slab, slant, text, centerIn } from './uiKit';
 import { BACK, keyBar, liveText } from './keyBar';
+import { richTextCentered } from './richText';
 import { by, controls } from '../controls';
 import { zoneForWave } from '../data/zones';
 
@@ -21,7 +22,7 @@ const TITLE_MUSIC_SKIP_TO = 14;
 /** y van de lucht op het title screen (eind van de intro-kanteling) */
 const SKY_END = -60;
 
-type Phase = 'boot' | 'intro' | 'press' | 'menu' | 'continue' | 'leaving';
+type Phase = 'boot' | 'intro' | 'press' | 'menu' | 'continue' | 'offer' | 'leaving';
 
 /** Na de eerste keer (geluid ontgrendeld) slaan we het "press any button"-scherm over. */
 let booted = false;
@@ -464,6 +465,12 @@ export class TitleScene extends Phaser.Scene {
       else if (['x', 'escape', 'backspace'].includes(k)) this.closeContinue();
       return;
     }
+    if (this.phase === 'offer') {
+      if (['arrowup', 'w', 'arrowdown', 's', 'arrowleft', 'a', 'arrowright', 'd'].includes(k)) { this.contChoice = 1 - this.contChoice; audio.sfx('cursormove'); this.refreshContinue(); }
+      else if (['z', 'enter', ' '].includes(k)) this.pickOffer(this.contChoice);
+      else if (['x', 'escape', 'backspace'].includes(k)) this.closeContinue();
+      return;
+    }
     if (this.phase === 'boot') { this.startIntro(); return; }
     if (this.phase !== 'menu') {
       if (['z', 'enter', ' ', 'x', 'escape', 'm'].includes(k)) this.advance();
@@ -487,7 +494,7 @@ export class TitleScene extends Phaser.Scene {
   /** Game Start met een opgeslagen run: verder spelen of opnieuw beginnen. */
   private openContinue() {
     const sv = loadRun();
-    if (!sv) { this.startGame(); return; }
+    if (!sv) { if (tutorialOffered()) this.startGame(); else this.openOffer(); return; }
     audio.sfx('confirm');
     this.phase = 'continue';
     this.contChoice = 0;
@@ -525,13 +532,16 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: c, y: 0, alpha: 1, duration: 160, ease: 'Cubic.easeOut' });
     this.contLayer = c;
     this.menuLayer?.setVisible(false);
-    this.refreshContinue();
+    this.refreshContinue(188);
   }
 
   /** De gekozen knop wordt goud. */
-  private refreshContinue() {
-    this.contBtns.forEach((b, i) => { b.g.clear(); slab(b.g, b.x, 188, b.w, 18, i === this.contChoice, 8); });
+  /** (de knoppen staan in SAVED RUN op y 188, in FIRST TIME? wat hoger: dat venster is lager) */
+  private refreshContinue(y = this.contBtnY) {
+    this.contBtnY = y;
+    this.contBtns.forEach((b, i) => { b.g.clear(); slab(b.g, b.x, y, b.w, 18, i === this.contChoice, 8); });
   }
+  private contBtnY = 188;
 
   private closeContinue() {
     audio.sfx('back');
@@ -558,6 +568,57 @@ export class TitleScene extends Phaser.Scene {
       this.contLayer = undefined;
       this.startGame();
     }
+  }
+
+  /**
+   * Je eerste GAME START (nog geen run, en de tutorial nog nooit aangeboden): Tails vraagt of je eerst wilt oefenen.
+   * PRACTICE = de tutorial (hetzelfde oefengevecht als in How to Play), PLAY = meteen team kiezen; BACK = terug (dan vraagt
+   * hij het de volgende keer weer).
+   */
+  private openOffer() {
+    audio.sfx('confirm');
+    this.phase = 'offer';
+    this.contChoice = 0;
+    const c = this.add.container(0, 0).setDepth(40);
+    const dim = this.add.rectangle(0, 0, W, H, 0x05061a, 0.55).setOrigin(0).setInteractive();
+    const g = this.add.graphics(), bx = 92, by = 118, bw = 290, bh = 106;
+    bold(g, bx, by, bw, bh, KIT.blue, KIT.blueDark, 14);
+    c.add(dim);
+    // Tails kijkt over de rand van het venster (achter het venster, dan valt de rechte onderkant van zijn portret weg)
+    if (this.textures.exists('portrait_tails')) c.add(this.add.image(bx + 40, by + 5, 'portrait_tails').setOrigin(0.5, 1).setFlipX(true));
+    c.add([g, centerIn(text(this, 0, 0, 'FIRST TIME?', KIT.textGold, 8, '#000000', 3), bx, by + 6, bw, 12, 14)]);
+    richTextCentered(this, bx + 16, by + 24, bw - 32, 'Practice a fight with {s}Tails{/} before you start? It takes about {n}two minutes{/}.', 30, 11, c);
+    this.contBtns = [];
+    const BTN_Y = 180;
+    [['PRACTICE', 112, 124], ['PLAY', 250, 112]].forEach(([label, x, w], i) => {
+      const bg = this.add.graphics();
+      const t = centerIn(text(this, 0, 0, label as string, KIT.textInk), x as number, BTN_Y, w as number, 18, 8);
+      const hit = this.add.zone(x as number, BTN_Y - 2, (w as number) + 8, 22).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => { if (this.contChoice !== i) { this.contChoice = i; audio.sfx('cursormove'); this.refreshContinue(BTN_Y); } });
+      hit.on('pointerdown', () => this.pickOffer(i));
+      c.add([bg, t, hit]);
+      this.contBtns.push({ g: bg, x: x as number, w: w as number });
+    });
+    c.add(keyBar(this, 238, BTN_Y + 23, [{ k: 'z', label: 'PICK', not: ['touch'] }, { ...BACK, act: () => this.closeContinue() }], { align: 'center', up: 2, down: 10 }));
+    c.setY(16).setAlpha(0);
+    this.tweens.add({ targets: c, y: 0, alpha: 1, duration: 160, ease: 'Cubic.easeOut' });
+    this.contLayer = c;
+    this.menuLayer?.setVisible(false);
+    this.refreshContinue(BTN_Y);
+  }
+
+  private pickOffer(i: number) {
+    markTutorialOffered();
+    if (i === 1) { this.contLayer?.destroy(); this.contLayer = undefined; this.startGame(); return; }
+    // de tutorial: hetzelfde oefengevecht als in How to Play
+    this.phase = 'leaving';
+    audio.sfx('confirm2');
+    this.cameras.main.fadeOut(350, 255, 255, 255);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      this.input.keyboard!.removeAllListeners();
+      this.input.removeAllListeners();
+      this.scene.start('Battle', { party: ['sonic', 'tails'], tutorial: true });
+    });
   }
 
   private startGame() {

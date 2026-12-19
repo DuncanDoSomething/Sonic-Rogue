@@ -19,6 +19,10 @@ export const RICH_ON_LIGHT: Record<string, string> = {
   [RICH.stat]: '#1a5ac0',
   [RICH.good]: '#1a8a2a',
   [RICH.bad]: '#c8401a',
+  // de types (TYPE_WORD): SPEED blauw, FLY geel, POWER rood (Duncan: zo zie je meteen welk type het is)
+  '#6ab8ff': '#1a50d0',
+  '#f2c230': '#a88000',
+  '#ff6a5a': '#d02a1a',
 };
 
 const STATS = new Set(['atk', 'def', 'spd', 'acc', 'hp', 'boost', 'power', 'pwr']);
@@ -99,7 +103,9 @@ export function richLine(scene: Phaser.Scene, x: number, y: number, line: string
 /** Markup in uitleg-teksten (zelfde letters als de textbox): {g}goed{/} {b}slecht{/} {n}getal{/} {s}stat{/}. */
 const MARKUP: Record<string, string> = { g: RICH.good, b: RICH.bad, n: RICH.num, r: RICH.num, s: RICH.stat, e: RICH.stat,
   // tiers (zelfde kleuren als de rewardkaarten)
-  c: '#b4bcd8', u: '#4ade5a', a: '#6ab8ff', p: '#d08aff', o: '#f2c230' };
+  c: '#b4bcd8', u: '#4ade5a', a: '#6ab8ff', p: '#d08aff', o: '#f2c230',
+  // types (TYPE_WORD in uiKit): snelheid = a (blauw), vliegen = o (goud), chaos = p (paars), en kracht rood
+  x: '#ff6a5a' };
 
 /** Haalt de markup weg; per teken de gevraagde kleur (of undefined). */
 function parseMarkup(text: string) {
@@ -136,4 +142,20 @@ export function richText(scene: Phaser.Scene, x: number, y: number, text: string
     richLine(scene, x, y + i * lineH, l, base, parent, forced, palette, stroke);
   });
   return lines.length;
+}
+
+/** Rijke tekst (de woorden in hun kleur), elke regel in het midden tussen x en x + w. Geeft het aantal regels. */
+export function richTextCentered(scene: Phaser.Scene, x: number, y: number, w: number, text: string, cols: number, lineH: number, parent: Phaser.GameObjects.Container, base = '#ffffff', palette?: Record<string, string>, stroke = '#000000') {
+  const tmp = scene.add.container(0, 0);
+  const n = richText(scene, 0, y, text, cols, lineH, base, tmp, palette, stroke);
+  const rows = new Map<number, Phaser.GameObjects.Text[]>();
+  for (const o of tmp.list as Phaser.GameObjects.Text[]) rows.set(o.y, [...(rows.get(o.y) ?? []), o]);
+  for (const row of rows.values()) {
+    const x0 = Math.min(...row.map(o => o.x)), x1 = Math.max(...row.map(o => o.x + o.width));
+    const dx = Math.round(x + (w - (x1 - x0)) / 2 - x0);
+    row.forEach(o => o.setX(o.x + dx));
+  }
+  parent.add([...tmp.list]);
+  tmp.destroy();
+  return n;
 }

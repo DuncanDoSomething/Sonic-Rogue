@@ -258,8 +258,6 @@ export const FINAL_BOSS_SHIELDS = 6;
 /** Super Egg Robo Z: minder HP maar hardere klappen dan de groei zou geven (sim: ~15 beurten, ~70% wint, ~7% van alle runs) */
 export const FINAL_BOSS_HP = 0.55;
 export const FINAL_BOSS_ATK = 1.3;
-/** Na een zone-boss (wave 10, 30, 50, 70) gaat iedereen onder deze HP er naartoe. */
-export const ZONE_BOSS_HEAL = 0.5;
 /** Na een main boss staat iedereen op minstens zoveel Boost. */
 export const MAIN_BOSS_BOOST = 3;
 

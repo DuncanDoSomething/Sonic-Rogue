@@ -39,6 +39,8 @@ export async function openGame(page: Page, path = '/') {
   await page.addInitScript(() => {
     // het startscherm met de relic-keuze overslaan (de tests beginnen meteen met een gevecht)
     (window as unknown as { __skipStartRelic?: boolean }).__skipStartRelic = true;
+    // en de vraag of je eerst de tutorial wilt doen (bij de eerste GAME START) ook
+    localStorage.setItem('sonicrogue_tutorial_offered', '1');
     // de tests drukken meteen als een menu open is: de korte invoerpauze uit
     (window as unknown as { __noInputLock?: boolean }).__noInputLock = true;
     localStorage.setItem('sonic-rogue-settings', JSON.stringify({ textSpeed: 3, battleSpeed: 2, musicVolume: 0, sfxVolume: 0, battleStyle: 0, tips: 1, talk: 1 }));
@@ -88,6 +90,10 @@ export async function waitForMenu(page: Page, menu: string) {
  * Between two zones you walk through the Sonic Factory. With one open monitor: ZONES (B) shows NEXT ZONE, Z = GO.
  */
 export async function throughFactory(page: Page) {
+  // eerst de uitslag van de zone (GOT THROUGH): Z telt meteen af, Z nog eens = verder
+  const results = () => page.evaluate(() => !!(window as any).game.scene.getScene('Battle').children.getByName('zoneResults'));
+  await expect.poll(async () => (await results()) || (await activeScenes(page)).includes('Factory'), { timeout: 30_000 }).toBe(true);
+  for (let i = 0; i < 6 && await results(); i++) { await press(page, 'z'); await page.waitForTimeout(350); }
   await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('Factory');
   await page.waitForTimeout(400);
   await press(page, 'b');
@@ -112,7 +118,7 @@ export async function startRun(page: Page) {
   await page.waitForTimeout(400);
   await press(page, 'z');                       // Sonic
   await press(page, 'ArrowDown', 'z');          // Tails
-  await press(page, 'ArrowUp', 'ArrowUp', 'ArrowUp', 'z'); // Amy (the list wraps around, past Shadow)
+  await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown', 'z'); // Amy (past Knuckles and Cream, still locked)
   await expect.poll(() => activeScenes(page)).toContain('Battle');
   await waitForMenu(page, 'command');
   await noRandomDuo(page);

@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
-// Auto-save: aan het begin van elke wave wordt de run opgeslagen in localStorage.
-// Bij Game Start kun je dan verder waar je was. Game over = save weg.
+// Auto-save: aan het begin van elke wave wordt de run opgeslagen in localStorage (en na de Sonic Factory, en bij Save & Quit
+// in de Factory). Bij Game Start kun je dan verder waar je was: in de Factory als je daar stopte, anders in het gevecht.
+// Game over = save weg.
 // ---------------------------------------------------------------------------
 import { FORMS, Fighter, MOVES, type DriveStat, type FormId, type Stages } from './fighters';
 import { ALTS } from './moveAlts';
@@ -63,8 +64,12 @@ export interface RunSave {
   active: number;
   /** team-meter voor team-moves (blijft staan tussen gevechten) */
   teamGauge?: number;
-  /** rank per gewonnen wave van deze zone (S/A/B/C), uitbetaald in de Sonic Factory (data/ranks.ts) */
+  /** rank per gewonnen wave van deze zone (SS/S/A/B/C), uitbetaald in de Sonic Factory (data/ranks.ts) */
   zoneRanks?: string[];
+  /** Save & Quit in de Sonic Factory van het begin van de run: Continue begint daar weer */
+  startHub?: boolean;
+  /** de Sonic Factory van deze wave was al geweest: Continue gaat meteen het gevecht in (anders eerst weer de Factory) */
+  hubDone?: boolean;
   party: SavedFighter[];
 }
 
@@ -142,3 +147,11 @@ export function clearRun() {
   if (TEST_MODE) return;
   try { localStorage.removeItem(KEY); } catch { /* negeren */ }
 }
+
+/**
+ * De tutorial aanbieden bij je eerste GAME START (Duncan, 19 dec 2026): dat gebeurt één keer, of nooit als je hem al via
+ * How to Play deed.
+ */
+const OFFER_KEY = 'sonicrogue_tutorial_offered';
+export function tutorialOffered() { try { return localStorage.getItem(OFFER_KEY) === '1'; } catch { return true; } }
+export function markTutorialOffered() { try { localStorage.setItem(OFFER_KEY, '1'); } catch { /* geen opslag */ } }

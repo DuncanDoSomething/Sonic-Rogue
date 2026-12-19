@@ -18,7 +18,8 @@ const ROWS: Array<{ label: string; act: Action }> = [
 /** Wat het gevecht meegeeft om links te laten zien. */
 export interface PauseInfo {
   zone: string;
-  wave: number;
+  /** (niet in de Sonic Factory) */
+  wave?: number;
   rings: number;
   emeralds: number;
   team: Array<{ id: string; level: number; fainted: boolean }>;
@@ -27,7 +28,7 @@ export interface PauseInfo {
 /**
  * Pauzemenu (drie streepjes of M in een gevecht), in Sonic Heroes-stijl: het scherm schuin gesplitst, links rood
  * met PAUSE en je run (zone, team, rings, emeralds), rechts blauw met de opties als schuine vlakken.
- * Settings en Help openen hier bovenop; Save & Quit gaat terug naar het title screen.
+ * Settings en Help openen hier bovenop; Save & Quit gaat terug naar het title screen. Ook in de Sonic Factory (M).
  */
 export class PauseScene extends Phaser.Scene {
   private from = '';
@@ -35,6 +36,8 @@ export class PauseScene extends Phaser.Scene {
   /** andere tekst voor Save & Quit (de tutorial slaat niks op) */
   private quitLabel?: string;
   private info?: PauseInfo;
+  /** Save & Quit: deze scène ook stoppen (vanuit de Sonic Factory: het gevecht dat eronder gepauzeerd staat) */
+  private alsoStop?: string;
   private slabs: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; x: number }> = [];
   private ring!: Phaser.GameObjects.Sprite;
   private left!: Phaser.GameObjects.Container;
@@ -43,8 +46,9 @@ export class PauseScene extends Phaser.Scene {
 
   constructor() { super('Pause'); }
 
-  init(data: { from: string; quitLabel?: string; info?: PauseInfo }) {
+  init(data: { from: string; quitLabel?: string; info?: PauseInfo; alsoStop?: string }) {
     this.from = data.from;
+    this.alsoStop = data.alsoStop;
     this.quitLabel = data.quitLabel;
     this.info = data.info;
     this.row = 0;
@@ -66,7 +70,7 @@ export class PauseScene extends Phaser.Scene {
     this.left.add(text(this, 20, 22, 'PAUSE', KIT.text, 24, '#000000', 6));
     const info = this.info;
     if (info) {
-      this.left.add(text(this, 22, 58, `${info.zone.toUpperCase()} - WAVE ${info.wave}`, KIT.textGold, 8, '#000000', 3));
+      this.left.add(text(this, 22, 58, info.wave ? `${info.zone.toUpperCase()} - WAVE ${info.wave}` : info.zone.toUpperCase(), KIT.textGold, 8, '#000000', 3));
       info.team.forEach((m, i) => {
         const cx = 40 + i * 46, cy = 108;
         const mg = this.add.graphics();
@@ -160,10 +164,13 @@ export class PauseScene extends Phaser.Scene {
       this.scene.pause();
       this.scene.setVisible(false);
       this.scene.launch(act === 'settings' ? 'Settings' : 'Help', { from: this.scene.key });
+      // (vanuit de Sonic Factory: die tekent boven de andere scènes, dus Settings en Help weer bovenop)
+      this.scene.bringToTop(act === 'settings' ? 'Settings' : 'Help');
       return;
     }
-    // Save & Quit: de run staat al opgeslagen (auto-save), dus alleen terug naar het title screen
+    // Save & Quit: in een gevecht staat de run al opgeslagen (auto-save); de Sonic Factory slaat nu op ('savequit')
     this.closing = true;
+    this.scene.get(this.from).events.emit('savequit');
     this.input.keyboard!.removeAllListeners();
     audio.stopMusic(400);
     const black = this.add.rectangle(0, 0, W, H, 0x000000).setOrigin(0).setAlpha(0).setDepth(100);
@@ -171,6 +178,7 @@ export class PauseScene extends Phaser.Scene {
       targets: black, alpha: 1, duration: 300,
       onComplete: () => {
         this.scene.stop(this.from);
+        if (this.alsoStop) this.scene.stop(this.alsoStop);
         this.scene.start('Title', { toMenu: true });
       },
     });

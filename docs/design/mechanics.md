@@ -32,7 +32,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 
 - **Start:** pick up to 3 characters (the first is the leader). The party starts at **Lv 5** with **100 rings**. A new run starts in the **Sonic Factory**: Tails waits on your path next to the Sonic Rush goal ring and gives you your start relic (1 of 4, or RANDOM; you can't skip it) and tells you the way before he flies off (the chao does that from the next visit), then the zones open (only Route 99's monitor) and you go to wave 1 (`src/scenes/tailsGift.ts`, docs/design/hub.md).
 - **Length:** Classic mode, **90 waves**: 9 zones of 10 waves.
-- **Zone order:** Route 99, Leaf Forest, then you choose: after every zone the Sonic Factory opens 2 monitors (in its row of 9) with open zones of the lowest tier that still has open zones ({Sunset Hill, Music Plant, Toy Kingdom}, {Twinkle Snow, Ice Paradise}, {Hot Crater, Sky Canyon}). One is Calm (team heals 25% on arrival), one is Wild (tougher, better rewards). With 1 open zone there is no choice. See [routes.md](routes.md).
+- **Zone order:** Route 99, Leaf Forest, then you choose: after every zone the Sonic Factory opens 2 monitors (in its row of 9) with open zones of the lowest tier that still has open zones ({Sunset Hill, Music Plant, Toy Kingdom}, {Twinkle Snow, Ice Paradise}, {Hot Crater, Sky Canyon}). One is Calm (normal enemies; until 19 Dec 2026 the team also healed 25% on arrival, now every boss heals fully), one is Wild (tougher, but ×1.5 rings from the zone rank and better rewards). With 1 open zone there is no choice. See [routes.md](routes.md).
 - **Special waves:**
   - wave 5 of each zone: **rival** (waves 5 and 85 are always **Emerl**);
   - wave 10: the **intro boss**, Eggman in the Egg Hammer 3 (counts as a zone boss);
@@ -42,9 +42,16 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - An extra zone-boss fight can be added by the Eggman Alarm (currently not in the reward pool).
   - Elites are switched off in the code.
 - **Duo battles (2v2)** can happen on normal waves from wave 2 (see [13](#13-duo-battles)).
-- **Sonic Factory (the hub, replaces the world map):** at the start of the run, at the start of every zone after the first, and before wave 90. You walk around as Sonic (movement and animations 1:1 with Sonic Advance 3) and jump into a monitor to go to a zone; ZONES does the same with the mouse or on touch. From zone 3 it is where you pick the next zone. The last monitor in the row is the final zone; it opens before wave 90. See [hub.md](hub.md) and [routes.md](routes.md).
-- **Saving:** the run auto-saves at the start of every wave, and after a win before the rewards (as wave + 1). Save & Quit goes back to the title. The run has a seed: the enemy, rival, duo roll and rewards of a wave are the same after reloading. In-fight luck (damage roll, crits, accuracy, dodges, multi-hit counts) is not seeded.
+- **Sonic Factory (the hub; the old AI world map is gone):** at the start of the run, at the start of every zone after the first, and before wave 90. You walk around as Sonic (movement and animations 1:1 with Sonic Advance 3) and jump into a monitor to go to a zone; ZONES does the same with the mouse or on touch. From zone 3 it is where you pick the next zone. The last monitor in the row is the final zone; it opens before wave 90. **M / Esc** (or the menu button top right) opens the pause menu there too. See [hub.md](hub.md) and [routes.md](routes.md).
+- **Saving:** the run auto-saves at the start of every wave, after a win before the rewards (as wave + 1), and once you leave the Sonic Factory. Save & Quit goes back to the title. **Continue** puts you where you were (Duncan, 19 Dec 2026): Save & Quit in the Factory = back in the Factory (at the start of a run: Tails waits there again if you had not taken the start relic yet, `startHub`); Save & Quit in a fight = straight back into that fight, also the first fight of a zone, without the Factory again (`hubDone`). The run has a seed: the enemy, rival, duo roll and rewards of a wave are the same after reloading. In-fight luck (damage roll, crits, accuracy, dodges, multi-hit counts) is not seeded.
 - **End:** losing (nobody left alive) deletes the save and shows the Summary. Winning wave 90 shows the Ending, then the Summary.
+  - **Summary:** **Z PLAY AGAIN** goes straight to team select for a new run, **X TITLE SCREEN** back to the title (Duncan, 19 Dec 2026).
+- **First GAME START:** with no saved run, a FIRST TIME? window asks once (Tails peeks over its edge): **PRACTICE** starts the practice fight from How to Play, **PLAY** goes to team select. BACK closes it and it asks again next time; doing the practice fight from How to Play also counts (`sonicrogue_tutorial_offered`).
+- **Tails' tips** (each once, on by default, off in Settings; `src/data/tips.ts`):
+  - **Start of your first fight, in this order:** your **card** (bottom right: HP, BOOST and what fills it, the EXP line), the **rank meter**, and then what is on the field: a hero under **30% HP** (also later, the first time it happens) and the **passive tab** above the card (Sonic Speed, Lucky Swing, Psychokinesis: only when that tab shows, so also when such a hero comes in later by a switch or after a KO).
+  - **Later, the first time:** your first rank, the **zone rank** after GOT THROUGH (rank bonus, and the Ring Bank in plain words: 10% of the rings you have, max 100), **Emerl** on wave 5 (he copies one of your team and can't join you; the normal rival tip, "beat them to unlock them", comes with the first rival you can unlock), the first **duo** (a move for each hero, then which enemy to hit) followed by the gold SS glow, **TEAM ULT** full (pick Team), the first **relic choice** (relic types in their colours, SPEED blue, FLY yellow, POWER red, and set bonuses, the bar bottom left), and the older ones (shop, switch, rival, boss, KO, zone effect, level cap).
+  - The field tips (low HP, passive, TEAM ULT) come at the end of a round, after a switch and after a KO, before your menu opens.
+  - The tip box sits under the label below the enemy's card (TRAITS / RIVAL / BOSS), and the first-fight tips are at most 4 lines so the box stays above your team heads.
 - **Battle Style "Switch"** (default): before every wave after wave 1 the game asks whether you want to switch characters (free). While that question is up, the little team heads above your HP box fade out and come back after it (Duncan: they looked awkward next to it).
 
 ## 2. Stats, types and damage
@@ -115,7 +122,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - **Crit Armor** blocks every crit, even always-crit moves.
 - **Dodge:**
   - **Sonic Speed:** `0.15 × (your SPD / foe SPD − 1)`, max **35%**.
-  - **Speed set (3 relics):** +15% dodge.
+  - **Speed set (3 relics):** +15% dodge (also on top of Super Sonic's and Super Shadow's 70%, since 19 Dec 2026).
   - Neither works against Lock-On, ultimates, status moves or "sure" moves.
 - **Evade (Super Combo):** the next 2 attacks on Sonic miss automatically. Lock-On does not stop this.
 
@@ -141,7 +148,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - In a duo, a guarding Knuckles jumps in front of his partner.
   - Move upgrades: **Tag Guard** swaps him out after the counter and gives the teammate a free hit, **Spike Guard** takes 35% of the hit, **Team Guard** blocks the next 2 hits on the whole team. See [move-upgrades.md](move-upgrades.md).
 - **Super Sonic and Super Shadow** (move upgrades of their ultimates): 3 turns. The turns go on in the next wave. Switching out, a KO or a new zone ends the form.
-  - Both always crit, dodge a flat 50% (not moves that can't miss, and not enemies with Lock-On) and have one free attack that hits harder every turn: **80, 100, then 150 power**.
+  - Both always crit, dodge a flat **70%** (Duncan, 19 Dec 2026; was 50%) plus the Speed Set's +15% (not moves that can't miss, and not enemies with Lock-On) and have one free attack that hits harder every turn: **80, 100, then 150 power**.
   - Every turn Sonic gets SPD +2 and ATK +1, Shadow ATK +2. That makes them equally strong (level 50: 626 and 617 damage over three turns).
 - **Ultimates:** learned at **Lv 30** and cost a full Boost meter.
   - They never miss and cannot be dodged.
@@ -196,9 +203,9 @@ On the HUD, enemies and your fighters show one status tag (priority STN > FRZ > 
 - **Losing:** nobody left alive. In a duo, a slot without a bench replacement stays empty.
 - **Items:** do not cost a turn. 1 per fight (2 with Tails' Toolbox).
 - **Healing:** there is no automatic healing between normal waves, except Chao Care (Cream).
-  - **After a zone boss:** KO'd members revive at 50%, and anyone below 50% goes up to 50%.
-  - **After a main boss:** the whole team is fully healed (KO'd members included) and has at least 3 Boost.
-  - Egg Mobile Core turns both of these off.
+  - **After every boss** (Duncan, 19 Dec 2026: you go to the Sonic Factory after every zone anyway): the whole team is fully healed, KO'd members included. Until then a zone boss only got everyone to 50%.
+  - **After a main boss** also at least 3 Boost each.
+  - Egg Mobile Core turns this off. Calm zones no longer heal on arrival.
 - **Survive at 1 HP ("HUNG ON"):**
   - Knuckles' Guardian: 50%, once per zone.
   - Rival Knuckles' Iron Fists: once per zone, if he was above 50% HP. As a rival this is replaced by Iron Will: once, always.
@@ -224,7 +231,7 @@ On the HUD, enemies and your fighters show one status tag (priority STN > FRZ > 
 
 ## 8. Heroes
 
-Unlocked from the start: Sonic, Tails, Amy. Knuckles and Cream unlock when you beat them as a rival; Shadow unlocks when you beat him as a main boss. When you beat a playable rival who is not in your party, they offer to join at their level; with a full party you pick who leaves. Rouge and Emerl are enemies only.
+Unlocked from the start: Sonic, Tails, Amy. Knuckles and Cream unlock when you beat them as a rival; Shadow unlocks when you beat him as a main boss; **Silver** unlocks when you beat the final boss (Duncan, 19 Dec 2026: he is no rival for now; team select shows him locked with BEAT THE GAME TO UNLOCK). When you beat a playable rival who is not in your party, they offer to join at their level; with a full party you pick who leaves. Rouge and Emerl are enemies only.
 
 Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shadow +2). Move Chip adds +30 power.
 
@@ -429,8 +436,8 @@ Purple icons under the enemy's HP box, explained on a card at the start of the f
   - **6 shields**, no zone effect.
   - Every 2 broken shields: next phase, ATK +1 and a new type (Power → Speed → Fly).
   - Its moves get heavier each phase, ending with Missile Barrage every 2nd turn.
-- **Shields** (bosses and rivals): a single hit stops at the next shield line. A big hit can break extra shields only if its leftover damage is large enough: 2x / 4x / 8x / 16x a shield's HP for 1 / 2 / 3 / 4 extra (same formula as PokéRogue).
-  - **Every broken shield** raises ATK, DEF or SPD of that boss or rival by 1 at random (not a maxed stat). Replaces the old Enrage trait. The last shield of a boss gets the ENRAGE! banner. Super Egg Robo Z gets it too, on top of his phases. Bosses are clearly harder because of it (Duncan wants to play it first); boss HP ×1.6 instead of ×1.8 would make them about as hard as before.
+- **Shields** (bosses and rivals): a single hit stops at the next shield line. **A team move goes straight through** (Duncan, 19 Dec 2026: a team ult that stopped on a shield sometimes did almost nothing): its whole damage lands, and every shield line it crosses breaks (`shieldCap(..., pierce)`, for every move with `team`). A big hit can break extra shields only if its leftover damage is large enough: 2x / 4x / 8x / 16x a shield's HP for 1 / 2 / 3 / 4 extra (same formula as PokéRogue).
+  - **Every broken shield** raises ATK, DEF or SPD of that boss or rival by 1 at random (not a maxed stat). **A boss's DEF stops at +2** (Duncan, 19 Dec 2026: some bosses got far too tanky), from rage and from its own moves (`BOSS_DEF_MAX`, `Fighter.stageCap`); ATK and SPD still go to +6. Rivals keep the normal +6. Replaces the old Enrage trait. The last shield of a boss gets the ENRAGE! banner. Super Egg Robo Z gets it too, on top of his phases. Bosses are clearly harder because of it (Duncan wants to play it first); boss HP ×1.6 instead of ×1.8 would make them about as hard as before.
   - **Broken stays broken** (18 Dec 2026): a shield breaks once. If the enemy heals above its line (Cream's Chao Revival, a heal move), it does not come back, so it gives no new stat raise and no second ENRAGE!. The bar only draws the lines of the shields that are still there (`shieldsBroken` on the fighter, counted in `shieldCap`). Super Egg Robo Z's phase follows the broken shields too.
 - **Extra zone bosses**
   - **Source:** Eggman Alarm (the next eligible wave).
@@ -454,7 +461,7 @@ Purple icons under the enemy's HP box, explained on a card at the start of the f
   - **Shadow** (immune: no notes, no frostbite, the wind can't move him, no mirror);
   - **Chao Army**, one of Cream's new ultimates (Heat, Frostbite, Mirror Ice and Winds stop for 3 turns).
 - **When it comes back:** the effect returns after every boss wave.
-- **HUD:** the chip under the wave title shows the effect (and the gacha ball / wind clock); hover it for a short summary. The **ZONE panel (B**, next to V enemy, `src/scenes/zonePanel.ts`) explains every rule of the effect and shows the live state (notes, frostbite counters, wind clock, gacha ball, Wild area). Music Plant shows a note box above every fighter, Twinkle Snow a snowflake with the turns left.
+- **HUD:** the chip under the wave title shows the effect (and the wind clock); hover it for a short summary. In Toy Kingdom the chip always just says **GACHAPOP**, and its hover only says what the ball did this wave (Duncan, 19 Dec 2026: "GACHA: 3x BAGS" ran into the text at the top). In a Wild zone the red **WILD!** tab sits right under the chip (in a duo next to it, as the chip is lower there). The **ZONE panel (B**, next to V enemy, `src/scenes/zonePanel.ts`) explains every rule of the effect and shows the live state (notes, frostbite counters, wind clock, gacha ball, Wild area). Music Plant shows a note box above every fighter, Twinkle Snow a snowflake with the turns left.
 - **Counters reset** when you enter a zone with another effect (frostbite, notes, wind clock).
 - **The winning turn** counts too: Frostbite (bench warm-up included), Heat, the wind clock and the Guardian Chao and Chao Army timers all tick. Heat and Frostbite never take your last standing hero. If the wind clock reaches a gust on that turn it stays at 4/4 and the gust comes at the start of the next wave. Exception: beating the zone boss ends the zone, so nothing ticks. Breather doesn't heal.
 - **Party screen:** in Twinkle Snow every card shows that character's Frostbite counter, bench included.
@@ -581,21 +588,20 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - the hero with the higher ATK attacks.
   - The Team button glows gold and blinks when it is ready. It is greyed out in 1v1.
 - **Team moves:**
-  - Sonic + Tails **Tornado Toss**: 70 to both enemies.
-  - Sonic + Knuckles **Double Spin Dash**: 160, ignores DEF boosts.
-  - Sonic + Amy **Hammer Launch**: 140, always crits.
-  - Sonic + Cream **Cheese Dash**: 80, both heroes heal 20%.
-  - Sonic + Shadow **Rival Rush**: 80 to both enemies, both DEF −1.
-  - Tails + Knuckles **Sky Drop**: 150.
-  - Tails + Amy **Copter Hammer**: 70 to both enemies, 30% stun each.
-  - Tails + Cream **Flight Formation**: enemies ACC −1, both heroes heal 15%.
-  - Tails + Shadow **Thunder Spear**: 130, the enemy's DEF −1.
-  - Knuckles + Amy **Power Smash**: 170, both heroes lose 15% HP (this can KO them).
-  - Knuckles + Cream **Guardian Cheer**: the next hit on your team does 50%, and Knuckles gets ATK +2.
-  - Knuckles + Shadow **Chaos Meteor**: 75 to both enemies; once per fight both enemies skip a turn (Steady blocks it).
-  - Amy + Cream **Friendship Heart**: both heroes heal 30%, team +25% damage for 3 rounds.
-  - Amy + Shadow **Chaos Hammer**: 150; double power if the attacker's crit chance is already 100%.
-  - Cream + Shadow **Chao Control**: both heroes +3 Boost, both enemies SPD −1.
+  - (the full table with what each of the two adds is in [duo-battles.md](duo-battles.md#team-moves))
+  - Sonic + Tails **Tornado Toss**: 70 to both enemies, a random stat of each −1, team SPD +1.
+  - Sonic + Knuckles **Double Spin Dash**: 160, ignores DEF boosts, Sonic SPD +1, Knuckles ATK +1.
+  - Sonic + Amy **Hammer Launch**: 140, always crits, Sonic dodges the next attack.
+  - Sonic + Cream **Cheese Dash**: 80, both heroes heal 20% and get +2 Boost.
+  - Tails + Knuckles **Sky Drop**: 150, the enemy's DEF −2, Knuckles ATK +1.
+  - Tails + Amy **Copter Hammer**: 70 to both enemies, a random stat of each −1, 40% stun each.
+  - Tails + Cream **Flight Formation**: enemies ACC −1, both heroes heal 15% and get +2 Boost.
+  - Knuckles + Amy **Power Smash**: 170, both ATK +1, both heroes lose 15% HP (this can KO them).
+  - Knuckles + Cream **Guardian Cheer**: the next hit on your team does 50%, Knuckles ATK +2, both heal 15%.
+  - Amy + Cream **Friendship Heart**: both heroes heal 30%, both ATK +1.
+  - With Shadow, **Lone Wolf**: 75 to both enemies; once per fight both enemies skip a turn (Steady blocks it); plus the partner's part (Sonic SPD +2, the enemies' DEF −1 from Tails, Knuckles ATK +2, both ATK +1 from Amy, Cream's heal 20%, Silver +3 debris).
+  - With Silver: **Psycho Pinball** (75 to both, Sonic SPD +1), **Scrap Cannon** (140, DEF −2), **Meteor Punch** (160, ignores DEF boosts, Knuckles ATK +1), **Home Run** (130, always crits), **Flower Orbit** (heal 20% and the next hit does 50%); Silver always gets +3 debris.
+  - **Every team move with Cream** also gives your team **+50% damage for 4 rounds** (Duncan, 20 Dec 2026; `CREAM_BLESS`). A new bonus replaces the old one.
 - **After the duo:**
   - a KO'd hero is replaced from the bench;
   - the surviving partner stays for the next wave if it is also a duo;
@@ -616,7 +622,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - **No rings after a wave.** Every won wave gets a rank: S (within the par, the enemy never hurt you), A (within the par), B (won), C (someone on your team was KO'd). Duo battles: SS (the enemies never hit you, 5 points), S (within 2 turns), A (within 3), B, C. Using an item does not cost the S. Only real damage from the enemy counts as being hit (its attacks, its spikes, a reflection); statuses such as poison and zone effects such as the gachapop or the heat do not (Duncan, 19 Dec 2026). A KO is always a C, also from frostbite.
   - **Par:** badniks, elites, duos and rivals 2 turns; zone boss 5; main boss and the final 6. Time Attack: +1 turn.
   - **Rank meter:** on the left of the field, like Sonic Rush's tension gauge: red (S), yellow (A), blue (B) drain as you lose a rank. In a duo battle a soft gold glow with slowly rising sparkles shows that SS is still possible; the first hit ends it with a short burst. The clock shows the coming turn: yellow on the last turn within the par, red after it. Nothing blinks. A won wave flashes its rank letter.
-  - **Zone payout:** when you walk into the Sonic Factory: points (SS 5, S 3, A 2, B 1, C 0) × (10 + 3 per zone) rings, plus the Ring Bank: 10% of what you bring (max 100). Wild ×1.5, Shovel Claw ×1.2, Light Shield ×1.1 (after zone 1). The "GOT THROUGH" screen shows every wave, RANK BONUS, RING BANK, TOTAL and the zone rank (the average: S from 2.6, A from 1.8, B from 1).
+  - **Zone payout:** when you walk into the Sonic Factory: points (SS 5, S 3, A 2, B 1, C 0) × (10 + 3 per zone) rings, plus the Ring Bank: 10% of what you bring (max 100). Wild ×1.5, Shovel Claw ×1.2, Light Shield ×1.1 (after zone 1). The "GOT THROUGH" screen shows every wave, RANK BONUS, RING BANK (with what it is: "10% OF 340", or "10%, MAX 100"), TOTAL and the zone rank (the average: S from 2.6, A from 1.8, B from 1). With many SS waves (wider letters) the row of ranks slides together, so it never runs under ZONE RANK. While it is up, the battle keys do nothing (T, M, Z went to the fight behind it). SS ranks are kept in a save too (until 19 Dec 2026 Continue dropped them). After a boss the victory jingle goes back to the music of the zone you just cleared, until you reach the Sonic Factory (it played the next zone's music, which you only pick there).
   - **Ring bags** (half a Ring Monitor): a beaten Piggy Bank, a KO with Treasure Dig, and 3 from the Gachapop's ring ball.
   - **Ring Monitor:** 45 rings in zone 1, +7 per zone; Eggman Monitor 4×.
   - **SCORE window:** click the meter (or press P): a window like RELICS and BUFFS with a slanted Rush bar per rank (the rank letter + what you need, with this fight's par; the rank the meter is on now lit up with NOW), and YOUR SCORES below: this zone's ranks so far (`src/scenes/scoreWindow.ts`). Tails' tips: the meter (and that you can click it) before your first turn, the payout after your first rank, the gold glow in your first duo.
@@ -744,7 +750,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **Exp Share** (bench EXP), unlocked automatically:
   - **30%** after wave 10, **50%** after wave 20;
   - beating wave-5 Emerl normally gives 30% early.
-- **Unlocks:** Sonic, Tails, Amy from the start. Knuckles and Cream: beat them as a rival. Shadow: beat him as a main boss. Test mode (`?test`) unlocks everything and never saves. In a fight, **T** opens the test menu: relics on/off, team levels/HP/Boost, statuses and stat stages, wave/rival/duo/enemy for the next fight, LUCK (always/never: all your chances hit or miss), rings, bag items and the old hotkeys (1-9, 0, R, E still work).
+- **Unlocks:** Sonic, Tails, Amy from the start. Knuckles and Cream: beat them as a rival. Shadow: beat him as a main boss. Silver: beat Super Egg Robo Z (an UNLOCKED! card before the ending; `FINAL_UNLOCKS` in `unlocks.ts`). Test mode (`?test`) unlocks everything and never saves. In a fight, **T** opens the test menu: relics on/off, team levels/HP/Boost, statuses and stat stages, wave/rival/duo/enemy for the next fight, LUCK (always/never: all your chances hit or miss), rings, bag items and the old hotkeys (1-9, 0, R, E still work).
 
 ## 17. Difficulty
 
@@ -791,7 +797,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **Statuses stick, stat drops don't survive a switch.** Poison, freeze and stun stay on the bench and into the next wave; a stat drop lasts until you switch out, a Cure Ring or the zone boss. Thunder Shield turns that around: your drops jump to the enemy every turn. Fly 5 + Thunder Shield = a free debuff on the enemy every turn, and +2% run damage each time.
 - **Copter Dive** doubles against any lowered stat, poison or freeze (Rhythm Badge and Thunder Shield set it up).
 - **Heal chains:** one heal can trigger Fly 3 (+10% for 2 turns), Life Belt (+1%) and Healing Ring (a ring hit) at once. Power 5 lifesteal and Power Gloves count as heals.
-- **Chao Blessing** (×1.5) and **Friendship Heart** (×1.25) stack.
+- **Chao Blessing** (×1.5) and the damage bonus of **a team move with Cream** (×1.5, 4 rounds) stack.
 - Relic damage bonuses **add up** into one DMG% (+35% and +50% = +85%), and that total multiplies the hit. Only a real "2x" (Flame Shield, waves 1-10) multiplies on its own.
 
 **Boost**
@@ -812,6 +818,4 @@ Things that exist in the code but do nothing at the moment, and comments that di
 - The `shellUp` trait (Tank Slam) exists, but no badnik has it; Shell Tank has Hard Shell.
 - Elites are off (`elite = false`); the elite ring and relic branches are dead.
 - The Chao Care comment says 10%; the code uses 5% (field) and 1–5% (bench).
-- The Exp Share comment says 50% / 80%; the code uses 30% / 50%.
 - A comment in `zones.ts` mentions `?hard`; HARD is the default and `?normal` is the flag.
-- `MapScene` (the world map) and `src/data/worldMap.ts` are not used since the Sonic Factory hub took over ([hub.md](hub.md)); they can go if the hub stays.

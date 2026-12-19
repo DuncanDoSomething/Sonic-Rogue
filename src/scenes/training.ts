@@ -2,6 +2,8 @@
 // De training in de Sonic Factory (indeling B, gekozen door Duncan op 18 dec 2026; docs/design/shop.md): moves kopen.
 // Bovenin je team als tabs, links de vier vakjes (Attack, Move 1, Move 2, Ultimate), rechts wat je in dat vakje kunt
 // leren: per regel een kleurstreepje voor de rol, de prijs (of FREE / EQUIPPED / TICKET / LV 30), en onderaan de uitleg.
+// Silver: elke move heeft een eigen type; dan staat elke regel in de kleur van dat type (zoals in zijn Fight-menu) en
+// begint de uitleg met het type en waar het sterk tegen is (Duncan, 19 dec 2026).
 // De regels en prijzen staan in data/training.ts.
 // Toetsen: pijltjes of WASD, V en B = vorige en volgende teamgenoot, Z = kiezen en trainen (kost het rings of een ticket,
 // dan eerst "zeker weten?"), X = terug. Muis: aanwijzen kiest, klikken traint. Aanraken: de eerste tik kiest, de tweede traint.
@@ -9,14 +11,14 @@
 import Phaser from 'phaser';
 import { audio } from '../audio';
 import { controls, onlyPicks } from '../controls';
-import { MOVES, ULTIMATE_LEVEL, type Fighter } from '../data/fighters';
+import { MOVES, TYPE_BEATS, ULTIMATE_LEVEL, moveTypeIcon, type BaseType, type Fighter } from '../data/fighters';
 import { ALTS, ROLE_LABEL } from '../data/moveAlts';
 import { TIER_COLOR } from '../data/rewards';
 import { TICKET_FOR, TRAIN_SLOTS, train, trainPrice, trainSlots, trainState, type TrainState, type Wallet } from '../data/training';
 import { RingCounter } from './hud';
 import { BACK, keyBar, type KeyBar } from './keyBar';
 import { RICH, richText } from './richText';
-import { HERO_COLORS, KIT, bold, glyphTop, middleIn, slant, text, titleBanner } from './uiKit';
+import { HERO_COLORS, KIT, TYPE_BAR, TYPE_WORD, bold, glyphTop, middleIn, slant, text, titleBanner } from './uiKit';
 
 const W = 480, H = 270;
 /**
@@ -33,6 +35,13 @@ export const TRAIN_LAYOUT = { WIN, SLOT, PAGE, COLS };
 const SLOT_TIER = ['uncommon', 'rare', 'rare', 'superRare'] as const;
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const darker = (c: number, n: number) => Phaser.Display.Color.ValueToColor(c).darken(n).color;
+
+/** Silver: de eerste regel van de uitleg, het type van de move en waar het sterk tegen is (anderen: niks). */
+function typeLine(f: Fighter, m: (typeof MOVES)[string]) {
+  const own = moveTypeIcon(f, m);
+  if (!own) return '';
+  return own === 'chaos' ? `${TYPE_WORD.chaos}: even vs all types.\n` : `${TYPE_WORD[own]}: strong vs ${TYPE_WORD[TYPE_BEATS[own as BaseType]]}.\n`;
+}
 
 /** Wat de training van het spel nodig heeft: je team en je rings en tickets (die veranderen). */
 export interface TrainData { party: Fighter[]; wallet: Wallet }
@@ -147,8 +156,19 @@ export class Training {
     const sl = slots[this.slot], rowH = sl.options.length >= 5 ? 17 : sl.options.length === 4 ? 18 : 20;
     sl.options.forEach((id, j) => {
       const on = j === this.pick, y = py + 5 + j * rowH, st = this.stateOf(j), m = MOVES[id];
-      const rg = s.add.graphics();
-      if (on) bold(rg, px + 6, y, pw - 12, rowH - 3, tone.rowOn[0], tone.rowOn[1], 4, this.focus === 'page' ? KIT.gold : KIT.paper);
+      const rg = s.add.graphics(), own = moveTypeIcon(this.f, m);
+      if (own) {
+        // Silver: de regel in de kleur van het type van deze move; de gekozen fel met de gewone rand, de rest gedimd
+        const [top, bottom] = TYPE_BAR[own] ?? TYPE_BAR.chaos, lit = (c: number) => Phaser.Display.Color.ValueToColor(c).lighten(14).color;
+        // (een gouden FLY-regel krijgt een witte rand, zoals een gouden knop: anders zie je de gouden niet)
+        if (on) bold(rg, px + 6, y, pw - 12, rowH - 3, lit(top), lit(bottom), 4, this.focus === 'page' && own !== 'fly' ? KIT.gold : KIT.paper);
+        else {
+          slant(rg, px + 5, y - 1, pw - 10, rowH - 1, 4, KIT.ink, KIT.ink, 0.55);
+          slant(rg, px + 6, y, pw - 12, rowH - 3, 4, top, bottom, st === 'now' ? 0.75 : 0.45);
+        }
+        // (het rol-streepje met een donker randje: anders valt het rood weg op een rode balk)
+        slant(rg, px + 11, y + 2, 6, rowH - 7, 2, KIT.ink);
+      } else if (on) bold(rg, px + 6, y, pw - 12, rowH - 3, tone.rowOn[0], tone.rowOn[1], 4, this.focus === 'page' ? KIT.gold : KIT.paper);
       else if (st === 'now') bold(rg, px + 6, y, pw - 12, rowH - 3, tone.rowNow[0], tone.rowNow[1], 4);
       // de rol als kleurstreepje: rood = meer schade, groen = meer nut, paars = een andere stijl; zijn eigen move grijs
       slant(rg, px + 12, y + 3, 4, rowH - 9, 2, Phaser.Display.Color.HexStringToColor(this.roleOf(id, sl.orig)[1]).color);
@@ -169,15 +189,20 @@ export class Training {
     const dy = py + 5 + sl.options.length * rowH + 4, dg = s.add.graphics();
     dg.fillStyle(0x000000, 0.25).fillRect(px + 8, dy - 2, pw - 16, 1);
     b.add(dg);
+    const note = this.note && this.note.slot === this.slot && this.note.pick === this.pick ? this.note : undefined;
     if (this.confirm) {
       const pay = st === 'ticket' ? `Uses a ${TICKET_FOR[sl.i] === 'gold' ? 'Golden' : 'Training'} Ticket` : `Costs ${trainPrice(sl.i)} rings`;
       b.add(glyphTop(text(s, px + 14, 0, `TRAIN ${m.name.toUpperCase()}?`, KIT.textGold, 8, '#000000', 3), dy + 4));
       richText(s, px + 14, dy + 15, `${pay}. You can switch back for free.`, COLS, 10, '#dfe4ff', b);
+    } else if (note) {
+      // kan niet (Duncan, 20 dec 2026: eerst schudde alleen de pagina): waarom, en hoeveel je nog mist
+      b.add(glyphTop(text(s, px + 14, 0, note.title, '#ff8a7a', 8, '#000000', 3), dy + 4));
+      richText(s, px + 14, dy + 15, note.body, COLS, 10, '#dfe4ff', b);
     } else {
       b.add(glyphTop(text(s, px + 14, 0, role, rc, 8, '#000000', 3), dy + 4));
       b.add(glyphTop(text(s, px + pw - 14, 0, `${m.power > 0 ? `PWR ${m.power}` : 'STATUS'} BOOST ${m.cost ?? 0}`, '#9ab8ff', 8, '#000000', 3).setOrigin(1, 0), dy + 4));
       // (5 keuzes: de regels van de uitleg iets dichter op elkaar, dan passen er 3)
-      richText(s, px + 14, dy + 15, m.info ?? m.desc, COLS, sl.options.length >= 5 ? 9 : 10, '#dfe4ff', b);
+      richText(s, px + 14, dy + 15, typeLine(this.f, m) + (m.info ?? m.desc), COLS, sl.options.length >= 5 ? 9 : 10, '#dfe4ff', b);
     }
     this.drawTickets();
     this.keys.set(this.confirm ? [{ k: 'z', label: 'YES', col: 'gold' }, { k: 'x', label: 'NO', col: 'red' }]
@@ -253,7 +278,16 @@ export class Training {
       const st = this.stateOf(this.pick);
       if (st === 'buy' || st === 'ticket') { this.confirm = true; audio.sfx('confirm', { volume: 0.6 }); this.draw(); }
       else if (st === 'free') this.doTrain();
-      else { audio.sfx('errorclick', { volume: 0.6 }); this.shake(); }
+      else {
+        audio.sfx('errorclick', { volume: 0.6 });
+        const sl = this.slots[this.slot], m = MOVES[sl.options[this.pick]], have = this.d.wallet.rings;
+        if (st === 'poor') this.note = { slot: this.slot, pick: this.pick, title: 'NOT ENOUGH RINGS',
+          body: `${m.name} costs {n}${trainPrice(sl.i)}{/} rings. You have {n}${have}{/}: {n}${trainPrice(sl.i) - have}{/} more to go.` };
+        else if (st === 'locked') this.note = { slot: this.slot, pick: this.pick, title: `NEEDS LV ${ULTIMATE_LEVEL}`,
+          body: `Ultimates can be trained from level {n}${ULTIMATE_LEVEL}{/}. ${this.f.name} is level {n}${this.f.level}{/}.` };
+        this.draw();
+        this.shake();
+      }
       return;
     }
     if (k === 'left' && this.focus === 'page') this.focus = 'slots';
@@ -279,10 +313,25 @@ export class Training {
       this.s.tweens.add({ targets: tick, v: this.d.wallet.rings, duration: 500, onUpdate: () => this.rc.setText(`${Math.round(tick.v)}`) });
     }
     this.draw();
-    const w = text(this.s, 310, 140, paid.rings || paid.ticket ? 'LEARNED!' : 'SWAPPED!', KIT.textGold, 16, '#000000', 5).setOrigin(0.5).setScale(0.6);
-    this.c.add(w);
-    this.s.tweens.chain({ targets: w, tweens: [{ scale: 1.15, duration: 140, ease: 'Back.easeOut' }, { scale: 1, duration: 120 }, { y: 120, alpha: 0, delay: 600, duration: 400 }], onComplete: () => w.destroy() });
+    this.pop(paid.rings || paid.ticket ? 'LEARNED!' : 'SWAPPED!', KIT.textGold);
   }
+
+  /** Waarom je deze move nu niet kunt trainen, in het uitlegvak (alleen zolang de cursor op die regel staat). */
+  private note?: { slot: number; pick: number; title: string; body: string };
+
+  /**
+   * Een woord dat even midden op de pagina opkomt en wegzweeft (LEARNED!, SWAPPED!). Een lang woord wordt kleiner, zodat het ook op
+   * zijn grootst (x1.15) binnen de pagina blijft.
+   */
+  private pop(word: string, color: string) {
+    if (this.popped) { this.s.tweens.killTweensOf(this.popped); this.popped.destroy(); }
+    const w = this.popped = text(this.s, PAGE.x + PAGE.w / 2, 140, word, color, 16, '#000000', 5).setOrigin(0.5);
+    const k = Math.min(1, (PAGE.w - 16) / (w.width * 1.15));
+    w.setScale(0.6 * k);
+    this.c.add(w);
+    this.s.tweens.chain({ targets: w, tweens: [{ scale: 1.15 * k, duration: 140, ease: 'Back.easeOut' }, { scale: k, duration: 120 }, { y: 120, alpha: 0, delay: 600, duration: 400 }], onComplete: () => w.destroy() });
+  }
+  private popped?: Phaser.GameObjects.Text;
 
   /** Kan niet (te duur, level 30, zit er al in): de pagina schudt even. */
   private shake() {

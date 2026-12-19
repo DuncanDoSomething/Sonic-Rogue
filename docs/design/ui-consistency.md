@@ -37,6 +37,10 @@ These screens already use the colours and bold/glass boxes:
 
 Earlier: `showHudTip` now draws through `richTip` (it also shrinks to short texts); the move panel and move text use `richLine` / `richText`; Tails' tips use `richText` with `RICH_ON_LIGHT` (darker colours for the cream box), and the tip texts in `tips.ts` carry markup.
 
+**Tails' tip box (19 Dec 2026):** at y 76, under the label below the enemy's card (it used to cover TRAITS / RIVAL / BOSS). Keep a tip at 4 lines when it can come up in a normal fight, 5 at most: a 6-line box ends half over the team heads above your card. Watch the automatic keyword colours too (`first`, `heal`, `harder`... turn green): reword when that colours the wrong word ("practice with Tails first?" became "before you start?" on the FIRST TIME? window, which uses `richTextCentered`, the shared centred version from `richText.ts`). Type words on the cream box use the type colours (`{a}SPEED{/}` blue, `{o}FLY{/}` yellow, `{x}POWER{/}` red), darkened in `RICH_ON_LIGHT`.
+
+**Top right in a fight (19 Dec 2026):** the row under the wave title holds the zone-effect chip; the red **WILD!** tab goes under that chip with the same right edge (Duncan chose mock-up A, `tools/mock/wild_tag/`; next to it, it ran over BATTLE LOG). In a duo the chip sits lower, under the ring counter, and WILD! stays next to it. Zone chips stay short: Toy Kingdom always says GACHAPOP (what the ball did is in the hover), so nothing reaches the wave title or the buttons on the left. In the Sonic Factory the menu button (three stripes, as in a fight) is at the far top right, TRAIN and ZONES next to it.
+
 ## Order proposal
 
 1. **#1, #2 and #3** together: these are the texts you see in every run; the first one is a single change.
@@ -74,7 +78,8 @@ Earlier: `showHudTip` now draws through `richTip` (it also shrinks to short text
 - **Move arrows** (19 Dec 2026): the green up and orange down arrow after a move name are pixel images (`arrow_up` / `arrow_down`, 9x9, drawn in BootScene), for every hero.
 - **Your type** is on the name bar above the text box: face on the left, the name in the middle, the type on the right, with the green or orange arrow in front of it in a 1v1. It follows whoever is choosing. The HP box has no type icon, so notes and the snowflake always fit.
 - **Enemy type:** see below (small, left of the level).
-- **Silver's moves** each have a type: a slanted block in the colour of the type in front of the name, which becomes one shape with the gold bar when you pick it.
+- **Silver's moves** each have a type: a bar in the colour of the type (`TYPE_BAR` in uiKit), in the Fight menu and in the training; the chosen one is bright with a gold edge all round (a gold FLY bar a white edge), and in text the types are {a}SPEED{/}, {o}FLY{/}, {x}POWER{/} and {p}CHAOS{/} (`TYPE_WORD`).
+- **A button with something waiting for you** (`KeyBtn.mark`, 19 Dec 2026): a gold edge and a soft gold glow around it that breathes (never blinks: it never goes fully out and changes over about a second). Used for TRAIN when you have a ticket.
 - **Boss traits** are icons in the same style, see difficulty.md.
 - **Enemy type** (18 Dec 2026, Duncan's picks): always the small 14 px icon (`type_x_s`, "cleaner"), directly left of the level, in the HP box and on duo cards. On a duo card a status (STN 2) takes the place of the level and the icon moves left of it. Enemy duo cards are 3 px taller than yours, so the icon fits between a two-line name and the HP bar. The enemy box is as wide as yours (178).
 

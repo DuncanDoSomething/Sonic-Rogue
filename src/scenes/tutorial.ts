@@ -214,7 +214,8 @@ export class TutorialCoach {
 export function tailsTip(scene: Phaser.Scene, text: string, serious = false) {
   const bw = 300, x = 150;
   const blocker = scene.add.zone(0, 0, W, H).setOrigin(0).setDepth(59).setInteractive();
-  const c = scene.add.container(x, 66).setDepth(61);
+  // (y 76: onder het labeltje onder de kaart van de vijand, TRAITS / RIVAL / BOSS; 5 regels passen nog boven je teamhoofdjes)
+  const c = scene.add.container(x, 76).setDepth(61);
   const t = scene.add.container(0, 0);
   const lines = richText(scene, 12, 10, text, Math.floor((bw - 34) / 8), 12, HUD.ink, t, RICH_ON_LIGHT);
   const bh = Math.max(46, lines * 12 + 18);

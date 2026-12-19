@@ -22,7 +22,7 @@
 - [x] Auto-save after every wave, Save & Quit in the pause menu and Continue on the title screen
 - [x] Reward revamp: five rarity tiers, buffs, level-ups, Move Chip, PokéRogue-style money curve (see [docs/design/rewards.md](docs/design/rewards.md))
 - [x] Balance pass: faster Sonic, stronger Knuckles (Fired Up), free items (1 per fight), heals for any teammate, flat-or-percent heals, better boss rewards
-- [x] Boss recovery: 50% patch-up after zone bosses, full heal and 3+ Boost after waves 20/40/60/80
+- [x] Boss recovery: a full heal after every boss (KOs too), plus 3+ Boost after waves 20/40/60/80 (until Dec 2026 zone bosses only patched up to 50%)
 - [x] Random zone order per run (fixed start, shuffled mid / mid-late / end groups)
 - [x] Sonic-style battle HUD: ring counter, bag and buff icons on screen with hover info, Boost in the party menu and during rewards
 - [x] How to Play by topic, a guided practice fight with Tails, and one-time tips (can be turned off)
@@ -57,6 +57,11 @@
 - [x] Tails has a new victory animation (spin, then thumbs up), built from Duncan's GIF with `tools/build_gif_anim.py`, his feet in the same spot as in his idle (back foot on the line)
 - [x] Start relic in the Sonic Factory: Tails waves next to the Sonic Rush goal ring, you pick while the hub stays visible, the ring is collected and he flies off; the old start screen is gone (see [docs/design/hub.md](docs/design/hub.md))
 - [x] The training opens after zone 1 (the chao tells you), and a ticket shows on TRAIN and the pipe
+- [x] Playtest feedback (19 Dec 2026): a pause menu in the Sonic Factory, and Continue puts you back where you quit (the Factory or the fight); team moves break through boss shields; a boss's DEF stops at +2; the zone's music plays on after its boss; Calm zones no longer heal (every boss does); GACHAPOP chip, WILD! under the zone chip; a clearer Ring Bank and Emerl tip; fixes for SS ranks after Continue, the zone-choice arrows, many SS ranks on GOT THROUGH and keys during it
+- [x] Silver joins the game: unlocked by beating the final boss (no rival yet), with a real cutscene for all six of his team moves; the old AI world map is gone
+- [x] Playtest feedback (20 Dec 2026): every team move with Cream also gives +50% damage for 4 turns; Z/Enter and X/Esc for the talks in the Sonic Factory; NOT ENOUGH RINGS in the training; Silver's own lines in the ending; everyone stands on the grass in the Leaf Forest cutscenes
+- [x] Super Sonic and Super Shadow dodge 70% (was 50%), plus the Speed Set's +15%
+- [x] First-time help after a beginner playtest: the practice fight is offered on your first GAME START, new Tails tips (your card, low HP, passives, zone rank, duo targets, TEAM ULT, relic sets), the hub's control hints stay until you move, and PLAY AGAIN on the game over screen
 - [ ] Walk around the Sonic Factory as your team leader (SA3 has Tails, Knuckles, Amy and Cream; their own moves first)
 - [ ] Rings, still ideas: selling items and relics, something exciting in the shop after a wave (see [docs/design/rings.md](docs/design/rings.md))
 - [ ] Special Stage (Sonic 2 and 3): with enough rings at a Star Post, a bonus stage for a Chaos Emerald; later, maybe as an event
