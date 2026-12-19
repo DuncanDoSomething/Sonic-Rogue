@@ -33,7 +33,7 @@ Duncan's idea (2026-12-17). Silver has a type of his own, with a Chaos Emerald a
 | Ultimate | Meteor Smash | | | | Grand Meteor, ESP Silver (and its 3 moves) |
 
 - A typed move does 1.5x or 0.67x like every other attack, also the throw of It's No Use! and the later hits of Debris Storm. What he takes is always 1x.
-- In the menus every move of Silver has its type icon, with the usual green or orange arrow. The type chart has a CHAOS line when he is in the team.
+- In the fight menu every move of Silver sits on a slanted bar in the colour of its type (C2, Duncan's pick, 19 Dec 2026), always all four. The chosen bar is bright with a gold edge, the others are dimmer, and a move you can't use is darker still. The green or orange arrow follows the name, like for everyone. The type chart has a CHAOS line when he is in the team.
 - That is 3 Speed, 2 Fly and 2 Power, and every slot has a choice between types.
 
 ## Debris

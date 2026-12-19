@@ -143,6 +143,9 @@ Power is a first guess; the simulation decides.
 - **Enemies:** two compact boxes top-left (name, level, type, HP bar).
 - **Your side:** two compact boxes bottom-right (head, name, level, HP, Boost, HP numbers). The big Advance 3 portraits don't fit in a duo.
 - **Team gauge:** a strip right above your two boxes, 10 gold blocks.
+- **Portraits on the cards** (`cardFaceKey`): your characters show their portrait, a bust 40 px high with the face at the top; a taller one (Silver, 57) loses the tips of his quills, not his face. Enemies show their idle sprite, framed by the pixels that are really there (empty space in the frame doesn't count): it stands in the middle at the bottom; if it's too wide, its front stays in view (enemies look left) and the back is cut; if it's too high, the head stays. Each picture is made once per sprite, the exact size of the slot.
+- **No team heads:** the little heads of your team only show in a solo battle (above the goal post). In a duo they are hidden; your two cards already show who is fighting.
+- **Test mode:** 9 (next zone), 5 (zone boss) and START in the test menu also work in the middle of a duo. The duo ends first, as after a win (back to the solo HUD); before, the duo cards stayed up and your own HP box was gone.
 - **Choosing a target:** a gold ring pulses under the target's feet and an arrow points at it from the left, well away from the bag slots top-right. The text box says what you're aiming ("Homing Attack: which enemy?").
 - **Later (polish):** a small zoom towards the character whose turn it is.
 

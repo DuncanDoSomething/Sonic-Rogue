@@ -448,3 +448,31 @@ Sim (5000 runs, HARD, with relics and team moves in solo battles): 8.8% wins, me
 | 7 | 3.6 | 2.7 | 37% | 21% |
 | 8 | 4.2 | 3.2 | 44% | 32% |
 | 9 | 4.3 | 3.3 | 43% | 33% |
+
+## The game got easier on 17 Dec 2026
+
+Found on 19 Dec while balancing the training ([shop.md](shop.md#balance-sim-19-dec-2026)). `npm run sim` on HARD, 1200 runs per line.
+
+| Version | Mean wave | Wins |
+|---|---|---|
+| c54a449, c2f2fa5 and 78d50a9 | 46 | 7.6% (the goal is 5-10%) |
+| 452829d (live since 17 Dec), a4487e3 and 393d275 | 68 | 34% |
+| Now, with the training | 75 | 45% |
+
+What in 452829d did it (each change put back on its own, on top of 393d275):
+
+| Put back | Wins | Mean wave |
+|---|---|---|
+| Nothing (393d275) | 34% | 68 |
+| Level Capsule rare and Emerald Shard super rare again | 28.3% | 64.6 |
+| Hardening on every hit again | 32.6% | 66.9 |
+| Master Emerald Shard +6% per emerald again | 33.7% | 68.1 |
+| Emerald Replica +3% per emerald again | 31.1% | 67.4 |
+| Those four together | 24.3% | 63 |
+| Shields come back when the enemy heals, plus Hardening and Replica | 11.8% | 49.8 |
+| All balance changes of 452829d | 7.6% | 46 |
+
+- **The biggest cause is the shield rule.** Since 452829d a broken shield stays broken when a boss or rival heals above it. Before, the shield came back and you had to break it again. The new rule is fairer, so rather than undoing it, the difficulty has to come back somewhere else.
+- **More boss and rival HP alone is not enough** (tried on the version with the training): bossHp 2.2 and rivalHp 1.45 give 36% wins; 2.5 and 1.6 give 33%; with bossAtk 1.45 and rivalAtk 1.1 on top, 26%.
+- **Next:** a balance pass with Duncan, tuned with relics and the training on (ROADMAP).
+- **Postponed (Duncan, 19 Dec 2026):** in the next version every enemy gets its own kit, which changes all of this, so the big balance pass comes after that. Until then the sim is for comparisons (does a change make the game easier or harder than before?) and for the ring economy. Every new enemy kit must also go into `sim/engine.ts`, or the sim stops matching the game.

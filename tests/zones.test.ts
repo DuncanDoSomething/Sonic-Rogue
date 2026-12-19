@@ -36,9 +36,12 @@ describe('zone-effecten', () => {
     const rng = mulberry32(5);
     for (let i = 0; i < 200; i++) expect(rollNote('wrong', rng)).not.toBe('wrong');
   });
-  it('de Eggman Jackpot komt niet op de eerste wave van Toy Kingdom', () => {
+  it('de Eggman Jackpot en de -10% HP-bal komen niet op de eerste wave van Toy Kingdom', () => {
     const rng = mulberry32(9);
-    for (let i = 0; i < 500; i++) expect(rollBall(rng, true)).not.toBe('egg3');
+    for (let i = 0; i < 500; i++) expect(rollBall(rng, true)).not.toMatch(/^egg[23]$/);
+    // daarna wel
+    const later = new Set(Array.from({ length: 500 }, () => rollBall(rng, false)));
+    expect(later.has('egg2')).toBe(true);
   });
   it('windklok: op 3 een kans, op 4 altijd', () => {
     expect(windGust(2, () => 0)).toBe(false);

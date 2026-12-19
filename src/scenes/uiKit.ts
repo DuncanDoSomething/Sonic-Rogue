@@ -90,6 +90,17 @@ export function centerIn<T extends Phaser.GameObjects.Text>(t: T, x: number, y: 
     Math.floor(y + (h - ih) / 2) + (t.displayOriginY - rim) * t.scaleY);
 }
 
+/** Zet een regel tekst zo neer dat de letters (7 px hoog bij 8px) precies op `top` beginnen, met of zonder rand. */
+export function glyphTop<T extends Phaser.GameObjects.Text>(t: T, top: number): T {
+  const rim = Math.ceil((t.style.strokeThickness || 0) / 2);
+  return t.setY(top + (t.displayOriginY - rim) * t.scaleY);
+}
+/** Alleen verticaal centreren in een vlak (y, h): voor tekst die links of rechts uitgelijnd blijft (een regel in een lijst). */
+export function middleIn<T extends Phaser.GameObjects.Text>(t: T, y: number, h: number): T {
+  const ih = 7 * (parseInt(String(t.style.fontSize), 10) / 8) * t.scaleY;
+  return glyphTop(t, Math.floor(y + (h - ih) / 2));
+}
+
 /** Glass-plaat (Advance): rand, glanzend blauw verloop, lichtrandje bovenaan; met `sel` goud. */
 export function glass(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, sel = false, lean = LEAN) {
   slant(g, x - 2, y - 2, w + 4, h + 4, lean, KIT.navy);

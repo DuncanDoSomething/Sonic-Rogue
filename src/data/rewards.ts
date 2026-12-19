@@ -3,16 +3,20 @@
 // Healen zit vooral in de shop (en kost rings); rewards zijn voor kracht, geld en tijdelijke buffs.
 // ---------------------------------------------------------------------------
 import { DRIVE_ADD, DRIVE_MAX, Fighter, ULTIMATE_LEVEL, MAX_BOOST, MOVES, POLISH_MAX, polishStep, type DriveStat, type MoveDef } from './fighters';
-import { ALTS, altTier, applyUpgrade, undoUpgrade, upgradesFor, type MoveUpgrade } from './moveAlts';
+import { ALTS, type MoveUpgrade } from './moveAlts';
 import type { ZoneEffect } from './zones';
 import { HEAL_FACTOR, heal, rewardRings } from './items';
 
 export type Tier = 'common' | 'uncommon' | 'rare' | 'superRare' | 'ultraRare';
 export const TIERS: Tier[] = ['common', 'uncommon', 'rare', 'superRare', 'ultraRare'];
-/** Kans per kaart: precies die van PokéRogue. */
-export const TIER_ODDS: Record<Tier, number> = { common: 0.75, uncommon: 0.1904, rare: 0.0469, superRare: 0.0117, ultraRare: 0.001 };
+/**
+ * Kans per kaart. Eerst precies die van PokéRogue (75 / 19 / 4.7 / 1.2 / 0.1); spelers vonden rare te zeldzaam (Duncan,
+ * 18 dec 2026). Eerst 65 / 24 / 8 / 2.5 / 0.5, maar in de sim maakte dat het spel flink makkelijker; nu ertussenin
+ * (19 dec): een rare-of-beter kaart per wave 23% (was 17%).
+ */
+export const TIER_ODDS: Record<Tier, number> = { common: 0.7, uncommon: 0.215, rare: 0.065, superRare: 0.017, ultraRare: 0.003 };
 /** Na een boss (en in Wild zones): meer kans op de zeldzame tiers. */
-export const BOSS_TIER_ODDS: Record<Tier, number> = { common: 0.6, uncommon: 0.26, rare: 0.1, superRare: 0.034, ultraRare: 0.006 };
+export const BOSS_TIER_ODDS: Record<Tier, number> = { common: 0.55, uncommon: 0.28, rare: 0.12, superRare: 0.042, ultraRare: 0.008 };
 export const TIER_NAME: Record<Tier, string> = { common: 'COMMON', uncommon: 'UNCOMMON', rare: 'RARE', superRare: 'SUPER RARE', ultraRare: 'ULTRA RARE' };
 export const TIER_COLOR: Record<Tier, number> = { common: 0x9aa4c4, uncommon: 0x4ade5a, rare: 0x4aa8ff, superRare: 0xc06aff, ultraRare: 0xf2c230 };
 
@@ -46,6 +50,8 @@ export interface RunBuffs {
   critLens: number; impact: number;
   /** Chaos Echo: elke aanval krijgt een echo */
   echo: boolean;
+  /** Training (training.ts): Training Tickets (Attack of Move 1 gratis) en Golden Tickets (Move 2 of een ultimate gratis) */
+  trainTickets: number; goldTickets: number;
 }
 export type CoreStat = 'atk' | 'def' | 'spd';
 export const CORE_BOOST = 0.2;
@@ -76,6 +82,7 @@ export function tickWaveBuffs(b: RunBuffs) {
 export const emptyBuffs = (): RunBuffs => ({
   shieldHit: false, shieldWaves: 0, dodgeNext: false, dodgeWaves: 0, magnetWaves: 0, critTurns: 0, eliteNext: false, blessTurns: 0, guardTurns: 0,
   cores: { atk: 0, def: 0, spd: 0 }, signal: 0, expCharm: false, superExp: false, critLens: 0, impact: 0, echo: false,
+  trainTickets: 0, goldTickets: 0,
 });
 export const HAMMER_CRIT = 0.2;
 export const MAGNET_BONUS = 1;
@@ -170,51 +177,13 @@ function drive(d: (typeof DRIVES)[number]): RewardDef {
   };
 }
 
-/** Een Move Upgrade als reward: één vaste, willekeurige nieuwe move voor iemand in je team (geen keuze uit meer). */
-// (een nieuwe ultimate pas als dat character zijn ultimate ook heeft)
-const upgradePool = (c: RewardCtx, tier: Tier) => c.party.flatMap(upgradesFor).filter(u => altTier(u.to) === tier && (tier !== 'superRare' || u.f.level >= ULTIMATE_LEVEL));
-const upgradeCard = (id: string, tier: Tier, u: MoveUpgrade): RewardDef => ({
-  id, tier, name: MOVES[u.to].name, icon: `head_${u.f.def.id}`, upgrade: u,
-  desc: () => `${owner(u.f)} new move instead of ${MOVES[u.from].name}`, short: () => `New move for ${u.f.name}`,
-  apply: () => { applyUpgrade(u); return `${u.f.name} learned ${MOVES[u.to].name}!`; },
-});
-const upgradeReward = (id: string, tier: Tier, weight: number): RewardDef => ({
-  id, name: 'New Move', tier, icon: 'movechip', weight, desc: () => 'A new move for your team',
-  available: c => upgradePool(c, tier).length > 0,
-  roll(c, rng) {
-    return upgradeCard(id, tier, pickOf(upgradePool(c, tier), rng));
-  },
-  apply: () => '',
-});
-
 /**
- * Na elke zone-boss: voor ieder teamlid één nieuwe move om uit te kiezen, in plaats van gewone rewards. Eén van de
- * kaarten is altijd een gewone move (moveUp); de andere gaan op kans. Na wave ULT_WAVE is het voor iedereen een ultimate.
+ * Moves zijn geen rewards meer: je koopt ze in de training in de Sonic Factory (training.ts, Duncan 18 dec 2026).
+ * Na een zone-boss krijg je daarom gewone boss-rewards plus een ticket: na wave 10, 30 en 70 een Training Ticket,
+ * na wave 50 een Golden Ticket (zo kan elke run een ultimate krijgen, zoals vroeger de ultimates van wave 50).
  */
-export const BOSS_MOVE_ODDS = { attackUp: 0.75, moveUp: 0.2, ultUp: 0.05 };
-export const ULT_WAVE = 50;
-const UPGRADE_TIER: Record<keyof typeof BOSS_MOVE_ODDS, Tier> = { attackUp: 'uncommon', moveUp: 'rare', ultUp: 'superRare' };
-/** Geen van de moves bevalt: je houdt wat je had en krijgt rings. */
-export const keepMoves: RewardDef = { id: 'keepMoves', name: 'Keep my moves', tier: 'common', icon: 'ring_0', desc: c => `+${rewardRings(c.wave, 1)} rings instead`,
-  apply: c => { const n = rewardRings(c.wave, 1); c.gainRings(n); return `Nobody changed a move. Got ${n} rings!`; } };
-/** De kaarten na een zone-boss (leeg = niemand kan nog iets leren; dan gewone rewards). `shown` = wat er vóór de reroll lag: liever iets anders. */
-export function bossMoves(c: RewardCtx, rng: () => number = Math.random, shown: string[] = []): RewardDef[] {
-  const ids = Object.keys(BOSS_MOVE_ODDS) as Array<keyof typeof BOSS_MOVE_ODDS>;
-  const out: RewardDef[] = [], ults = c.wave === ULT_WAVE;
-  // (de ultimate van wave 50 mag ook alvast onder level 30: hij leert hem dan op level 30)
-  const all = (f: Fighter, id: typeof ids[number]) => ults && id === 'ultUp' ? upgradesFor(f).filter(u => altTier(u.to) === 'superRare') : upgradePool(c, UPGRADE_TIER[id]).filter(u => u.f === f);
-  const movers = c.party.filter(f => all(f, 'moveUp').length), sure = !ults && movers.length ? pickOf(movers, rng) : undefined;
-  for (const f of c.party) {
-    let x = rng();
-    const want = ults ? 'ultUp' : f === sure ? 'moveUp' : ids.find(id => (x -= BOSS_MOVE_ODDS[id]) < 0) ?? 'attackUp';
-    // niks (meer) in dat soort: eerst een gewonere, dan een zeldzamere
-    const i = ids.indexOf(want), id = [...ids.slice(0, i + 1).reverse(), ...ids.slice(i + 1)].find(k => all(f, k).length);
-    if (!id) continue;
-    const pool = all(f, id), fresh = pool.filter(u => !shown.includes(u.to));
-    out.push(upgradeCard(id, UPGRADE_TIER[id], pickOf(fresh.length ? fresh : pool, rng)));
-  }
-  return out.length ? [...out, keepMoves] : [];
-}
+export const GOLD_WAVE = 50;
+export function bossTicket(wave: number): 'train' | 'gold' { return wave === GOLD_WAVE ? 'gold' : 'train'; }
 
 /** moves met power (geen genezing, Guard of Chaos Boost) */
 const powered = (f: Fighter) => f.learned.filter(m => MOVES[m].power > 0);
@@ -231,11 +200,10 @@ export const REWARDS: RewardDef[] = [
   { id: 'heal20', name: 'Ring Bundle', tier: 'common', icon: 'monitor_ring5', desc: () => 'Heal 25 HP or 25%', target: 'pick',
     available: c => c.party.some(hurt), canTarget: hurt, preview: f => healPreview(f, 25, 0.25),
     apply: (_c, t) => `${t!.name} healed ${heal(t!, 25, 0.25)} HP!` },
-  { id: 'signal', name: 'Radio Signal', tier: 'common', icon: 'mon_alert', desc: () => `${SIGNAL_DUO}x duo battles for ${SIGNAL_WAVES} waves: more EXP and rings`, short: () => `${SIGNAL_DUO}x duo battles, ${SIGNAL_WAVES} waves`,
+  { id: 'signal', name: 'Radio Signal', tier: 'common', icon: 'mon_alert', desc: () => `${SIGNAL_DUO}x duo battles for ${SIGNAL_WAVES} waves: more EXP`, short: () => `${SIGNAL_DUO}x duo battles, ${SIGNAL_WAVES} waves`,
     available: c => c.buffs.signal === 0 && c.party.length > 1,
     apply: c => { c.buffs.signal = SIGNAL_WAVES; return `Badniks are coming in pairs for the next ${SIGNAL_WAVES} waves!`; } },
   // ---- uncommon
-  upgradeReward('attackUp', 'uncommon', 3),
   { ...drive(DRIVES[0]), name: 'Chaos Drive',
     available: c => DRIVES.some(d => c.party.some(f => f.drives[d.stat] < DRIVE_MAX)),
     roll: (c, rng) => drive(pickOf(DRIVES.filter(d => c.party.some(f => f.drives[d.stat] < DRIVE_MAX)), rng)) },
@@ -260,16 +228,13 @@ export const REWARDS: RewardDef[] = [
       return `Eggman's trap! The team lost a quarter of their HP, but you grabbed ${n} rings.`;
     } },
   // ---- rare
-  upgradeReward('moveUp', 'rare', 7),
+  { id: 'trainTicket', name: 'Training Ticket', tier: 'rare', icon: 'ticket_train', weight: 1, desc: () => 'A free Attack at the training', short: () => 'A free Attack',
+    apply: c => { c.buffs.trainTickets++; return 'Got a Training Ticket! Trade it for a new Attack in the Sonic Factory.'; } },
   { id: 'trade', name: "Rouge's Trade", tier: 'rare', icon: 'type_fly', weight: 1.5, desc: () => 'Swap a relic for a random one of the same rarity', short: () => 'Swap one of your relics',
     available: c => !!c.interactive && (c.relics ?? 0) > 0, apply: () => '' },
   { id: 'level', name: 'Level Capsule', tier: 'uncommon', icon: 'monitor_random', weight: 2, desc: () => '+1 level for one teammate', target: 'pick',
     preview: f => `LV ${f.level} > ${f.level + 1}`,
     apply: (_c, t) => { levelUp(t!); return `${t!.name} grew to Lv.${t!.level}!`; } },
-  { id: 'memory', name: 'Memory Chip', tier: 'rare', icon: 'movechip', desc: () => 'Get back an old move that you replaced', short: () => 'Get an old move back', target: 'pick',
-    available: c => !!c.interactive && c.party.some(f => Object.keys(f.swaps).length > 0), canTarget: f => Object.keys(f.swaps).length > 0,
-    moves: f => Object.values(f.swaps), movePreview: (_f, m) => `> ${MOVES[ALTS[m].of].name}`,
-    apply: (_c, t, m) => { m ??= Object.values(t!.swaps)[0]; undoUpgrade(t!, m); return `${t!.name} remembered ${MOVES[ALTS[m].of].name}!`; } },
   { id: 'expCharm', name: 'EXP Charm', tier: 'rare', icon: 'monitor_ring5', weight: 1.5, desc: () => `+${Math.round(EXP_CHARM * 100)}% EXP for the whole run`, short: () => `+${Math.round(EXP_CHARM * 100)}% EXP, whole run`,
     available: c => !c.buffs.expCharm, apply: c => { c.buffs.expCharm = true; return `The team gets ${Math.round(EXP_CHARM * 100)}% more EXP for the rest of the run!`; } },
   { id: 'critLens', name: 'Critical Lens', tier: 'rare', icon: 'mon_tornado', weight: 2, desc: c => `Team +${Math.round(CRIT_LENS * 100)}% crit chance (${c.buffs.critLens}/${CRIT_LENS_MAX})`, short: () => `Team +${Math.round(CRIT_LENS * 100)}% crit chance`,
@@ -278,7 +243,11 @@ export const REWARDS: RewardDef[] = [
     desc: c => ({ frostbite: 'Frostbite: the whole team is warm again', wind: 'The wind clock goes back to 0', heat: `No Heat for ${WEATHER_TURNS} turns`, mirror: `No Mirror Ice for ${WEATHER_TURNS} turns`, gacha: '', groove: '' })[c.zoneReset?.kind ?? 'heat'],
     available: c => !!c.zoneReset, apply: c => c.zoneReset!.run() },
   // ---- super rare
-  upgradeReward('ultUp', 'superRare', 3),
+  { id: 'goldTicket', name: 'Golden Ticket', tier: 'superRare', icon: 'ticket_gold', weight: 1, desc: () => 'A free Move 1, Move 2 or ultimate at the training', short: () => 'A free move or ultimate',
+    apply: c => { c.buffs.goldTickets++; return 'Got a Golden Ticket! Trade it for any new move in the Sonic Factory.'; } },
+  // (de keuze zelf doet het gevecht: het relic-kaartje, 1 uit 2)
+  { id: 'capsule', name: 'Relic Capsule', tier: 'superRare', icon: 'capsule', weight: 1.5, desc: () => 'Pick 1 of 2 relics', short: () => 'Pick 1 of 2 relics',
+    available: c => !!c.interactive, apply: () => '' },
   { id: 'shard', name: 'Emerald Shard', tier: 'rare', icon: 'shard', weight: 2, desc: () => 'Whole team +1 level',
     apply: c => { c.party.forEach(levelUp); return 'A shard of the Master Emerald! The whole team grew a level.'; } },
   { id: 'superExp', name: 'Super EXP Charm', tier: 'superRare', icon: 'monitor_ring10', weight: 1.5, desc: () => `+${Math.round(SUPER_EXP * 100)}% EXP for the whole run`, short: () => `+${Math.round(SUPER_EXP * 100)}% EXP, whole run`,

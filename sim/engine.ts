@@ -17,14 +17,16 @@ import {
   foeMods, INTRO_BOSS, INTRO_BOSS_MODS, MACHINE_COUNTER, START_RINGS, isBossWave, isEliteWave, isMainBossWave, mainBossFor, rivalChance, rivalLevelBonus, rollZoneOrder, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK,
   rollZoneBosses, zoneBossFor, extraZoneBoss, FIRST_RIVAL_LEVEL_DOWN,
   levelCap,
-  foeLevelFor,
+  foeLevelFor, waveInZone,
 } from '../src/data/zones';
 import { CALM_KINDS, CALM_TURNS } from '../src/data/zoneFx';
 import { BOSS_TIER_ODDS, HAMMER_CRIT, MAGNET_BONUS, RewardCtx, RewardDef, RunBuffs, SHIELD_FACTOR, TIER_ODDS, Tier, emptyBuffs, rollRewards } from '../src/data/rewards';
 import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, soloPower, teamMoveFor, type TeamMoveDef } from '../src/data/duo';
-import { rewardRings, BAG_SIZE, ITEMS, ITEMS_PER_FIGHT, ItemDef, bagCount, shopStock, waveRings, HEAL_FACTOR } from '../src/data/items';
+import { rewardRings, ringBag, BAG_SIZE, ITEMS, ITEMS_PER_FIGHT, ItemDef, bagCount, shopStock, HEAL_FACTOR } from '../src/data/items';
+import { PAR, TIME_ATTACK_PAR, waveRank, zonePay, type FightKind, type Rank } from '../src/data/ranks';
 import { SIGIL_PER, STAR_POST_HEAL, DISCOUNT, FAKE_EMERALD_MONITORS, SCARF_HEAT, GOGGLES_DMG, SHIELD_RELIC_BOOST, SHIELD_RELIC_TAKEN, SHARD_NONE, SHARD_PER, SHARD_TAKEN, REPLICA_PER, inhibitorDmg, RELICS, RELIC_LIST, RelicDef, rollEggman, rollRelics, rubySteps, rubyHit, RUBY_DMG, RUBY_GUARD, setLevel, startChoices } from '../src/data/relics';
-import { CORE_BOOST, CRIT_LENS, ECHO_PART, EXP_CHARM, IMPACT_FLINCH, REWARDS, SIGNAL_DUO, SUPER_EXP, bossMoves, canEcho, echoOf, tickWaveBuffs } from '../src/data/rewards';
+import { CORE_BOOST, CRIT_LENS, ECHO_PART, EXP_CHARM, IMPACT_FLINCH, REWARDS, SIGNAL_DUO, SUPER_EXP, bossTicket, canEcho, echoOf, tickWaveBuffs } from '../src/data/rewards';
+import type { Wallet } from '../src/data/training';
 
 export type Rng = () => number;
 /** Uit het veld: alle stages terug naar 0 (Amy houdt haar ATK). Stun, gif en ijs gaan mee naar de bank. */
@@ -75,6 +77,8 @@ export interface Policy {
   teamMove(b: Battle, tm: TeamMoveDef, heroes: Fighter[], foes: Fighter[]): Fighter | undefined;
   /** Welke relic (index), of -1 = overslaan. */
   relic(b: Battle, options: RelicDef[], eggman: boolean): number;
+  /** De training in de Sonic Factory (begin van elke zone): moves kopen met rings en tickets (training.ts). */
+  train?(b: Battle, wallet: Wallet): void;
 }
 
 /** Wat we per run bijhouden voor de statistieken. */
@@ -97,6 +101,8 @@ export interface RunLog {
   fights: Record<string, { n: number; turns: number; hpLost: number }>;
   /** bosses: [wave, gewonnen?] */
   bosses: Array<{ wave: number; id: string; won: boolean; turns: number }>;
+  /** hoe vaak elke rank (S/A/B/C) */
+  ranks?: Record<string, number>;
   rivals: Array<{ wave: number; id: string; won: boolean }>;
   /** level van je team (gemiddeld) per 10 waves, en het level van de vijand */
   levels: Array<{ wave: number; team: number; foe: number }>;
@@ -129,6 +135,12 @@ export class Battle {
   rivalsMet: string[] = [];
   // per wave
   rival = false;
+  /** rank per wave (src/data/ranks.ts): de waves van deze zone, uitbetaald aan het begin van de volgende */
+  zoneRanks: Rank[] = [];
+  private waveHurt = false;
+  /** was deze wave een duo (de duo staat al uit als winWave de rank telt) */
+  private waveDuo = false;
+  private downsAtStart = 0;
   elite = false;
   charFoe = false;
   foeUltUsed = false;
@@ -223,7 +235,38 @@ export class Battle {
   }
 
   // ------------------------------------------------------------------ wave
+  /** De Sonic Factory aan het begin van elke zone (en van de run): de policy traint (training.ts). */
+  private training() {
+    const wallet: Wallet = { rings: this.rings, tickets: { train: this.buffs.trainTickets, gold: this.buffs.goldTickets } };
+    this.policy.train?.(this, wallet);
+    this.rings = wallet.rings;
+    this.buffs.trainTickets = wallet.tickets.train;
+    this.buffs.goldTickets = wallet.tickets.gold;
+  }
+
+  /** Hoe vaak ging je team al KO (voor de C). */
+  private downsNow() { return this.party.reduce((n, f) => n + this.stat(f).downs, 0); }
+  /** De par van dit gevecht, zoals in de game (BattleScene.parNow). */
+  private parNow() {
+    const kind: FightKind = isFinalWave(this.wave) && !Battle.opts.endless ? 'final' : isMainBossWave(this.wave) ? 'mainBoss'
+      : this.isBoss || this.rv.ruby || this.alarmWave ? 'boss' : this.rival ? 'rival' : this.waveDuo ? 'duo' : this.elite ? 'elite' : 'normal';
+    return PAR[kind] + (this.has('timeAttack') ? TIME_ATTACK_PAR : 0);
+  }
+  /** Een zone is klaar: de rings van je ranks (en de Ring Bank) erbij, vóór de training. */
+  private payZone() {
+    if (!this.zoneRanks.length) return;
+    const zone = Math.ceil((this.wave - 1) / 10);
+    const mult = (this.has('shovelClaw') ? 1.2 : 1) * (this.has('lightShield') && zone > 1 ? 1.1 : 1);
+    this.rings += zonePay(this.zoneRanks, zone, this.rings, mult).total;
+    this.zoneRanks = [];
+  }
+
   private startWave() {
+    // (de training gaat pas na zone 1 open: niet bij het begin van de run)
+    if (waveInZone(this.wave) === 1) { this.payZone(); if (this.wave > 1) this.training(); }
+    this.waveHurt = false;
+    this.waveDuo = false;
+    this.downsAtStart = this.downsNow();
     this.party.forEach(f => {
       // stun, gif, ijs en verlaagde stats blijven hangen tot een Cure Ring of de zone-boss
       f.evade = 0; f.psychoDone = false; f.windup = ''; f.guarding = false; f.lastMove = '';
@@ -821,6 +864,7 @@ export class Battle {
       if (soak > 0) { tgt.shieldHp -= soak; hit = { ...hit, damage: hit.damage - soak }; }
       const before = tgt.hp;
       tgt.hp = Math.max(0, tgt.hp - hit.damage);
+      if (!isPlayer && before > tgt.hp && this.party.includes(tgt)) this.waveHurt = true;
       if (tgt.hp === 0 && tgt.chaoGuard && this.buffs.guardTurns > 0) { tgt.hp = 1; tgt.chaoGuard = false; }
       if (tgt.hp === 0 && !tgt.sashUsed && !Battle.opts.noSash && ((isGuardian(tgt) && this.rng() < (Battle.opts.sashChance ?? GUARDIAN_SURVIVE_CHANCE)) || (tgt.def.passive?.id === 'flinch' && before > tgt.maxHp * (Battle.opts.sashMin ?? SASH_MIN_HP)))) { tgt.hp = 1; tgt.sashUsed = true; }
       ironWill(tgt);
@@ -844,8 +888,11 @@ export class Battle {
       this.teamGauge = Math.min(Battle.opts.gaugeMax ?? TEAM_GAUGE_MAX, this.teamGauge + 1);
     }
     if (broken && tgt.def.trait === 'shellUp' && !tgt.fainted && !Battle.opts.noTraits) { tgt.shell = !Battle.opts.tankNoShell; tgt.charged = true; }
-    if (isPlayer && !Battle.opts.noTraits) att.hp -= spikeRecoil(tgt, att, dealt);
-    if (isPlayer && !Battle.opts.noTraits) att.hp -= mirrorReflect(tgt, att, dealt);
+    if (isPlayer && !Battle.opts.noTraits) {
+      const back = spikeRecoil(tgt, att, dealt) + mirrorReflect(tgt, att, dealt);
+      att.hp -= back;
+      if (back > 0) this.waveHurt = true;
+    }
     if (!hero && dealt > 0 && this.party.includes(tgt)) {
       this.hpTick(tgt);
       if (this.has('powerGloves') && this.rv.powerGloves && !tgt.fainted) { this.rv.powerGloves = false; this.heal(tgt, Math.ceil(dealt * 0.25)); }
@@ -995,6 +1042,7 @@ export class Battle {
   private statusTick(p: Fighter, safe = false) {
     if (p.fainted) return;
     if (p.poison > 0) {
+      // (gif telt niet voor de rank: alleen echte schade van de vijand, zoals in de game)
       p.hp = Math.max(safe ? 1 : 0, p.hp - poisonDamage(p));
       p.poison--;
       this.hpTick(p);
@@ -1116,6 +1164,7 @@ export class Battle {
   /** Duo battle opzetten: een tweede vijand uit de zone, beide 75% HP, en een tweede held in het veld. */
   private startDuo(enemies: string[]) {
     this.duo = true;
+    this.waveDuo = true;
     this.log.duo.waves++;
     const second = new Fighter(pick(this.rng, enemies), this.enemy.level);
     second.statMult = this.enemy.statMult; second.spdMult = this.enemy.spdMult;
@@ -1393,20 +1442,25 @@ export class Battle {
     // duo: de tweede vijand telt ook voor EXP en rings
     const extra = Battle.opts.duoReward ?? DUO_SECOND_REWARD;
     for (const e of extraFoes) {
-      this.rings += Math.round(waveRings(this.wave, 'normal') * extra * (e.def.trait === 'piggyBank' && !Battle.opts.noTraits ? 2 : 1) * (this.waveMagnet ? 1 + MAGNET_BONUS : 1) * (this.has('shovelClaw') ? 1.2 : 1));
+      // (rings komen uit je zone-rank; een Piggy Bank laat wel een zak rings vallen)
+      if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits) this.rings += ringBag(this.wave);
       if (e.stolen) this.rings += Math.round(e.stolen * THIEF_BONUS);
       const x = Math.round((e.def.expYield + e.level * 3) * extra);
       if (x <= 0) continue;
       if (!this.player.fainted) this.player.gainExp(x, this.cap());
       this.teamExp(x);
     }
-    const kind = isBossWave(this.wave) ? 'boss' : this.elite ? 'elite' : 'normal';
     this.minTier = this.alarmWave && !this.rival ? 'uncommon' : 'common';
-    const piggy = this.enemy.def.trait === 'piggyBank' && !Battle.opts.noTraits ? 2 : 1;
-    const quick = this.has('timeAttack') && this.rv.turns <= 3;
+    // de rank van deze wave (src/data/ranks.ts)
+    const rank = waveRank({ turns: this.rv.turns, par: this.parNow(), hurt: this.waveHurt, ko: this.downsNow() > this.downsAtStart, duo: this.waveDuo });
+    this.zoneRanks.push(rank);
+    (this.log.ranks ??= { SS: 0, S: 0, A: 0, B: 0, C: 0 })[rank]++;
+    const quick = this.has('timeAttack') && (rank === 'SS' || rank === 'S' || rank === 'A');
     if (quick) this.relicState.timeAttack = (this.relicState.timeAttack ?? 0) + 1;
     if (this.has('animalCapsule') && !this.charFoe && !isBossWave(this.wave) && !this.rv.ruby) this.relicState.capsule = (this.relicState.capsule ?? 0) + 1 + extraFoes.length;
-    this.rings += Math.round(waveRings(this.wave, kind) * piggy * (this.treasure ? 2 : 1) * (this.waveMagnet ? 1 + MAGNET_BONUS : 1) * (this.has('shovelClaw') ? 1.2 : 1) * (this.has('lightShield') && this.wave > 10 ? 1.1 : 1) * (quick ? 2 : 1));
+    // na een wave alleen zakjes rings: Piggy Bank en Treasure Dig (de rest komt uit je zone-rank)
+    const bags = (this.enemy.def.trait === 'piggyBank' && !Battle.opts.noTraits ? 1 : 0) + (this.treasure ? 1 : 0);
+    this.rings += Math.round(bags * ringBag(this.wave) * (this.waveMagnet ? 1 + MAGNET_BONUS : 1));
     if (this.enemy.stolen) this.rings += Math.round(this.enemy.stolen * THIEF_BONUS);
     const exp = Math.round((this.enemy.def.expYield + this.enemy.level * 3) * (1 + (this.buffs.expCharm ? EXP_CHARM : 0) + (this.buffs.superExp ? SUPER_EXP : 0)) * (this.has('trainingWeights') && this.wave <= 30 ? 1.5 : 1) * (this.has('expScope') ? 1 + Math.min(0.5, Math.floor(this.rings / 10) / 100) : 1));
     this.player.gainExp(exp, this.cap());
@@ -1487,12 +1541,12 @@ export class Battle {
   }
 
   private rewards() {
-    // zone-boss verslagen: nieuwe moves om uit te kiezen in plaats van gewone rewards
-    const moves = isBossWave(this.wave) && !isMainBossWave(this.wave) ? bossMoves(this.rewardCtx(), this.rng) : [];
-    const choices = moves.length ? moves : rollRewards(this.rewardCtx(), this.has('deathEggBlueprint') ? 4 : 3, this.rng, this.minTier, isBossWave(this.wave) || this.rv.ruby ? BOSS_TIER_ODDS : TIER_ODDS);
+    // zone-boss verslagen: een ticket voor de training (wave 50 een Golden Ticket); moves zijn geen rewards meer
+    if (isBossWave(this.wave) && !isMainBossWave(this.wave)) { if (bossTicket(this.wave) === 'gold') this.buffs.goldTickets++; else this.buffs.trainTickets++; }
+    const choices = rollRewards(this.rewardCtx(), this.has('deathEggBlueprint') ? 4 : 3, this.rng, this.minTier, isBossWave(this.wave) || this.rv.ruby ? BOSS_TIER_ODDS : TIER_ODDS);
     // Death Egg Blueprint: 20% twee, 60% één Eggman Monitor
     const egg = REWARDS.find(r => r.id === 'eggman');
-    if (this.has('deathEggBlueprint') && egg && !moves.length) {
+    if (this.has('deathEggBlueprint') && egg) {
       const roll = this.rng();
       let n = (roll < 0.2 ? 2 : roll < 0.8 ? 1 : 0) - choices.filter(r => r === egg).length;
       for (let i = choices.length - 1; i >= 0 && n > 0; i--) if (choices[i] !== egg) { choices[i] = egg; n--; }

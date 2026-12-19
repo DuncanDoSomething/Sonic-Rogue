@@ -14,10 +14,12 @@ You slowly build your own version of each character, so two runs with the same t
 - Every alternative still feeds the passive and the ultimate of that character.
 - Only offered for characters in your party. The card shows the old and the new move side by side.
 - Rarity: Attack = uncommon, moves = rare, ultimates = super rare.
-- **Source 1:** reward cards. A card is one random upgrade for a random teammate, so you can get lucky or unlucky.
-- **Source 2:** after every zone boss you pick 1 of 3, one random new move per teammate. Waves 10, 30 and 70: one card is always a normal move, the other two are 75% Attack, 20% move, 5% ultimate.
-- **Wave 50: ultimates.** After the zone boss of wave 50 every card is a new ultimate, one per teammate, so every run gets at least one. A reroll shows the other ones.
-- Other than that, new ultimates only show up for characters of level 30 or higher, and are super rare.
+- **Where you get them (since 19 Dec 2026): the training in the Sonic Factory** (`src/data/training.ts`, `src/scenes/training.ts`, design in [shop.md](shop.md)).
+  - You pick the character, the slot and the move, and pay a fixed price in rings: Attack 260, Move 1 300, Move 2 450 and an ultimate 800 (Duncan, 19 Dec 2026; the first version grew with the wave).
+  - A move you had before is free to take back.
+  - Ultimates open at level 30.
+  - Training Tickets (an Attack) and Golden Tickets (Move 1, Move 2 or ultimate) come from rewards and zone bosses; wave 50 gives a Golden Ticket.
+- **Before that:** moves were reward cards (one random move for a random teammate), and after a zone boss you picked 1 of 3 (wave 50: ultimates). Both are gone.
 - Rivals and Emerl keep their fixed kits.
 - **Animations, per character:** Sonic is done (all 10 moves, Dec 2026): official sprites from Sonic Battle and Advance 1-3, in `src/scenes/sonicBasics.ts` (his four base moves), `sonicMoves.ts` and `superSonic.ts`, atlas `sonicfx` (`tools/build_sonic_moves.py`). Tails is done too (all 13 moves, Dec 2026): `src/scenes/tailsMoves.ts`, atlas `tailsfx` (`tools/build_tails_moves.py`, helpers for the next characters in `tools/_moveatlas.py`). Everything comes from his own Sonic Battle set: the glove on a chain, the glove on a spring, the hand cannon, the big hand and the robot mice. Amy is done too (all 15 moves, Dec 2026): `src/scenes/amyMoves.ts`, atlas `amyfx` (`tools/build_amy_moves.py`), with sprites from Sonic Battle, Advance 2 and Advance 3; only the small playing cards are drawn. Helpers that every character can use (afterimages, stars, dimming) are in `src/scenes/moveFx.ts`. Shadow is done as well (all 14 moves, Dec 2026): `src/scenes/chaosMoves.ts` and `superShadow.ts` (his ultimates and the Super Shadow form), atlas `shadowkit` (`tools/build_shadow_moves.py`), from his Sonic Battle set and the Super Shadow battle style of the Pixeltendo project. His clock, the rift, the dome of Chaos Blast and the Inhibitor Rings are drawn in code. Emerl copying Shadow still uses `shadowMoves.ts`. Knuckles (all 14 moves) and Cream (all 14 moves) are done too: `src/scenes/knucklesMoves.ts` and `creamMoves.ts`, atlases `knuxkit` and `creamkit` (`tools/build_knuckles_moves.py`, `tools/build_cream_moves.py`), from their Sonic Battle and Advance 3 sets, with the Chao in four colours. Drawn in code: the spikes, the cracks in the ground, the hearts and notes, the moon, the rainbow, and the halo and wings of the Guardian Chao. When Super Sonic or Super Shadow change back, the 7 Chaos Emeralds fly out of them (`scatterEmeralds` in `superSonic.ts`). A KO in their Super form has its own scene (`superKO` in `superTurns.ts`): the gold breaks out of them and they fall as their normal self. Super Sonic's transformation follows the true ending of Advance 2 (emeralds, white blink, the big artwork), then he flashes across the screen three times and his afterimages snap together. Super Dash looks different every turn (`src/scenes/superTurns.ts`, atlas `superkit`, `tools/build_super_moves.py`, fan sprites by Joe T.E., who must stay in the credits): turn 1 a combo, Chaos Field and Flare Burst, turn 2 a tornado, three bombs and Bomb Kick, turn 3 the afterimages and the laser. Super Combo also ends with the big laser (`superLaser`). Record new ones with `tools/record_moves.mjs` and `tools/moves_overview.py`.
 - **The Super forms go to space (Dec 2026):** every turn of Super Dash (Super Sonic) and Chaos Nightmare (Super Shadow) is a trip through the clouds, and from there into space, with the sky of the zone you are in (`src/scenes/voyage.ts`). Super Sonic: a comet around the Earth, then a tornado with bombs above the clouds, then the eight dashes and his big laser in space (the laser itself is unchanged, it is Duncan's favourite). Super Shadow: a buzz saw from the clouds, then six Shadows and frozen spears under the Earth, then Chaos Blast, seen from space. If he misses, or hits a second target, you see the short version on the ground.
@@ -69,7 +71,7 @@ ATK +1 for every hit he lands or takes, and he hits back. Ultimate scales with A
 | K2c ✔ | Guard (rare) | **Team Guard** | more utility | 3 Boost. Blocks the next 2 hits on your team, also after a switch. Only his small counter, no hard one. * |
 | K3a ✔ | Knuckle Punch (rare) | **Megaton Hook** | more damage | 3 Boost. One punch of 100 power, first, ignores DEF raises. |
 | K3b ✔ | Knuckle Punch (rare) | **Deep Impact** | more utility | 3 Boost. 20 power x2-5, first. Every hit has a 50% chance of DEF -1. * |
-| K3c ✔ | Knuckle Punch (rare) | **Treasure Dig** | plays different | 2 Boost. 80 power, first. If it KOs the enemy: 2x rings from this wave. * |
+| K3c ✔ | Knuckle Punch (rare) | **Treasure Dig** | plays different | 2 Boost. 80 power, first. If it KOs the enemy: a bag of rings (was 2x rings from the wave, until 19 Dec 2026). * |
 | K4a ✔ | Maximum Heat (super rare) | **Instant Heat** | plays different | No charge turn. 80 power +20 per ATK raise. |
 | K4b ✔ | Maximum Heat (super rare) | **Shared Heat** | more utility | A full Maximum Heat (100 power, +25 per ATK raise), and his ATK raises go to the next teammate who comes in (max +4). * |
 
@@ -164,3 +166,23 @@ If something turns out to be broken we nerf it later. Strongest in the sim: Team
 5. ✔ Super Sonic (`FORMS` in fighters.ts). ✔ Super Shadow uses the same system.
 6. ✔ Own animations, per character: Sonic, Tails, Amy, Shadow, Knuckles and Cream.
 7. ✔ Balance with the sim; by hand goes on after feedback.
+
+## Ideas: other ways to get moves (brainstorm, 18 Dec 2026)
+
+**Status:** Duncan chose **idea 2** (18 Dec): you buy moves in a training in the Sonic Factory, and moves leave the reward pool. They are expensive, and the price scales with the slot. Built on 19 Dec 2026, with a fixed price per slot: [shop.md](shop.md#the-training-in-the-pipe-decided-by-duncan-18-dec-2026).
+
+**What we know about the current system:** an upgrade card is one fixed, random move for a random teammate. In 50 waves you only see about 3 rare move cards and 9 Attack cards. They compete with heals and relics. You can't aim for the build you want.
+
+1. **You pick who gets it.** A move card opens 1 of 3, one per teammate, like after a zone boss.
+   - Small change, same pace, less luck.
+2. **Training in the Sonic Factory.** Every 10 waves, in the pipe, you buy the upgrade you want for rings: character, slot, alternative.
+   - Moves become a plan, not a lottery.
+   - It fits the shop question (see [shop.md](shop.md)).
+3. **Moves by level, like Pokémon.** At set levels (for example 10, 20, 30) a character can learn one of its alternatives; you keep the old move or swap.
+   - Clear progress.
+   - Less variety between runs, unless the offer is random.
+4. **Mastery.** A move gets stronger the more you use it (Polish on its own), and a mastered move opens its alternatives.
+   - Your play style decides your build.
+5. **Learn from rivals.** Beat a rival and you may take one of their moves, in a slot or as a fifth move. This is the old "Fifth Slot" idea.
+
+**Claude's suggestion:** 1 now; it is small and takes away the worst luck. Then 2, together with the Factory shop, so every Factory visit is the moment you shape your team. 4 is a nice extra for later.

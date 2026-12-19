@@ -1,0 +1,346 @@
+// ---------------------------------------------------------------------------
+// De training in de Sonic Factory (indeling B, gekozen door Duncan op 18 dec 2026; docs/design/shop.md): moves kopen.
+// Bovenin je team als tabs, links de vier vakjes (Attack, Move 1, Move 2, Ultimate), rechts wat je in dat vakje kunt
+// leren: per regel een kleurstreepje voor de rol, de prijs (of FREE / EQUIPPED / TICKET / LV 30), en onderaan de uitleg.
+// De regels en prijzen staan in data/training.ts.
+// Toetsen: pijltjes of WASD, V en B = vorige en volgende teamgenoot, Z = kiezen en trainen (kost het rings of een ticket,
+// dan eerst "zeker weten?"), X = terug. Muis: aanwijzen kiest, klikken traint. Aanraken: de eerste tik kiest, de tweede traint.
+// ---------------------------------------------------------------------------
+import Phaser from 'phaser';
+import { audio } from '../audio';
+import { controls, onlyPicks } from '../controls';
+import { MOVES, ULTIMATE_LEVEL, type Fighter } from '../data/fighters';
+import { ALTS, ROLE_LABEL } from '../data/moveAlts';
+import { TIER_COLOR } from '../data/rewards';
+import { TICKET_FOR, TRAIN_SLOTS, train, trainPrice, trainSlots, trainState, type TrainState, type Wallet } from '../data/training';
+import { RingCounter } from './hud';
+import { BACK, keyBar, type KeyBar } from './keyBar';
+import { RICH, richText } from './richText';
+import { HERO_COLORS, KIT, bold, glyphTop, middleIn, slant, text, titleBanner } from './uiKit';
+
+const W = 480, H = 270;
+/**
+ * Maten (alle tekst staat midden in zijn vak, Duncan 19 dec 2026): de vakjes links zijn breed genoeg voor de langste
+ * move-naam (Light Speed Combo, 17 tekens); de pagina rechts is wat er overblijft; de uitleg is 28 tekens breed.
+ */
+const WIN = { x: 14, y: 88, w: 440, h: 158, lean: 10 };
+const SLOT = { w: 152, h: 32, pad: 9, step: 37, on: 4 };
+const PAGE = { x: 192, y: WIN.y + 10, w: 254, h: WIN.h - 20 };
+const COLS = Math.floor((PAGE.w - 28) / 8);
+/** (voor de checks in tools/mock: waar alles staat) */
+export const TRAIN_LAYOUT = { WIN, SLOT, PAGE, COLS };
+/** de kleur van een vakje: de zeldzaamheid die het vroeger als reward had */
+const SLOT_TIER = ['uncommon', 'rare', 'rare', 'superRare'] as const;
+const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+const darker = (c: number, n: number) => Phaser.Display.Color.ValueToColor(c).darken(n).color;
+
+/** Wat de training van het spel nodig heeft: je team en je rings en tickets (die veranderen). */
+export interface TrainData { party: Fighter[]; wallet: Wallet }
+
+export class Training {
+  readonly c: Phaser.GameObjects.Container;
+  private hero = 0;
+  private slot = 0;
+  private pick = 0;
+  private focus: 'slots' | 'page' = 'slots';
+  /** "zeker weten?" voor de regel die je aanwijst (kost rings of een ticket) */
+  private confirm = false;
+  private body?: Phaser.GameObjects.Container;
+  private rc: RingCounter;
+  private tickets: Phaser.GameObjects.Container;
+  private keys: KeyBar;
+  private onKey: (e: KeyboardEvent) => void;
+
+  constructor(private s: Phaser.Scene, private d: TrainData, private onClose: () => void) {
+    this.c = s.add.container(0, 0).setDepth(45);
+    this.c.add(s.add.rectangle(0, 0, W, H, 0x05061a, 0.78).setOrigin(0).setInteractive());
+    const tb = titleBanner(s, 'TRAINING', KIT.green, KIT.greenDark, -16, 8, 16);
+    this.c.add([tb.g, tb.t]);
+    this.rc = new RingCounter(s, W - 10 - RingCounter.W, 12);
+    this.rc.setText(`${d.wallet.rings}`);
+    this.c.add([this.rc.root, this.rc.ring]);
+    this.tickets = s.add.container(0, 0);
+    this.c.add(this.tickets);
+    this.keys = keyBar(s, W - 12, H - 17, [], { align: 'right' });
+    this.c.add(this.keys);
+    this.pick = this.firstPick();
+    this.draw();
+    this.onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'w'].includes(k)) this.key('up');
+      else if (['arrowdown', 's'].includes(k)) this.key('down');
+      else if (['arrowleft', 'a'].includes(k)) this.key('left');
+      else if (['arrowright', 'd'].includes(k)) this.key('right');
+      else if (['v', 'q'].includes(k) && !e.repeat) this.key('prev');
+      else if (['b', 'e'].includes(k) && !e.repeat) this.key('next');
+      else if (['z', 'enter', ' '].includes(k) && !e.repeat) this.key('z');
+      else if (['x', 'escape', 'backspace'].includes(k) && !e.repeat) this.key('x');
+    };
+    s.input.keyboard!.on('keydown', this.onKey);
+    this.c.setAlpha(0);
+    s.tweens.add({ targets: this.c, alpha: 1, duration: 160 });
+  }
+
+  private get f() { return this.d.party[this.hero]; }
+  private get slots() { return trainSlots(this.f); }
+  private stateOf(i: number) { const sl = this.slots[this.slot]; return trainState(this.f, sl, sl.options[i], this.d.wallet); }
+  /** waar de cursor op de pagina begint: de eerste regel die niet al in het vakje zit */
+  private firstPick() { const sl = this.slots[this.slot]; return Math.max(0, sl.options.findIndex(id => id !== sl.now)); }
+
+  // ---------------------------------------------------------------- tekenen
+  private draw() {
+    const s = this.s, d = this.d;
+    this.body?.destroy();
+    const b = this.body = s.add.container(0, 0);
+    this.c.addAt(b, 1);
+    // je team: een tab per character (aanklikken = die)
+    d.party.forEach((f, i) => {
+      const on = i === this.hero, x = 22 + i * 148, y = 46, w = 134, h = 34;
+      const [top, bottom] = HERO_COLORS[f.def.id] ?? [KIT.blue, KIT.blueDark];
+      const g = s.add.graphics();
+      bold(g, x, y, w, h, on ? top : darker(top, 30), on ? bottom : darker(bottom, 20), 8, on ? KIT.paper : KIT.ink);
+      b.add(g);
+      b.add(face(s, f.def.id, x + 6, y + 3, 40, h - 6, 7, on));
+      // (twee regels van 7 px met 5 ertussen, samen midden in de tab)
+      const t0 = y + Math.floor((h - 19) / 2);
+      b.add(glyphTop(text(s, x + 53, 0, f.name.toUpperCase(), on ? KIT.text : '#b8c0e0', 8, '#000000', 3), t0));
+      b.add(glyphTop(text(s, x + 53, 0, `LV ${f.level}`, f.level >= ULTIMATE_LEVEL ? KIT.textGold : '#c8cee8', 8, '#000000', 3), t0 + 12));
+      const hit = s.add.zone(x, y, w + 8, h).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => { if (this.hero !== i) { this.hero = i; this.afterHero(); } });
+      b.add(hit);
+    });
+    // (V en B wisselen van teamgenoot: een hintje naast de tabs)
+    if (d.party.length > 1 && controls.look !== 'touch') {
+      b.add(middleIn(text(s, 14, 0, controls.name('v'), '#8a94c8', 8, '#000000', 3).setOrigin(0.5, 0), 46, 34));
+      b.add(middleIn(text(s, 22 + d.party.length * 148 - 6, 0, controls.name('b'), '#8a94c8', 8, '#000000', 3), 46, 34));
+    }
+    // het venster, in de kleur van wie je traint (Duncan: Sonic blauw, Shadow zwart, Tails oranje)
+    const { x: wx, y: wy, w: ww, h: wh, lean: LN } = WIN;
+    const tone = heroTone(this.f.def.id);
+    const g = s.add.graphics();
+    slant(g, wx - 3, wy - 3, ww + 6, wh + 6, LN, KIT.ink);
+    bold(g, wx, wy, ww, wh, tone.win[0], tone.win[1], LN);
+    b.add(g);
+    // links de vier vakjes, langs de schuine rand
+    const slots = this.slots;
+    slots.forEach((sl, i) => {
+      const on = i === this.slot, y = wy + 8 + i * SLOT.step, edge = wx + LN * (wy + wh - y - 34) / wh;
+      const x = Math.round(edge + 8 + (on ? SLOT.on : 0)), { w, h } = SLOT, tier = TIER_COLOR[SLOT_TIER[i]];
+      const tg = s.add.graphics();
+      bold(tg, x, y, w, h, on ? tone.tabOn[0] : tone.tabOff[0], on ? tone.tabOn[1] : tone.tabOff[1], 6, on && this.focus === 'slots' ? KIT.paper : KIT.ink);
+      slant(tg, x + 1, y + h - 4, w - 2, 3, 1, tier);
+      b.add(tg);
+      // (twee regels samen midden in het stuk boven het gekleurde streepje)
+      const t0 = y + Math.floor((h - 4 - 18) / 2), locked = i === 3 && this.f.level < ULTIMATE_LEVEL;
+      b.add(glyphTop(text(s, x + SLOT.pad, 0, TRAIN_SLOTS[i], hex(tier), 8, '#000000', 3), t0));
+      b.add(glyphTop(text(s, x + SLOT.pad, 0, MOVES[sl.now].name, locked ? '#8a90b0' : KIT.text, 8, '#000000', 3), t0 + 11));
+      const hit = s.add.zone(x, y, w + 6, h).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => { this.slot = i; this.focus = 'page'; this.confirm = false; this.pick = this.firstPick(); audio.sfx('cursormove'); this.draw(); });
+      b.add(hit);
+    });
+    // rechts de pagina: wat je in dit vakje kunt leren
+    const { x: px, y: py, w: pw, h: ph } = PAGE;
+    const pg = s.add.graphics();
+    bold(pg, px, py, pw, ph, tone.page[0], tone.page[1], 6);
+    b.add(pg);
+    // (veel keuzes: de regels iets lager, dan past de uitleg er nog onder: 4 regels bij 4 keuzes, 3 bij 5; zie tools/mock/_trainfit.mjs)
+    const sl = slots[this.slot], rowH = sl.options.length >= 5 ? 17 : sl.options.length === 4 ? 18 : 20;
+    sl.options.forEach((id, j) => {
+      const on = j === this.pick, y = py + 5 + j * rowH, st = this.stateOf(j), m = MOVES[id];
+      const rg = s.add.graphics();
+      if (on) bold(rg, px + 6, y, pw - 12, rowH - 3, tone.rowOn[0], tone.rowOn[1], 4, this.focus === 'page' ? KIT.gold : KIT.paper);
+      else if (st === 'now') bold(rg, px + 6, y, pw - 12, rowH - 3, tone.rowNow[0], tone.rowNow[1], 4);
+      // de rol als kleurstreepje: rood = meer schade, groen = meer nut, paars = een andere stijl; zijn eigen move grijs
+      slant(rg, px + 12, y + 3, 4, rowH - 9, 2, Phaser.Display.Color.HexStringToColor(this.roleOf(id, sl.orig)[1]).color);
+      b.add(rg);
+      b.add(middleIn(text(s, px + 24, 0, m.name, st === 'locked' || st === 'poor' ? '#9aa0c0' : KIT.text, 8, '#000000', 3), y, rowH - 3));
+      this.priceTag(b, px + pw - 14, y, rowH - 3, st, sl.i);
+      const hit = s.add.zone(px + 6, y, pw - 12, rowH - 2).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', (p: Phaser.Input.Pointer) => { if (p.wasTouch || this.confirm || (this.pick === j && this.focus === 'page')) return; this.pick = j; this.focus = 'page'; audio.sfx('cursormove'); this.draw(); });
+      hit.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        const was = this.pick === j && this.focus === 'page';
+        this.pick = j; this.focus = 'page';
+        if (onlyPicks(p, was)) { this.confirm = false; audio.sfx('cursormove'); this.draw(); } else this.key('z');
+      });
+      b.add(hit);
+    });
+    // onderaan: de uitleg van wat je aanwijst, of "zeker weten?"
+    const id = sl.options[this.pick], m = MOVES[id], [role, rc] = this.roleOf(id, sl.orig), st = this.stateOf(this.pick);
+    const dy = py + 5 + sl.options.length * rowH + 4, dg = s.add.graphics();
+    dg.fillStyle(0x000000, 0.25).fillRect(px + 8, dy - 2, pw - 16, 1);
+    b.add(dg);
+    if (this.confirm) {
+      const pay = st === 'ticket' ? `Uses a ${TICKET_FOR[sl.i] === 'gold' ? 'Golden' : 'Training'} Ticket` : `Costs ${trainPrice(sl.i)} rings`;
+      b.add(glyphTop(text(s, px + 14, 0, `TRAIN ${m.name.toUpperCase()}?`, KIT.textGold, 8, '#000000', 3), dy + 4));
+      richText(s, px + 14, dy + 15, `${pay}. You can switch back for free.`, COLS, 10, '#dfe4ff', b);
+    } else {
+      b.add(glyphTop(text(s, px + 14, 0, role, rc, 8, '#000000', 3), dy + 4));
+      b.add(glyphTop(text(s, px + pw - 14, 0, `${m.power > 0 ? `PWR ${m.power}` : 'STATUS'} BOOST ${m.cost ?? 0}`, '#9ab8ff', 8, '#000000', 3).setOrigin(1, 0), dy + 4));
+      // (5 keuzes: de regels van de uitleg iets dichter op elkaar, dan passen er 3)
+      richText(s, px + 14, dy + 15, m.info ?? m.desc, COLS, sl.options.length >= 5 ? 9 : 10, '#dfe4ff', b);
+    }
+    this.drawTickets();
+    this.keys.set(this.confirm ? [{ k: 'z', label: 'YES', col: 'gold' }, { k: 'x', label: 'NO', col: 'red' }]
+      : [{ k: 'z', label: this.focus === 'page' ? 'TRAIN' : 'PICK', col: 'gold' }, BACK]);
+  }
+
+  /** Tickets naast de rings (alleen als je er hebt). */
+  private drawTickets() {
+    this.tickets.removeAll(true);
+    let x = W - 10 - RingCounter.W - 6;
+    for (const t of ['gold', 'train'] as const) {
+      const n = this.d.wallet.tickets[t];
+      if (n <= 0) continue;
+      const num = middleIn(text(this.s, x, 0, `${n}`, KIT.text, 8, '#000000', 3).setOrigin(1, 0), 12, RingCounter.H);
+      const ic = this.s.add.image(x - num.width - 15, 12 + RingCounter.H / 2, t === 'gold' ? 'ticket_gold' : 'ticket_train');
+      this.tickets.add([ic, num]);
+      x -= num.width + 36;
+    }
+  }
+
+  private roleOf(id: string, orig: string): [string, string] {
+    if (id === orig) return ['ORIGINAL', '#c8cee8'];
+    return ALTS[id] ? ROLE_LABEL[ALTS[id].role] : ['', '#c8cee8'];
+  }
+
+  /** Prijs: een ring met het bedrag (grijs als het te duur is), of een woord; midden in de regel (y, h). */
+  private priceTag(b: Phaser.GameObjects.Container, right: number, y: number, h: number, st: TrainState, slot: number) {
+    const cy = y + h / 2;
+    if (st === 'buy' || st === 'poor') {
+      const t = middleIn(text(this.s, right, 0, `${trainPrice(slot)}`, st === 'buy' ? KIT.textGold : '#8a7a5a', 8, '#000000', 3).setOrigin(1, 0), y, h);
+      b.add([this.s.add.image(right - t.width - 8, cy, 'ui', 'ring_0').setScale(0.75).setAlpha(st === 'buy' ? 1 : 0.5), t]);
+      return;
+    }
+    if (st === 'ticket') {
+      const t = middleIn(text(this.s, right, 0, 'TICKET', RICH.good, 8, '#000000', 3).setOrigin(1, 0), y, h);
+      b.add([this.s.add.image(right - t.width - 14, cy, TICKET_FOR[slot] === 'gold' ? 'ticket_gold' : 'ticket_train'), t]);
+      return;
+    }
+    const [word, col] = ({ now: ['EQUIPPED', '#7cd0ff'], free: ['FREE', RICH.good], locked: [`LV ${ULTIMATE_LEVEL}`, '#ff8a7a'] } as Record<string, [string, string]>)[st];
+    b.add(middleIn(text(this.s, right, 0, word, col, 8, '#000000', 3).setOrigin(1, 0), y, h));
+  }
+
+  // ---------------------------------------------------------------- bediening
+  private afterHero() {
+    this.slot = Math.min(this.slot, this.slots.length - 1);
+    this.focus = 'slots';
+    this.confirm = false;
+    this.pick = this.firstPick();
+    audio.sfx('cursormove');
+    this.draw();
+  }
+
+  key(k: 'up' | 'down' | 'left' | 'right' | 'prev' | 'next' | 'z' | 'x') {
+    const n = this.slots[this.slot].options.length, team = this.d.party.length;
+    if (this.confirm) {
+      if (k === 'z') this.doTrain();
+      else if (k === 'x') { this.confirm = false; audio.sfx('back'); this.draw(); }
+      return;
+    }
+    if (k === 'prev' || k === 'next') {
+      if (team < 2) return;
+      this.hero = (this.hero + (k === 'next' ? 1 : team - 1)) % team;
+      this.afterHero();
+      return;
+    }
+    if (k === 'x') {
+      if (this.focus === 'page') { this.focus = 'slots'; audio.sfx('back'); this.draw(); }
+      else this.close();
+      return;
+    }
+    if (k === 'z') {
+      if (this.focus === 'slots') { this.focus = 'page'; this.pick = this.firstPick(); audio.sfx('confirm', { volume: 0.6 }); this.draw(); return; }
+      const st = this.stateOf(this.pick);
+      if (st === 'buy' || st === 'ticket') { this.confirm = true; audio.sfx('confirm', { volume: 0.6 }); this.draw(); }
+      else if (st === 'free') this.doTrain();
+      else { audio.sfx('errorclick', { volume: 0.6 }); this.shake(); }
+      return;
+    }
+    if (k === 'left' && this.focus === 'page') this.focus = 'slots';
+    else if (k === 'right' && this.focus === 'slots') { this.focus = 'page'; this.pick = this.firstPick(); }
+    else if (k === 'up' || k === 'down') {
+      const step = k === 'down' ? 1 : -1;
+      if (this.focus === 'slots') { this.slot = (this.slot + step + this.slots.length) % this.slots.length; this.pick = this.firstPick(); }
+      else this.pick = (this.pick + step + n) % n;
+    } else return;
+    audio.sfx('cursormove');
+    this.draw();
+  }
+
+  /** Trainen: betalen, de move erin, de ringteller telt af en LEARNED! (gratis terug: SWAPPED). */
+  private doTrain() {
+    const sl = this.slots[this.slot], id = sl.options[this.pick], from = this.d.wallet.rings;
+    const paid = train(this.f, sl, id, this.d.wallet);
+    this.confirm = false;
+    if (!paid) { audio.sfx('errorclick', { volume: 0.6 }); this.draw(); return; }
+    audio.sfx(paid.rings || paid.ticket ? 'levelup' : 'confirm', { volume: 0.8 });
+    if (paid.rings) {
+      const tick = { v: from };
+      this.s.tweens.add({ targets: tick, v: this.d.wallet.rings, duration: 500, onUpdate: () => this.rc.setText(`${Math.round(tick.v)}`) });
+    }
+    this.draw();
+    const w = text(this.s, 310, 140, paid.rings || paid.ticket ? 'LEARNED!' : 'SWAPPED!', KIT.textGold, 16, '#000000', 5).setOrigin(0.5).setScale(0.6);
+    this.c.add(w);
+    this.s.tweens.chain({ targets: w, tweens: [{ scale: 1.15, duration: 140, ease: 'Back.easeOut' }, { scale: 1, duration: 120 }, { y: 120, alpha: 0, delay: 600, duration: 400 }], onComplete: () => w.destroy() });
+  }
+
+  /** Kan niet (te duur, level 30, zit er al in): de pagina schudt even. */
+  private shake() {
+    const b = this.body;
+    if (!b) return;
+    this.s.tweens.add({ targets: b, x: { from: -3, to: 0 }, duration: 160, ease: 'Bounce.easeOut' });
+  }
+
+  close() {
+    this.s.input.keyboard!.off('keydown', this.onKey);
+    audio.sfx('back');
+    this.s.tweens.add({ targets: this.c, alpha: 0, duration: 140, onComplete: () => this.c.destroy() });
+    this.onClose();
+  }
+}
+
+/**
+ * De kleuren van het venster voor dit character: de tint van zijn kleur (HERO_COLORS), met per onderdeel dezelfde
+ * helderheid als het blauwe venster had (voor Sonic komt er dus hetzelfde uit). Een donker character (Shadow) blijft donker.
+ */
+function heroTone(id: string) {
+  const [top, bottom] = HERO_COLORS[id] ?? [KIT.blue, KIT.blueDark];
+  const c = Phaser.Display.Color.ValueToColor(top);
+  const hsv = Phaser.Display.Color.RGBToHSV(c.red, c.green, c.blue);
+  const k = hsv.v / 0.85;
+  const at = (v: number) => (Phaser.Display.Color.HSVToRGB(hsv.h, hsv.s, Math.max(0.06, Math.min(1, v * k))) as Phaser.Types.Display.ColorObject).color;
+  return { win: [top, bottom], tabOn: [at(0.85), at(0.35)], tabOff: [at(0.42), at(0.19)], page: [at(0.42), at(0.19)], rowOn: [at(0.94), at(0.42)], rowNow: [at(0.54), at(0.31)] };
+}
+
+/** Waar het gezicht zit in elk portret (pixels in assets/menu/portrait_<id>.png): dat komt midden in het venstertje. */
+const FACE_AT: Record<string, [number, number]> = {
+  sonic: [24, 20], tails: [25, 20], knuckles: [19, 19], amy: [18, 21], cream: [18, 19], shadow: [20, 18], silver: [22, 31],
+};
+/** Een wit portret (Silver) valt weg op de lichte achtergrond: dat krijgt een donker venster in zijn eigen kleur. */
+const DARK_WINDOW = new Set(['silver']);
+
+/**
+ * Het portret in een tab: een schuin venstertje (net zo schuin als de tab) met een lichte achtergrond, zodat ook een
+ * donker portret (Shadow) goed te zien is, en het gezicht in het midden (Duncan, 19 dec 2026: niet alle portretten
+ * waren goed te zien). Niet gekozen: iets donkerder, nooit doorzichtig.
+ */
+function face(s: Phaser.Scene, id: string, x: number, y: number, w: number, h: number, lean: number, on: boolean): Phaser.GameObjects.GameObject[] {
+  const g = s.add.graphics();
+  slant(g, x - 1, y - 1, w + 2, h + 2, lean, KIT.ink);
+  const [top, bottom] = HERO_COLORS[id] ?? [KIT.blue, KIT.blueDark];
+  if (DARK_WINDOW.has(id)) slant(g, x, y, w, h, lean, darker(top, on ? 25 : 45), darker(bottom, on ? 0 : 30));
+  else slant(g, x, y, w, h, lean, on ? 0xf2f6ff : 0xb4bed8, on ? 0xa8bce8 : 0x7a88aa);
+  const key = `portrait_${id}`;
+  if (!s.textures.exists(key)) return [g, s.add.image(x + w / 2, y + h / 2, 'ui', `head_${id}`)];
+  const im = s.add.image(0, 0, key).setOrigin(0);
+  const [fx, fy] = FACE_AT[id] ?? [im.width / 2, im.height / 2];
+  // (het gezicht in het midden, maar het portret blijft het hele venster vullen; een smaller portret staat in het midden)
+  const place = (lo: number, size: number, img: number, want: number) => img <= size ? lo + (size - img) / 2 : Phaser.Math.Clamp(want, lo + size - img, lo);
+  im.setPosition(Math.round(place(x, w, im.width, x + w / 2 - fx)), Math.round(place(y, h, im.height, y + h / 2 - fy)));
+  const m = s.make.graphics({}, false);
+  slant(m, x, y, w, h, lean, 0xffffff);
+  im.setMask(m.createGeometryMask());
+  im.once(Phaser.GameObjects.Events.DESTROY, () => m.destroy());
+  if (!on) im.setTint(0xc4c8d6);
+  return [g, im];
+}

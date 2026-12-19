@@ -15,6 +15,8 @@ export interface KeyBtn {
   col?: keyof typeof COLORS;
   /** hier niet laten zien (bijv. "Z pick" bij aanraken, als je gewoon op het ding zelf tikt) */
   not?: Look[];
+  /** een gouden rand, ook zonder muis of keuze: hier ligt iets voor je klaar (TRAIN met een ticket) */
+  mark?: boolean;
 }
 export interface KeyBarOptions {
   align?: 'left' | 'center' | 'right';
@@ -114,7 +116,7 @@ export class KeyBar extends Phaser.GameObjects.Container {
 
   private layout(force = false) {
     const seen = this.btns.filter(b => !b.not?.includes(controls.look));
-    const sig = seen.map(b => `${b.k}|${b.label}|${b.col}`).join();
+    const sig = seen.map(b => `${b.k}|${b.label}|${b.col}|${b.mark ? 1 : 0}`).join();
     // (de functies kunnen wel nieuw zijn)
     if (!force && sig === this.sig) { this.spots.forEach((s, i) => { s.b = seen[i]; }); return; }
     this.sig = sig;
@@ -166,7 +168,7 @@ export class KeyBar extends Phaser.GameObjects.Container {
       const [top, bottom] = COLORS[b.col ?? 'blue'], on = this.over >= 0 ? i === this.over : i === this.sel, dark = b.col === 'gold';
       // het schuine vlak loopt onderaan van x tot x + w - LEAN, en bovenaan LEAN verder naar rechts
       // (gekozen of de muis erop: een gouden rand; een gouden knop krijgt een witte, anders zie je hem niet)
-      slant(g, x - 2, -2, w - LEAN + 4, PAD_H + 4, LEAN, on ? (b.col === 'gold' ? KIT.paper : KIT.gold) : KIT.ink);
+      slant(g, x - 2, -2, w - LEAN + 4, PAD_H + 4, LEAN, on ? (b.col === 'gold' ? KIT.paper : KIT.gold) : b.mark ? KIT.gold : KIT.ink);
       slant(g, x, 0, w - LEAN, PAD_H, LEAN, top, bottom);
       g.fillStyle(0xffffff, 0.35).fillRect(x + LEAN + 1, 1, w - LEAN - 3, 1);
       // inhoud precies in het midden: letters van 7 hoog en een toets van 11 hoog in een knop van 15

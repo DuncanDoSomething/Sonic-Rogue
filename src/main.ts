@@ -37,7 +37,7 @@ async function start() {
   audio.init(game);
   controls.init(game);
   // handig voor debuggen in de console: game.scene.getScene('Battle')
-  Object.assign(window, { game, MOVES, REWARDS, resetUnlocks, unlock, settings, controls });
+  Object.assign(window, { game, MOVES, REWARDS, resetUnlocks, unlock, settings, controls, audio });
 }
 
 start();

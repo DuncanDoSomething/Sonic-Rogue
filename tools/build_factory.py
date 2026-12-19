@@ -267,6 +267,12 @@ for g, (cells, how) in GROUPS.items():
         ax = [frames[0].width / 2 - (frames[0].width / 2 - f.width / 2) - reg(frames[0], f, 'bottom', 0.3) for f in frames]
     ax = centred(frames, ax)
     for c, x, d in zip(cells, ax, dy): ANCHOR[c] = (x, d)
+# de lange wacht: liggend rust zijn lijf op de vloer (Duncan, 19 dec 2026: "hij ligt niet op de grond maar zweeft erboven").
+# Op de onderste pixel uitgelijnd (zijn hand) zweefde zijn lijf 2 px; nu ligt het op de vloerlijn en zijn hand ligt ervoor,
+# net als de voorste voet bij het staan. Frame 4-5 (gaat liggen) zakt 1 px mee, vanaf 6 (ligt) 2 px.
+for i, d in {4: -1, 5: -1, **{i: -2 for i in range(6, 15)}}.items():
+    c = GROUPS['wait'][0][i]
+    ANCHOR[c] = (ANCHOR[c][0], d)
 
 idle_seq = [(i, 6) for i in range(8)] + [(i, 6) for i in (0, 1, 8, 9, 4, 5, 6, 7)] + [(i, 6) for i in range(8)] + \
     [(10, 6), (11, 12), (12, 6), (11, 6), (12, 6), (11, 12), (10, 8)] + [(i, 6) for i in (0, 5, 6, 7)]

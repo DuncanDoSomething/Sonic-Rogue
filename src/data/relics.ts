@@ -77,7 +77,7 @@ export const RELIC_LIST: RelicDef[] = [
   R('warriorFeather', 'Warrior Feather', 'power', 'uncommon', 'Crits heal the attacker 10% of their max HP.', ['mon_bad3']),
   R('lifeBelt', 'Life Belt', 'power', 'rare', 'Every HP change on your team: +1% DMG (max +50%). Resets every zone.', ['ui', 'monitor_shield']),
   // ---- neutraal
-  R('shovelClaw', 'Shovel Claw', 'neutral', 'common', '+20% rings from waves. 15% chance per wave to dig up a Health Ring.', ['ui', 'monitor_ring10']),
+  R('shovelClaw', 'Shovel Claw', 'neutral', 'common', '+20% rings from your zone rank. 15% chance per wave to dig up a Health Ring.', ['ui', 'monitor_ring10']),
   R('magicGloves', 'Magic Gloves', 'neutral', 'common', 'Your first reroll on every reward screen is free.', ['ui', 'monitor_random']),
   // (kleine, handige relics: leuk om te hebben, maar je wint er de run niet mee)
   R('starPost', 'Star Post', 'neutral', 'common', 'After every rival fight your team heals 15%.', ['ui', 'sparkle_0']),
@@ -112,8 +112,8 @@ export const RELIC_LIST: RelicDef[] = [
   R('mimicChip', 'Mimic Chip', 'eggman', 'eggman', 'Rival and boss fights: your team copies their traits.', ['mon_badswirl'], { catch: 'Your team has 50% less max HP.' }),
   R('eggAnchor', 'Egg Anchor', 'eggman', 'eggman', '+10% DMG for every SPD stage you are below the enemy.', ['mon_badmoon'], { catch: 'Priority moves lower your SPD by 1.' }),
   // ---- starter relics (alleen bij de start, zoals Neow; tellen mee voor de sets)
-  R('lightShield', 'Light Shield', 'speed', 'starter', 'Waves 1-10: dodge the first hit each wave. Then +10% rings.', ['ui', 'monitor_shield']),
-  R('timeAttack', 'Time Attack', 'speed', 'starter', 'Win in 3 turns: 2x rings. Every 10 wins: SPD +1 (max 3).', ['mon_moon']),
+  R('lightShield', 'Light Shield', 'speed', 'starter', 'Waves 1-10: dodge the first hit each wave. Then +10% rings from your zone rank.', ['ui', 'monitor_shield']),
+  R('timeAttack', 'Time Attack', 'speed', 'starter', 'Your par is 1 turn longer. Every 10 waves won within the par: SPD +1 (max 3).', ['mon_moon']),
   R('ringEnergy', 'Ring Energy', 'speed', 'starter', '+1% DMG per 25 rings you hold (max +50%).', ['ui', 'ring_0']),
   R('trainingWeights', 'Training Weights', 'speed', 'starter', 'Until wave 30: SPD -1 but +50% EXP. Then SPD +1.', ['ui', 'monitor_power']),
   R('bubbleShield', 'Bubble Shield', 'fly', 'starter', 'Waves 1-10: -40% damage taken. Then 50% chance per wave to halve the next hit.', ['ui', 'monitor_shield']),

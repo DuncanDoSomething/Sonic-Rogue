@@ -8,44 +8,43 @@ After every wave you pick 1 of 3 free rewards. Each card rolls a tier first, the
 
 | Tier | Chance | After a boss, and in Wild zones | Boss of a Wild zone |
 |---|---|---|---|
-| Common | 75% | 60% | 50% |
-| Uncommon | 19.04% | 26% | 28% |
-| Rare | 4.69% | 10% | 15% |
-| Super rare | 1.17% | 3.4% | 5.5% |
-| Ultra rare | 0.10% | 0.6% | 1.5% |
+| Common | 70% | 55% | 45% |
+| Uncommon | 21.5% | 28% | 30% |
+| Rare | 6.5% | 12% | 17% |
+| Super rare | 1.7% | 4.2% | 6.2% |
+| Ultra rare | 0.3% | 0.8% | 1.8% |
 
-The normal odds are exactly PokéRogue's.
+Until 19 Dec 2026 the normal odds were exactly PokéRogue's (75 / 19.04 / 4.69 / 1.17 / 0.1). Players found rare too rare. The first raise (65 / 24 / 8 / 2.5 / 0.5) made the game a lot easier in the sim, so the odds now sit in between: a normal wave has a 23% chance of at least one rare card (PokéRogue 17%, the first raise 30%).
 
 ## Rewards
 
 | Tier | Reward | Effect |
 |---|---|---|
 | Common | Power / Speed / Guard Core | Whole team +20% ATK / SPD / DEF for 5 waves (PokéRogue's X items). The same Core again only resets its counter to 5; different stats work together. |
-| Common | Ring Monitor | Rings (1x base value) |
+| Common | Ring Monitor | Rings (45 in zone 1, +7 per zone) |
 | Common | Boost Ring | +3 Boost for a teammate you pick |
 | Common | Ring Bundle | Heal 25 HP or 25% (pick a teammate) |
 | Common | Radio Signal | 2x duo battles for 10 waves |
-| Uncommon | Attack upgrade | One random new Attack for someone in your team, see [move-upgrades.md](move-upgrades.md) |
 | Uncommon | Chaos Drive | Red ATK +2, purple SPD +2, green DEF +2, yellow HP +4 for a teammate you pick. Flat points on top of the level stats. Max 5 per stat per character. |
 | Uncommon | Move Polish | +8 power (+3 per hit for multi-hits) for one move. Max 3 per move. |
 | Uncommon | 1-Up | Heal 60 HP or 50% (pick a teammate) |
 | Uncommon | Level Capsule | +1 level for a teammate you pick (was rare until 17 Dec 2026) |
 | Uncommon | Double or Nothing | Bet 25%, 50% or all your rings on a coin |
-| Rare | Move upgrade | One random new move |
+| Rare | Training Ticket | One free Attack at the training in the Sonic Factory ([shop.md](shop.md)) |
 | Rare | Rouge's Trade | Swap a relic for a random one of the same rarity (never an Eggman relic) |
-| Rare | Memory Chip | Get back a move you replaced (only offered when you replaced one) |
 | Rare | EXP Charm | +20% EXP, once per run |
 | Rare | Critical Lens | Team +10% crit chance, max 2 |
 | Rare | Weather Machine | Only in zones with an effect. Frostbite: everyone warm again. Winds: the clock back to 0. Heat and Mirror Ice: off for 5 turns. |
 | Rare | Emerald Shard | Whole team +1 level (was super rare until 17 Dec 2026) |
-| Super rare | Ultimate upgrade | One random new ultimate, only for characters of level 30 or higher |
+| Super rare | Golden Ticket | One free Move 1, Move 2 or ultimate at the training |
+| Super rare | Relic Capsule | Pick 1 of 2 relics (if none are left: rings) |
 | Super rare | Super EXP Charm | +50% EXP, once per run (adds up with the EXP Charm) |
 | Super rare | Impact Ring | All attacks +5% chance to flinch, max 3. Not on moves that already flinch. |
 | Ultra rare | Chaos Fusion | One of your new moves gets 1.5x power. Once per move, not on normal moves. |
 | Ultra rare | Chaos Echo | Every attack hits again for 25%, damage only. Not for ultimates and multi-hits. |
 
-- **Upgrade cards** are one fixed, random move for a random teammate, not a choice. Clicking one shows the old and the new move; BACK keeps the card.
-- **After a zone boss** (waves 10, 30, 50, 70) the cards are new moves instead of rewards: one for each teammate. Waves 10, 30 and 70: one card is always a normal move, the others are 75% an Attack, 20% a move, 5% an ultimate (level 30+). Wave 50: every card is a new **ultimate**, and a reroll shows the other ones. SKIP keeps your moves and gives a Ring Monitor's rings instead. The shop and the reroll work as usual.
+- **No move cards any more (19 Dec 2026):** you buy moves at the training in the Sonic Factory ([shop.md](shop.md)). Move Polish and Chaos Fusion stay: they make a move you have stronger.
+- **After a zone boss** (waves 10, 30, 50, 70): normal boss rewards, plus a **Training Ticket** (a **Golden Ticket** after wave 50, so every run can get an ultimate). A green note in the reward screen says so; the tickets are in the BUFFS list.
 - **Four cards** (Death Egg Blueprint) show the name and one short line.
 - **Only via the Death Egg Blueprint:** Eggman Monitor (4x rings, team -25% HP).
 - **PokéRogue's vitamin cap** is the Pokémon's IV for that stat (0-31) at +10% each; ours is a flat 5. We tried +3% and +2 points per Drive: in the sim both reach wave 50 equally often (20% and 19%), so the clearer flat points won.
@@ -57,34 +56,29 @@ The normal odds are exactly PokéRogue's.
 Full screen: the text box and the team panel at the bottom are gone while you pick.
 
 - **Left:** the shop. Every item shows what it does below its name (`short` in `src/data/items.ts`, max 18 characters). With few items Tails stands at the counter.
-- **Right:** the reward cards, with **REROLL** (and its price) and **SKIP** below them. SKIP takes nothing; after a zone boss it keeps your moves and pays rings. X points at SKIP, it never skips by itself.
-- **Top right:** TEAM (I) opens the team screen, TOSS (C) the bag.
+- **Right:** the reward cards, with **REROLL** (and its price) and **SKIP** below them. SKIP takes nothing. X points at SKIP, it never skips by itself.
+- **Top right:** TEAM (I) opens the team screen, TOSS (C) the bag. They sit left of the bag and the ring counter, with all four bottom edges on one line, and there is space between them and the RELICS / BUFFS / BATTLE LOG buttons above (Duncan's pick, 19 Dec 2026). On the reward screen the bag and the ring counter drop 2 px for this; the bag is as tall as the ring counter.
 - **Messages:** what you can't do is a red label above the button (`refuse`), what happened is a green note (`rewardNote`).
 
 ## Money
 
-One base value per wave, like PokéRogue (`(10 * wave + 175) ^ (1 + 0.005 * waveSet)`), on our own scale:
+**Since 19 Dec 2026 (Duncan):** prices are fixed, like gold in Slay the Spire, and there are no rings after a wave. You earn rings with your rank per wave, paid out per zone when you walk into the Sonic Factory. Everything about it: [rings.md](rings.md) and [mechanics.md §14](mechanics.md#14-rewards-rings-shop-and-items).
 
-```
-B(wave) = (2 * wave + 35) ^ (1 + 0.005 * zone)      zone = ceil(wave / 10) - 1
-```
+| | Rings |
+|---|---|
+| Zone payout | points (SS 5, S 3, A 2, B 1, C 0) x (10 + 3 per zone), plus Ring Bank 10% (max 100) |
+| Ring Monitor | 45 in zone 1, +7 per zone |
+| Eggman Monitor | 4x a Ring Monitor |
+| Ring bag (Piggy Bank, Treasure Dig, ring ball) | half a Ring Monitor |
+| Health Ring (20 HP or 10%) | 45 |
+| Super Ring (50 HP or 25%) | 100 |
+| Hyper Ring (100 HP or 50%) | 200 |
+| Chili Dog (100%) | 380 |
+| Revive (50%), in the shop after wave 30 | 500 |
+| Cure Ring | 125 |
+| Reroll | 45, doubles every reroll |
 
-Everything is a multiple of B, rounded down to 5, so income and prices can't drift apart.
-
-| | x B | wave 1 | wave 20 | wave 50 | wave 90 |
-|---|---|---|---|---|---|
-| Rings for winning a wave | 0.35 (elite x1.5, boss x2) | 10 | 25 | 50 | 90 |
-| Ring Monitor | 1 | 35 | 75 | 145 | 265 |
-| Eggman Monitor | 4 | 145 | 305 | 595 | 1065 |
-| Health Ring (20 HP or 10%) | 0.35 | 10 | 25 | 50 | 90 |
-| Super Ring (50 HP or 25%) | 0.8 | — | 60 | 115 | 210 |
-| Hyper Ring (100 HP or 50%) | 1.6 | — | — | 235 | 425 |
-| Chili Dog (100%) | 3 | — | — | — | 795 |
-| Revive (50%), in the shop after wave 30 | 4 | — | — | 595 | 1065 |
-| Cure Ring | 1 | 35 | 75 | 145 | 265 |
-| Reroll | 0.5, doubles every reroll | 15 | 35 | 70 | 130 |
-
-Heal prices sit between our old prices and PokéRogue's (Dec 2026). Balancing an item is one number. Heals bought in the shop or taken as a reward can go to any teammate, and in battle you can use one item per fight without losing your turn.
+Before, every amount was a multiple of a base value per wave, like PokéRogue (`B = (2 * wave + 35) ^ (1 + 0.005 * zone)`): a won wave paid 0.35 B and prices grew with B.
 
 ## Boss schedule (next update)
 
@@ -127,3 +121,38 @@ Only for one character.
 
 - Check whether ring income vs prices feels right after a few runs; tune `WAVE_RINGS` and the price multipliers in `src/data/items.ts`.
 - If dying is still too rare, make enemies hit harder, but only after the reward changes have been played for a while.
+
+## Higher odds, and what replaces the moves (built 19 Dec 2026)
+
+**Status:** built, with Duncan's changes: the Eggman Monitor stays out of the normal pool for now, and the Super Ring Monitor is dropped (too strong). It goes together with the training in the Factory ([shop.md](shop.md#the-training-in-the-pipe-decided-by-duncan-18-dec-2026)): moves leave the reward pool.
+
+**Why:** players told Duncan the rare tiers are *too* rare. On a normal wave you now have a 17% chance of at least one rare (or better) card; in a whole run that is about 16 cards.
+
+**New odds (first idea):**
+
+| Tier | Now | New | After a boss / Wild: now > new | Boss of a Wild zone: now > new |
+|---|---|---|---|---|
+| Common | 75% | 65% | 60% > 50% | 50% > 40% |
+| Uncommon | 19.04% | 24% | 26% > 30% | 28% > 32% |
+| Rare | 4.69% | 8% | 10% > 14% | 15% > 19% |
+| Super rare | 1.17% | 2.5% | 3.4% > 5% | 5.5% > 7% |
+| Ultra rare | 0.10% | 0.5% | 0.6% > 1% | 1.5% > 2% |
+
+On a normal wave the chance of at least one rare card goes from 17% to 30%. For super rare or better it goes from 3.8% to 8.7% per wave. In a run you would see about 30 rare-or-better cards instead of 16.
+
+**Built (after the sim):** in between: 70 / 21.5 / 6.5 / 1.7 / 0.3; after a boss and in Wild zones 55 / 28 / 12 / 4.2 / 0.8; the boss of a Wild zone 45 / 30 / 17 / 6.2 / 1.8. With the first idea the sim player won 54% of its runs instead of 34%; with these odds and the ticket changes it is 45% ([shop.md](shop.md#balance-sim-19-dec-2026)).
+
+**What leaves the pool:** New Move (Attack, uncommon), New Move (rare), New Move (ultimate, super rare) and the Memory Chip. Move Polish and Chaos Fusion stay: they make a move you have stronger. Without the moves, rare loses about half its weight and super rare half as well, so those tiers need new things.
+
+**Ideas to add (pick what you like):**
+
+- **Uncommon:** the **Eggman Monitor** back in the pool: 4x the rings of a Ring Monitor, but the team loses 25% HP (now only with the Death Egg Blueprint). This is the big ring choice for saving up for moves.
+- **Rare:**
+  - **Training Ticket:** one free Attack or Move 1 at the next training (built: an Attack only).
+  - **Super Ring Monitor:** 3x the rings, no catch.
+- **Super rare:**
+  - **Golden Ticket:** one free move of any slot, the ultimate too, at the next training (built: Move 1, Move 2 or the ultimate).
+  - **Relic Capsule:** pick 1 of 2 relics.
+- **Zone bosses:** their move picks (waves 10, 30, 70) become normal boss rewards plus a Training Ticket. Wave 50 (now: every card is an ultimate) gives a Golden Ticket, so every run still gets an ultimate.
+
+**Also on the list:** heals in the quick shop may get a little more expensive (Duncan: "let's see"). The balance simulation (`npm run sim`) checks all of this once it is built.

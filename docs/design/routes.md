@@ -72,7 +72,7 @@ This gives events/shop/campfire a natural place without a separate map screen.
 
 ## 5. Map screen
 
-(This was the world map. Since Dec 2026 the choice happens in the Sonic Factory hub: the row of 9 monitors stays, and the 2 choices are open with a blinking CALM / WILD! caption and a blue or red arrow under them. The same zone cards and zone window sit behind ZONES and INFO. See [hub.md](hub.md).)
+(This was the world map. Since Dec 2026 the choice happens in the Sonic Factory hub: the row of 9 monitors stays, and the 2 choices are open with a blinking CALM / WILD! caption and a blue or red arrow under them. ZONES shows the zones in a band, and INFO opens the zone window (now one slanted Heroes bold box with both zones in its header). See [hub.md](hub.md).)
 
 
 - Like now: the character's head stands on the zone it just cleared; the visited trail is faded.
@@ -100,7 +100,7 @@ This gives events/shop/campfire a natural place without a separate map screen.
 
 - **Code:** rules in `src/data/routes.ts` (`ZONE_TIERS`, `routeOptions`, `applyRouteChoice`, `WILD`, `CALM_HEAL`, `WILD_TIER_ODDS`, `WILD_BOSS_TIER_ODDS`), the map in `src/scenes/MapScene.ts` (choose mode), hooks in `BattleScene.startWave`, `calmRest`, `isWild`, `refreshWildTag`, `offerRelics` and the ring and reward code.
 - **Map:** one dotted line per offered zone, the selected one red, a red ! on the Wild zone's marker. The bottom box has a picture of both zones (their own background, the name and a CALM / WILD! tag, `src/scenes/zoneCards.ts`). Left/right picks; Z or a click opens a window with tabs like How to Play (`src/data/zoneGuide.ts`): the zone effect, every part of it, what Calm / Wild does and the badniks (up/down or a click picks a tab). On its edge: the WILD / CALM tag, the arrow back (X) and READY (Z again) to walk there. The band behind the two zones is blue with the finish flag on top, slightly see-through (`zoneBar`).
-- **Hub (Dec 2026, branch `factory-hub`):** the Sonic Factory replaces the map. All 9 monitors stay; the two options are open, with a CALM / WILD! caption and a blue or red arrow. Jumping into one opens its card (GO / INFO / BACK). ZONES opens the zone cards (Calm left, Wild right) and the zone window above. See [hub.md](hub.md).
+- **Hub (Dec 2026, branch `factory-hub`):** the Sonic Factory replaces the map. All 9 monitors stay; the two options are open, with a CALM / WILD! caption and a blue or red arrow. Jumping into one opens its card (GO / INFO / BACK). ZONES shows both zones in a band split by OR (Calm left, Wild right); the one you point at moves. A click or Z goes there, and INFO opens the zone window, with both zones in its header (click the other one, or left/right, to switch). With one open zone, ZONES shows NEXT ZONE with a big GO!. See [hub.md](hub.md).
 - **Seeded:** the two options come from the run seed (`STREAM.route`), so a reload shows the same choice; after choosing, the save remembers it (`routeStep`) and you don't choose again.
 - **Save:** `zoneOrder` (the chosen zone is swapped into its slot), `wild` (the Wild zone ids) and `routeStep`.
 - **During a Wild zone:** a red WILD! tab below the wave title (hover: what Wild does).

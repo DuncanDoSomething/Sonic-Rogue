@@ -19,6 +19,9 @@ export const TIPS = tip({
   switch: 'Before every wave you can swap who fights, {g}for free{/}. You can turn this question off in {s}Settings{/}.',
   cap: '{b}Level cap{/}! Nobody levels past the cap of this zone (it shows under {s}STATS{/}). Extra EXP is {b}lost{/}, but {g}Level Up items still work{/}.',
   shop: 'Pick {n}one{/} {g}free reward{/}. On the left is the {s}shop{/}: {n}rings{/} buy hearts for your bag.',
+  meter: () => `See the {s}meter{/} on the left? It starts {g}full{/}. Getting {b}hit{/} or taking {b}too long{/} drains it. Win while it is full for an {n}S{/} rank! ${by('Click it (or press {s}P{/})', 'Click it', 'Tap it')} to see every rank.`,
+  rank: 'Your first {s}rank{/}! Every wave you win gets one, and they pay {n}rings{/} when you reach the {s}Sonic Factory{/}.',
+  duoRank: 'A {s}duo battle{/}! While the meter {n}glows gold{/}, you can still get an {n}SS{/}: win without getting hit at all!',
 });
 export type TipId = keyof typeof TIPS;
 /** tips waarbij Tails serieus kijkt (gevaar), de rest is blij */

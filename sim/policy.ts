@@ -7,7 +7,8 @@
 import { Fighter, isGuardian, DEBRIS_TAKEN, MAX_DEBRIS, usesDebris, MAX_BOOST, MOVES, MoveDef, ULTIMATE_LEVEL, calcHit, critChance, critMult, luckyExtraChance, dodgeChance, meanHits, shieldCap, SPIKE_TAKEN, typeMultiplier } from '../src/data/fighters';
 import { isBossWave } from '../src/data/zones';
 import type { RewardDef } from '../src/data/rewards';
-import type { ItemDef } from '../src/data/items';
+import { ITEMS, type ItemDef } from '../src/data/items';
+import { train, trainPrice, trainSlots, trainState } from '../src/data/training';
 import { RELICS, type RelicDef } from '../src/data/relics';
 import { Battle, type Action, type Policy } from './engine';
 
@@ -72,6 +73,23 @@ function matchup(b: Battle, f: Fighter) {
 }
 
 export const goodPlayer: Policy = {
+  /**
+   * Training (begin van elke zone): eerst de tickets, dan rings, maar er blijft genoeg over voor heals (anderhalve Super Ring;
+   * eerst 2 Ring Monitors, maar sinds die kleiner zijn gaf de sim-speler bijna alles uit en had hij geen heals meer).
+   * Het duurste vakje dat lukt (ultimate, Move 2, Move 1, Attack), bij een teamgenoot die daar nog zijn eigen move heeft.
+   */
+  train(b, wallet) {
+    const reserve = Math.round(ITEMS.superRing.cost * 1.5);
+    for (let n = 0; n < 12; n++) {
+      const opts = b.party.flatMap(f => trainSlots(f).flatMap(s => s.now === s.orig ? s.options.slice(1).map(id => ({ f, s, id, st: trainState(f, s, id, wallet) })) : []));
+      const usable = opts.filter(o => o.st === 'ticket' || (o.st === 'buy' && wallet.rings - trainPrice(o.s.i) >= reserve));
+      if (!usable.length) return;
+      usable.sort((a, z) => Number(z.st === 'ticket') - Number(a.st === 'ticket') || z.s.i - a.s.i);
+      const best = usable.filter(o => o.st === usable[0].st && o.s.i === usable[0].s.i);
+      const o = best[Math.floor(b.rng() * best.length)];
+      train(o.f, o.s, o.id, wallet);
+    }
+  },
   item(b) {
     const p = b.player;
     const heals = ['chiliDog', 'hyperRing', 'superRing', 'healthRing'].filter(id => (b.bag[id] ?? 0) > 0);
@@ -258,15 +276,15 @@ export const goodPlayer: Policy = {
         case 'superExp': return 10;
         case 'shard': return 9;
         case 'expCharm': case 'critLens': case 'impact': return 8;
-        case 'level': case 'ultUp': case 'moveUp': return 7;
+        case 'level': return 7;
+        case 'goldTicket': return 8;
+        case 'trainTicket': return 6;
         case 'chaosDrive': return 6.5;
         case 'polish': return 6;
-        case 'attackUp': return 5.5;
         case 'core_atk': return isBossWave(b.wave + 1) ? 6 : 5;
         case 'core_spd': case 'core_def': return 4.5;
         case 'boostRing': return b.player.boost <= 3 ? 4.5 : 2.5;
         case 'weather': return 4;
-        case 'keepMoves': return 0;
         case 'rings': return 3.5;
         case 'signal': return teamHp > 0.7 ? 3 : 1;
         case 'alarm': return teamHp > 0.8 ? 3 : 0;

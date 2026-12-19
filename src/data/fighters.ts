@@ -268,7 +268,7 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   hardShell: { id: 'hardShell', name: 'Hard Shell', desc: 'The first hit on it only does half damage.', short: 'First hit on it: half damage.' },
   charger:   { id: 'charger', name: 'Charge', desc: 'Every few turns it charges up. Its next attack does double damage.', short: 'Charges up, then hits 2x.' },
   spikes:    { id: 'spikes', name: 'Spikes', desc: 'Hitting it hurts: you take 1/8 of the damage you deal. It never KOs you.', short: 'Hitting it hurts you a bit.' },
-  piggyBank: { id: 'piggyBank', name: 'Piggy Bank', desc: 'Its DEF rises every turn (up to +2), so hit it hard and fast. Drops double rings.', short: 'DEF +1 each turn (max +2). 2x rings.' },
+  piggyBank: { id: 'piggyBank', name: 'Piggy Bank', desc: 'Its DEF rises every turn (up to +2), so hit it hard and fast. Drops a bag of rings.', short: 'DEF +1 each turn (max +2). Ring bag.' },
   shellUp:   { id: 'shellUp', name: 'Shell Up', desc: 'When a shield breaks it hides in its shell: the next hit deals 50% less damage. It also charges up a Tank Slam that does 1.5x damage.', short: 'Shield breaks: hides, then Tank Slam.' },
   bomber:    { id: 'bomber', name: 'Bomb Toss', desc: 'It lights a bomb that goes off after 3 of its turns, for 35% of your fighter\'s max HP. Beat it first, switch, or Guard the blast.', short: 'Bomb: 35% HP after 3 turns.' },
   mirror:    { id: 'mirror', name: 'Mirror Shine', desc: 'Every other turn it shines: hits on it that turn bounce half of the damage back at you. Wait it out, switch, or hit it anyway.', short: 'Every other turn: reflects half.' },
@@ -721,7 +721,7 @@ export const MOVES: Record<string, MoveDef> = {
   teamGuard:    { id: 'teamGuard', animOf: 'guard', info: 'Goes first. Blocks the next 2 hits on your team, also after a switch.', name: 'Team Guard', power: 0, accuracy: 100, priority: 3, anim: 'glide', cost: 3, guard: true, guardKind: 'team', desc: 'Goes first and covers everyone: the next 2 hits on your team are blocked, also after a switch. Not twice in a row.' },
   spikeCounter: { id: 'spikeCounter', name: 'Spike Guard', power: 150, accuracy: 100, priority: 0, anim: 'punch', counter: true, desc: 'A counter with both fists.' },
   deepImpact:   { id: 'deepImpact', animOf: 'drillPunch', info: 'Strikes first, 2-5 hits. Every hit has a 50% chance to lower DEF by 1.', name: 'Deep Impact', power: 20, accuracy: 100, priority: 1, anim: 'punch', cost: 3, multiHit: true, targetStages: { def: -1 }, targetChance: 0.5, desc: 'Strikes first with 2-5 blows that crack armor: every hit has a 50% chance to lower the DEF of the enemy by 1.' },
-  treasureDig:  { id: 'treasureDig', animOf: 'drillPunch', info: 'Strikes first from under the ground. A KO gives 2x rings from this wave.', name: 'Treasure Dig', power: 80, accuracy: 100, priority: 1, anim: 'punch', cost: 2, treasure: true, desc: 'Digs under the enemy and strikes first. If it KOs the enemy, he finds treasure: 2x rings from this wave.' },
+  treasureDig:  { id: 'treasureDig', animOf: 'drillPunch', info: 'Strikes first from under the ground. A KO digs up a bag of rings.', name: 'Treasure Dig', power: 80, accuracy: 100, priority: 1, anim: 'punch', cost: 2, treasure: true, desc: 'Digs under the enemy and strikes first. If it KOs the enemy, he finds treasure: a bag of rings.' },
   sharedHeat:   { id: 'sharedHeat', info: 'Like Maximum Heat, but his ATK raises go to the next teammate who comes in (max +4).', name: 'Shared Heat', power: 100, scaling: 'atk', accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, windup: 'sharedDive', desc: 'Charges for a turn, then dives: stronger per ATK stage. His ATK raises are not lost: the next teammate who comes in gets them (up to +4).' },
   sharedDive:   { id: 'sharedDive', name: 'Shared Heat', power: 100, scaling: 'atk', accuracy: 100, priority: 0, anim: 'ultimate', sure: true, spendAtk: true, shareAtk: true, desc: '' },
   flowerToss:   { id: 'flowerToss', animOf: 'spinAttack', basic: true, info: 'Heals the most hurt teammate 8% HP, also on the bench. Builds Boost.', name: 'Flower Toss', power: 40, accuracy: 95, priority: 0, anim: 'spin', boostGain: 1, nurse: 0.08, desc: 'Tosses a bunch of flowers. The most hurt teammate heals 8% of their max HP, also on the bench. Free, and builds Boost.' },
@@ -1307,6 +1307,8 @@ export class Fighter {
   extraMoves: string[] = [];
   /** Move Upgrades: gewone move-id -> het alternatief dat hij nu heeft (zie moveAlts.ts). */
   swaps: Record<string, string> = {};
+  /** Training (training.ts): alternatieven die hij ooit kocht; die kan hij gratis weer nemen */
+  owned: string[] = [];
   /** zijn gewone moves, met de upgrades erin */
   get kit(): string[] { return this.def.moves.map(m => this.swaps[m] ?? m); }
   get ultId(): string | undefined { return this.def.ultimate && (this.swaps[this.def.ultimate] ?? this.def.ultimate); }

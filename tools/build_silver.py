@@ -223,6 +223,7 @@ if len(sys.argv) > 3:
     P = sys.argv[3]
     put = lambda src, *dst: Image.open(os.path.join(P, src)).save(os.path.join(OUT, *dst))
     put('cs_art_B_getekend.png', 'menu', 'cs_art_silver.png'); put('cutin_silver.png', 'cutin', 'silver.png')
+    # (daarna tools/build_goalposts.py draaien: die zet het bord in de ronde rand van de rest)
     put('goal_silver.png', 'menu', 'goal_silver.png'); put('goal_silver_mid.png', 'menu', 'goal_silver_mid.png'); put('portrait_silver.png', 'menu', 'portrait_silver.png')
     for mood in ('normal', 'angry', 'happy', 'sad', 'smug'): put('talk_silver.png', 'menu', f'talk_silver_{mood}.png')   # (nog een gezicht voor alles)
     # 'gewonnen'-bordje: hetzelfde handje als de anderen, op zijn eigen kleur

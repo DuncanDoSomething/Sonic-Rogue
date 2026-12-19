@@ -30,7 +30,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 
 ## 1. Run structure
 
-- **Start:** pick up to 3 characters (the first is the leader). The party starts at **Lv 5** with **100 rings**. A new run opens Tails' starter-relic screen, then the **Sonic Factory** (only Route 99's monitor is open), then wave 1.
+- **Start:** pick up to 3 characters (the first is the leader). The party starts at **Lv 5** with **100 rings**. A new run starts in the **Sonic Factory**: Tails waits on your path next to the Sonic Rush goal ring and gives you your start relic (1 of 4, or RANDOM; you can't skip it) and tells you the way before he flies off (the chao does that from the next visit), then the zones open (only Route 99's monitor) and you go to wave 1 (`src/scenes/tailsGift.ts`, docs/design/hub.md).
 - **Length:** Classic mode, **90 waves**: 9 zones of 10 waves.
 - **Zone order:** Route 99, Leaf Forest, then you choose: after every zone the Sonic Factory opens 2 monitors (in its row of 9) with open zones of the lowest tier that still has open zones ({Sunset Hill, Music Plant, Toy Kingdom}, {Twinkle Snow, Ice Paradise}, {Hot Crater, Sky Canyon}). One is Calm (team heals 25% on arrival), one is Wild (tougher, better rewards). With 1 open zone there is no choice. See [routes.md](routes.md).
 - **Special waves:**
@@ -45,7 +45,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 - **Sonic Factory (the hub, replaces the world map):** at the start of the run, at the start of every zone after the first, and before wave 90. You walk around as Sonic (movement and animations 1:1 with Sonic Advance 3) and jump into a monitor to go to a zone; ZONES does the same with the mouse or on touch. From zone 3 it is where you pick the next zone. The last monitor in the row is the final zone; it opens before wave 90. See [hub.md](hub.md) and [routes.md](routes.md).
 - **Saving:** the run auto-saves at the start of every wave, and after a win before the rewards (as wave + 1). Save & Quit goes back to the title. The run has a seed: the enemy, rival, duo roll and rewards of a wave are the same after reloading. In-fight luck (damage roll, crits, accuracy, dodges, multi-hit counts) is not seeded.
 - **End:** losing (nobody left alive) deletes the save and shows the Summary. Winning wave 90 shows the Ending, then the Summary.
-- **Battle Style "Switch"** (default): before every wave after wave 1 the game asks whether you want to switch characters (free).
+- **Battle Style "Switch"** (default): before every wave after wave 1 the game asks whether you want to switch characters (free). While that question is up, the little team heads above your HP box fade out and come back after it (Duncan: they looked awkward next to it).
 
 ## 2. Stats, types and damage
 
@@ -475,7 +475,7 @@ At the start of every wave (also rival and boss waves) the gacha machine is play
 
 | Ball | Effect | Rarity |
 |---|---|---|
-| Rings | 3x rings this fight | common |
+| Rings | 3 bags of rings if you win | common |
 | Sonic | Team +1 ATK, SPD and DEF | common |
 | Eggman 1 | Remove all stat changes | common |
 | Eggman 2 | The whole team (bench included) takes 10% max HP damage; it can't KO | common |
@@ -483,7 +483,7 @@ At the start of every wave (also rival and boss waves) the gacha machine is play
 | Eggman 3 (worst) | Reverse the stat changes of every character on the field, enemies included (+2 becomes −2), and you can't switch for 3 turns | rare |
 
 - **Odds:** common 90%, rare 10% (so 22.5% per common ball, 5% per rare ball).
-- **Eggman 3** can't roll on the first wave of Toy Kingdom.
+- **Eggman 2 and Eggman 3** can't roll on the first wave of Toy Kingdom (decided by Duncan: you shouldn't lose HP the moment you arrive). That wave rolls from Rings, Sonic and Eggman 1 (30% each) and the Chao (10%).
 - Eggman 1 and 3 matter because stat stages carry over between waves when you don't switch.
 
 #### Twinkle Snow: Frostbite (decided by Duncan)
@@ -605,34 +605,38 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 
 - **Reward cards**
   - **Choice:** 3 cards (4 with Death Egg Blueprint); pick 1. The full list with effects is in [rewards.md](rewards.md).
-  - **Tier odds:** PokéRogue's: common 75 / uncommon 19.04 / rare 4.69 / super rare 1.17 / ultra rare 0.1 %.
-    - After a boss or extra-boss fight, and in Wild zones: 60 / 26 / 10 / 3.4 / 0.6.
-  - **After a zone boss:** new moves instead of rewards, see rewards.md.
+  - **Tier odds:** common 70 / uncommon 21.5 / rare 6.5 / super rare 1.7 / ultra rare 0.3 % (until 19 Dec 2026 PokéRogue's 75 / 19.04 / 4.69 / 1.17 / 0.1).
+    - After a boss or extra-boss fight, and in Wild zones: 55 / 28 / 12 / 4.2 / 0.8; the boss of a Wild zone 45 / 30 / 17 / 6.2 / 1.8.
+  - **After a zone boss:** normal boss rewards plus a Training Ticket (wave 50: a Golden Ticket), see rewards.md. Moves are not rewards any more: you buy them at the **training** (open from the visit after zone 1) in the Sonic Factory (see [shop.md](shop.md)), for a fixed price: Attack 260, Move 1 300, Move 2 450, ultimate 800 rings. A Training Ticket pays an Attack, a Golden Ticket any other slot.
   - **Order:** running Cores and the Radio Signal count down when you take your reward, before the new one is added. So a fresh Core lasts 5 full waves.
   - **Stats:** (level stat + 2 per Chaos Drive, 4 for HP) × 1.2 with a Core.
   - **Power:** (move power + Move Polish) × 1.5 with Chaos Fusion. The fight menu shows the total, and what Polish added.
   - **Chaos Echo:** a second hit with 25% of the damage multiplier and no side effects of the move. It can crit, and passives that react to hits (Sabotage, Guardian) do trigger.
-- **Rings**
-  - **Base value:** `(2 × wave + 35)^(1 + 0.005 × zone)`, rounded down to multiples of 5.
-  - **Wave rings:** 35% of the base value; ×2 on boss waves.
-  - **Multipliers:** Piggy Bank ×2, Magnet ×2, Shovel Claw ×1.2, Light Shield ×1.1 after wave 10, Time Attack ×2.
+- **Rings** (since 19 Dec 2026, design in [rings.md](rings.md); rules in `src/data/ranks.ts`)
+  - **No rings after a wave.** Every won wave gets a rank: S (within the par, the enemy never hurt you), A (within the par), B (won), C (someone on your team was KO'd). Duo battles: SS (the enemies never hit you, 5 points), S (within 2 turns), A (within 3), B, C. Using an item does not cost the S. Only real damage from the enemy counts as being hit (its attacks, its spikes, a reflection); statuses such as poison and zone effects such as the gachapop or the heat do not (Duncan, 19 Dec 2026). A KO is always a C, also from frostbite.
+  - **Par:** badniks, elites, duos and rivals 2 turns; zone boss 5; main boss and the final 6. Time Attack: +1 turn.
+  - **Rank meter:** on the left of the field, like Sonic Rush's tension gauge: red (S), yellow (A), blue (B) drain as you lose a rank. In a duo battle a soft gold glow with slowly rising sparkles shows that SS is still possible; the first hit ends it with a short burst. The clock shows the coming turn: yellow on the last turn within the par, red after it. Nothing blinks. A won wave flashes its rank letter.
+  - **Zone payout:** when you walk into the Sonic Factory: points (SS 5, S 3, A 2, B 1, C 0) × (10 + 3 per zone) rings, plus the Ring Bank: 10% of what you bring (max 100). Wild ×1.5, Shovel Claw ×1.2, Light Shield ×1.1 (after zone 1). The "GOT THROUGH" screen shows every wave, RANK BONUS, RING BANK, TOTAL and the zone rank (the average: S from 2.6, A from 1.8, B from 1).
+  - **Ring bags** (half a Ring Monitor): a beaten Piggy Bank, a KO with Treasure Dig, and 3 from the Gachapop's ring ball.
+  - **Ring Monitor:** 45 rings in zone 1, +7 per zone; Eggman Monitor 4×.
+  - **SCORE window:** click the meter (or press P): a window like RELICS and BUFFS with a slanted Rush bar per rank (the rank letter + what you need, with this fight's par; the rank the meter is on now lit up with NOW), and YOUR SCORES below: this zone's ranks so far (`src/scenes/scoreWindow.ts`). Tails' tips: the meter (and that you can click it) before your first turn, the payout after your first rank, the gold glow in your first duo.
   - **Ring Thief:** steals rings, and you get them back ×1.5 if you beat it.
 - **Shop** (left of the reward cards)
-  - **Price:** base value × item multiplier.
+  - **Price:** fixed, like gold in Slay the Spire (Duncan, 19 Dec 2026; about what they cost in zone 3 before).
   - **Items:**
 
-    | Item | Price × | From wave | Effect |
+    | Item | Price | From wave | Effect |
     |---|---|---|---|
-    | Health Ring | ×0.35 | 1 | heal 20 HP or 10% |
-    | Super Ring | ×0.8 | 11 | heal 50 HP or 25% |
-    | Hyper Ring | ×1.6 | 31 | heal 100 HP or 50% |
-    | Chili Dog | ×3 | 51 | full heal |
-    | Revive | ×4 | 30 | bring a KO'd teammate back at 50%. Before that, a KO lasts until the zone boss is beaten |
-    | Cure Ring | ×1 | 1 | clears stun, freeze, poison and lowered stats of one teammate (bench too) |
+    | Health Ring | 45 | 1 | heal 20 HP or 10% |
+    | Super Ring | 100 | 11 | heal 50 HP or 25% |
+    | Hyper Ring | 200 | 31 | heal 100 HP or 50% |
+    | Chili Dog | 380 | 51 | full heal |
+    | Revive | 500 | 30 | bring a KO'd teammate back at 50%. Before that, a KO lasts until the zone boss is beaten |
+    | Cure Ring | 125 | 1 | clears stun, freeze, poison and lowered stats of one teammate (bench too) |
 
     - Amounts are PokéRogue's potions and revive, with the waves scaled from 200 to 90. Prices are a middle ground between PokéRogue's and our old ones (Dec 2026). Only the Hyper Ring heals at least 100 HP instead of 200, because our characters have about half the HP.
     - Nothing leaves the shop anymore: later waves only add items.
-  - **Reroll:** costs 50% of the base value and doubles with every reroll on the same screen. Magic Gloves make the first one free.
+  - **Reroll:** 45 rings, doubling with every reroll on the same screen. Magic Gloves make the first one free.
   - **Buying:** you first pick who gets it (or your bag) and can still go back; you pay when you pick. It does not close the screen. Egg Mobile Core halves item prices.
   - **Heal strength:** heals in battle are ×0.5 against Anti-Heal, ×0.75 with Egg Engine and ×1.2 with Jet Anklet.
 - **Bag:** 2 slots and 1 item per fight. Tails' Toolbox: +1 slot (+2 after wave 20) and 2 items per fight.
@@ -678,7 +682,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Warrior Feather (uncommon): crits heal the attacker 10% max HP.
   - Life Belt (rare): every HP change on your team (damage, heals, poison, recoil, relic self-damage) gives +1% damage, max +50%. Resets after the zone boss.
 - **Neutral relics:**
-  - Shovel Claw (common): +20% rings, 15% chance to dig up a Health Ring.
+  - Shovel Claw (common): +20% zone payout, 15% chance to dig up a Health Ring.
   - Magic Gloves (common): first reroll free.
   - Small "nice to have" commons (added Dec 2026 so the pool isn't seen in full every run):
     - Star Post: after every rival fight the team heals 15%.
@@ -715,8 +719,8 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **Starter relics** (Tails' guide)
   - **The screen:** one random Speed, Fly and Power starter, plus one random Eggman relic, plus RANDOM (any of the 12 starters). No skip.
   - **Speed:**
-    - Light Shield: waves 1–10 dodge the first hit each wave; after that +10% rings.
-    - Time Attack: win in ≤ 3 turns for ×2 rings; every 10 such wins, SPD +1 at wave start (max +3).
+    - Light Shield: waves 1–10 dodge the first hit each wave; after that +10% zone payout.
+    - Time Attack: your par is 1 turn longer; every 10 waves won within the par, SPD +1 at wave start (max +3).
     - Ring Energy: +1% damage per 25 rings, max +50%.
     - Training Weights: until wave 30 SPD −1 and +50% EXP; after that SPD ≥ +1.
   - **Fly:**

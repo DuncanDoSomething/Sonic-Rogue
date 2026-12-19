@@ -95,6 +95,13 @@ export class RingCounter {
     this.ring = scene.add.sprite(x + RingCounter.RING_X, y + RingCounter.RING_Y, 'ui', 'ring_0').setDepth(20).play('ring_spin');
   }
 
+  /** De teller op een andere hoogte; de draaiende ring (die los staat, zodat rings ernaartoe vliegen) gaat mee. */
+  setY(y: number) {
+    this.root.setY(y);
+    this.ring.setY(y + RingCounter.RING_Y);
+    return this;
+  }
+
   setText(text: string) {
     const n = Number(text) || 0;
     if (n !== this.value && this.value >= 0) {

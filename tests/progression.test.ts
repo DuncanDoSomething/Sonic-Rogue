@@ -1,30 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { BAG_SIZE, ITEMS, bagCount, baseValue, formatRings, priceAt, rerollCost, shopStock, waveRings } from '../src/data/items';
+import { BAG_SIZE, ITEMS, bagCount, formatRings, priceAt, rerollCost, rewardRings, ringBag, shopStock } from '../src/data/items';
 import { Fighter } from '../src/data/fighters';
 import { zoneBossFor, rollZoneBosses, ZONE_BOSSES, ZONE_POOLS, canHaveRival, isBossWave, isMainBossWave, rollZoneOrder, zoneForWave, ZONES } from '../src/data/zones';
 import { isUnlocked } from '../src/data/unlocks';
 import { expShareAfter } from '../src/data/fighters';
 
 describe('shop', () => {
-  it('prijzen en inkomen groeien samen mee met de wave (basisbedrag zoals PokéRogue)', () => {
-    expect(priceAt(ITEMS.healthRing, 1)).toBe(15);
-    expect(priceAt(ITEMS.healthRing, 50)).toBeGreaterThan(priceAt(ITEMS.healthRing, 20) * 1.5);
-    // een volle heal (Chili Dog) kost altijd ongeveer 12 gewonnen waves
-    for (const w of [1, 20, 50, 90]) {
-      const ratio = priceAt(ITEMS.chiliDog, w) / waveRings(w);
-      expect(ratio).toBeGreaterThan(10);
-      expect(ratio).toBeLessThan(16);
-    }
-    expect(waveRings(30, 'boss')).toBeGreaterThan(waveRings(30));
-    expect(baseValue(90)).toBeGreaterThan(baseValue(1) * 6);
+  it('vaste prijzen, zoals goud in Slay the Spire (Duncan, 19 dec 2026): wave 1 en wave 89 hetzelfde', () => {
+    expect([ITEMS.healthRing, ITEMS.superRing, ITEMS.hyperRing, ITEMS.chiliDog, ITEMS.revive, ITEMS.cureRing].map(i => priceAt(i))).toEqual([45, 100, 200, 380, 500, 125]);
+    expect(priceAt(ITEMS.healthRing, 1)).toBe(priceAt(ITEMS.healthRing, 89));
+    // wat je los vindt groeit een beetje per zone: een Ring Monitor 45 in zone 1, 100 in zone 9; een zakje is de helft
+    expect([1, 11, 89].map(w => rewardRings(w, 1))).toEqual([45, 50, 100]);
+    expect(ringBag(1)).toBe(20);
   });
   it('reroll wordt elke keer dubbel zo duur', () => {
     expect(rerollCost(10, 1)).toBe(rerollCost(10, 0) * 2);
   });
 
-  it('de shop gebruikt de prijs van de huidige zone', () => {
-    const stock = shopStock(15);
-    expect(stock.find(i => i.id === 'healthRing')?.price).toBe(priceAt(ITEMS.healthRing, 15));
+  it('de shop gebruikt de vaste prijs', () => {
+    expect(shopStock(15).find(i => i.id === 'healthRing')?.price).toBe(45);
+    expect(shopStock(80).find(i => i.id === 'healthRing')?.price).toBe(45);
   });
   it('er valt nooit iets uit de shop: alleen meer keuze', () => {
     let had: string[] = [];

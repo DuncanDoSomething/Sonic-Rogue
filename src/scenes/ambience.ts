@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 // en niet stil tijdens de hit-stop), zodat de achtergrond rustig blijft wat er ook gebeurt.
 // ---------------------------------------------------------------------------
 
-const W = 480;
+const FIELD_W = 480;
 
 /** Pixel-sprites als tekst: elk teken een kleur uit het palet, '.' is leeg. */
 const SPRITES: Record<string, { rows: string[][]; pal: Record<string, number> }> = {
@@ -82,7 +82,7 @@ interface Layer {
 }
 
 /** Het veld boven het paneel (onder de y van het paneel ligt de HUD). */
-const FIELD_H = 222;
+const FIELD_HEIGHT = 222;
 
 const ZONES: Record<string, Layer[]> = {
   // Route 99: af en toe een zwermpje vogels ver weg in de lucht
@@ -153,13 +153,17 @@ interface Particle {
 
 const R = (r: Range) => r[0] + Math.random() * (r[1] - r[0]);
 
+/** Sfeer in een vak in plaats van over het hele veld (de keuze in de Sonic Factory): de deeltjes in `into`, met `mask`. */
+export interface AmbienceBox { into: Phaser.GameObjects.Container; mask?: Phaser.Display.Masks.GeometryMask; x: number; y: number; w: number; h: number }
+
 /**
  * Start de sfeer van een achtergrond (de key uit BACKDROPS). Geeft een stop-functie terug die de deeltjes
- * rustig laat vervagen. Zonder sfeer voor die key: niets.
+ * rustig laat vervagen (`now` = meteen weg). Zonder sfeer voor die key: niets. Met `box` in dat vak.
  */
-export function startAmbience(scene: Phaser.Scene, key: string): () => void {
+export function startAmbience(scene: Phaser.Scene, key: string, box?: AmbienceBox): (now?: boolean) => void {
   const layers = ZONES[key];
   if (!layers) return () => {};
+  const W = box?.w ?? FIELD_W, FIELD_H = box?.h ?? FIELD_HEIGHT, OX = box?.x ?? 0, OY = box?.y ?? 0;
   ensureTextures(scene);
   const parts: Particle[] = [];
   const debt = layers.map(() => 0);
@@ -173,6 +177,7 @@ export function startAmbience(scene: Phaser.Scene, key: string): () => void {
       const isPixel = !!SPRITES[layer.sprite] || layer.sprite === 'wisp';
       const tex = isPixel ? `amb_${layer.sprite}_0` : layer.sprite;
       const spr = scene.add.sprite(0, 0, tex).setScale(scale).setDepth(layer.depth);
+      if (box) { box.into.add(spr); if (box.mask) spr.setMask(box.mask); }
       if (layer.add) spr.setBlendMode(Phaser.BlendModes.ADD);
       if (layer.tints) spr.setTint(layer.tints[Math.floor(Math.random() * layer.tints.length)]);
       if (layer.anim) { const c = BALLOONS[Math.floor(Math.random() * BALLOONS.length)]; spr.setTexture(`fx_balloon_${c}_0`).play(`${layer.anim}${c}`); }
@@ -219,7 +224,7 @@ export function startAmbience(scene: Phaser.Scene, key: string): () => void {
       p.age += dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
       const sx = p.sway ? Math.sin(p.phase + p.age * p.swayHz * Math.PI * 2) * p.sway : 0;
-      p.spr.setPosition(Math.round(p.x + sx), Math.round(p.y));
+      p.spr.setPosition(OX + Math.round(p.x + sx), OY + Math.round(p.y));
       if (L.frames && L.frames > 1) {
         p.frameT += dt * 1000;
         if (p.frameT >= (L.frameMs ?? 200)) { p.frameT = 0; p.frame = (p.frame + 1) % L.frames; p.spr.setTexture(`amb_${L.sprite}_${p.frame}`); }
@@ -237,5 +242,5 @@ export function startAmbience(scene: Phaser.Scene, key: string): () => void {
   scene.events.on(Phaser.Scenes.Events.UPDATE, update);
   const kill = () => { scene.events.off(Phaser.Scenes.Events.UPDATE, update); parts.forEach(p => p.spr.destroy()); parts.length = 0; };
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, kill);
-  return () => { fading = true; };
+  return (now = false) => { if (now) kill(); else fading = true; };
 }

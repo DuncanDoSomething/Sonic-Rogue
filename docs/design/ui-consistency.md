@@ -5,6 +5,7 @@
 - **Colours** (`RICH` in `src/scenes/richText.ts`): numbers gold, stats cyan, good things green, bad things orange, tiers in their tier colour.
 - **Markup:** `{n}…{/}` gold, `{s}…{/}` cyan, `{g}…{/}` green, `{b}…{/}` orange. It works in the textbox (`richMsg`) and now also in tooltips (`richTip` / `richText`).
 - **Boxes:** `bold` and `slab` in `src/scenes/uiKit.ts` (Heroes); `glass` / `plate` for the HUD during a fight (Advance).
+- **Goal post** (the sign with your character left of your HP box): round corners, option C from the mock-ups (Duncan, 18 Dec 2026). All signs (every character, win, KO, the back and the half-turned frames) come from `tools/build_goalposts.py`; the corner is one row profile (`CORNER`) there. Silver's portrait comes from `tools/build_silver.py`, so run `build_goalposts.py` after it.
 
 The screenshots are local only: `.dashtmp/uiaudit/` (sheet_0 … sheet_4).
 
@@ -47,6 +48,7 @@ Earlier: `showHudTip` now draws through `richTip` (it also shrinks to short text
 - **One input path.** Every screen listens to keys. A controller (`src/controls.ts`) and the on-screen buttons (`src/scenes/keyBar.ts`) press those same keys, so a new screen works with everything as soon as its keys work.
 - **Key hints are buttons.** Never write "Z pick  X back" as plain text: use `keyBar(...)`. It draws the letter, the controller button or just the word, and it can be clicked. Full screens have a red `BACK` on the bottom right. In a battle there is no BACK: the move box and (for the second hero of a duo) the text box have a small arrow in their bottom right corner (`backArrow`), and panels that pop up (stats, enemy, zone, types, relics) close when you tap the field.
 - **Centred.** The font is 7 x 7 px, and an outline pushes the letters 2 px right and down. Put every word on a plate with `centerIn(text, x, y, w, h, lean)` from uiKit, with the same numbers as the plate; never guess the offset by hand. Titles at the top left go through `titleBanner` or `glassTitle`, which make the plate as wide as the word. On a slanted card the middle moves to the right the higher you go. `keyBar` takes care of itself; for other buttons that gain or lose their outline use `outline(...)` from uiKit, so the word does not jump.
+- **Text without a plate of its own** (a line in a list, two lines on a tab): `middleIn(text, y, h)` puts the letters in the middle of the row, `glyphTop(text, top)` puts the top of the letters on a line. Never a hand-made `y + 5`. Every text stays on its own line: make the box wide enough for the longest name, and wrap explanations with `richText` at a width that fits. Check this on every screen you touch (Duncan, 19 Dec 2026).
 - **Yes / No.** A question with two answers shows as two buttons in the bottom right corner, where Fight and Party are.
 - **Controller** is still in testing: it only works with `?test` in the URL (`PADS` in controls.ts).
 - **Sentences that name a key** use `by(keys, pad, touch)` and `controls.name('c')`.
@@ -67,6 +69,9 @@ Earlier: `showHudTip` now draws through `richTip` (it also shrinks to short text
 ## Types and traits (18 Dec 2026)
 
 - **Type icons** have a thin white edge (`tools/build_type_icons.py`): `type_x` 16 px, `type_x_s` 14 px for on a portrait, `type_x_core` 10 px without an edge for in a row of text or on a coloured plate. Never scale them.
+- **Portraits in a small slot** (19 Dec 2026): crop around the face, not the middle of the picture (most portraits look to the left), and put a dark character on a light background, a white one on a dark background. Show something that is not chosen a little darker, never see-through: a dark portrait on a dark tab disappears.
+- **A window for one character takes that character's colour** (19 Dec 2026): the training window uses the hue of `HERO_COLORS` with the brightness of the blue window per part, so text stays readable and a dark character (Shadow) stays dark.
+- **Move arrows** (19 Dec 2026): the green up and orange down arrow after a move name are pixel images (`arrow_up` / `arrow_down`, 9x9, drawn in BootScene), for every hero.
 - **Your type** is on the name bar above the text box: face on the left, the name in the middle, the type on the right, with the green or orange arrow in front of it in a 1v1. It follows whoever is choosing. The HP box has no type icon, so notes and the snowflake always fit.
 - **Enemy type:** see below (small, left of the level).
 - **Silver's moves** each have a type: a slanted block in the colour of the type in front of the name, which becomes one shape with the gold bar when you pick it.

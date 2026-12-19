@@ -1,6 +1,82 @@
-# The shop in the Sonic Factory (ideas, Dec 2026)
+# The shop in the Sonic Factory: the training (Dec 2026)
 
-**Status:** brainstorm. Duncan picks a direction later; nothing here is built.
+**Status (19 Dec 2026): the training is built** (layout B, chosen by Duncan), with fixed prices. Code: `src/data/training.ts` (rules and prices) and `src/scenes/training.ts` (the screen). Ideas for more Factory things are further down.
+
+## The training in the pipe (decided by Duncan, 18 Dec 2026)
+
+- **Two places to spend rings.**
+  - The quick shop after every wave stays, for staying healthy: heals, Revive, Cure Ring. Heals may get a little more expensive later ("let's see").
+  - The pipe in the Factory is the **training**, where you buy moves.
+- **Moves left the reward pool.** There are no more move cards (Attack, move and ultimate upgrades) after a wave, and no Memory Chip: in the training, a move you had before is free to take back. What replaced them is in [rewards.md](rewards.md#higher-odds-and-what-replaces-the-moves-built-19-dec-2026).
+- **Expensive, with a fixed price per slot** (Duncan, 19 Dec 2026: you save up for a move, so its price must never go up while you save):
+
+  | Slot | Price |
+  |---|---|
+  | Attack | 260 rings |
+  | Move 1 (the cheap move) | 300 rings |
+  | Move 2 (the big move) | 450 rings |
+  | Ultimate | 800 rings |
+
+  The first version grew with the wave (2x / 3x / 6x / 10x the base value). For scale: you start with 100 rings, and a won wave pays about 35 rings on wave 11 and 70 on wave 51. The Eggman Monitor (4x rings, team -25% HP) stays out of the normal reward pool for now (Duncan).
+- **The pace** (Duncan's goal, checked in the sim):
+
+  | Hub visit | Duncan's goal | Rings (p25 / median / p75 / p90) | What that buys |
+  |---|---|---|---|
+  | Before wave 1 | no move yet | 100 | nothing: the cheapest move is 260 |
+  | Wave 11 | 1 Attack, 2 with luck | 240 / 244 / 270 / 333 | the zone boss's Training Ticket pays the first Attack; about 1 in 4 runs can buy a second one |
+  | Wave 21 | 1 or 2 Move 1 | 371 / 454 / 497 / 550 | 1 Move 1; a second one with a Golden Ticket |
+  | Wave 31 | at least 1 Move 2 | 453 / 547 / 665 / 816 | 1 Move 2 for 3 in 4 runs |
+  | Wave 41 | about 2 Move 2s | 451 / 613 / 772 / 925 | the second Move 2 |
+
+  The rings are what the sim player has when it walks in, after buying at the visits before (600 runs on HARD). It uses its tickets first, then buys the most expensive slot it can pay while it keeps some rings for heals.
+- **Tickets:**
+  - A **Training Ticket** pays an Attack. It is a rare reward, and the zone bosses of waves 10, 30 and 70 give one, so everyone gets a new Attack after wave 10.
+  - A **Golden Ticket** pays any other slot: Move 1, Move 2 or the ultimate. It is a super rare reward, and the zone boss of wave 50 gives one, so every run can get an ultimate.
+  - At first a Training Ticket also paid Move 1, a Golden Ticket only Move 2 or the ultimate, and both showed up more often (weight 2 and 1.5 in their tier, now 1). In the sim they piled up (5 by wave 41), so rings hardly mattered.
+- **The training opens after zone 1** (Duncan, 19 Dec 2026): with 100 rings and no tickets you can't buy anything before wave 1 anyway, so on the first visit it is shut. The little screen above the pipe shows static with CLOSED (like a locked monitor), the banner under it says "Opens after zone 1", TRAIN is not in the top bar, jumping in bonks with CLOSED! and V says OPENS AFTER ZONE 1. Tails tells you it opens after your first zone. On the visit after zone 1 the screen is the machine's own blinking SA3 arrow again, the banner says "Now open!", and the chao starts with "The TRAINING is open now!" (an OPEN! caption and a gold arrow under the pipe were tried; Duncan had them removed). The sim only trains from wave 11 too.
+- **A ticket shows:** while you have a Training Ticket or Golden Ticket, TRAIN has a gold border and a white arrow bobs under the pipe, so you don't leave the hub without using it (Duncan, 19 Dec 2026).
+- **Rules:**
+  - The ultimate slot opens at level 30.
+  - Your own move and moves you bought before are free to take back (`Fighter.owned`, kept in the save).
+  - Training something that costs rings or a ticket asks first ("TRAIN HOMING CHAIN? Costs 300 rings. You can switch back for free.").
+
+### The screen (layout B)
+
+- **Getting there:** TRAIN (V, or the left shoulder button) at the top of the Factory, or jump into the red pipe from below. The banner under the pipe says "TRAINING: Jump in: new moves for rings".
+- **Top:**
+  - TRAINING as a green title.
+  - Your rings, and your tickets next to them when you have any.
+  - Your team as tabs with their portrait and level. V and B (the shoulder buttons) switch between them, or tap one.
+  - The whole window takes the colour of the character you train (Duncan, 19 Dec 2026): Sonic blue, Tails orange, Knuckles red, Amy pink, Cream tan, Shadow almost black, Silver teal (`heroTone` in training.ts, the same brightness per part as the blue window).
+  - The portrait sits in a small slanted window with a light background, with the face in the middle (`FACE_AT` in training.ts). Silver's white portrait gets a dark window in his own colour. A tab that is not chosen is a little darker, never see-through (Duncan, 19 Dec 2026: Shadow almost disappeared).
+- **The window:**
+  - On the left, the 4 slots (ATTACK, MOVE 1, MOVE 2, ULTIMATE) with what is in them now.
+  - On the right, what you can learn in that slot. Each line has a role stripe (red = more damage, green = more utility, purple = a new style, grey = your own move) and its price: rings, TICKET, FREE, EQUIPPED, or LV 30. Too expensive shows a grey price.
+  - At the bottom, the role (ORIGINAL for your own move), power, Boost cost and the explanation of the move you point at.
+- **Text:** every word sits in the middle of its box and on its own line (Duncan, 19 Dec 2026). The slots on the left are wide enough for the longest move name (Light Speed Combo). With 4 or 5 choices the lines are a little lower, so the explanation still fits below them. This is checked for every hero, slot and choice.
+- **Controls:**
+  - Arrows or WASD move; Z picks, then trains; X goes back.
+  - Mouse: point to choose, click to train. Touch: the first tap chooses, the second trains.
+  - After training, LEARNED! (or SWAPPED! for a free swap) pops up, and the ring counter counts down.
+- **The run:** the battle passes your team, rings and tickets to the Factory and reads them back after it. It saves straight away if you spent something.
+
+### Balance (sim, 19 Dec 2026)
+
+`npm run sim` on HARD, 1200 runs each:
+
+| Version | Mean wave | Wins (wave 90) |
+|---|---|---|
+| Before the training: moves as rewards, PokéRogue's odds (commit 393d275) | 68 | 34% |
+| Training, first idea: prices grow with the wave, higher odds, tickets weight 2 / 1.5 | 77 | 54% (300 runs) |
+| Training now: fixed prices, odds in between, tickets weight 1, a Training Ticket only for an Attack | 75 | 45% |
+
+Buying the move you want makes a run stronger than a random move card, so the game got a bit easier. The bigger gap to the goal (5-10% wins) is older, see [difficulty.md](difficulty.md#the-game-got-easier-on-17-dec-2026).
+
+### First design (mock-ups, `tools/mock/trainingMock.ts`)
+
+- **A, board:** your whole team on one screen. Per character its goal post sign and 4 slot cards; at the bottom the choices for the chosen slot, with the explanation.
+- **B, window (chosen):** like the zone window. Your team as three tabs on top, the 4 slots on the left, and on the right what you can learn there.
+- **C, offer:** like the reward cards. Every visit, 6 random moves for your team, in their rarity colour, with a reroll. More luck, less planning.
 
 Related: the hub in [hub.md](hub.md), today's shop in [mechanics.md §14](mechanics.md#14-rewards-rings-shop-and-items), rewards in [rewards.md](rewards.md), Calm / Wild in [routes.md](routes.md).
 
@@ -47,6 +123,7 @@ Related: the hub in [hub.md](hub.md), today's shop in [mechanics.md §14](mechan
 - **Idea 1** as the base, so the difficulty stays where it is.
 - **Idea 2, Tails' Workshop**, as the unique part.
 - Maybe **idea 3 or 6** on top.
+- **New (18 Dec):** the pipe can also be where you train moves: you pick who learns what, for rings. This is idea 2 in [move-upgrades.md](move-upgrades.md#ideas-other-ways-to-get-moves-brainstorm-18-dec-2026). Then every Factory visit is the moment you shape your team: relics at Tails, moves at the training spot. The quick shop after every wave stays for heals.
 
 Whatever we pick, the balance simulation (`npm run sim`) can check afterwards that the difficulty still holds.
 

@@ -28,7 +28,7 @@ export const WILD = {
 export const CALM_HEAL = 0.25;
 /** Reward-kaarten in een Wild zone: gewone waves de boss-kansen, de boss zelf nog iets beter. */
 export const WILD_TIER_ODDS: Record<Tier, number> = BOSS_TIER_ODDS;
-export const WILD_BOSS_TIER_ODDS: Record<Tier, number> = { common: 0.5, uncommon: 0.28, rare: 0.15, superRare: 0.055, ultraRare: 0.015 };
+export const WILD_BOSS_TIER_ODDS: Record<Tier, number> = { common: 0.45, uncommon: 0.3, rare: 0.17, superRare: 0.062, ultraRare: 0.018 };
 
 export interface RouteOption { zone: string; wild: boolean }
 

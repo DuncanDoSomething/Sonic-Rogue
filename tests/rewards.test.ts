@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DRIVE_ADD, DRIVE_MAX, Fighter, MAX_BOOST, MOVES, critChance, movePower } from '../src/data/fighters';
-import { ALTS, altTier, upgradesFor } from '../src/data/moveAlts';
 import { wrapChars } from '../src/scenes/richText';
-import { BOSS_TIER_ODDS, CORE_WAVES, REWARDS, TIERS, TIER_ODDS, canEcho, echoOf, emptyBuffs, levelUp, rollRewards, rollTier, ULT_WAVE, bossMoves, tickWaveBuffs, type RewardCtx } from '../src/data/rewards';
+import { BOSS_TIER_ODDS, CORE_WAVES, REWARDS, TIERS, TIER_ODDS, canEcho, echoOf, emptyBuffs, levelUp, rollRewards, rollTier, GOLD_WAVE, bossTicket, tickWaveBuffs, type RewardCtx } from '../src/data/rewards';
 import { rewardRings } from '../src/data/items';
 
 function ctx(over: Partial<RewardCtx> = {}): RewardCtx {
@@ -21,9 +20,9 @@ describe('reward-tiers', () => {
     expect(rollTier(() => 0.9995)).toBe('ultraRare');
     expect(rollTier(() => 0, 'uncommon')).toBe('uncommon');
   });
-  it('geen 100%-heal; de kansen zijn die van PokéRogue', () => {
+  it('geen 100%-heal; rare en hoger vaker dan in PokéRogue (spelers vonden ze te zeldzaam), maar niet te vaak', () => {
     expect(REWARDS.some(r => /100%/.test(r.desc(ctx())))).toBe(false);
-    expect(TIERS.map(t => TIER_ODDS[t])).toEqual([0.75, 0.1904, 0.0469, 0.0117, 0.001]);
+    expect(TIERS.map(t => TIER_ODDS[t])).toEqual([0.7, 0.215, 0.065, 0.017, 0.003]);
   });
   it('3 verschillende rewards, altijd gevuld', () => {
     for (let i = 0; i < 200; i++) {
@@ -85,31 +84,17 @@ describe('rewards', () => {
     c.party.slice(1).forEach(g => { g.drives = { ...f.drives }; });
     expect(R('chaosDrive').available!(c)).toBe(false);
   });
-  it('na een zone-boss: per teamlid één nieuwe move, altijd één gewone move erbij; ultimates pas vanaf level 30', () => {
-    const count: Record<string, number> = {};
-    for (let i = 0; i < 3000; i++) {
-      const c = ctx(); c.party.forEach(f => { f.level = 40; });
-      const out = bossMoves(c);
-      expect(out.map(r => r.upgrade?.f)).toEqual([...c.party, undefined]);
-      expect(out[3].id).toBe('keepMoves');
-      for (const r of out) count[r.id] = (count[r.id] ?? 0) + 1;
-    }
-    // één kaart is zeker een move, de andere twee 75 / 20 / 5
-    expect(count.attackUp / 6000).toBeCloseTo(0.75, 1);
-    expect((count.moveUp - 3000) / 6000).toBeCloseTo(0.2, 1);
-    expect(count.ultUp / 6000).toBeGreaterThan(0.03);
-    expect(count.ultUp / 6000).toBeLessThan(0.07);
-    for (let i = 0; i < 300; i++) expect(bossMoves(ctx()).some(r => r.id === 'moveUp')).toBe(true);
-    for (let i = 0; i < 300; i++) expect(bossMoves(ctx()).some(r => r.id === 'ultUp')).toBe(false);
-    expect(R('ultUp').available!(ctx())).toBe(false);
+  it('moves zijn geen rewards meer (die koop je in de training); een zone-boss geeft een ticket, wave 50 een Golden Ticket', () => {
+    for (const id of ['attackUp', 'moveUp', 'ultUp', 'memory', 'keepMoves']) expect(REWARDS.some(r => r.id === id), id).toBe(false);
+    for (let i = 0; i < 300; i++) expect(rollRewards(ctx({ interactive: true })).some(r => !!r.upgrade)).toBe(false);
+    expect([10, 30, GOLD_WAVE, 70].map(bossTicket)).toEqual(['train', 'train', 'gold', 'train']);
   });
-  it('na wave 50 is elke kaart een ultimate (ook onder level 30), en een reroll geeft de andere', () => {
-    for (let i = 0; i < 200; i++) {
-      const c = { ...ctx(), wave: ULT_WAVE }, first = bossMoves(c), ids = first.slice(0, 3).map(r => r.upgrade!.to);
-      expect(first.map(r => r.id)).toEqual(['ultUp', 'ultUp', 'ultUp', 'keepMoves']);
-      const again = bossMoves(c, Math.random, ids);
-      expect(again.slice(0, 3).some(r => ids.includes(r.upgrade!.to))).toBe(false);
-    }
+  it('Training Ticket en Golden Ticket: tellen op in je buffs', () => {
+    const c = ctx();
+    R('trainTicket').apply(c); R('trainTicket').apply(c); R('goldTicket').apply(c);
+    expect([c.buffs.trainTickets, c.buffs.goldTickets]).toEqual([2, 1]);
+    expect(R('capsule').available!(ctx())).toBe(false);
+    expect(R('capsule').available!(ctx({ interactive: true }))).toBe(true);
   });
   it('Move Polish: +8 power, max 3 per move; Chaos Fusion x1,5, alleen op nieuwe moves en maar één keer', () => {
     const c = ctx(), f = c.party[2], m = MOVES.hammerSmash;
@@ -122,24 +107,6 @@ describe('rewards', () => {
     R('fusion').apply(c, f, 'heavyHammer');
     expect(movePower(MOVES.heavyHammer, f)).toBe(MOVES.heavyHammer.power * 1.5);
     expect(R('fusion').available!(c)).toBe(false);
-  });
-  it('Move Upgrade: één vaste, willekeurige move van iemand in je team, in de juiste tier', () => {
-    const c = ctx();
-    for (const [id, tier] of [['attackUp', 'uncommon'], ['moveUp', 'rare'], ['ultUp', 'superRare']] as const) for (let i = 0; i < 40; i++) {
-      c.party.forEach(f => { f.level = 40; });
-      const r = R(id).roll!(c, Math.random);
-      expect(altTier(r.upgrade!.to)).toBe(tier);
-      expect(c.party).toContain(r.upgrade!.f);
-      expect(ALTS[r.upgrade!.to].hero).toBe(r.upgrade!.f.def.id);
-    }
-    const r = R('moveUp').roll!(c, Math.random); r.apply(c);
-    expect(r.upgrade!.f.moves).toContain(r.upgrade!.to);
-    expect(upgradesFor(r.upgrade!.f).some(u => u.to === r.upgrade!.to)).toBe(false);
-    // Memory Chip zet hem terug
-    const m = ctx({ interactive: true, party: c.party });
-    expect(R('memory').available!(m)).toBe(true);
-    R('memory').apply(m, r.upgrade!.f, r.upgrade!.to);
-    expect(r.upgrade!.f.moves).toContain(ALTS[r.upgrade!.to].of);
   });
   it('Critical Lens: +10% crit-kans erbij', () => {
     const f = new Fighter('sonic', 20), was = critChance(f);

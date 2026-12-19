@@ -41,6 +41,8 @@
 - [x] Type advantage arrow next to your type, a toss-item button in the reward screen, and a calmer kit screen (a short list, details for the line under your cursor)
 - [x] Route choices: after Leaf Forest you pick the next zone, one Calm and one Wild
 - [x] The Sonic Factory hub instead of the world map: walk around as Sonic (SA3 movement and animations) and jump into a monitor
+- [x] Phones and tablets: the music pauses when you switch to another app or tab
+- [x] Training in the Sonic Factory (the red pipe): buy moves for a fixed price in rings, or with tickets, instead of getting them as rewards; rarer rewards are less rare
 - [x] Classic mode ends at wave 90: Super Egg Robo Z as the final boss (6 shields, 3 phases that change its type, a broken head in the last phase), the Sonic Advance 3 ending art with a short team chat, and a PokéRogue-style run summary after a win or a game over
 
 ## Next
@@ -51,12 +53,20 @@
 - [ ] Rouge as a second legendary
 - [ ] More badniks from Sonic Advance 1, 2 and 3, with unique enemies per zone
 - [ ] Minibosses and a unique boss per zone
+- [x] Rings: a rank for every wave (S / A / B / C) on a Sonic Rush-style meter, paid out per zone in a "GOT THROUGH" tally before the Sonic Factory, the Ring Bank (10% interest), and fixed prices like gold in Slay the Spire; click the meter (or P) for the SCORE window with every rank and your ranks this zone
+- [x] Tails has a new victory animation (spin, then thumbs up), built from Duncan's GIF with `tools/build_gif_anim.py`, his feet in the same spot as in his idle (back foot on the line)
+- [x] Start relic in the Sonic Factory: Tails waves next to the Sonic Rush goal ring, you pick while the hub stays visible, the ring is collected and he flies off; the old start screen is gone (see [docs/design/hub.md](docs/design/hub.md))
+- [x] The training opens after zone 1 (the chao tells you), and a ticket shows on TRAIN and the pipe
+- [ ] Walk around the Sonic Factory as your team leader (SA3 has Tails, Knuckles, Amy and Cream; their own moves first)
+- [ ] Rings, still ideas: selling items and relics, something exciting in the shop after a wave (see [docs/design/rings.md](docs/design/rings.md))
+- [ ] Special Stage (Sonic 2 and 3): with enough rings at a Star Post, a bonus stage for a Chaos Emerald; later, maybe as an event
+- [ ] Every enemy feels unique, like in Slay the Spire 2 (next version): you walk in, see its signature move, and know at once what this fight asks and what you can't do. Today only the rival fights feel like that
 - [x] Short dialogue before and after rival fights (per rival and per character on the field, with Sonic Battle portraits)
 
 - [ ] EXP changes: an EXP reward and level caps
-- [ ] Balance pass after the reward revamp: price growth and enemy damage
+- [ ] Balance pass, after the unique enemy kits: the sim player wins 45% of its runs, the goal is 5-10%. Until 17 Dec it was 7.6%; the shield rule, cheaper levels and the training made it easier ([docs/design/difficulty.md](docs/design/difficulty.md))
 
-- [ ] A shop in the Sonic Factory (the red pipe; ideas in [docs/design/shop.md](docs/design/shop.md)), and more characters to walk around with
+- [ ] More characters to walk around with in the Sonic Factory, and more to do there (Tails' Workshop and other ideas in [docs/design/shop.md](docs/design/shop.md))
 
 ## Later
 - [ ] Chao Garden with eggs to work towards

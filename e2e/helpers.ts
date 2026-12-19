@@ -85,8 +85,7 @@ export async function waitForMenu(page: Page, menu: string) {
 }
 
 /**
- * Between two zones you walk through the Sonic Factory. With one open monitor: ZONES (B) opens its card, Z = GO.
- * (The card only takes a key after 350 ms, so the jump key doesn't count as GO.)
+ * Between two zones you walk through the Sonic Factory. With one open monitor: ZONES (B) shows NEXT ZONE, Z = GO.
  */
 export async function throughFactory(page: Page) {
   await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('Factory');

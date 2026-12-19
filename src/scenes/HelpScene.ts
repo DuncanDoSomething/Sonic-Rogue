@@ -269,6 +269,24 @@ export function categories(): Category[] {
       name: 'REWARDS & SHOP',
       pages: [
         {
+          title: 'RANKS & RINGS',
+          lines: [
+            'Every won wave gets a rank:',
+            '',
+            '    S: within the par, no hits',
+            '    A: within the par',
+            '    B: you won',
+            '    C: someone was KO',
+            '    SS: a duo without any hit',
+            'The meter on the left shows it',
+            '(click it or press P for more).',
+            'Your ranks pay rings when you',
+            'reach the Sonic Factory, plus',
+            '10% interest (max 100).',
+          ],
+          icons: (['S', 'A', 'B', 'C', 'SS'] as const).map((r, i) => ({ row: 2 + i, key: 'rankfx', frame: `rank_${r}`, scale: 0.4 })),
+        },
+        {
           title: 'REWARDS',
           lines: [
             'After every wave: pick 1 of 3',
@@ -292,9 +310,9 @@ export function categories(): Category[] {
             '    Move Polish: more power for',
             '    one move',
             '',
-            'A card with a face on it is a new',
-            'move. It replaces an old one, and',
-            'you see both before you choose.',
+            'New moves: buy them at the',
+            'training in the Sonic Factory',
+            '(TRAIN), with rings or a ticket.',
           ],
           icons: [
             { row: 0, key: 'core_atk', scale: 0.7 }, { row: 2, key: 'drive_atk', scale: 0.6 }, { row: 4, key: 'movechip', scale: 0.6 },
@@ -310,7 +328,7 @@ export function categories(): Category[] {
             '',
             `Your bag holds ${BAG_SIZE} items. Using one`,
             `in battle is free, ${ITEMS_PER_FIGHT} per fight.`,
-            'Prices and rings grow each wave.',
+            'Prices stay the same all run.',
           ],
           icons: healItems.map((it, i) => ({ row: 3 + i, key: heartFor[it.id] })),
         },
@@ -354,7 +372,7 @@ export function categories(): Category[] {
           ['mine', 'Spikes: hitting it hurts.'],
         ]),
         badnikPage('BADNIKS 2/2', [
-          ['pig', 'DEF up every turn. 2x rings.'],
+          ['pig', 'DEF up every turn. Ring bag.'],
           ['soldier', 'Can lower your ACC.'],
           ['penguin', 'Always first, gets faster.'],
           ['snowman', 'Freeze: SPD -3, -25% damage.'],
@@ -402,7 +420,7 @@ function controlPages(): Page[] {
   const row = (key: string, what: string) => key.padEnd(16) + what;
   const keys: Page = { title: 'KEYBOARD', lines: [
     'Arrows / WASD   move', 'Z / Enter       confirm', 'X / Esc         back', 'C               stats, move info', 'I               character kits', 'V               enemy panel',
-    'B               zone effect', 'T               type matchups', 'J / K / L       relics/buffs/log', 'H               How to Play', 'M               pause menu',
+    'B               zone effect', 'T               type matchups', 'J / K / L       relics/buffs/log', 'P               rank meter (score)', 'H               How to Play', 'M               pause menu',
   ] };
   const padPage: Page = { title: 'CONTROLLER', lines: [
     row('D-pad / stick', 'move'), row(n('z'), 'confirm'), row(n('x'), 'back'), row(`${n('c')} (hold)`, 'stats, move info'), row(n('i'), 'character kits'), row(n('v'), 'enemy panel'),

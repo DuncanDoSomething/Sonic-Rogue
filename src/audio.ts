@@ -103,6 +103,29 @@ class AudioManager {
     this.limit();
     // ander venster: wat er nog klinkt stopt, anders gaat het verder als je terugkomt
     game.events.on(Phaser.Core.Events.BLUR, () => this.stopSounds());
+    // telefoon of tablet: naar een andere app of tab (of het scherm op slot) = de muziek op pauze, terug = verder.
+    // (op een pc speelt hij gewoon door als je een andere tab opent; de game zelf staat dan al stil, dat doet Phaser)
+    if (window.matchMedia?.('(pointer: coarse)').matches) {
+      const check = () => this.setAway(document.hidden);
+      document.addEventListener('visibilitychange', check);
+      // (iOS zegt het soms alleen met pagehide/pageshow)
+      window.addEventListener('pagehide', () => this.setAway(true));
+      window.addEventListener('pageshow', check);
+    }
+  }
+
+  /** telefoon: de game is niet in beeld (andere app of tab), de muziek staat stil tot je terug bent */
+  private away = false;
+  private setAway(away: boolean) {
+    if (away === this.away) return;
+    this.away = away;
+    for (const el of [this.music, this.jingle]) {
+      if (!el) continue;
+      if (away) el.pause();
+      // (mag het niet zonder tik, dan start hij bij de eerste tik, net als aan het begin)
+      else el.play().catch(() => { if (el === this.music) this.pending = true; });
+    }
+    if (away) this.stopSounds();
   }
 
   /** Veel klappen tegelijk tellen bij elkaar op: een begrenzer houdt de pieken laag. */
@@ -145,7 +168,8 @@ class AudioManager {
     this.music = el;
     this.musicKey = key;
     this.playing = key;
-    el.play().catch(() => { this.pending = true; });
+    // (telefoon, game niet in beeld: pas spelen als je terug bent, zie setAway)
+    if (!this.away) el.play().catch(() => { this.pending = true; });
     this.fadeTo(el, this.musicVol, 300);
   }
 
@@ -166,7 +190,7 @@ class AudioManager {
     this.playing = key;
     el.volume = this.musicVol;
     this.jingle = el;
-    el.play().catch(() => {});
+    if (!this.away) el.play().catch(() => {});
     el.onended = () => {
       if (this.jingle === el) this.jingle = undefined;
       // alleen verder spelen als er intussen niet al een nieuwe track is gestart

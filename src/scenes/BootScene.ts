@@ -98,6 +98,9 @@ import shadowFxAtlas from '../assets/shadowfx.json';
 import shadowFxAnims from '../assets/shadowfx_anims.json';
 import badniksPng from '../assets/badniks.png';
 import badniksAtlas from '../assets/badniks.json';
+// ranks, de rank-meter en de zone-uitslag (Sonic Rush + Sonic Advance 2, zie tools/build_rankfx.py)
+import rankfxPng from '../assets/rankfx.png';
+import rankfxAtlas from '../assets/rankfx.json';
 import badnikAnims from '../assets/badnik_anims.json';
 // Silver: al zijn poses en zijn puin (tools/build_silver.py)
 import silverPng from '../assets/silver.png';
@@ -111,6 +114,10 @@ import silverFxPng from '../assets/silverfx.png';
 import factoryPng from '../assets/factory/factory.png';
 import factoryAtlas from '../assets/factory/factory.json';
 import factoryAnims from '../assets/factory/factory_anims.json';
+// Tails in de Sonic Factory (de start-relic): staan, juichen en vliegen, elk frame op dezelfde plek (tools/build_tails_hub.py)
+import tailsHubPng from '../assets/factory/tails_hub.png';
+import tailsHubAtlas from '../assets/factory/tails_hub.json';
+import tailsHubAnims from '../assets/factory/tails_hub_anims.json';
 import battleFxPng from '../assets/battlefx.png';
 import battleFxAtlas from '../assets/battlefx.json';
 import battleFxAnims from '../assets/battlefx_anims.json';
@@ -152,6 +159,13 @@ import sonicBossWinAnim from '../assets/sonic_bosswin_anim.json';
 import creamIdlePng from '../assets/cream_idle.png';
 import creamIdleAtlas from '../assets/cream_idle.json';
 import creamIdleAnim from '../assets/cream_idle_anim.json';
+// Tails: een nieuwe victory (duim omhoog) en zwaaien in de lucht voor de Sonic Factory (tools/build_gif_anim.py, uit Duncans GIF's)
+import tailsVictoryPng from '../assets/tails_victory.png';
+import tailsVictoryAtlas from '../assets/tails_victory.json';
+import tailsVictoryAnim from '../assets/tails_victory_anim.json';
+import tailsWavePng from '../assets/tails_wave.png';
+import tailsWaveAtlas from '../assets/tails_wave.json';
+import tailsWaveAnim from '../assets/tails_wave_anim.json';
 
 /**
  * Animaties uit een referentie-GIF (tools/build_idle_gif.py): eigen atlas met de originele uitlijning en timing.
@@ -164,6 +178,8 @@ const GIF_IDLES: Array<[string, unknown, { key: string; texture: string; repeat?
   [amyVictoryPng, amyVictoryAtlas, amyVictoryAnim],
   [sonicBossWinPng, sonicBossWinAtlas, sonicBossWinAnim],
   [creamIdlePng, creamIdleAtlas, creamIdleAnim],
+  [tailsVictoryPng, tailsVictoryAtlas, tailsVictoryAnim],
+  [tailsWavePng, tailsWaveAtlas, tailsWaveAnim],
   // spin-bal voor Knuckles en Shadow (tools/build_balls.py)
   [knucklesBallPng, knucklesBallAtlas, knucklesBallAnim],
   [shadowBallPng, shadowBallAtlas, shadowBallAnim],
@@ -230,6 +246,7 @@ const CHARACTERS: Array<[string, string, unknown, Record<string, CharAnim>]> = [
   ['teamsonic', teamSonicPng, teamSonicAtlas, teamSonicAnims as Record<string, CharAnim>],
   ['teamtails', teamTailsPng, teamTailsAtlas, teamTailsAnims as Record<string, CharAnim>],
   ['factory', factoryPng, factoryAtlas, factoryAnims as Record<string, CharAnim>],
+  ['tailshub', tailsHubPng, tailsHubAtlas, tailsHubAnims as Record<string, CharAnim>],
 ];
 
 export class BootScene extends Phaser.Scene {
@@ -239,6 +256,7 @@ export class BootScene extends Phaser.Scene {
     // atlas JSON wordt direct als object meegegeven (geen extra request nodig)
     for (const [key, png, json] of CHARACTERS) this.load.atlas(key, png, json as string);
     this.load.atlas('badniks', badniksPng, badniksAtlas as unknown as string);
+    this.load.atlas('rankfx', rankfxPng, rankfxAtlas as unknown as string);
     this.load.atlas('badnikfx', badnikFxPng, badnikFxAtlas as unknown as string);
     this.load.atlas('emeralds', emeraldsPng, emeraldsAtlas as unknown as string);
     this.load.atlas('ui', uiPng, uiAtlas as unknown as string);
@@ -395,6 +413,38 @@ export class BootScene extends Phaser.Scene {
     g.fillStyle(0xf2c230).fillRect(7, 7, 8, 8);
     g.fillStyle(0xfff3a0).fillRect(8, 8, 3, 3);
     g.generateTexture('movechip', 22, 22);
+    g.clear();
+    // Training Ticket (groen) en Golden Ticket (goud): een kaartje met gaatjes opzij, een ster en een perforatie, 24x16
+    for (const [key, fill, light, dark] of [['ticket_train', 0x2aa84a, 0x9af0a8, 0x0a5a20], ['ticket_gold', 0xf2c230, 0xfff3a0, 0x9a5a00]] as const) {
+      g.fillStyle(0x10131c).fillRect(0, 1, 24, 14);
+      g.fillStyle(fill).fillRect(1, 2, 22, 12);
+      g.fillStyle(light).fillRect(1, 2, 22, 2);
+      g.fillStyle(dark).fillRect(1, 12, 22, 2);
+      g.fillStyle(0x10131c).fillRect(0, 6, 2, 4).fillRect(22, 6, 2, 4);
+      g.fillStyle(0xffffff);
+      for (let y = 4; y < 12; y += 2) g.fillRect(16, y, 1, 1);
+      g.fillRect(7, 4, 2, 7).fillRect(5, 6, 6, 3).fillRect(6, 5, 1, 1).fillRect(9, 5, 1, 1).fillRect(6, 9, 1, 1).fillRect(9, 9, 1, 1);
+      g.generateTexture(key, 24, 16);
+      g.clear();
+    }
+    // type-voordeel in het Fight-menu: een pijl met een steel, zwarte rand en een lichtrandje (groen omhoog, oranje omlaag), 9x9
+    const ARROW = ['....#....', '...#L#...', '..#LLG#..', '.#LLGGG#.', '#LGGGGGD#', '###GGD###', '..#GGD#..', '..#GDD#..', '..#####..'];
+    for (const [key, up, pal] of [['arrow_up', true, { L: 0xb8ffc0, G: 0x3cd85a, D: 0x14802a }], ['arrow_down', false, { L: 0xffd0a0, G: 0xff8a2a, D: 0xa03a00 }]] as const) {
+      ARROW.forEach((row, ry) => [...row].forEach((ch, rx) => {
+        if (ch === '.') return;
+        g.fillStyle(ch === '#' ? 0x000000 : pal[ch as 'L' | 'G' | 'D']).fillRect(rx, up ? ry : 8 - ry, 1, 1);
+      }));
+      g.generateTexture(key, 9, 9);
+      g.clear();
+    }
+    // Relic Capsule: een capsule uit de gacha-machine, bovenkant paars, onderkant wit, 20x20
+    g.fillStyle(0x10131c).fillCircle(10, 10, 10);
+    g.fillStyle(0xf0f0f8).fillCircle(10, 10, 9);
+    g.fillStyle(0x9a4ae0).slice(10, 10, 9, Math.PI, 0, false).fillPath();
+    g.fillStyle(0x10131c).fillRect(1, 9, 18, 2);
+    g.fillStyle(0xd8b0ff).fillCircle(6, 6, 2);
+    g.fillStyle(0xffffff).fillRect(5, 5, 1, 1);
+    g.generateTexture('capsule', 20, 20);
     g.clear();
     // shop-heals: een hartje dat van onderen voor 25/50/75/100% gevuld is (hoeveel het geneest)
     const HEART = [

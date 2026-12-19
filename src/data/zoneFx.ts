@@ -50,7 +50,7 @@ export function rollNote(last: Note | undefined, rng: () => number): Note {
 export type Ball = 'rings' | 'sonic' | 'egg1' | 'egg2' | 'chao' | 'egg3';
 /** chip = korte tekst op het zone-chipje onder de wave-titel; short = nog korter, voor een duo (dan zweven de vijanden onder het chipje) */
 export const BALL_INFO: Record<Ball, { name: string; line: string; chip: string; short: string; good: boolean; rare: boolean; color: number }> = {
-  rings: { name: 'RING BALL', chip: '3x RINGS', short: '3x RINGS', line: '3x rings this fight', good: true, rare: false, color: 0xffd23a },
+  rings: { name: 'RING BALL', chip: '3x BAGS', short: '3 RING BAGS', line: '3 bags of rings if you win', good: true, rare: false, color: 0xffd23a },
   sonic: { name: 'SONIC BALL', chip: 'TEAM +1 STATS!', short: '+1 STATS', line: 'Team ATK, SPD and DEF +1', good: true, rare: false, color: 0x3a6aff },
   egg1:  { name: 'EGGMAN BALL', chip: 'STATS RESET', short: 'RESET', line: 'Your stat changes are removed', good: false, rare: false, color: 0xe8443a },
   egg2:  { name: 'EGGMAN BALL', chip: 'TEAM -10% HP!', short: '-10% HP', line: 'Your whole team takes 10% damage', good: false, rare: false, color: 0xe8443a },
@@ -62,9 +62,9 @@ export const GACHA_HURT = 0.1;
 export const GACHA_LOCK = 3;
 /** Kansen: de 4 gewone ballen samen 90%, de 2 zeldzame samen 10%. */
 export const GACHA_COMMON = 0.9;
-/** Een bal trekken. `first` = eerste wave van de zone: dan geen Eggman Jackpot. */
+/** Een bal trekken. `first` = eerste wave van de zone: dan geen Eggman Jackpot en geen -10% HP (egg2). */
 export function rollBall(rng: () => number, first: boolean): Ball {
-  const common: Ball[] = ['rings', 'sonic', 'egg1', 'egg2'];
+  const common: Ball[] = first ? ['rings', 'sonic', 'egg1'] : ['rings', 'sonic', 'egg1', 'egg2'];
   const rare: Ball[] = first ? ['chao'] : ['chao', 'egg3'];
   if (rng() < GACHA_COMMON) return common[Math.floor(rng() * common.length)] ?? 'rings';
   return rare[Math.floor(rng() * rare.length)] ?? 'chao';

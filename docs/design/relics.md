@@ -76,7 +76,7 @@ Reworked 2026-12-13 from Duncan's updated document ("Sonic rogue rogelikelements
 
 | Tier | Relic | Effect |
 |---|---|---|
-| Common | Shovel Claw | +20% rings from waves, and a 15% chance per wave to dig up a Health Ring |
+| Common | Shovel Claw | +20% rings from your zone rank, and a 15% chance per wave to dig up a Health Ring |
 | Common | Magic Gloves | Your first reroll on every reward screen is free |
 | Common | Star Post | After every rival fight your team heals 15% |
 | Common | Dash Panel | Rival and boss fights start with +1 Boost |
@@ -143,12 +143,12 @@ Below the 4 options there is a **Random** button: if you don't like any of them,
 
 The text under a starter relic on the start screen must sum up what it does as short as possible (one line where it can); the current placeholder options show too much text.
 
-Built: the start screen shows a random Speed, Fly and Power starter relic plus a random Eggman relic; RANDOM gives a random starter relic (any of the 12). Starter relics count for sets but only come at the start, never after rivals. Duncan wanted dedicated starter relics eventually, like Neow's: a big effect on your run, either a strong start or a weak start that scales hard. Until there are enough, the 4 options above use the normal relic pools. The first set:
+Built: the start choice (since 19 Dec 2026 with Tails in the Sonic Factory, see [hub.md](hub.md)) shows a random Speed, Fly and Power starter relic plus a random Eggman relic; RANDOM gives a random starter relic (any of the 12). Starter relics count for sets but only come at the start, never after rivals. Duncan wanted dedicated starter relics eventually, like Neow's: a big effect on your run, either a strong start or a weak start that scales hard. Until there are enough, the 4 options above use the normal relic pools. The first set:
 
 | Type | Relic | Effect |
 |---|---|---|
-| Speed | Light Shield | Waves 1-10: dodge the first attack each wave. After wave 10: +10% rings |
-| Speed | Time Attack | Win a wave in 3 turns or less: double rings. Every 10 such waves the whole team starts waves with SPD +1 (up to +3) |
+| Speed | Light Shield | Waves 1-10: dodge the first attack each wave. After wave 10: +10% rings from your zone rank |
+| Speed | Time Attack | Your par is 1 turn longer (was: double rings for a win in 3 turns, 19 Dec 2026). Every 10 waves won within the par the whole team starts waves with SPD +1 (up to +3) |
 | Speed | Ring Energy | +1% damage per 25 rings you hold (up to +50%) |
 | Speed | Training Weights | Until wave 30, start each wave at SPD -1 (doesn't lower SPD that is already raised, so Sonic and Shadow can work around it), but gain 50% more EXP. From wave 31, start each wave at SPD +1 (unless higher) |
 | Fly | Bubble Shield | Waves 1-10: 40% less damage. After that: 50% chance every wave to halve the next hit |
@@ -196,6 +196,7 @@ This needs its own design doc before relics are built.
 ## Code sketch
 
 - `src/data/relics.ts`: `RelicDef { id, name, type?, tier, hero?, desc, ... }` and small hook functions that the battle calls (`onWaveStart`, `onHit`, `onKo`, `damageMult`, `costMod`, ...). The numbers stay in data, like `fighters.ts` and `rewards.ts`.
+- **Currently (19 Dec 2026, Duncan):** a relic that grows with something shows what it does now after its text, for example "(Currently: +13% DMG)": EXP Scope, Ring Energy, Life Belt, Healing Ring, Master Emerald Shard, Chaos Emerald Replica, Animal Capsule, Time Attack and Inhibitor Rings (`BattleScene.relicNow`). Only for relics you have, so not on the choice screens.
 - Run state: `relics: string[]` plus a few counters (Chao Egg waves, Life Belt this zone, Time Attack waves, Animal Capsule KOs) in the save.
 - The balance sim (`sim/`) can play runs with random relics to catch combos that break the game.
 - Removing elites touches: `isEliteWave`, the elite traits and the reward odds after an elite.

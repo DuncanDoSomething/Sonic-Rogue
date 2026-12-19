@@ -10,9 +10,9 @@ export interface ItemDef {
   desc: string;
   /** één korte regel voor in de shop (max 18 tekens) */
   short: string;
-  /** prijs als veelvoud van baseValue(wave) (zie hieronder) */
-  priceMult: number;
-  /** de prijs op deze wave; wordt ingevuld door shopStock() */
+  /** vaste prijs in rings (sinds 19 dec 2026 groeit hij niet meer mee met de wave, zoals goud in Slay the Spire) */
+  cost: number;
+  /** de prijs in de shop; wordt ingevuld door shopStock() */
   price?: number;
   minWave: number;
   /** aantal ring-icoontjes op de shop-knop (0 = chili dog-icoon via 1-up) */
@@ -47,28 +47,30 @@ export function bagCount(bag: Record<string, number>) {
 }
 
 /**
- * Heals en revives zoals de potions in PokéRogue (dezelfde hoeveelheden en prijzen): klein en goedkoop tot groot en duur.
+ * Heals en revives zoals de potions in PokéRogue (dezelfde hoeveelheden): klein en goedkoop tot groot en duur.
  * De waves zijn omgerekend van hun 200 waves naar onze 90. Hyper Ring geneest minstens 100 in plaats van 200: onze
  * characters hebben ongeveer half zoveel HP, anders was hij altijd al een volle heal.
+ * Prijzen zijn vast (Duncan, 19 dec 2026), ongeveer wat ze in zone 3 kostten: een heal geneest een deel van je max-HP,
+ * dus hij groeit mee met je team terwijl de prijs gelijk blijft.
  */
-const healer = (id: string, name: string, flat: number, part: number, priceMult: number, minWave: number, rings: number, extra: Partial<ItemDef> = {}): ItemDef =>
-  ({ id, name, desc: `Heals ${flat} HP or ${Math.round(part * 100)}%`, short: `+${flat} HP or ${Math.round(part * 100)}%`, priceMult, minWave, rings, heals: [flat, part], use: f => `${f.name} recovered ${heal(f, flat, part)} HP!`, ...extra });
-const reviver = (id: string, name: string, part: number, priceMult: number, minWave: number): ItemDef =>
-  ({ id, name, desc: `Revives a KO teammate with ${Math.round(part * 100)}% HP`, short: `KO > ${Math.round(part * 100)}% HP`, priceMult, minWave, rings: 0, revive: part,
+const healer = (id: string, name: string, flat: number, part: number, cost: number, minWave: number, rings: number, extra: Partial<ItemDef> = {}): ItemDef =>
+  ({ id, name, desc: `Heals ${flat} HP or ${Math.round(part * 100)}%`, short: `+${flat} HP or ${Math.round(part * 100)}%`, cost, minWave, rings, heals: [flat, part], use: f => `${f.name} recovered ${heal(f, flat, part)} HP!`, ...extra });
+const reviver = (id: string, name: string, part: number, cost: number, minWave: number): ItemDef =>
+  ({ id, name, desc: `Revives a KO teammate with ${Math.round(part * 100)}% HP`, short: `KO > ${Math.round(part * 100)}% HP`, cost, minWave, rings: 0, revive: part,
     use: f => { f.hp = Math.max(1, Math.ceil(f.maxHp * part)); f.cleanse(); return `${f.name} is back in the fight with ${f.hp} HP!`; } });
 
 /** Vanaf de shop na deze wave is een Revive te koop. */
 export const REVIVE_WAVE = 30;
 
 export const ITEMS: Record<string, ItemDef> = {
-  healthRing: healer('healthRing', 'Health Ring', 20, 0.1, 0.35, 1, 1),
-  superRing:  healer('superRing', 'Super Ring', 50, 0.25, 0.8, 11, 2),
-  hyperRing:  healer('hyperRing', 'Hyper Ring', 100, 0.5, 1.6, 31, 3),
-  chiliDog:   healer('chiliDog', 'Chili Dog', 0, 1, 3, 51, 0, { desc: 'Fully heals HP', short: 'Full heal', use: f => `Delicious! ${f.name} recovered ${heal(f, 0, 1)} HP!` }),
+  healthRing: healer('healthRing', 'Health Ring', 20, 0.1, 45, 1, 1),
+  superRing:  healer('superRing', 'Super Ring', 50, 0.25, 100, 11, 2),
+  hyperRing:  healer('hyperRing', 'Hyper Ring', 100, 0.5, 200, 31, 3),
+  chiliDog:   healer('chiliDog', 'Chili Dog', 0, 1, 380, 51, 0, { desc: 'Fully heals HP', short: 'Full heal', use: f => `Delicious! ${f.name} recovered ${heal(f, 0, 1)} HP!` }),
   // (pas na wave 30: wie eerder KO gaat, blijft KO tot de zone-boss verslagen is)
-  revive:     reviver('revive', 'Revive', 0.5, 4, REVIVE_WAVE),
+  revive:     reviver('revive', 'Revive', 0.5, 500, REVIVE_WAVE),
   // statussen en verlaagde stats blijven aan je character hangen (ook op de bank) tot dit item of de zone-boss
-  cureRing: { id: 'cureRing', name: 'Cure Ring', desc: 'Cures statuses and lowered stats', short: 'Cures ailments', priceMult: 1, minWave: 1, rings: 0, cure: true,
+  cureRing: { id: 'cureRing', name: 'Cure Ring', desc: 'Cures statuses and lowered stats', short: 'Cures ailments', cost: 125, minWave: 1, rings: 0, cure: true,
     use: f => { f.cleanse(); return `${f.name} feels fresh again!`; } },
 };
 
@@ -77,30 +79,32 @@ export const ITEMS: Record<string, ItemDef> = {
 // dingen kosten is een veelvoud daarvan. Zo kunnen inkomen en prijzen nooit uit elkaar groeien.
 // PokéRogue: (10 * wave + 175) ^ (1 + 0.005 * waveSet). Hier op onze schaal (minder rings per wave).
 // ---------------------------------------------------------------------------
-export function baseValue(wave: number) {
-  const zone = Math.ceil(wave / 10) - 1;
-  return Math.pow(2 * wave + 35, 1 + 0.005 * zone);
-}
 /** naar beneden afronden op 5 */
 const round5 = (n: number) => Math.max(5, Math.floor(n / 5) * 5);
+const zoneOf = (wave: number) => Math.max(1, Math.ceil(wave / 10));
 
-/** Rings voor het winnen van een wave (bosses x2, elites x1.5). */
-export const WAVE_RINGS = 0.35;
-export function waveRings(wave: number, kind: 'normal' | 'elite' | 'boss' = 'normal') {
-  return round5(baseValue(wave) * WAVE_RINGS * (kind === 'boss' ? 2 : kind === 'elite' ? 1.5 : 1));
-}
-/** Rings uit een reward (Ring Monitor = 1, Eggman Monitor = 4). */
+/**
+ * Rings komen sinds 19 dec 2026 niet meer na elke wave: je verdient ze met je rank per wave, uitbetaald per zone in de
+ * Sonic Factory (zie ranks.ts). Wat er nog los te vinden is, groeit een beetje per zone:
+ * een Ring Monitor 45 in zone 1, +7 per zone (eerst 60 + 10; Duncan: zonder rings per wave was die reward-kaart te veel waard);
+ * een Eggman Monitor 4 keer zoveel.
+ */
+export const RING_MONITOR = { base: 45, perZone: 7 };
 export function rewardRings(wave: number, mult: number) {
-  return round5(baseValue(wave) * mult);
+  return round5(mult * (RING_MONITOR.base + RING_MONITOR.perZone * (zoneOf(wave) - 1)));
 }
-/** Alles in de shop kost zoveel keer de prijs uit PokéRogue (je houdt anders te veel rings over). */
-export const PRICES = { shop: 1.4 };
-export function priceAt(item: ItemDef, wave: number) {
-  return round5(baseValue(wave) * item.priceMult * PRICES.shop);
+/** Een zakje rings (Piggy Bank verslagen, Treasure Dig, de ring-bal van de Gachapop): een halve Ring Monitor. */
+export function ringBag(wave: number) {
+  return rewardRings(wave, 0.5);
 }
-/** Reroll van de rewards: wordt elke keer dubbel zo duur. */
-export function rerollCost(wave: number, rerolls: number) {
-  return round5(baseValue(wave) * 0.5) * 2 ** rerolls;
+/** De prijs in de shop: vast. */
+export function priceAt(item: ItemDef, _wave?: number) {
+  return item.cost;
+}
+/** Reroll van de rewards: 45, en elke keer dubbel zo duur (elke wave weer 45). */
+export const REROLL = 45;
+export function rerollCost(_wave: number, rerolls: number) {
+  return REROLL * 2 ** rerolls;
 }
 
 /** De shop: alles wat op deze wave vrij is. Er valt niets weg: je kiest zelf tussen klein en goedkoop of groot en duur. */

@@ -1,0 +1,47 @@
+{
+ "key": "tails_victory",
+ "texture": "tailsvictory",
+ "repeat": 0,
+ "frames": [
+  {
+   "frame": "tailsvictory_0",
+   "duration": 200
+  },
+  {
+   "frame": "tailsvictory_1",
+   "duration": 100
+  },
+  {
+   "frame": "tailsvictory_2",
+   "duration": 200
+  },
+  {
+   "frame": "tailsvictory_3",
+   "duration": 50
+  },
+  {
+   "frame": "tailsvictory_4",
+   "duration": 100
+  },
+  {
+   "frame": "tailsvictory_5",
+   "duration": 50
+  },
+  {
+   "frame": "tailsvictory_6",
+   "duration": 100
+  },
+  {
+   "frame": "tailsvictory_7",
+   "duration": 300
+  },
+  {
+   "frame": "tailsvictory_8",
+   "duration": 150
+  },
+  {
+   "frame": "tailsvictory_9",
+   "duration": 50
+  }
+ ]
+}

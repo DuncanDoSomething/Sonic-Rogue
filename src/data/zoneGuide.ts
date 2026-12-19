@@ -39,12 +39,12 @@ const TOPICS: Record<ZoneEffect['kind'], ZoneTopic[]> = {
   ],
   gacha: [
     { name: 'GACHAPOP', col: '#ff7ad0', text: ['At the start of every wave the gacha machine drops a {n}ball{/}, with something {g}good{/} or {b}bad{/} for that fight.', 'Look through the balls on the left to see what can come out.'] },
-    ball('rings', 'RINGS', [`You get {n}${GACHA_RINGS}x rings{/} when you win this fight.`]),
+    ball('rings', 'RINGS', [`You get {n}${GACHA_RINGS} bags of rings{/} when you win this fight.`]),
     ball('sonic', 'SONIC', ['Your fighter starts with {s}ATK, SPD and DEF{/} {g}+1{/}.']),
     ball('egg1', 'EGGMAN 1', ['All {b}stat changes{/} of your fighter are gone. The good ones, but the bad ones too.']),
-    ball('egg2', 'EGGMAN 2', [`Your whole team takes {b}${Math.round(GACHA_HURT * 100)}% damage{/}, the bench too. It never KOs anyone.`]),
+    ball('egg2', 'EGGMAN 2', [`Your whole team takes {b}${Math.round(GACHA_HURT * 100)}% damage{/}, the bench too. It never KOs anyone.`, 'Never on the {g}first wave{/} of the zone.']),
     ball('chao', 'JACKPOT', ['A Chao brings you a prize: a common {g}relic{/} you don\'t have yet, or a big pile of {n}rings{/}.']),
-    ball('egg3', 'EGG JACKPOT', [`All stat changes {b}flip{/}, for both sides. And you can't switch for {n}${GACHA_LOCK}{/} turns.`]),
+    ball('egg3', 'EGG JACKPOT', [`All stat changes {b}flip{/}, for both sides. And you can't switch for {n}${GACHA_LOCK}{/} turns.`, 'Never on the {g}first wave{/} of the zone.']),
   ],
   groove: [
     { name: 'GROOVE', col: '#c08aff', text: ['At the start of every turn everyone in the field gets a random {n}note{/}. The enemy too!', 'Each note does something else. The little box next to a name shows which notes someone has.'] },

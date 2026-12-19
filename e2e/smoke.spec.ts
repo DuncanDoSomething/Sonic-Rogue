@@ -722,22 +722,38 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('after a zone boss you pick a new move (one per teammate) or keep your moves', async ({ page }) => {
+  test('after a zone boss: normal rewards, and in the Sonic Factory you train a move with a Training Ticket', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
     await startRun(page);
     const get = <T,>(code: string) => page.evaluate(c => new Function('s', `return ${c}`)((window as any).game.scene.getScene('Battle')), code) as Promise<T>;
-    await setup(page, "s.menu = 'busy'; s.wave = 10; s.cmdLayer.setVisible(false); s.openRewards();");
+    // de rewards van de zone-boss (wave 10): gewone kaarten, geen nieuwe moves meer
+    await setup(page, "s.menu = 'busy'; s.wave = 10; s.cmdLayer.setVisible(false); s.buffs.trainTickets = 1; s.openRewards();");
     await waitForMenu(page, 'reward');
-    expect(await get<string[]>('s.rewardChoices.map(r => r.upgrade ? r.upgrade.f.def.id : r.id)')).toEqual(['sonic', 'tails', 'amy', 'keepMoves']);
-    expect(await get<boolean>("s.rewardChoices.some(r => r.id === 'ultUp')")).toBe(false);
-    const to = await get<string>('s.rewardChoices[0].upgrade.to');
+    expect(await get<boolean>("s.rewardChoices.some(r => r.upgrade || r.id === 'keepMoves')")).toBe(false);
+    const rings = await get<number>('s.rings');
+    // overslaan: wave 11, eerst de Factory; daar TRAIN (V), Sonic's Attack, de eerste nieuwe, met het ticket
+    await setup(page, 's.skipReward()');
+    await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('Factory');
+    await page.waitForTimeout(400);
+    // met een ticket: TRAIN met een gouden rand en het witte pijltje onder de pipe
+    const marks = () => page.evaluate(() => { const f = (window as any).game.scene.getScene('Factory'); return [f.zones.btns[0].label, !!f.zones.btns[0].mark, !!f.ticketArrow]; });
+    expect(await marks()).toEqual(['TRAIN', true, true]);
+    await press(page, 'v');
+    await press(page, 'z', 'z');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Factory').training?.confirm)).toBe(true);
+    await press(page, 'z', 'x', 'x');
+    expect(await get<string[]>('s.party[0].moves')).toContain('quickStep');
+    // (de training betaalt uit de portemonnee van de Factory; het gevecht leest die terug als je de Factory uit gaat)
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Factory').d.train.wallet.tickets.train)).toBe(0);
+    expect(await marks()).toEqual(['TRAIN', false, false]);
+    await press(page, 'b');
+    await page.waitForTimeout(450);
     await press(page, 'z');
-    await expect.poll(() => get<boolean>('!!s.relicPick')).toBe(true);
-    await press(page, 'z');
-    await waitForMenu(page, 'choice');
-    expect(await get<string[]>('s.party[0].moves')).toContain(to);
-    expect(await get<number>('s.wave')).toBe(11);
+    await expect.poll(() => activeScenes(page), { timeout: 15_000 }).not.toContain('Factory');
+    expect(await get<number>('s.buffs.trainTickets')).toBe(0);
+    expect(await get<number>('s.rings')).toBe(rings);
+    expect(await get<string[]>('s.party[0].owned')).toEqual(['quickStep']);
     expect(errors).toEqual([]);
   });
 
@@ -1076,7 +1092,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('sonic factory: all nine monitors, the calm and wild ones open; ZONES opens the zone cards and window, READY takes you there', async ({ page }) => {
+  test('sonic factory: all nine monitors, the calm and wild ones open; ZONES shows both, INFO opens the window (the other zone in its header), a click takes you there', async ({ page }) => {
     const errors = trackErrors(page);
     await openGame(page);
     await startBattleWith(page, ['sonic', 'amy']);
@@ -1087,27 +1103,78 @@ test.describe('Sonic Rogue smoke tests', () => {
     const tvs = await page.evaluate(() => (window as any).game.scene.getScene('Factory').tvs.map((t: any) => `${t.m.zone}:${t.m.state}${t.m.option ? (t.m.option.wild ? ':wild' : ':calm') : ''}`).join(' '));
     expect(tvs).toBe('route99:clear leafforest:clear sunset:locked musicplant:open:wild toy:open:calm twinkle:locked iceparadise:locked hotcrater:locked skycanyon:locked final:locked');
     const windows = () => page.evaluate(() => (window as any).game.scene.getScene('Factory').children.list.filter((o: any) => o.depth === 41).length);
-    // ZONES (B): the zone cards; Z opens the window of Toy Kingdom (left)
-    await press(page, 'b', 'z');
+    // ZONES (B): both zones in a band; INFO (I) opens the window of the chosen one (Toy Kingdom, left)
+    await press(page, 'b', 'i');
     await expect.poll(windows).toBe(1);
     // tabs: arrows go through them (Toy Kingdom: the effect, 6 balls, Calm and the badniks), the window stays open
     const texts = () => page.evaluate(() => { const out: string[] = []; const walk = (o: any) => { if (o.text) out.push(o.text); (o.list ?? []).forEach(walk); }; walk((window as any).game.scene.getScene('Factory').children.list.find((o: any) => o.depth === 41)); return out; });
-    expect((await texts()).filter(t => t === 'GACHAPOP')).toHaveLength(2);   // on the tab and as the heading
+    expect((await texts()).filter(t => t === 'GACHAPOP')).toHaveLength(3);   // in the header, on the tab and as the heading
+    expect((await texts()).filter(t => t === 'GROOVE')).toHaveLength(1);     // the other zone, dark in the header
     await press(page, 'ArrowUp');
     expect((await texts()).filter(t => t === 'BADNIKS')).toHaveLength(2);
     await press(page, 'ArrowUp');
     expect((await texts()).join(' ')).toContain('CALM AREA');
     expect(await windows()).toBe(1);
+    // right / left switches the window to the other zone, and back; so does a click on the other zone in the header
+    await press(page, 'ArrowRight');
+    expect((await texts()).filter(t => t === 'GROOVE')).toHaveLength(3);
+    await press(page, 'ArrowLeft');
+    expect((await texts()).filter(t => t === 'GACHAPOP')).toHaveLength(3);
+    const box = (await page.locator('canvas').boundingBox())!;
+    await page.mouse.click(box.x + box.width * (400 / 480), box.y + box.height * (40 / 270));
+    await expect.poll(async () => (await texts()).filter(t => t === 'GROOVE').length).toBe(3);
     await press(page, 'x');
     await expect.poll(windows).toBe(0);
     expect(await activeScenes(page)).toContain('Factory');
-    // with the mouse: the right card (Music Plant), then READY
-    const box = (await page.locator('canvas').boundingBox())!;
-    await page.mouse.click(box.x + box.width * (370 / 480), box.y + box.height * (235 / 270));
-    await expect.poll(windows).toBe(1);
-    await page.waitForTimeout(250);
-    await press(page, 'z');
+    // with the mouse: a click on the right zone (Music Plant) takes you there
+    await page.mouse.click(box.x + box.width * (360 / 480), box.y + box.height * (133 / 270));
     await expect.poll(() => inBattle(page, 's.went && s.went.zone'), { timeout: 20_000 }).toBe('musicplant');
+    expect(errors).toEqual([]);
+  });
+
+  test('start relic in the sonic factory: Tails waits on your path, you pick a relic while the hub stays, he tells you the way, then the zones', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    // (de tests slaan de start normaal over; hier niet)
+    await page.evaluate(() => {
+      (window as any).__skipStartRelic = false;
+      const g = (window as any).game;
+      g.scene.getScenes(true).forEach((sc: { scene: { key: string } }) => g.scene.stop(sc.scene.key));
+      g.scene.start('Battle', { party: ['sonic', 'tails', 'knuckles'] });
+    });
+    await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('Factory');
+    const fac = (code: string) => page.evaluate(c => new Function('f', `return ${c}`)((window as any).game.scene.getScene('Factory')), code);
+    await expect.poll(() => fac('!!f.body && f.body.ground')).toBe(true);
+    // Tails wacht; de chao, ZONES en TRAIN nog niet (B doet niks)
+    expect(await fac('[f.gift.waiting, f.chao.visible, f.zones.visible]')).toEqual([true, false, false]);
+    await press(page, 'b');
+    expect(await fac('f.mode')).toBe('walk');
+    // naar links: bij Tails blijft Sonic staan en komt het venster
+    await page.keyboard.down('ArrowLeft');
+    await expect.poll(() => fac('f.mode'), { timeout: 10_000 }).toBe('relic');
+    await page.keyboard.up('ArrowLeft');
+    expect(await fac('f.body.vx')).toBe(0);
+    expect(await inBattle(page, 's.relics.length')).toBe(0);
+    await page.waitForTimeout(600);
+    // de tweede kaart (Fly) nemen
+    const want = await fac("f.d.startRelic.options[1].id") as string;
+    await press(page, 'ArrowRight', 'z');
+    await expect.poll(() => inBattle(page, 's.relics.join()')).toBe(want);
+    expect(await fac('[f.mode, f.zones.visible]')).toEqual(['walk', true]);
+    // de training is bij het eerste bezoek nog dicht: geen TRAIN bovenin, en V opent niks
+    expect(await fac("f.zones.btns.map(b => b.label).join()")).toBe('ZONES');
+    await press(page, 'v');
+    expect(await fac('[f.mode, !!f.training]')).toEqual(['walk', false]);
+    // dan vertelt Tails waar alles is (de chao komt pas bij het volgende bezoek); ZONES werkt ook al terwijl hij praat
+    await expect.poll(() => fac('!!f.talk'), { timeout: 10_000 }).toBe(true);
+    expect(await fac('f.chao.visible')).toBe(false);
+    // naar de eerste zone: daar licht RELICS alleen op (NEW RELIC! stond al in de Factory)
+    await press(page, 'b');
+    await page.waitForTimeout(450);
+    await press(page, 'z');
+    await expect.poll(() => activeScenes(page), { timeout: 15_000 }).not.toContain('Factory');
+    await waitForMenu(page, 'command');
+    expect(await inBattle(page, '[s.wave, s.relics.join(), !!s.pendingRelic]')).toEqual([1, want, false]);
     expect(errors).toEqual([]);
   });
 

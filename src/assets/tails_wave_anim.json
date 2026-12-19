@@ -1,0 +1,191 @@
+{
+ "key": "tails_wave",
+ "texture": "tailswave",
+ "repeat": -1,
+ "frames": [
+  {
+   "frame": "tailswave_0",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_1",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_2",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_3",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_4",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_5",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_6",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_7",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_8",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_9",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_10",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_11",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_12",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_13",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_14",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_15",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_16",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_17",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_18",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_19",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_20",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_21",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_22",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_23",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_24",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_25",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_26",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_27",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_28",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_29",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_30",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_31",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_32",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_33",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_34",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_35",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_36",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_37",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_38",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_39",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_40",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_41",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_42",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_43",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_44",
+   "duration": 100
+  },
+  {
+   "frame": "tailswave_45",
+   "duration": 100
+  }
+ ]
+}
