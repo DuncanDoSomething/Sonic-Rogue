@@ -66,7 +66,7 @@ Most moves work the same. Some get a duo twist, so the characters feel different
 | Knuckles | **Guard also catches a hit aimed at his partner** and counters it. A real bodyguard. |
 | Cream | Chao Cheer can already heal a teammate. Chao Care heals the whole team, bench included. |
 | Amy | Unchanged: she hits hard. |
-| Shadow | Chaos Control's free use after a KO counts both enemies, so a duo is great for him. |
+| Shadow | Chaos Control's free use after a KO counts both enemies, so a duo is great for him. Chaos Spear: every hit also strikes the other enemy for 50% of the full hit, also the part past a KO (20 Dec 2026). |
 
 While a hero attacks, the HP cards of the enemies are see-through (they hang in front of the action); they come back at the moment the hit lands.
 

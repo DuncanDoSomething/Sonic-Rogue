@@ -76,7 +76,7 @@ Reworked 2026-12-13 from Duncan's updated document ("Sonic rogue rogelikelements
 
 | Tier | Relic | Effect |
 |---|---|---|
-| Common | Shovel Claw | +20% rings from your zone rank, and a 15% chance per wave to dig up a Health Ring |
+| Common | Shovel Claw | +20% rings from your zone rank, and a 15% chance per wave to dig up a Health Ring (only with room in your bag) |
 | Common | Magic Gloves | Your first reroll on every reward screen is free |
 | Common | Star Post | After every rival fight your team heals 15% |
 | Common | Dash Panel | Rival and boss fights start with +1 Boost |

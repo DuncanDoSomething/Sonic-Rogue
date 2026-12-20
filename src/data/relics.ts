@@ -77,7 +77,7 @@ export const RELIC_LIST: RelicDef[] = [
   R('warriorFeather', 'Warrior Feather', 'power', 'uncommon', 'Crits heal the attacker 10% of their max HP.', ['mon_bad3']),
   R('lifeBelt', 'Life Belt', 'power', 'rare', 'Every HP change on your team: +1% DMG (max +50%). Resets every zone.', ['ui', 'monitor_shield']),
   // ---- neutraal
-  R('shovelClaw', 'Shovel Claw', 'neutral', 'common', '+20% rings from your zone rank. 15% chance per wave to dig up a Health Ring.', ['ui', 'monitor_ring10']),
+  R('shovelClaw', 'Shovel Claw', 'neutral', 'common', '+20% rings from your zone rank. 15% chance per wave to dig up a Health Ring, if your bag has room.', ['ui', 'monitor_ring10']),
   R('magicGloves', 'Magic Gloves', 'neutral', 'common', 'Your first reroll on every reward screen is free.', ['ui', 'monitor_random']),
   // (kleine, handige relics: leuk om te hebben, maar je wint er de run niet mee)
   R('starPost', 'Star Post', 'neutral', 'common', 'After every rival fight your team heals 15%.', ['ui', 'sparkle_0']),

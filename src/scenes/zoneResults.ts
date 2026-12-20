@@ -18,8 +18,11 @@ export interface ZoneResultsData {
   firstWave: number;
   ranks: Rank[];
   pay: ZonePay;
-  /** kleine uitleg achter RANK BONUS, zoals "x1.5 WILD" */
-  multNote: string;
+  /**
+   * Wat de rank bonus vermenigvuldigt (WILD x1.5, Shovel Claw, Light Shield): tabjes bovenop de RANK BONUS-regel, in hun eigen kleur.
+   * `short` is de korte naam, voor als ze met de lange namen niet naast elkaar passen.
+   */
+  mults: Array<{ label: string; short: string; top: number; bottom: number }>;
 }
 
 const t8 = (s: Phaser.Scene, v: string, c = '#ffffff') => text(s, 0, 0, v, c, 8, '#000000', 3);
@@ -114,11 +117,24 @@ export function zoneResults(s: Phaser.Scene, d: ZoneResultsData): Promise<void> 
     lines.push(l);
     nums.push(n);
   };
-  row(118, 0, 'RANK BONUS', `${d.pay.points} PTS${d.multNote ? `  ${d.multNote}` : ''}`);
+  row(118, 0, 'RANK BONUS', `${d.pay.points} PTS`);
   // (wat de Ring Bank is, in de regel zelf: 10% van wat je meebracht; op het maximum MAX 100)
   const pct = `${Math.round(RING_BANK.rate * 100)}%`;
   row(140, 4, 'RING BANK', d.pay.carried * RING_BANK.rate > RING_BANK.max ? `${pct}, MAX ${RING_BANK.max}` : `${pct} OF ${d.pay.carried}`);
   row(162, 8, 'TOTAL', '', true);
+  // de vermenigvuldigers: tabjes op de rechterkant van de RANK BONUS-regel, boven het bedrag (Duncan, 20 dec 2026: "x1.5 WILD" stond
+  // eerst in de regel zelf en liep over de cijfers). Passen de lange namen niet naast elkaar, dan de korte
+  const TAB_RIGHT = 312, TAB_ROOM = 284;
+  const tabW = (label: string) => label.length * 8 + 12;
+  const long = d.mults.reduce((n, m) => n + tabW(m.label) + 3, 0) <= TAB_ROOM;
+  let tabRight = TAB_RIGHT;
+  for (const m of [...d.mults].reverse()) {
+    const t = t8(s, long ? m.label : m.short);
+    const w = Math.ceil(t.width) + 12, g = s.add.graphics();
+    bold(g, tabRight - w, 105, w, 13, m.top, m.bottom, 5);
+    lines[0].add([g, centerIn(t, tabRight - w, 105, w, 13, 5)]);
+    tabRight -= w + 3;
+  }
   const show = (bonus: number, bank: number, total: number) => {
     nums.forEach(n => n.removeAll(true));
     digits(s, nums[0], 304, 121, bonus);

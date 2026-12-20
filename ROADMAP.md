@@ -59,13 +59,14 @@
 - [x] The training opens after zone 1 (the chao tells you), and a ticket shows on TRAIN and the pipe
 - [x] Playtest feedback (19 Dec 2026): a pause menu in the Sonic Factory, and Continue puts you back where you quit (the Factory or the fight); team moves break through boss shields; a boss's DEF stops at +2; the zone's music plays on after its boss; Calm zones no longer heal (every boss does); GACHAPOP chip, WILD! under the zone chip; a clearer Ring Bank and Emerl tip; fixes for SS ranks after Continue, the zone-choice arrows, many SS ranks on GOT THROUGH and keys during it
 - [x] Silver joins the game: unlocked by beating the final boss (no rival yet), with a real cutscene for all six of his team moves; the old AI world map is gone
+- [x] Fixes after going live (20 Dec 2026): the WILD x1.5 on GOT THROUGH is a tab above RANK BONUS (it ran over the numbers); Shovel Claw only digs up a Health Ring with room in your bag; Shadow's Chaos Spear uses his full hit, also past a KO
 - [x] Playtest feedback (20 Dec 2026): every team move with Cream also gives +50% damage for 4 turns; Z/Enter and X/Esc for the talks in the Sonic Factory; NOT ENOUGH RINGS in the training; Silver's own lines in the ending; everyone stands on the grass in the Leaf Forest cutscenes
 - [x] Super Sonic and Super Shadow dodge 70% (was 50%), plus the Speed Set's +15%
 - [x] First-time help after a beginner playtest: the practice fight is offered on your first GAME START, new Tails tips (your card, low HP, passives, zone rank, duo targets, TEAM ULT, relic sets), the hub's control hints stay until you move, and PLAY AGAIN on the game over screen
 - [ ] Walk around the Sonic Factory as your team leader (SA3 has Tails, Knuckles, Amy and Cream; their own moves first)
 - [ ] Rings, still ideas: selling items and relics, something exciting in the shop after a wave (see [docs/design/rings.md](docs/design/rings.md))
 - [ ] Special Stage (Sonic 2 and 3): with enough rings at a Star Post, a bonus stage for a Chaos Emerald; later, maybe as an event
-- [ ] Every enemy feels unique, like in Slay the Spire 2 (next version): you walk in, see its signature move, and know at once what this fight asks and what you can't do. Today only the rival fights feel like that
+- [ ] Every enemy feels unique, like in Slay the Spire 2 (next version): you walk in, see its signature move, and know at once what this fight asks and what you can't do. Today only the rival fights feel like that (study of other games and first ideas: [docs/design/enemy-study.md](docs/design/enemy-study.md))
 - [x] Short dialogue before and after rival fights (per rival and per character on the field, with Sonic Battle portraits)
 
 - [ ] EXP changes: an EXP reward and level caps

@@ -83,7 +83,7 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
   luckySwing: { id: 'luckySwing', name: 'Lucky Swing', desc: 'ATK +1: 39% crit chance. ATK +2: always crits. ATK +4: crits do 2x. ATK +6: 30% chance to attack again. She keeps her ATK raises when she switches out.' },
   chaoCare:   { id: 'chaoCare', name: 'Chao Care', desc: 'When a wave starts, the whole team heals 5% HP if Cream is on the field, or 1-5% if she is on the bench.' },
   guardian:   { id: 'guardian', name: 'Guardian', desc: 'Every hit he takes and every hit he lands raises his ATK by 1 for this wave (up to +6). He hits back with a quick counter when hit. Once per zone he has a 50% chance to survive a KO with 1 HP.' },
-  lifeform:   { id: 'lifeform', name: 'Ultimate Lifeform', desc: 'Chaos Spear: in duo battles his hits also strike the other enemy for 50%. Chaos Control: zone clocks stop for him (Frostbite, the wind, Wrong Notes). Every KO he lands gives him 1 Boost.' },
+  lifeform:   { id: 'lifeform', name: 'Ultimate Lifeform', desc: 'Chaos Spear: in duo battles his hits also strike the other enemy for 50% of the full hit, even when the first one goes down. Chaos Control: zone clocks stop for him (Frostbite, the wind, Wrong Notes). Every KO he lands gives him 1 Boost.' },
   psychokinesis: { id: 'psychokinesis', name: 'Psychokinesis', desc: 'Every attack he lands lifts 1 piece of debris (max 6). If he gets hit, 1 piece breaks and that hit does half damage. His first hit each wave raises a stat: SPD from Speed enemies, ATK from Power, a random one from Fly. He keeps his raises when he switches out.' },
 };
 /** Psychokinesis (Silver): zoveel brokstukken kan hij laten zweven, en zoveel schade komt er door een klap heen als er een breekt. */

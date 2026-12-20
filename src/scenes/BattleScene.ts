@@ -3328,14 +3328,20 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const cleared = zoneForWave(this.wave - 1, this.zoneOrder);
     const wild = this.wildZones.includes(cleared.id), shovel = this.hasRelic('shovelClaw'), light = this.hasRelic('lightShield') && zone > 1;
     const mult = (wild ? WILD.rings : 1) * (shovel ? 1.2 : 1) * (light ? 1.1 : 1);
-    const note = [wild ? `x${WILD.rings} WILD` : '', shovel ? 'x1.2' : '', light ? 'x1.1' : ''].filter(Boolean).join(' ');
+    // (de tabjes op GOT THROUGH: WILD in het rood, een relic in zijn eigen kleur)
+    const relicTab = (id: string, label: string, short: string) => { const [top, bottom] = relicColors(RELICS[id]); return { label, short, top, bottom }; };
+    const mults = [
+      ...(wild ? [{ label: `WILD x${WILD.rings}`, short: `WILD x${WILD.rings}`, top: KIT.red, bottom: KIT.redDark }] : []),
+      ...(shovel ? [relicTab('shovelClaw', 'SHOVEL CLAW x1.2', 'SHOVEL x1.2')] : []),
+      ...(light ? [relicTab('lightShield', 'LIGHT SHIELD x1.1', 'LIGHT x1.1')] : []),
+    ];
     const pay = zonePay(ranks, zone, this.rings, mult);
     this.cmdLayer.setVisible(false);
     this.pointer.setVisible(false);
     this.meter?.setVisible(false);
     // (zolang de uitslag staat, doen de toetsen van het gevecht niks: zoneResults luistert zelf naar Z)
     this.resultsOpen = true;
-    await zoneResults(this, { leader: this.player.def.id, zoneName: cleared.name, firstWave: this.wave - ranks.length, ranks: [...ranks], pay, multNote: note });
+    await zoneResults(this, { leader: this.player.def.id, zoneName: cleared.name, firstWave: this.wave - ranks.length, ranks: [...ranks], pay, mults });
     this.resultsOpen = false;
     this.meter?.setVisible(true);
     this.rings += pay.total;
@@ -4599,7 +4605,10 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     this.openCommand(0);
   }
 
-  /** Chaos Spear (Ultimate Lifeform): een speer naar de andere vijand, 50% van de schade die Shadow net deed. */
+  /**
+   * Chaos Spear (Ultimate Lifeform): een speer naar de andere vijand, 50% van de hele klap van Shadow, ook als de eerste vijand daar
+   * KO van ging (Duncan, 20 dec 2026: eerst telde alleen de HP die hij nog had).
+   */
   private async chaosSpearHit(from: Slot, to: Slot) {
     const f = to.f;
     const a = this.center(from.spr), b = this.center(to.spr);
@@ -5415,7 +5424,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private lastLanded = false;
   /** Main boss Eggman: de machine van deze zone (zie eggBosses.ts); undefined = de gewone Egg Mobile. */
   private machine?: MachineDef;
-  /** Schade die de laatste act() bij het doelwit deed (voor Chaos Spear, Shadow in een duo). */
+  /** De hele klap van de laatste act() op het doelwit, ook wat voorbij zijn laatste HP ging (voor Chaos Spear, Shadow in een duo). */
   private lastDealt = 0;
   /** de laatste klap was een crit (voor de Power Set) */
   private lastCrit = false;
@@ -5788,7 +5797,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       tgt.hp = Math.max(0, tgt.hp - hit.damage);
       dealt = hpBefore - tgt.hp;
       if (dealt > 0 && !isPlayer && this.party.includes(tgt)) this.rankHurt();
-      this.lastDealt += dealt;
+      // (de hele klap, niet alleen wat er nog aan HP was: een KO met 50 schade over geeft Chaos Spear die 50 ook)
+      this.lastDealt += hit.damage;
       // Guardian Chao: één KO overleven
       if (tgt.hp === 0 && tgt.chaoGuard && this.buffs.guardTurns > 0) { tgt.hp = 1; tgt.chaoGuard = false; chaoSaved = true; }
       // Guardian (Knuckles): één keer per zone een kans om met 1 HP te blijven staan
@@ -9809,7 +9819,9 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
 
   private async relicWaveEnd() {
     const er = this.rng(STREAM.waveEnd);
-    if (this.hasRelic('shovelClaw') && er() < 0.15) {
+    // (alleen met plek in je tas, zoals de Fishing Rod: Duncan, 20 dec 2026, hij groef er eerst onbeperkt bij. De worp gaat altijd door,
+    // zodat de rest van de random-reeks gelijk blijft)
+    if (this.hasRelic('shovelClaw') && er() < 0.15 && bagCount(this.bag) < this.bagSize()) {
       this.bag.healthRing = (this.bag.healthRing ?? 0) + 1;
       this.relicFlash('shovelClaw');
       this.relicToast('shovelClaw', '+1 HEALTH RING', RICH.good);

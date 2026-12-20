@@ -495,7 +495,7 @@ export class Battle {
     return m;
   }
   private relicWaveEnd() {
-    if (this.has('shovelClaw') && this.rng() < 0.15) this.bag.healthRing = (this.bag.healthRing ?? 0) + 1;
+    if (this.has('shovelClaw') && this.rng() < 0.15 && bagCount(this.bag) < this.bagSize()) this.bag.healthRing = (this.bag.healthRing ?? 0) + 1;
     if (this.has('starPost') && this.rival) for (const f of this.party) if (!f.fainted) this.heal(f, Math.ceil(f.maxHp * STAR_POST_HEAL));
     if (this.has('fishingRod') && isBossWave(this.wave) && !isFinalWave(this.wave) && bagCount(this.bag) < this.bagSize()) { const it = pick(this.rng, shopStock(this.wave)); this.bag[it.id] = (this.bag[it.id] ?? 0) + 1; }
     if (this.has('mysteryChaoEgg') && this.wave >= 25) {
