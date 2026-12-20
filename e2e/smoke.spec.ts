@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { activeScenes, battle, fixReward, openGame, press, setup, startBattleWith, startRun, throughFactory, toCharacterSelect, trackErrors, waitForMenu } from './helpers';
+import { activeScenes, battle, closeTips, fixReward, openGame, press, setup, startBattleWith, startRun, throughFactory, toCharacterSelect, trackErrors, waitForMenu } from './helpers';
 
 test.describe('Sonic Rogue smoke tests', () => {
   test('the game boots without errors', async ({ page }) => {
@@ -580,7 +580,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('rewards: a new move card, a relic trade, and Chaos Echo hits again', async ({ page }) => {
+  test('rewards: no move cards (moves come from the training), a relic trade, and Chaos Echo hits again', async ({ page }) => {
     test.setTimeout(90_000);
     const errors = trackErrors(page);
     await openGame(page);
@@ -589,19 +589,11 @@ test.describe('Sonic Rogue smoke tests', () => {
     await setup(page, "s.relics = ['spring']; s.enemy.hp = 1;");
     await press(page, 'z', 'ArrowRight', 'z');
     await waitForMenu(page, 'reward');
-    // nieuwe move: X gaat terug, Z leert hem
-    await setup(page, "s.rewardChoices[s.cursor] = window.REWARDS.find(r => r.id === 'attackUp').roll(s.rewardCtx(), () => 0);");
-    const to = await get<string>('s.rewardChoices[s.cursor].upgrade.to');
-    await press(page, 'z');
-    await expect.poll(() => get<boolean>('!!s.relicPick')).toBe(true);
-    await press(page, 'x');
-    await waitForMenu(page, 'reward');
-    expect(await get<boolean>(`s.party[0].moves.includes('${to}')`)).toBe(false);
-    await press(page, 'z');
-    await expect.poll(() => get<boolean>('!!s.relicPick')).toBe(true);
+    // (sinds 19 dec 2026 koop je moves in de training van de Sonic Factory: er zijn geen move-kaarten meer tussen de rewards)
+    expect(await get<boolean>("s.rewardChoices.some(r => r.upgrade) || window.REWARDS.some(r => r.id === 'attackUp')")).toBe(false);
+    await fixReward(page);
     await press(page, 'z');
     await waitForMenu(page, 'choice');            // wissel-vraag van wave 2
-    expect(await get<boolean>(`s.party[0].moves.includes('${to}')`)).toBe(true);
     // Chaos Echo: een gewone aanval raakt twee keer
     await press(page, 'ArrowDown', 'z');
     await waitForMenu(page, 'command');
@@ -1047,6 +1039,8 @@ test.describe('Sonic Rogue smoke tests', () => {
   });
 
   test("Tails' tips: shown the first time, then remembered", async ({ page }) => {
+    // (Tails' tips blijven even staan voor je ze weg kunt drukken: vier tips duren samen een tijdje)
+    test.setTimeout(90_000);
     await openGame(page);
     // openGame zet de tips uit; dit init-script komt daarna en zet ze weer aan
     await page.addInitScript(() => {
@@ -1054,15 +1048,21 @@ test.describe('Sonic Rogue smoke tests', () => {
     });
     await page.reload();
     await expect.poll(() => activeScenes(page)).toContain('Title');
+    const seen = () => page.evaluate(() => localStorage.getItem('sonicrogue_tips_seen') ?? '');
+    // het eerste gevecht begint met Tails' tips: je kaart, de meter en Sonic's passive (startRun sluit ze met Z)
     await startRun(page);
+    expect(await seen()).toContain('card');
+    expect(await seen()).toContain('meter');
     await setup(page, 's.enemy.hp = 1;');
     await press(page, 'z', 'ArrowRight', 'z');  // Homing Attack wins
-    await waitForMenu(page, 'reward');
+    // je eerste rank (ook een tip), dan het eerste reward-scherm met de shop-tip
+    await closeTips(page, 'reward');
     const tipOpen = () => page.evaluate(() => !!(window as any).game.scene.getScene('Battle').tipBox);
     await expect.poll(tipOpen).toBe(true);     // first reward screen: the shop tip
     await press(page, 'z');
     await expect.poll(tipOpen).toBe(false);
-    expect(await page.evaluate(() => localStorage.getItem('sonicrogue_tips_seen'))).toContain('shop');
+    expect(await seen()).toContain('rank');
+    expect(await seen()).toContain('shop');
   });
 
   test('Shadow: Chaos Boost gives 3-6 Boost, Chaos Control raises ATK/SPD, a KO makes it free and gives 1 Boost', async ({ page }) => {

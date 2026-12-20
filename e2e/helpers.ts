@@ -120,8 +120,22 @@ export async function startRun(page: Page) {
   await press(page, 'ArrowDown', 'z');          // Tails
   await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown', 'z'); // Amy (past Knuckles and Cream, still locked)
   await expect.poll(() => activeScenes(page)).toContain('Battle');
-  await waitForMenu(page, 'command');
+  await closeTips(page, 'command');
   await noRandomDuo(page);
+}
+
+/**
+ * Wacht tot het gevecht bij dit menu is. Staat er onderweg een tip van Tails open (met tips aan: het eerste gevecht begint met je
+ * kaart, de meter en je passive, de eerste winst met je rank), dan sluit Z die. Met tips uit (zoals openGame ze zet) is dit gewoon
+ * waitForMenu.
+ */
+export async function closeTips(page: Page, menu: string) {
+  await expect.poll(async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const st = await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return { menu: s.menu as string, tip: !!s.tipBox }; });
+    if (st.menu !== menu && st.tip) await press(page, 'z');
+    return st.menu;
+  }, { timeout: 30_000, intervals: [250] }).toBe(menu);
 }
 
 /** Geen toevallige duo battles (vanaf wave 2 is daar kans op); de duo-test zet er zelf een aan met de testtoets. */
