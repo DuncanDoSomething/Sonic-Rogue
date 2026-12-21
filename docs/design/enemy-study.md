@@ -119,6 +119,23 @@ Some first examples with badniks we already have (just ideas):
 - **Mogu:** digs in. Only POWER moves reach it underground, and it pops up every 2 turns for a big hit.
 - **A support badnik in duos:** while it stands, its partner has +1 ATK, so kill it first.
 
+## Bosses (20 Dec 2026)
+
+Duncan started the enemy work with Eggman's bosses. The full boss study (13 games, with lessons) is written out in his GDD, next to the Eggman drafts. The short version, with what [enemy-kits.md](enemy-kits.md) uses:
+
+- **Slay the Spire 2** has 12 bosses now, one random per act. The Ceremonial Beast grows every turn until you knock it under a line, The Insatiable eats you in 4 turns unless you buy time, and the Kaiser Crab has two claws you can target. The Doormaker was replaced by Aeonglass in the 0.105.0 beta (8 May 2026): a boss that taxes your cards instead of blocking whole builds.
+- **Sea of Stars:** breaking some locks weakens a big move, breaking all of them cancels it. Elder Mist's sword is a separate target. A late boss traps a hero in crystal until you break its locks.
+- **Darkest Dungeon:** the Hag's cauldron holds a hero until you hit the pot hard enough. Hitting little Wilbur makes the Swine Prince rage at the whole party.
+- **Sonic Advance 2 and 3** (from the SAT-R decompilations): every machine has a moment to hit it, and most get faster when they are low. You hit the Egg Hammer 3 while its hammer is down, the Egg Saucer's hand locks onto your spot and then smacks, the Aero Egg bombs faster near the end.
+- **Lessons:** one rule per habit, a tax and not a ban, the machine is the tell, the last shield changes the question, parts give a choice of target, a visible clock stops stalling, and the final boss is an exam of the whole team.
+- **Second look (21 Dec 2026), for Duncan's notes on the drafts:**
+  - **Kaiser Crab (Slay the Spire 2):** its body can't be hit. You stand in the middle between its two claws, Crusher on the left and Rocket on the right, and the claw behind you does a back attack. One claw is tougher and lowers your stats, the other hits harder. With both claws down, it retreats. This is the model for the Hyper Eggrobo.
+  - **Pokémon:** Fly takes the user out of reach for a turn, then it strikes (the Aero Egg does that to the whole team). Bide takes hits for two turns and strikes back for double, and Counter sends a physical hit back double (the Egg Bomber Tank's Return fire).
+  - **Egg Bomber Tank (Sonic Advance 2):** two phases on an endless circuit. First its cannon lobs bombs at you while Eggman drives away, then the tank itself, with bombs that roll low.
+  - **New lesson:** not every fight is a race. It is easy to deal a lot of damage in this game, so one machine punishes big hits (the Egg Bomber Tank) and another rewards them (the Egg Saucer).
+
+Boss sources: [Slay the Spire wiki: bosses](https://slaythespire.wiki.gg/wiki/Bosses) and [StS2 bosses](https://slaythespire.wiki.gg/wiki/Slay_the_Spire_2:Bosses), [Kotaku on the Doormaker and Aeonglass](https://kotaku.com/slay-the-spire-2-doormaker-boss-update-aeonglass-defect-regent-buff-nerf-2000694262), [Balatro wiki: blinds](https://balatrowiki.org/w/Blinds_and_Antes), [Darkest Dungeon wiki: bosses](https://darkestdungeon.wiki.gg/wiki/Boss), [Hearthstone wiki: Dungeon Run](https://hearthstone.wiki.gg/wiki/Dungeon_Run), [Wildfrost wiki: bosses](https://wildfrostwiki.com/Bosses), [Kotaku on Sonic Mania's bosses](https://kotaku.com/sonic-manias-clever-boss-fight-twists-1798700975), the Kaiser Crab guides of [The Phrasemaker](https://thephrasemaker.com/2026/03/11/slay-the-spire-2-kaiser-crab-boss-guide/) and [All Things How](https://allthings.how/every-boss-in-slay-the-spire-2-organized-by-act-and-location/), [Sonic Retro: Egg Bomber Tank](https://info.sonicretro.org/Egg_Bomber_Tank), and the [SAT-R sa2](https://github.com/SAT-R/sa2) and [sa3](https://github.com/SAT-R/sa3) decompilations.
+
 ## Sources
 
 - [Slay the Spire 2: all the key details (PC Gamer)](https://www.pcgamer.com/uk/games/card-games/slay-the-spire-2-guide/) and [first impressions (Dawn)](https://www.dawn.com/news/2004704): Early Access on 5 March 2026, more reactive enemies, Afflictions.

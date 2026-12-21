@@ -1,12 +1,14 @@
 // ---------------------------------------------------------------------------
 // De training in de Sonic Factory (indeling B, gekozen door Duncan op 18 dec 2026; docs/design/shop.md): moves kopen.
 // Bovenin je team als tabs, links de vier vakjes (Attack, Move 1, Move 2, Ultimate), rechts wat je in dat vakje kunt
-// leren: per regel een kleurstreepje voor de rol, de prijs (of FREE / EQUIPPED / TICKET / LV 30), en onderaan de uitleg.
+// leren: per regel een kleurstreepje voor de rol, de prijs (of FREE / EQUIPPED / een ticket / LV 25), en onderaan de uitleg.
 // Silver: elke move heeft een eigen type; dan staat elke regel in de kleur van dat type (zoals in zijn Fight-menu) en
 // begint de uitleg met het type en waar het sterk tegen is (Duncan, 19 dec 2026).
 // De regels en prijzen staan in data/training.ts.
 // Toetsen: pijltjes of WASD, V en B = vorige en volgende teamgenoot, Z = kiezen en trainen (kost het rings of een ticket,
 // dan eerst "zeker weten?"), X = terug. Muis: aanwijzen kiest, klikken traint. Aanraken: de eerste tik kiest, de tweede traint.
+// Heb je een ticket en genoeg rings, dan vraagt een klein venster waarmee je betaalt: het ticket of de rings (Duncan, 21 dec 2026).
+// Je tickets (groen = Attack, paars = Move 1 en 2, goud = ultimate) staan altijd bovenin naast je rings, ook als je er 0 hebt.
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { audio } from '../audio';
@@ -14,11 +16,11 @@ import { controls, onlyPicks } from '../controls';
 import { MOVES, TYPE_BEATS, ULTIMATE_LEVEL, moveTypeIcon, type BaseType, type Fighter } from '../data/fighters';
 import { ALTS, ROLE_LABEL } from '../data/moveAlts';
 import { TIER_COLOR } from '../data/rewards';
-import { TICKET_FOR, TRAIN_SLOTS, train, trainPrice, trainSlots, trainState, type TrainState, type Wallet } from '../data/training';
+import { TICKET_FOR, TICKET_ICON, TICKET_NAME, TRAIN_SLOTS, payOptions, train, trainPrice, trainSlots, trainState, type Pay, type Ticket, type TrainState, type Wallet } from '../data/training';
 import { RingCounter } from './hud';
 import { BACK, keyBar, type KeyBar } from './keyBar';
 import { RICH, richText } from './richText';
-import { HERO_COLORS, KIT, TYPE_BAR, TYPE_WORD, bold, glyphTop, middleIn, slant, text, titleBanner } from './uiKit';
+import { HERO_COLORS, KIT, TYPE_BAR, TYPE_WORD, bold, centerIn, glyphTop, middleIn, slant, text, titleBanner } from './uiKit';
 
 const W = 480, H = 270;
 /**
@@ -31,8 +33,10 @@ const PAGE = { x: 192, y: WIN.y + 10, w: 254, h: WIN.h - 20 };
 const COLS = Math.floor((PAGE.w - 28) / 8);
 /** (voor de checks in tools/mock: waar alles staat) */
 export const TRAIN_LAYOUT = { WIN, SLOT, PAGE, COLS };
-/** de kleur van een vakje: de zeldzaamheid die het vroeger als reward had */
-const SLOT_TIER = ['uncommon', 'rare', 'rare', 'superRare'] as const;
+/** de kleur van een vakje: die van het ticket dat het betaalt (Attack groen, Move 1 en 2 paars, de ultimate goud) */
+const SLOT_TIER = ['uncommon', 'superRare', 'superRare', 'ultraRare'] as const;
+/** de naam van een ticket in zijn eigen kleur */
+const TICKET_TEXT: Record<Ticket, string> = { train: RICH.good, move: '#d0a0ff', gold: KIT.textGold };
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 const darker = (c: number, n: number) => Phaser.Display.Color.ValueToColor(c).darken(n).color;
 
@@ -54,6 +58,8 @@ export class Training {
   private focus: 'slots' | 'page' = 'slots';
   /** "zeker weten?" voor de regel die je aanwijst (kost rings of een ticket) */
   private confirm = false;
+  /** in het betaalvenster: 0 = het ticket, 1 = de rings */
+  private payPick = 0;
   private body?: Phaser.GameObjects.Container;
   private rc: RingCounter;
   private tickets: Phaser.GameObjects.Container;
@@ -93,6 +99,8 @@ export class Training {
   private get f() { return this.d.party[this.hero]; }
   private get slots() { return trainSlots(this.f); }
   private stateOf(i: number) { const sl = this.slots[this.slot]; return trainState(this.f, sl, sl.options[i], this.d.wallet); }
+  /** waarmee je de regel die je aanwijst kunt betalen (twee = je kiest zelf) */
+  private pays() { const sl = this.slots[this.slot]; return payOptions(this.f, sl, sl.options[this.pick], this.d.wallet); }
   /** waar de cursor op de pagina begint: de eerste regel die niet al in het vakje zit */
   private firstPick() { const sl = this.slots[this.slot]; return Math.max(0, sl.options.findIndex(id => id !== sl.now)); }
 
@@ -190,10 +198,12 @@ export class Training {
     dg.fillStyle(0x000000, 0.25).fillRect(px + 8, dy - 2, pw - 16, 1);
     b.add(dg);
     const note = this.note && this.note.slot === this.slot && this.note.pick === this.pick ? this.note : undefined;
-    if (this.confirm) {
-      const pay = st === 'ticket' ? `Uses a ${TICKET_FOR[sl.i] === 'gold' ? 'Golden' : 'Training'} Ticket` : `Costs ${trainPrice(sl.i)} rings`;
+    // (ticket EN genoeg rings: het betaalvenster; anders "zeker weten?" in het uitlegvak)
+    const both = this.confirm && this.pays().length > 1;
+    if (this.confirm && !both) {
+      const pay = st === 'ticket' ? `Uses a ${TICKET_NAME[TICKET_FOR[sl.i]]}.` : `Costs ${trainPrice(sl.i)} rings.`;
       b.add(glyphTop(text(s, px + 14, 0, `TRAIN ${m.name.toUpperCase()}?`, KIT.textGold, 8, '#000000', 3), dy + 4));
-      richText(s, px + 14, dy + 15, `${pay}. You can switch back for free.`, COLS, 10, '#dfe4ff', b);
+      richText(s, px + 14, dy + 15, `${pay} You can switch back for free.`, COLS, 10, '#dfe4ff', b);
     } else if (note) {
       // kan niet (Duncan, 20 dec 2026: eerst schudde alleen de pagina): waarom, en hoeveel je nog mist
       b.add(glyphTop(text(s, px + 14, 0, note.title, '#ff8a7a', 8, '#000000', 3), dy + 4));
@@ -204,20 +214,60 @@ export class Training {
       // (5 keuzes: de regels van de uitleg iets dichter op elkaar, dan passen er 3)
       richText(s, px + 14, dy + 15, typeLine(this.f, m) + (m.info ?? m.desc), COLS, sl.options.length >= 5 ? 9 : 10, '#dfe4ff', b);
     }
+    if (both) this.payWindow(b, sl.i, m.name);
     this.drawTickets();
-    this.keys.set(this.confirm ? [{ k: 'z', label: 'YES', col: 'gold' }, { k: 'x', label: 'NO', col: 'red' }]
+    this.keys.set(both ? [{ k: 'z', label: 'PAY', col: 'gold' }, { k: 'x', label: 'NO', col: 'red' }]
+      : this.confirm ? [{ k: 'z', label: 'YES', col: 'gold' }, { k: 'x', label: 'NO', col: 'red' }]
       : [{ k: 'z', label: this.focus === 'page' ? 'TRAIN' : 'PICK', col: 'gold' }, BACK]);
   }
 
-  /** Tickets naast de rings (alleen als je er hebt). */
+  /**
+   * Ticket EN genoeg rings (Duncan, 21 dec 2026: eerst een regel tekst met Z/C, dat was niet duidelijk genoeg): een klein venster
+   * midden in beeld met twee knoppen, je ticket of de rings. Pijltjes kiezen, Z betaalt, X (of ernaast tikken) is terug.
+   */
+  private payWindow(b: Phaser.GameObjects.Container, slot: number, name: string) {
+    const s = this.s, tk = TICKET_FOR[slot], tone = heroTone(this.f.def.id);
+    const dim = s.add.rectangle(0, 0, W, H, 0x05061a, 0.62).setOrigin(0).setInteractive();
+    dim.on('pointerdown', () => this.key('x'));
+    const w = 264, h = 112, x = Math.round((W - w) / 2), y = 92;
+    const g = s.add.graphics();
+    bold(g, x, y, w, h, tone.page[0], tone.page[1], 8, KIT.paper);
+    // (het venster zelf vangt een tik op, zodat alleen ernaast tikken terug is)
+    b.add([dim, g, s.add.zone(x, y, w, h).setOrigin(0).setInteractive()]);
+    b.add(centerIn(text(s, 0, 0, `TRAIN ${name.toUpperCase()}?`, KIT.textGold, 8, '#000000', 3), x, y + 8, w, 9, 8));
+    b.add(centerIn(text(s, 0, 0, 'TICKET OR RINGS?', '#dfe4ff', 8, '#000000', 3), x, y + 21, w, 9, 8));
+    const rows: Array<{ pay: Pay; icon: Phaser.GameObjects.Image; parts: Array<[string, string]> }> = [
+      { pay: 'ticket', icon: s.add.image(0, 0, TICKET_ICON[tk]), parts: [['USE YOUR ', KIT.text], [TICKET_NAME[tk].toUpperCase(), TICKET_TEXT[tk]]] },
+      { pay: 'rings', icon: s.add.image(0, 0, 'ui', 'ring_0'), parts: [['PAY ', KIT.text], [`${trainPrice(slot)}`, KIT.textGold], [' RINGS', KIT.text]] },
+    ];
+    const rw = w - 28, rh = 22, rx = x + 14;
+    rows.forEach((r, i) => {
+      const ry = y + 37 + i * 27, rg = s.add.graphics();
+      if (i === this.payPick) bold(rg, rx, ry, rw, rh, tone.rowOn[0], tone.rowOn[1], 4, KIT.gold);
+      else slant(rg, rx, ry, rw, rh, 4, KIT.ink, KIT.ink, 0.45);
+      b.add(rg);
+      // het icoon en de tekst samen midden in de knop (8 px per letter)
+      const iw = r.icon.displayWidth, tw = r.parts.reduce((n, [t]) => n + t.length, 0) * 8 - 1;
+      let cx = Math.round(rx + 2 + (rw - (iw + 6 + tw)) / 2);
+      b.add(r.icon.setPosition(Math.round(cx + iw / 2), ry + rh / 2));
+      cx += iw + 6;
+      for (const [t, col] of r.parts) { b.add(middleIn(text(s, cx, 0, t, col, 8, '#000000', 3), ry, rh)); cx += t.length * 8; }
+      const hit = s.add.zone(rx, ry, rw, rh).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', (p: Phaser.Input.Pointer) => { if (p.wasTouch || this.payPick === i) return; this.payPick = i; audio.sfx('cursormove'); this.draw(); });
+      hit.on('pointerdown', () => { this.payPick = i; this.doTrain(r.pay); });
+      b.add(hit);
+    });
+    b.add(centerIn(text(s, 0, 0, 'Switching back is free.', '#9aa0c0', 8, '#000000', 3), x, y + 96, w, 9, 8));
+  }
+
+  /** Tickets naast de rings: alle drie, met 0 (en een gedimd kaartje) als je er geen hebt (Duncan, 21 dec 2026). */
   private drawTickets() {
     this.tickets.removeAll(true);
     let x = W - 10 - RingCounter.W - 6;
-    for (const t of ['gold', 'train'] as const) {
-      const n = this.d.wallet.tickets[t];
-      if (n <= 0) continue;
-      const num = middleIn(text(this.s, x, 0, `${n}`, KIT.text, 8, '#000000', 3).setOrigin(1, 0), 12, RingCounter.H);
-      const ic = this.s.add.image(x - num.width - 15, 12 + RingCounter.H / 2, t === 'gold' ? 'ticket_gold' : 'ticket_train');
+    for (const t of ['gold', 'move', 'train'] as const) {
+      const n = this.d.wallet.tickets[t], none = n <= 0;
+      const num = middleIn(text(this.s, x, 0, `${n}`, none ? '#8a90b0' : KIT.text, 8, '#000000', 3).setOrigin(1, 0), 12, RingCounter.H);
+      const ic = this.s.add.image(x - num.width - 15, 12 + RingCounter.H / 2, TICKET_ICON[t]).setAlpha(none ? 0.55 : 1);
       this.tickets.add([ic, num]);
       x -= num.width + 36;
     }
@@ -237,8 +287,12 @@ export class Training {
       return;
     }
     if (st === 'ticket') {
-      const t = middleIn(text(this.s, right, 0, 'TICKET', RICH.good, 8, '#000000', 3).setOrigin(1, 0), y, h);
-      b.add([this.s.add.image(right - t.width - 14, cy, TICKET_FOR[slot] === 'gold' ? 'ticket_gold' : 'ticket_train'), t]);
+      // je hebt een ticket: de ringprijs OF het ticket (de prijs grijs als je te weinig rings hebt; Duncan, 21 dec 2026)
+      const rich = this.d.wallet.rings >= trainPrice(slot);
+      const ic = this.s.add.image(right - 12, cy, TICKET_ICON[TICKET_FOR[slot]]);
+      const or = middleIn(text(this.s, right - 29, 0, 'OR', '#c8cee8', 8, '#000000', 3).setOrigin(1, 0), y, h);
+      const t = middleIn(text(this.s, or.x - or.width - 6, 0, `${trainPrice(slot)}`, rich ? KIT.textGold : '#8a7a5a', 8, '#000000', 3).setOrigin(1, 0), y, h);
+      b.add([ic, or, this.s.add.image(t.x - t.width - 8, cy, 'ui', 'ring_0').setScale(0.75).setAlpha(rich ? 1 : 0.5), t]);
       return;
     }
     const [word, col] = ({ now: ['EQUIPPED', '#7cd0ff'], free: ['FREE', RICH.good], locked: [`LV ${ULTIMATE_LEVEL}`, '#ff8a7a'] } as Record<string, [string, string]>)[st];
@@ -258,7 +312,10 @@ export class Training {
   key(k: 'up' | 'down' | 'left' | 'right' | 'prev' | 'next' | 'z' | 'x') {
     const n = this.slots[this.slot].options.length, team = this.d.party.length;
     if (this.confirm) {
-      if (k === 'z') this.doTrain();
+      // (het betaalvenster: de pijltjes wisselen tussen het ticket en de rings, Z betaalt)
+      const both = this.pays().length > 1;
+      if (both && ['up', 'down', 'left', 'right'].includes(k)) { this.payPick = 1 - this.payPick; audio.sfx('cursormove'); this.draw(); }
+      else if (k === 'z') this.doTrain(both ? (this.payPick === 0 ? 'ticket' : 'rings') : undefined);
       else if (k === 'x') { this.confirm = false; audio.sfx('back'); this.draw(); }
       return;
     }
@@ -276,7 +333,7 @@ export class Training {
     if (k === 'z') {
       if (this.focus === 'slots') { this.focus = 'page'; this.pick = this.firstPick(); audio.sfx('confirm', { volume: 0.6 }); this.draw(); return; }
       const st = this.stateOf(this.pick);
-      if (st === 'buy' || st === 'ticket') { this.confirm = true; audio.sfx('confirm', { volume: 0.6 }); this.draw(); }
+      if (st === 'buy' || st === 'ticket') { this.confirm = true; this.payPick = 0; audio.sfx('confirm', { volume: 0.6 }); this.draw(); }
       else if (st === 'free') this.doTrain();
       else {
         audio.sfx('errorclick', { volume: 0.6 });
@@ -302,9 +359,9 @@ export class Training {
   }
 
   /** Trainen: betalen, de move erin, de ringteller telt af en LEARNED! (gratis terug: SWAPPED). */
-  private doTrain() {
+  private doTrain(pay?: Pay) {
     const sl = this.slots[this.slot], id = sl.options[this.pick], from = this.d.wallet.rings;
-    const paid = train(this.f, sl, id, this.d.wallet);
+    const paid = train(this.f, sl, id, this.d.wallet, pay);
     this.confirm = false;
     if (!paid) { audio.sfx('errorclick', { volume: 0.6 }); this.draw(); return; }
     audio.sfx(paid.rings || paid.ticket ? 'levelup' : 'confirm', { volume: 0.8 });
@@ -333,7 +390,7 @@ export class Training {
   }
   private popped?: Phaser.GameObjects.Text;
 
-  /** Kan niet (te duur, level 30, zit er al in): de pagina schudt even. */
+  /** Kan niet (te duur, level te laag, zit er al in): de pagina schudt even. */
   private shake() {
     const b = this.body;
     if (!b) return;

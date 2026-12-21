@@ -273,9 +273,8 @@ export const goodPlayer: Policy = {
         case 'heal20': return low < 0.4 ? 8 : low < 0.7 ? 4 : 1;
         case 'echo': return 12;
         case 'fusion': return 11;
-        case 'superExp': return 10;
         case 'shard': return 9;
-        case 'expCharm': case 'critLens': case 'impact': return 8;
+        case 'shareUp': case 'critLens': case 'impact': return 8;
         case 'level': return 7;
         case 'goldTicket': return 8;
         case 'trainTicket': return 6;

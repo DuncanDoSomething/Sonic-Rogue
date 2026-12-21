@@ -726,10 +726,10 @@ export class FactoryScene extends Phaser.Scene {
       { k: 'b', label: 'ZONES', col: 'gold', act: () => this.openMenu() },
     ];
   }
-  /** Een Training Ticket of Golden Ticket dat je nog kunt gebruiken (de training is open). */
+  /** Een ticket (groen, paars of goud) dat je nog kunt gebruiken (de training is open). */
   private get hasTicket() {
     const t = this.d.train?.wallet.tickets;
-    return !this.trainShut && !!t && t.train + t.gold > 0;
+    return !this.trainShut && !!t && t.train + t.move + t.gold > 0;
   }
   /**
    * Een ticket voor de training (Duncan, 19 dec 2026): TRAIN krijgt een gouden rand en onder de pipe wipt het witte

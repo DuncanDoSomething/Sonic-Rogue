@@ -36,7 +36,8 @@ const mult = (m: number) => (m > 1 ? '1.5x' : m < 1 ? '0.67x' : '1x');
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** Naam voor smalle koppen: Super Egg Robo Z past daar niet naast zijn rank en level. */
-export const shortName = (f: Fighter) => f.name.toUpperCase().replace('SUPER EGG ROBO', 'EGG ROBO');
+/** (Eggman's machines met een lange naam hebben een korte: Hammer Tank, Bomber Tank) */
+export const shortName = (f: Fighter) => (f.boxAs ?? f.name).toUpperCase().replace('SUPER EGG ROBO', 'EGG ROBO');
 
 export class EnemyPanel {
   private layer?: Phaser.GameObjects.Container;

@@ -14,6 +14,8 @@ export const BOSS_PLATFORM = { dy: 12, w: 148, h: 22 };
 export interface MachineDef {
   key: string;
   name: string;
+  /** korter voor het HP-vakje en de INFO-kaart als de naam te lang is (daar passen 12 tekens ruim naast het type-icoon en het level) */
+  boxName?: string;
   /** schaal in het gevecht (de rips zijn 1x; Egg Robo Z staat ook op 1x) */
   scale: number;
   /** de voet staat zoveel pixels lager dan het midden van zijn platform (negatief = zweeft erboven) */
@@ -29,12 +31,12 @@ export interface MachineDef {
 export const MACHINES: Record<string, MachineDef> = {
   // (de intro-boss op wave 10)
   route99: { key: 'hammer3', name: 'Egg Hammer 3', scale: 0.85, dy: 3, sa3: true, attack: 'slam' },
-  leafforest: { key: 'hammer2', name: 'Egg Hammer Tank II', scale: 1, dy: 2, attack: 'hammer' },
-  hotcrater: { key: 'bomber', name: 'Egg Bomber Tank', scale: 1, dy: 2, attack: 'cannon' },
+  leafforest: { key: 'hammer2', name: 'Egg Hammer Tank II', boxName: 'Hammer Tank', scale: 1, dy: 2, attack: 'hammer' },
+  hotcrater: { key: 'bomber', name: 'Egg Bomber Tank', boxName: 'Bomber Tank', scale: 1, dy: 2, attack: 'cannon' },
   musicplant: { key: 'totem', name: 'Egg Totem', scale: 0.92, dy: 2, attack: 'disc' },
   iceparadise: { key: 'aero', name: 'Aero Egg', scale: 0.95, dy: -12, hover: 1, attack: 'bombs' },
   skycanyon: { key: 'saucer', name: 'Egg Saucer', scale: 0.8, dy: 3, attack: 'saucer' },
-  sunset: { key: 'ball', name: 'Egg Ball No.2', scale: 1, dy: 2, sa3: true, attack: 'roll' },
+  sunset: { key: 'ball', name: 'Egg Ball No.2', boxName: 'Egg Ball', scale: 1, dy: 2, sa3: true, attack: 'roll' },
   twinkle: { key: 'chaser', name: 'Egg Chaser', scale: 0.8, dy: -18, dx: 10, sa3: true, attack: 'chaser' },
   toy: { key: 'cube', name: 'Egg Cube', scale: 0.8, dy: 3, sa3: true, attack: 'rocket' },
 };

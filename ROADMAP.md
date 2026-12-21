@@ -2,7 +2,7 @@
 
 ## Done
 - [x] Turn-based battles with move animations, crits, misses and battle speed settings
-- [x] Boost meter (max 6), with an ultimate per character from level 30
+- [x] Boost meter (max 6), with an ultimate per character from level 25 (was 30)
 - [x] Stat stages for ATK, DEF, SPD and accuracy (-6 to +6)
 - [x] Speed / Fly / Power types
 - [x] Nine zones from Sonic Advance 2 and 3, with zone effects
@@ -62,11 +62,12 @@
 - [x] Fixes after going live (20 Dec 2026): the WILD x1.5 on GOT THROUGH is a tab above RANK BONUS (it ran over the numbers); Shovel Claw only digs up a Health Ring with room in your bag; Shadow's Chaos Spear uses his full hit, also past a KO
 - [x] Playtest feedback (20 Dec 2026): every team move with Cream also gives +50% damage for 4 turns; Z/Enter and X/Esc for the talks in the Sonic Factory; NOT ENOUGH RINGS in the training; Silver's own lines in the ending; everyone stands on the grass in the Leaf Forest cutscenes
 - [x] Super Sonic and Super Shadow dodge 70% (was 50%), plus the Speed Set's +15%
+- [x] Duncan's list (21 Dec 2026): ultimates at level 25; three tickets in the training, green (Attack), purple (Move 1 and 2, a new rare reward) and gold (ultimate), always shown at the top (0 when you have none); with a ticket and enough rings a small window asks how you pay; Eggman's bosses are called after their machine (Egg Hammer Tank II, not Dr. Eggman); the Exp Share only comes from Emerl on wave 5, 50% right away, and losing to Emerl ends the run; the two EXP Charms became one reward, EXP Share Up (+25% for the bench, twice)
 - [x] First-time help after a beginner playtest: the practice fight is offered on your first GAME START, new Tails tips (your card, low HP, passives, zone rank, duo targets, TEAM ULT, relic sets), the hub's control hints stay until you move, and PLAY AGAIN on the game over screen
 - [ ] Walk around the Sonic Factory as your team leader (SA3 has Tails, Knuckles, Amy and Cream; their own moves first)
 - [ ] Rings, still ideas: selling items and relics, something exciting in the shop after a wave (see [docs/design/rings.md](docs/design/rings.md))
 - [ ] Special Stage (Sonic 2 and 3): with enough rings at a Star Post, a bonus stage for a Chaos Emerald; later, maybe as an event
-- [ ] Every enemy feels unique, like in Slay the Spire 2 (next version): you walk in, see its signature move, and know at once what this fight asks and what you can't do. Today only the rival fights feel like that (study of other games and first ideas: [docs/design/enemy-study.md](docs/design/enemy-study.md))
+- [ ] Every enemy feels unique, like in Slay the Spire 2 (next version): you walk in, see its signature move, and know at once what this fight asks and what you can't do. Today only the rival fights feel like that (study of other games and first ideas: [docs/design/enemy-study.md](docs/design/enemy-study.md), the Eggman fights decided on 21 Dec 2026, with the Hyper Eggrobo as the second part of the final boss, and first kits for the rest: [docs/design/enemy-kits.md](docs/design/enemy-kits.md))
 - [x] Short dialogue before and after rival fights (per rival and per character on the field, with Sonic Battle portraits)
 
 - [ ] EXP changes: an EXP reward and level caps

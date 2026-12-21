@@ -83,7 +83,7 @@ Voorstel: **TOAST**, één vorm voor alle relics: klein balkje met het relic-ico
 | The team's stat changes wore off. | WEG |
 | Exp. Share / Emerald / "All 7 collected!" | KAART (groot moment) |
 | Boss-beloning: fully healed + Boost, revived, patched up | KAART "ZONE CLEAR" met de regels erop |
-| Emerl wandered off / dropped something | HOUDEN (verhaal) |
+| Emerl dropped something | HOUDEN (verhaal) |
 
 ## 7. Wissels, duo en team moves
 

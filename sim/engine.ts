@@ -8,8 +8,8 @@
 // ---------------------------------------------------------------------------
 import {
   BLESS_BONUS, BLESS_TURNS, GUARDIAN_TURNS, GUARDIAN_TAKEN, BOOST_ON_HIT, BOSS_DEF_MAX, chaoCareBench, CHAO_CARE_HEAL, FIGHTER_TYPES, FLINCH_CHANCE,
-  Fighter, FIGHTERS, HEROES, DEBRIS_TAKEN, MAX_DEBRIS, liftDebris, psychoStat, startStorm, usesDebris, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, rivalCounter, canStun, hitCount, FORMS, MARK_BONUS, SUPER_VULNERABLE, isDebuffed, type CounterId, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
-  benchExpRate, calcHit, emptyStages, expShareAfter, shieldCap, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase,
+  Fighter, FIGHTERS, HEROES, DEBRIS_TAKEN, MAX_DEBRIS, liftDebris, psychoStat, startStorm, usesDebris, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE, rivalCounter, canStun, hitCount, FORMS, MARK_BONUS, SUPER_VULNERABLE, isDebuffed, type CounterId, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
+  benchExpRate, calcHit, emptyStages, shieldCap, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase,
   CHARGE_MULT, COUNTERS, stagesAfterSwitch, shieldRage, banditCharge, stealBoost, BANDIT_START, BANDIT_CHANCE, FREEZE_TURNS, chargeMult, luckyExtraChance, drawCard, CARD_HEAL, CARD_BOOST, CHEER_MAX, ALL_IN_HEAL, SPIKE_TAKEN, TEAM_GUARD_HITS, HEAT_GIFT_MAX, HUG_SHIELD_MAX, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, PIGGY_MAX_DEF, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, hardenHit,
 } from '../src/data/fighters';
 import {
@@ -25,7 +25,7 @@ import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoCha
 import { rewardRings, ringBag, BAG_SIZE, ITEMS, ITEMS_PER_FIGHT, ItemDef, bagCount, shopStock, HEAL_FACTOR } from '../src/data/items';
 import { PAR, TIME_ATTACK_PAR, waveRank, zonePay, type FightKind, type Rank } from '../src/data/ranks';
 import { SIGIL_PER, STAR_POST_HEAL, DISCOUNT, FAKE_EMERALD_MONITORS, SCARF_HEAT, GOGGLES_DMG, SHIELD_RELIC_BOOST, SHIELD_RELIC_TAKEN, SHARD_NONE, SHARD_PER, SHARD_TAKEN, REPLICA_PER, inhibitorDmg, RELICS, RELIC_LIST, RelicDef, rollEggman, rollRelics, rubySteps, rubyHit, RUBY_DMG, RUBY_GUARD, setLevel, startChoices } from '../src/data/relics';
-import { CORE_BOOST, CRIT_LENS, ECHO_PART, EXP_CHARM, IMPACT_FLINCH, REWARDS, SIGNAL_DUO, SUPER_EXP, bossTicket, canEcho, echoOf, tickWaveBuffs } from '../src/data/rewards';
+import { CORE_BOOST, CRIT_LENS, ECHO_PART, IMPACT_FLINCH, REWARDS, SIGNAL_DUO, bossTicket, canEcho, echoOf, tickWaveBuffs } from '../src/data/rewards';
 import type { Wallet } from '../src/data/training';
 
 export type Rng = () => number;
@@ -176,8 +176,6 @@ export class Battle {
   relics: string[] = [];
   relicState: { lifeBelt?: number; melody?: number; flyDmg?: number; speedExtra?: number; chaoEgg?: number; timeAttack?: number; capsule?: number; lastBoss?: string; heatGift?: number; emerlMove?: string } = {};
   emerlUses: Record<string, number> = {};
-  emerlDrained = false;
-  private emerlSafe() { return this.enemy?.def.id === EMERL && this.wave <= 10; }
   rv = { speedShoes: false, spring: false, melody: false, timeStone: false, powerGloves: false, turns: 0, ruby: false, lightShield: false, flame: false, shield: false, goggles: false };
   timeStopped = new Set<Fighter>();
   gloveSpringFor?: Fighter;
@@ -238,10 +236,11 @@ export class Battle {
   // ------------------------------------------------------------------ wave
   /** De Sonic Factory aan het begin van elke zone (en van de run): de policy traint (training.ts). */
   private training() {
-    const wallet: Wallet = { rings: this.rings, tickets: { train: this.buffs.trainTickets, gold: this.buffs.goldTickets } };
+    const wallet: Wallet = { rings: this.rings, tickets: { train: this.buffs.trainTickets, move: this.buffs.moveTickets, gold: this.buffs.goldTickets } };
     this.policy.train?.(this, wallet);
     this.rings = wallet.rings;
     this.buffs.trainTickets = wallet.tickets.train;
+    this.buffs.moveTickets = wallet.tickets.move;
     this.buffs.goldTickets = wallet.tickets.gold;
   }
 
@@ -295,7 +294,7 @@ export class Battle {
     const finalBoss = boss && isFinalWave(this.wave) && !Battle.opts.endless;
     const challenge = this.has('rivalsChallenge') && !boss && this.wave > 10 ? 0.1 : 0;
     const rivalId = this.wave === 5 || (this.wave === 85 && !Battle.opts.endless) ? EMERL : !finalBoss && this.rng() < rivalChance(this.wave) * (this.wave % 10 === 5 ? 1 : (Battle.opts.lateRivalMult ?? 1)) + challenge ? this.pickRival() : undefined;
-    this.emerlUses = {}; this.emerlDrained = false;
+    this.emerlUses = {};
     if (rivalId === EMERL) {
       const mates = this.party.filter(f => !f.fainted && f !== this.player);
       FIGHTERS[EMERL] = emerlDef((this.wave <= 10 || !mates.length ? this.player : pick(this.rng, mates)).def.id);
@@ -697,7 +696,6 @@ export class Battle {
         if (!this.player.fainted && !e.fainted && alive.length) { this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]); this.tagHit(this.player, e); }
       }
       if (side === 'p' && e.rivalTrait === 'copycat' && !e.fainted && !e.moves.includes(move.id) && (move.cost ?? 0) < MAX_BOOST && !move.ally && !move.fillDebris && !move.storm && move.guardKind !== 'catch' && e.extraMoves.length < EMERL_COPY_MAX) e.extraMoves.push(move.id);
-      if (this.emerlDrained && !e.fainted) e.hp = 0;
       if (side === 'p' && shoes && !att.fainted) att.gainBoost(1);
       // Glove Punch (Tails): raak = wisselen met een teamgenoot (U-turn)
       if (side === 'p' && move.pivot && this.lastLanded && !att.fainted && !this.enemy.fainted) {
@@ -870,7 +868,6 @@ export class Battle {
       if (tgt.hp === 0 && tgt.chaoGuard && this.buffs.guardTurns > 0) { tgt.hp = 1; tgt.chaoGuard = false; }
       if (tgt.hp === 0 && !tgt.sashUsed && !Battle.opts.noSash && ((isGuardian(tgt) && this.rng() < (Battle.opts.sashChance ?? GUARDIAN_SURVIVE_CHANCE)) || (tgt.def.passive?.id === 'flinch' && before > tgt.maxHp * (Battle.opts.sashMin ?? SASH_MIN_HP)))) { tgt.hp = 1; tgt.sashUsed = true; }
       ironWill(tgt);
-      if (tgt.hp === 0 && this.party.includes(tgt) && this.emerlSafe() && !this.party.some(f => f !== tgt && !f.fainted)) { tgt.hp = 1; this.emerlDrained = true; }
       dealt = before - tgt.hp;
       if (dealt > 0 && !tgt.fainted) {
         if (hardenHit(tgt)) tgt.raise('def', 1);
@@ -1464,7 +1461,7 @@ export class Battle {
     const bags = (this.enemy.def.trait === 'piggyBank' && !Battle.opts.noTraits ? 1 : 0) + (this.treasure ? 1 : 0);
     this.rings += Math.round(bags * ringBag(this.wave) * (this.waveMagnet ? 1 + MAGNET_BONUS : 1));
     if (this.enemy.stolen) this.rings += Math.round(this.enemy.stolen * THIEF_BONUS);
-    const exp = Math.round((this.enemy.def.expYield + this.enemy.level * 3) * (1 + (this.buffs.expCharm ? EXP_CHARM : 0) + (this.buffs.superExp ? SUPER_EXP : 0)) * (this.has('trainingWeights') && this.wave <= 30 ? 1.5 : 1) * (this.has('expScope') ? 1 + Math.min(0.5, Math.floor(this.rings / 10) / 100) : 1));
+    const exp = Math.round((this.enemy.def.expYield + this.enemy.level * 3) * (this.has('trainingWeights') && this.wave <= 30 ? 1.5 : 1) * (this.has('expScope') ? 1 + Math.min(0.5, Math.floor(this.rings / 10) / 100) : 1));
     this.player.gainExp(exp, this.cap());
     this.teamExp(exp);
     if (isBossWave(this.wave)) {
@@ -1493,12 +1490,11 @@ export class Battle {
       }
     }
     if (this.enemy.def.id === EMERL && this.wave <= 10) {
-      if (!this.emerlDrained) this.expShare = Math.max(this.expShare, EXP_SHARE_STEPS[0][1]);
+      // (de Exp Share komt alleen van Emerl, meteen 50%; verliezen van Emerl = de run is voorbij)
+      this.expShare = Math.max(this.expShare, EXP_SHARE);
       const learned = Object.entries(this.emerlUses).sort((a, b) => b[1] - a[1])[0]?.[0] ?? this.enemy.moves.find(m => m !== 'spinAttack');
       if (learned) this.relicState.emerlMove = learned;
     }
-    const share = expShareAfter(this.wave);
-    if (share > this.expShare) this.expShare = share;
     if (this.player.fainted) {
       const alive = this.party.filter(f => !f.fainted);
       if (!alive.length) return;
@@ -1515,7 +1511,7 @@ export class Battle {
   private teamExp(exp: number) {
     const fought = this.party.filter(f => f !== this.player && !f.fainted && this.waveFighters.has(f));
     const bench = this.party.filter(f => f !== this.player && !f.fainted && !this.waveFighters.has(f));
-    const rate = benchExpRate(this.expShare, this.emeraldPower());
+    const rate = benchExpRate(this.expShare, this.emeraldPower(), this.buffs.shareUp);
     const share = Math.max(1, Math.floor(exp * rate));
     for (const f of fought) f.gainExp(exp, this.cap());
     if (rate > 0) for (const f of bench) f.gainExp(share, this.cap());

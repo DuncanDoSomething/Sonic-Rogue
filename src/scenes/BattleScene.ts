@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEBRIS_TAKEN, MAX_DEBRIS, debrisFor, moveType, moveTypeIcon, psychoStat, liftDebris, startStorm, usesDebris, formRaises, shieldRage, type FighterDef, BLESS_BONUS, BLESS_TURNS, GUARDIAN_TURNS, GUARDIAN_TAKEN, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, LIFEFORM_KO_BOOST, chaosControlled, chaosSpearSplash, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, stagesAfterSwitch, banditCharge, BANDIT_LOOT, BANDIT_START, BANDIT_CHANCE, stealBoost, applyFoeKit, sabotageStat, hardenHit, HARDEN_HITS, hitCount, FORMS, SPIKE_TAKEN, TEAM_GUARD_HITS, HEAT_GIFT_MAX, HEAL_POWER_MAX, HUG_SHIELD_MAX, MARK_BONUS, SUPER_VULNERABLE, THUNDER_SPLIT, FREEZE_TURNS, FREEZE_DMG, FREEZE_SPD, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_DEF_MAX, chaoCareBench, CHAO_CARE_HEAL, emptyStages, expShareAfter, FLINCH_CHANCE, MAX_PARTY, movePower, polishLabel, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, PIGGY_MAX_DEF, SHELL_FACTOR, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE_STEPS, COUNTERS, rivalCounter, canStun, isDebuffed, type CounterId, type Card, drawCard, CARD_HEAL, CARD_BOOST, CHEER_MAX, ALL_IN_HEAL, TRAITS } from '../data/fighters';
+import { DEBRIS_TAKEN, MAX_DEBRIS, debrisFor, moveType, moveTypeIcon, psychoStat, liftDebris, startStorm, usesDebris, formRaises, shieldRage, type FighterDef, BLESS_BONUS, BLESS_TURNS, GUARDIAN_TURNS, GUARDIAN_TAKEN, BOOST_ON_HIT, FIGHTER_TYPES, EMERALD_EXP_BONUS, benchExpRate, LIFEFORM_KO_BOOST, chaosControlled, chaosSpearSplash, SASH_MIN_HP, dodgeChance, speedBonus, luckyInfo, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_SHIELDS, RIVAL_TRAITS, RIVAL_REVIVE_ATK, applyRival, stagesAfterSwitch, banditCharge, BANDIT_LOOT, BANDIT_START, BANDIT_CHANCE, stealBoost, applyFoeKit, sabotageStat, hardenHit, HARDEN_HITS, hitCount, FORMS, SPIKE_TAKEN, TEAM_GUARD_HITS, HEAT_GIFT_MAX, HEAL_POWER_MAX, HUG_SHIELD_MAX, MARK_BONUS, SUPER_VULNERABLE, THUNDER_SPLIT, FREEZE_TURNS, FREEZE_DMG, FREEZE_SPD, chaoRevival, ironWill, rivalOptions, ULT_CHAIN_MAX, shieldCap, FIGHTERS, Fighter, HEROES, RIVAL_HEROES, MAX_BOOST, MOVES, MoveDef, StageKey, ULTIMATE_LEVEL, calcHit, BOSS_DEF_MAX, chaoCareBench, CHAO_CARE_HEAL, emptyStages, FLINCH_CHANCE, MAX_PARTY, movePower, polishLabel, stageMultiplier, typeMultiplier, chargeMult, luckyExtraChance, PIGGY_MAX_DEF, SHELL_FACTOR, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE, SHARE_UP, SHARE_UP_MAX, COUNTERS, rivalCounter, canStun, isDebuffed, type CounterId, type Card, drawCard, CARD_HEAL, CARD_BOOST, CHEER_MAX, ALL_IN_HEAL, TRAITS } from '../data/fighters';
 import { INTRO_BOSS, INTRO_BOSS_MODS, MACHINE_COUNTER, ZONE_TIP, DEFAULT_ZONE_ORDER, EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_SHIELDS, ZONES, mainBossFor, foeMods, START_RINGS, isBossWave, isEliteWave, isMainBossWave, rivalChance, rivalLevelBonus, foeLevelFor, levelCap, rollZoneOrder, waveInZone, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK, ZONE_BOSSES, rollZoneBosses, zoneBossFor, extraZoneBoss, FIRST_RIVAL_LEVEL_DOWN } from '../data/zones';
 import { buildSummary } from '../data/summary';
 import { FINAL_UNLOCKS, isUnlocked, unlock } from '../data/unlocks';
@@ -18,7 +18,7 @@ import { RankMeter, rankFlash } from './rankMeter';
 import { scoreWindow } from './scoreWindow';
 import type { StartRelic } from './tailsGift';
 import { zoneResults } from './zoneResults';
-import { BOSS_TIER_ODDS, CORE_BOOST, CRIT_LENS, ECHO_PART, EXP_CHARM, HAMMER_CRIT, IMPACT_FLINCH, MAGNET_BONUS, REWARDS, SHIELD_FACTOR, SIGNAL_DUO, SUPER_EXP, WEATHER_TURNS, GOLD_WAVE, bossTicket, TIER_COLOR, TIER_ODDS, TIER_NAME, canEcho, echoOf, emptyBuffs, healPreview, rollRewards, tickWaveBuffs, type CoreStat, type RewardCtx, type RewardDef, type RunBuffs, type Tier } from '../data/rewards';
+import { BOSS_TIER_ODDS, CORE_BOOST, CRIT_LENS, ECHO_PART, HAMMER_CRIT, IMPACT_FLINCH, MAGNET_BONUS, REWARDS, SHIELD_FACTOR, SIGNAL_DUO, WEATHER_TURNS, GOLD_WAVE, bossTicket, TIER_COLOR, TIER_ODDS, TIER_NAME, canEcho, echoOf, emptyBuffs, healPreview, rollRewards, tickWaveBuffs, type CoreStat, type RewardCtx, type RewardDef, type RunBuffs, type Tier } from '../data/rewards';
 import { battleTimeScale, charDelay, holdFactor, settings } from '../data/settings';
 import { addHelpButton, addMenuButton } from './ui';
 import { HUD, RingCounter, checkerBand, sonicPanel, tooltip } from './hud';
@@ -404,7 +404,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     melody?: number; flyDmg?: number; speedExtra?: number; wind?: number } = {};
   /** Emerl (wave 5): hoe vaak hij elke move gebruikte, en of hij zijn energie verloor (dan geen drop) */
   private emerlUses: Record<string, number> = {};
-  private emerlDrained = false;
   private emerlCopy?: Fighter;
   /** relic-vlaggen per wave/gevecht */
   private rv = { speedShoes: false, spring: false, melody: false, timeStone: false, powerGloves: false, turns: 0, ruby: false, lightShield: false, flame: false, shield: false, goggles: false };
@@ -772,18 +771,22 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       this.rings = sv.rings;
       this.zoneRanks = (sv.zoneRanks ?? []).filter((r): r is Rank => (RANKS as string[]).includes(r));
       this.emeralds = sv.emeralds;
-      this.expShare = expShareAfter(sv.wave - 1);
       this.bag = { ...sv.bag };
       this.rivalsMet = [...sv.rivalsMet];
       this.lastRivalCounter = sv.lastRivalCounter as CounterId | undefined;
       this.relics = (sv.relics ?? []).map(id => RELIC_RENAMED[id] ?? id).filter(id => RELICS[id]);
       this.relicState = { ...(sv.relicState ?? {}) };
-      if (this.relicState.emerlShare) this.expShare = Math.max(this.expShare, EXP_SHARE_STEPS[0][1]);
+      // Exp Share: alleen van Emerl op wave 5 (een oude save die al een Exp Share had, houdt hem: nu 50%)
+      this.expShare = this.relicState.emerlShare || (sv.expShare ?? 0) > 0 ? EXP_SHARE : 0;
       // (oude saves: het effect was tot de zone-boss weg)
       this.zoneCalm = sv.zoneCalm ?? (sv.fieldCleared ? CALM_TURNS : 0);
       this.wildZones = [...(sv.wild ?? [])];
       this.routeStep = sv.routeStep ?? -1;
       this.buffs = { ...emptyBuffs(), ...(sv.buffs ?? {}) };
+      // (oude saves: elke EXP Charm werd een EXP Share Up)
+      const old = this.buffs as { expCharm?: boolean; superExp?: boolean };
+      if (old.expCharm || old.superExp) this.buffs.shareUp = Math.min(SHARE_UP_MAX, this.buffs.shareUp + Number(!!old.expCharm) + Number(!!old.superExp));
+      delete old.expCharm; delete old.superExp;
       this.teamGauge = sv.teamGauge ?? 0;
       // oude saves hebben nog geen zone-volgorde: dan de vaste
       const ok = sv.zoneOrder?.length && sv.zoneOrder.every(id => ZONES.some(z => z.id === id));
@@ -984,13 +987,13 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (magnet) out.push({ key: 'magnet', icon: 'monitor_thunder', name: 'Magnet Shield', desc: `Double rings for ${n(magnet, 'more wave')}${this.waveMagnet ? ', this one included' : ''}.`, count: magnet });
     for (const [k, name] of [['atk', 'Power Core'], ['spd', 'Speed Core'], ['def', 'Guard Core']] as const) if (b.cores[k]) out.push({ key: `core_${k}`, icon: `core_${k}`, name, desc: `Team ${k.toUpperCase()} +${Math.round(CORE_BOOST * 100)}% for ${n(b.cores[k], 'more wave')}.`, count: b.cores[k] });
     if (b.signal) out.push({ key: 'signal', icon: 'mon_alert', name: 'Radio Signal', desc: `${SIGNAL_DUO}x duo battles for ${n(b.signal, 'more wave')}.`, count: b.signal });
-    const exp = (b.expCharm ? EXP_CHARM : 0) + (b.superExp ? SUPER_EXP : 0);
-    if (exp) out.push({ key: 'expCharm', icon: 'monitor_ring5', name: b.superExp ? 'Super EXP Charm' : 'EXP Charm', desc: `+${Math.round(exp * 100)}% EXP for the whole run.` });
+    if (b.shareUp) out.push({ key: 'shareUp', icon: 'monitor_ring5', name: 'EXP Share Up', desc: `Your bench gets +${Math.round(SHARE_UP * b.shareUp * 100)}% EXP for the whole run (${b.shareUp}/${SHARE_UP_MAX}).` });
     if (b.critLens) out.push({ key: 'critLens', icon: 'mon_tornado', name: 'Critical Lens', desc: `Team +${Math.round(CRIT_LENS * b.critLens * 100)}% crit chance for the whole run.`, count: b.critLens });
     if (b.impact) out.push({ key: 'impact', icon: 'monitor_power', name: 'Impact Ring', desc: `Your attacks have a ${Math.round(IMPACT_FLINCH * b.impact * 100)}% chance to make the enemy flinch.`, count: b.impact });
     if (b.echo) out.push({ key: 'echo', icon: 'mon_swap', name: 'Chaos Echo', desc: `Your attacks hit again for ${Math.round(ECHO_PART * 100)}% (not ultimates or multi-hits).` });
     if (b.trainTickets) out.push({ key: 'trainTicket', icon: 'ticket_train', name: 'Training Ticket', desc: 'A free Attack at the training in the Sonic Factory.', count: b.trainTickets });
-    if (b.goldTickets) out.push({ key: 'goldTicket', icon: 'ticket_gold', name: 'Golden Ticket', desc: 'A free Move 1, Move 2 or ultimate at the training in the Sonic Factory.', count: b.goldTickets });
+    if (b.moveTickets) out.push({ key: 'moveTicket', icon: 'ticket_move', name: 'Move Ticket', desc: 'A free Move 1 or Move 2 at the training in the Sonic Factory.', count: b.moveTickets });
+    if (b.goldTickets) out.push({ key: 'goldTicket', icon: 'ticket_gold', name: 'Golden Ticket', desc: 'A free ultimate at the training in the Sonic Factory.', count: b.goldTickets });
     if (b.critTurns) out.push({ key: 'crit', icon: 'mon_tornado', name: "Amy's Hammer", desc: `+${Math.round(HAMMER_CRIT * 100)}% crit chance for your next ${n(b.critTurns, 'turn')}.`, count: b.critTurns });
     if (this.alarmWave) out.push({ key: 'alarm', icon: 'mon_alert', name: 'Eggman Alarm', desc: 'This enemy is an elite. Beat it for uncommon-or-better rewards.' });
     if (b.eliteNext) out.push({ key: 'alarmN', icon: 'mon_alert', name: 'Eggman Alarm', desc: 'The next enemy is a zone boss. Beat it for boss loot.' });
@@ -1413,7 +1416,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const emHit = this.add.zone(4, 2, 40, 22).setOrigin(0).setDepth(43).setInteractive();
     this.hoverTip(emHit, 8, 26, 'CHAOS EMERALDS', () =>
       `{n}${this.emeralds}/${EMERALDS.length}{/}. Each one gives your bench {g}+${Math.round(EMERALD_EXP_BONUS * 100)}% EXP{/}. ` +
-      `Bench EXP now: {n}${Math.round(benchExpRate(this.expShare, this.emeraldPower()) * 100)}%{/}.`);
+      `Bench EXP now: {n}${Math.round(benchExpRate(this.expShare, this.emeraldPower(), this.buffs.shareUp) * 100)}%{/}.`);
     this.ringText.setText(`${this.rings}`);
     const tab = (act: () => void) => (p: Phaser.Input.Pointer) => { this.tappedAt = p.downTime; this.hideHudTip(); act(); };
     this.hudTabs = markHud(new HudTabs(this, 53, 6, [
@@ -2862,7 +2865,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private hpColor(frac: number) { return frac > 0.5 ? 0x4ade5a : frac > 0.2 ? 0xf2c230 : 0xe8443a; }
 
   private setBox(box: InfoBox, f: Fighter, animate: boolean) {
-    box.name.setText(f.def.boxName ?? f.name);
+    // (Eggman's machine: een te lange naam krijgt in het vakje zijn korte naam, zoals Super Egg Robo Z daar Egg Robo Z heet)
+    box.name.setText(f.boxAs ?? f.def.boxName ?? f.name);
     box.head?.setFrame(`head_${f.def.id}`);
     if (box === this.pBox) this.refreshPartyHeads();
     if (box.card) this.setCardFace(box, f);
@@ -3467,7 +3471,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const emerlWave = !this.forceFoe && !this.tutorialMode && (this.wave === 5 || this.wave === 85);
     const rivalId = emerlWave ? EMERL : !this.forceFoe && !finalBoss && (this.forceRival || (!this.tutorialMode && this.wr() < rivalChance(this.wave) + this.challengeChance())) ? this.pickRival() : undefined;
     this.emerlUses = {};
-    this.emerlDrained = false;
     this.forceRival = false;
     this.rival = !!rivalId;
     if (this.rival) this.rv.ruby = false;
@@ -3541,6 +3544,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (id === 'eggman') this.enemy.typeOverride = pickWith(FIGHTER_TYPES, this.wr);
     // Eggman vecht in de machine van deze zone (Egg Hammer Tank II in Leaf Forest, ...)
     this.machine = id === 'eggman' && !this.tutorialMode ? machineFor(zone.id) : undefined;
+    // (de boss heet naar zijn machine: "Egg Hammer Tank II", niet steeds "Dr. Eggman"; Eggman zelf praat nog wel)
+    if (this.machine) { this.enemy.nameAs = this.machine.name; this.enemy.boxAs = this.machine.boxName; }
     if (this.machine) {
       const m = this.machine;
       (this.enemy as { def: FighterDef }).def = { ...this.enemy.def, atlas: 'eggbosses', animPrefix: `eb_${m.key}`, scale: m.scale, facesRight: false, hover: m.hover };
@@ -5612,13 +5617,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
         this.burst(this.center(this.foe).x, this.center(this.foe).y, 0xffd23a, 10);
         await this.say(`Emerl copied ${move.name}!`, 450);
       }
-      // Emerl kan je run niet beëindigen: hij gaat zelf uit als hij je laatste teamlid zou neerhalen
-      if (this.emerlDrained && !e.fainted) {
-        e.hp = 0;
-        this.hitFlash(this.foe);
-        await this.setBox(this.eBox, e, true);
-        await this.say('Emerl ran out of power and shut down!', 500);
-      }
       if (side === 'p' && shoes && !att.fainted) {
         att.gainBoost(1); this.setBox(this.pBox, att, false); this.relicFlash('speedShoes');
         this.relicToast('speedShoes', '+1 BOOST', RICH.stat);
@@ -5809,8 +5807,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       if (ironWill(tgt)) { hungOn = true; ironWilled = true; }
       // tutorial: niemand van je team gaat neer, en de vijand pas bij de laatste stap
       if (this.tutorialMode && tgt.hp === 0 && (this.party.includes(tgt) || this.tutGuard)) tgt.hp = 1;
-      // Emerl (wave 5): je laatste teamlid blijft op 1 HP staan en Emerl valt uit (zie runTurn)
-      if (tgt.hp === 0 && this.party.includes(tgt) && this.emerlSafe() && !this.party.some(f => f !== tgt && !f.fainted)) { tgt.hp = 1; this.emerlDrained = true; }
       // run summary: schade van jouw team
       if (isPlayer) att.runDmg += hpBefore - tgt.hp;
       this.log.hit(tgt, dealt, { crit: hit.crit, super: hit.effect > 1, broken: shieldsBroken });
@@ -7331,22 +7327,15 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const recruit = this.charFoe && playable && !this.party.some(f => f.def.id === this.enemy.def.id);
     if (this.charFoe && playable && unlock(this.enemy.def.id)) await this.unlockBanner(this.enemy.def.id, this.enemy.name);
     if (recruit) await this.offerRivalJoin(this.enemy.def.id, this.enemy.level);
-    // Emerl (wave 5) verslagen: hij laat de Exp. Share vallen; Gemerl onthoudt de move die hij het meest gebruikte
+    // Emerl (wave 5) verslagen: hij laat de Exp. Share vallen (de enige, meteen 50%); Gemerl onthoudt de move die hij het
+    // meest gebruikte. (Verlies je van Emerl, dan is je run voorbij: Duncan, 21 dec 2026.)
     if (this.enemy.def.id === EMERL && this.wave <= 10) {
-      if (this.emerlDrained) await this.say('Emerl wandered off. It left nothing behind this time.', 500);
-      else {
-        this.expShare = Math.max(this.expShare, EXP_SHARE_STEPS[0][1]);
-        this.relicState.emerlShare = true;
-        await this.say('Emerl dropped something...', 500);
-        await this.expShareCard(this.expShare);
-      }
+      this.expShare = Math.max(this.expShare, EXP_SHARE);
+      this.relicState.emerlShare = true;
+      await this.say('Emerl dropped something...', 500);
+      await this.expShareCard(this.expShare);
       const learned = Object.entries(this.emerlUses).sort((a, b) => b[1] - a[1])[0]?.[0] ?? this.enemy.moves.find(m => m !== 'spinAttack');
       if (learned) this.relicState.emerlMove = learned;
-    }
-    const share = expShareAfter(this.wave);
-    if (share > this.expShare) {
-      this.expShare = share;
-      await this.expShareCard(share);
     }
     // zelf KO gegaan bij het winnen (Tornado Hammer)? Dan eerst iemand anders erin, of game over
     if (this.player.fainted) {
@@ -8189,7 +8178,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     const fought = this.party.filter(f => f !== this.player && !f.fainted && this.waveFighters.has(f));
     const bench = this.party.filter(f => f !== this.player && !f.fainted && !this.waveFighters.has(f));
     // Exp. Share plus 5% per Chaos Emerald
-    const rate = benchExpRate(this.expShare, this.emeraldPower());
+    const rate = benchExpRate(this.expShare, this.emeraldPower(), this.buffs.shareUp);
     const share = Math.max(1, Math.floor(exp * rate));
     const gains: Array<[Fighter, number]> = [...fought.map(f => [f, exp] as [Fighter, number]), ...(rate > 0 ? bench.map(f => [f, share] as [Fighter, number]) : [])];
     for (const [f, amount] of gains) {
@@ -8232,7 +8221,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
    */
   /** Exp. Share erbij: kaartje in plaats van een lange regel. */
   private async expShareCard(share: number) {
-    const pct = Math.round(benchExpRate(share, this.emeraldPower()) * 100);
+    const pct = Math.round(benchExpRate(share, this.emeraldPower(), this.buffs.shareUp) * 100);
     await this.heroCard(undefined, 'EXP. SHARE!', ['YOUR BENCH NOW', `GETS ${pct}% EXP`], {
       wide: true, gold: true, sound: 'confirm2', hold: 1300, colors: [KIT.green, KIT.greenDark], lineColor: '#ffffff', lineColor2: RICH.stat,
       icon: (x, y) => { const i = this.add.image(x, y, 'ui', 'head_tails'); return i.setScale(1.5); },
@@ -8998,8 +8987,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   private async heatTick(safe = false) {
     const burn = (this.fieldEffect?.burn ?? 0) * (this.hasRelic('winterScarf') ? SCARF_HEAT : 1);
     if (!burn || this.player.fainted || this.shades()) return;
-    // (tegen Emerl op wave 5 brandt je laatste teamlid niet neer)
-    const floor = safe || (this.emerlSafe() && !this.party.some(f => f !== this.player && !f.fainted)) ? 1 : 0;
+    const floor = safe ? 1 : 0;
     const dmg = Math.min(this.player.hp - floor, Math.max(1, Math.floor(this.player.maxHp * burn)));
     if (dmg <= 0) return;
     this.player.hp -= dmg;
@@ -9429,11 +9417,12 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** De Sonic Factory (FactoryScene; vroeger de wereldkaart): het gevecht pauzeert, je loopt rond en springt een monitor in. */
   private showMap(fromZone: string, toZone: string, step: number, options?: RouteOption[], first = false, startRelic?: StartRelic) {
     // de training in de pipe: die past je rings en tickets aan (en de moves van je team); na de Factory lezen we ze terug
-    const wallet = { rings: this.rings, tickets: { train: this.buffs.trainTickets, gold: this.buffs.goldTickets } };
+    const wallet = { rings: this.rings, tickets: { train: this.buffs.trainTickets, move: this.buffs.moveTickets, gold: this.buffs.goldTickets } };
     const sync = () => {
-      const spent = wallet.rings !== this.rings || wallet.tickets.train !== this.buffs.trainTickets || wallet.tickets.gold !== this.buffs.goldTickets;
+      const spent = wallet.rings !== this.rings || wallet.tickets.train !== this.buffs.trainTickets || wallet.tickets.move !== this.buffs.moveTickets || wallet.tickets.gold !== this.buffs.goldTickets;
       this.rings = wallet.rings;
       this.buffs.trainTickets = wallet.tickets.train;
+      this.buffs.moveTickets = wallet.tickets.move;
       this.buffs.goldTickets = wallet.tickets.gold;
       this.ringText.setText(`${this.rings}`);
       return spent;
@@ -9539,7 +9528,6 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     return { col: c.clone().darken(c.s < 0.3 ? 35 : c.v > 0.8 ? 40 : 10).rgba, stroke: '#ffffff' };
   }
   /** Emerl op wave 5 mag je run niet beëindigen */
-  private emerlSafe() { return this.enemy?.def.id === EMERL && this.wave <= 10 && !this.tutorialMode; }
   /** Chaos Emeralds, met de Replica als extra */
   private emeraldPower() { return this.emeralds + (this.hasRelic('emeraldReplica') ? 1 : 0); }
   /** Antidote: gif en bevriezing duren bij je team 1 beurt korter. */
@@ -9619,7 +9607,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
   /** Training Weights: tot wave 30 +50% EXP */
   /** EXP Scope: +1% EXP per 10 rings (max +50%) */
   private expMult() {
-    return (1 + (this.buffs.expCharm ? EXP_CHARM : 0) + (this.buffs.superExp ? SUPER_EXP : 0)) * (this.hasRelic('trainingWeights') && this.wave <= 30 ? 1.5 : 1) * (this.hasRelic('expScope') ? 1 + Math.min(0.5, Math.floor(this.rings / 10) / 100) : 1);
+    return (this.hasRelic('trainingWeights') && this.wave <= 30 ? 1.5 : 1) * (this.hasRelic('expScope') ? 1 + Math.min(0.5, Math.floor(this.rings / 10) / 100) : 1);
   }
   /** Begin van een wave: Mystic Melody en Egg Engine. */
   private async relicWaveStart() {
@@ -10802,6 +10790,8 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     else if (give) await this.rougeTrade(give);
     else if (bet) await this.coinFlip(bet);
     else if (r.id !== 'level') await this.say(said, 600);
+    // EXP Share Up: het groene kaartje met hoeveel EXP je bank nu krijgt
+    if (r.id === 'shareUp') await this.expShareCard(this.expShare);
     await this.levelCards(levels);
     if (this.tutorialMode) { await this.finishTutorial(); return; }
     this.wave++;

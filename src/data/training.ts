@@ -6,7 +6,9 @@
 // Het tempo (Duncan, 19 dec 2026): wave 1 nog niks; na wave 10 een Attack (met geluk twee); rond wave 20 een of twee
 // keer Move 1; rond wave 30 genoeg voor een Move 2; rond wave 40 voor ongeveer twee. Getest met de sim (docs/design/shop.md).
 // Een move die je ooit had (je eigen, of een die je eerder kocht) is gratis terug te nemen.
-// Tickets (rewards en zone-bosses): een Training Ticket betaalt een Attack, een Golden Ticket elk ander vakje.
+// Tickets (rewards en zone-bosses), drie kleuren (Duncan, 21 dec 2026): een groen Training Ticket betaalt een Attack, een
+// paars Move Ticket een Move 1 of Move 2, een Golden Ticket de ultimate. (Eerst betaalde de Golden Ticket ook Move 1 en 2.)
+// Heb je een ticket en ook genoeg rings, dan kies je zelf waarmee je betaalt (Duncan, 21 dec 2026).
 // ---------------------------------------------------------------------------
 import { ULTIMATE_LEVEL, type Fighter } from './fighters';
 import { ALTS } from './moveAlts';
@@ -14,9 +16,12 @@ import { ALTS } from './moveAlts';
 export const TRAIN_SLOTS = ['ATTACK', 'MOVE 1', 'MOVE 2', 'ULTIMATE'] as const;
 /** vaste prijs per vakje, in rings: Attack, Move 1, Move 2, Ultimate */
 export const TRAIN_PRICE = [260, 300, 450, 800];
-export type Ticket = 'train' | 'gold';
-/** welk ticket dit vakje betaalt */
-export const TICKET_FOR: Ticket[] = ['train', 'gold', 'gold', 'gold'];
+export type Ticket = 'train' | 'move' | 'gold';
+/** welk ticket dit vakje betaalt: Attack groen, Move 1 en 2 paars, de ultimate goud */
+export const TICKET_FOR: Ticket[] = ['train', 'move', 'move', 'gold'];
+export const TICKET_NAME: Record<Ticket, string> = { train: 'Training Ticket', move: 'Move Ticket', gold: 'Golden Ticket' };
+/** het plaatje (BootScene tekent ze) */
+export const TICKET_ICON: Record<Ticket, string> = { train: 'ticket_train', move: 'ticket_move', gold: 'ticket_gold' };
 
 export interface TrainSlot {
   i: number;
@@ -41,7 +46,7 @@ export interface Wallet { rings: number; tickets: Record<Ticket, number> }
 /**
  * Wat er gebeurt als je deze move kiest:
  * now = zit er al in, free = je eigen of eerder gekocht, ticket = een ticket betaalt hem, buy = genoeg rings,
- * poor = te weinig rings, locked = de ultimate pas vanaf level 30.
+ * poor = te weinig rings, locked = de ultimate pas vanaf ULTIMATE_LEVEL (25).
  */
 export type TrainState = 'now' | 'free' | 'ticket' | 'buy' | 'poor' | 'locked';
 export function trainState(f: Fighter, s: TrainSlot, id: string, w: Wallet): TrainState {
@@ -52,11 +57,24 @@ export function trainState(f: Fighter, s: TrainSlot, id: string, w: Wallet): Tra
   return w.rings >= trainPrice(s.i) ? 'buy' : 'poor';
 }
 
-/** Kiezen: betalen (rings of een ticket) en de move in het vakje zetten. Geeft terug wat het kostte, of undefined als het niet kan. */
-export function train(f: Fighter, s: TrainSlot, id: string, w: Wallet): { rings: number; ticket?: Ticket } | undefined {
+export type Pay = 'rings' | 'ticket';
+/** Waarmee je deze move kunt betalen: niks (gratis of kan niet), rings, een ticket, of allebei (dan kies je zelf). */
+export function payOptions(f: Fighter, s: TrainSlot, id: string, w: Wallet): Pay[] {
+  const st = trainState(f, s, id, w);
+  if (st === 'buy') return ['rings'];
+  if (st === 'ticket') return w.rings >= trainPrice(s.i) ? ['rings', 'ticket'] : ['ticket'];
+  return [];
+}
+
+/**
+ * Kiezen: betalen (rings of een ticket) en de move in het vakje zetten. Geeft terug wat het kostte, of undefined als het niet kan.
+ * `pay`: waarmee, als je allebei kunt (zonder: het ticket, zoals vroeger).
+ */
+export function train(f: Fighter, s: TrainSlot, id: string, w: Wallet, pay?: Pay): { rings: number; ticket?: Ticket } | undefined {
   const st = trainState(f, s, id, w);
   if (st === 'now' || st === 'poor' || st === 'locked') return undefined;
-  const paid = st === 'buy' ? { rings: trainPrice(s.i) } : st === 'ticket' ? { rings: 0, ticket: TICKET_FOR[s.i] } : { rings: 0 };
+  const can = payOptions(f, s, id, w), how = pay && can.includes(pay) ? pay : can.includes('ticket') ? 'ticket' : can[0];
+  const paid = how === 'rings' ? { rings: trainPrice(s.i) } : how === 'ticket' ? { rings: 0, ticket: TICKET_FOR[s.i] } : { rings: 0 };
   w.rings -= paid.rings;
   if (paid.ticket) w.tickets[paid.ticket]--;
   if (id === s.orig) delete f.swaps[s.orig];

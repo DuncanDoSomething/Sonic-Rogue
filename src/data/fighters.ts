@@ -51,26 +51,25 @@ export const emptyStages = (): Stages => ({ atk: 0, def: 0, spd: 0, acc: 0 });
 export const MAX_BOOST = 6;
 export const START_BOOST = 3;
 export const BOOST_ON_HIT = 1;          // als jij geraakt wordt
-/** Vanaf dit level leert een character zijn ultimate (kost de hele meter). */
-export const ULTIMATE_LEVEL = 30;
+/** Vanaf dit level leert een character zijn ultimate (kost de hele meter). Was 30 (Duncan, 21 dec 2026: 25). */
+export const ULTIMATE_LEVEL = 25;
 
 // ---------------------------------------------------------------- party
 export const MAX_PARTY = 3;
 // (wie KO gaat, blijft KO tot de boss van de zone verslagen is: dan staat hij weer op met volle HP, zie bossRecovery)
 /**
- * Exp Share: na wave 10 krijgt de bank 30% van de EXP, na wave 20 50% (Emerl's Exp. Share op wave 5 al 30%).
- * Bewust nooit 100%: wie vecht, levelt het snelst.
+ * Exp Share: alleen van Emerl op wave 5, en dan krijgt de bank meteen 50% van de EXP (Duncan, 21 dec 2026; eerst 30% na
+ * wave 10 en 50% na wave 20). Verlies je van Emerl, dan is je run voorbij, zoals bij elk ander gevecht.
  */
-export const EXP_SHARE_STEPS: Array<[number, number]> = [[10, 0.3], [20, 0.5]];
-/** Deel van de EXP dat teamleden op de bank krijgen, als je wave `cleared` net gehaald hebt. */
+export const EXP_SHARE = 0.5;
+/** EXP Share Up (de reward die de twee EXP Charms verving): de bank krijgt zoveel EXP erbij, en hij komt zo vaak. */
+export const SHARE_UP = 0.25;
+export const SHARE_UP_MAX = 2;
 /** Elke Chaos Emerald geeft het team op de bank zoveel extra EXP (bovenop de Exp. Share). */
 export const EMERALD_EXP_BONUS = 0.05;
-/** Deel van de EXP voor de bank: Exp. Share plus de emeralds (nooit meer dan 100%). */
-export function benchExpRate(expShare: number, emeralds: number) {
-  return Math.min(1, expShare + EMERALD_EXP_BONUS * emeralds);
-}
-export function expShareAfter(cleared: number) {
-  return EXP_SHARE_STEPS.reduce((rate, [wave, r]) => (cleared >= wave ? r : rate), 0);
+/** Deel van de EXP voor de bank: Exp. Share, EXP Share Up en de emeralds (nooit meer dan 100%). */
+export function benchExpRate(expShare: number, emeralds: number, shareUp = 0) {
+  return Math.min(1, expShare + SHARE_UP * shareUp + EMERALD_EXP_BONUS * emeralds);
 }
 
 // ---------------------------------------------------------------- passives
@@ -1265,7 +1264,11 @@ export class Fighter {
   basicPlus = 0;
   get trait(): TraitDef | undefined { return this.def.trait ? TRAITS[this.def.trait] : undefined; }
 
-  get name() { return this.def.name; }
+  /** een andere naam in dit gevecht: Eggman's bosses heten naar hun machine (Duncan, 21 dec 2026: niet steeds "Dr. Eggman") */
+  nameAs?: string;
+  /** en korter waar weinig plek is (het HP-vakje, de INFO-kaart): "Hammer Tank" */
+  boxAs?: string;
+  get name() { return this.nameAs ?? this.def.name; }
   anim(name: string) {
     // Super Sonic: zijn eigen set (zweven, vliegen, geraakt); wat er niet is wordt zweven
     // (de klap die hem KO slaat ziet hij nog als Super; daarna neemt superKO het over)

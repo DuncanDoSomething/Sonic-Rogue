@@ -31,14 +31,14 @@ Until 19 Dec 2026 the normal odds were exactly PokéRogue's (75 / 19.04 / 4.69 /
 | Uncommon | Level Capsule | +1 level for a teammate you pick (was rare until 17 Dec 2026) |
 | Uncommon | Double or Nothing | Bet 25%, 50% or all your rings on a coin |
 | Rare | Training Ticket | One free Attack at the training in the Sonic Factory ([shop.md](shop.md)) |
+| Rare | Move Ticket | One free Move 1 or Move 2 at the training (purple, since 21 Dec 2026) |
 | Rare | Rouge's Trade | Swap a relic for a random one of the same rarity (never an Eggman relic) |
-| Rare | EXP Charm | +20% EXP, once per run |
+| Rare | EXP Share Up | Your bench gets +25% EXP for the whole run, up to 2 times (since 21 Dec 2026, in place of the two EXP Charms) |
 | Rare | Critical Lens | Team +10% crit chance, max 2 |
 | Rare | Weather Machine | Only in zones with an effect. Frostbite: everyone warm again. Winds: the clock back to 0. Heat and Mirror Ice: off for 5 turns. |
 | Rare | Emerald Shard | Whole team +1 level (was super rare until 17 Dec 2026) |
-| Super rare | Golden Ticket | One free Move 1, Move 2 or ultimate at the training |
+| Super rare | Golden Ticket | One free ultimate at the training (until 21 Dec 2026 also Move 1 or Move 2) |
 | Super rare | Relic Capsule | Pick 1 of 2 relics (if none are left: rings) |
-| Super rare | Super EXP Charm | +50% EXP, once per run (adds up with the EXP Charm) |
 | Super rare | Impact Ring | All attacks +5% chance to flinch, max 3. Not on moves that already flinch. |
 | Ultra rare | Chaos Fusion | One of your new moves gets 1.5x power. Once per move, not on normal moves. |
 | Ultra rare | Chaos Echo | Every attack hits again for 25%, damage only. Not for ultimates and multi-hits. |
@@ -151,7 +151,7 @@ On a normal wave the chance of at least one rare card goes from 17% to 30%. For 
   - **Training Ticket:** one free Attack or Move 1 at the next training (built: an Attack only).
   - **Super Ring Monitor:** 3x the rings, no catch.
 - **Super rare:**
-  - **Golden Ticket:** one free move of any slot, the ultimate too, at the next training (built: Move 1, Move 2 or the ultimate).
+  - **Golden Ticket:** one free move of any slot, the ultimate too, at the next training (built: Move 1, Move 2 or the ultimate; since 21 Dec 2026 only the ultimate, and a purple Move Ticket, rare, pays Move 1 or Move 2).
   - **Relic Capsule:** pick 1 of 2 relics.
 - **Zone bosses:** their move picks (waves 10, 30, 70) become normal boss rewards plus a Training Ticket. Wave 50 (now: every card is an ultimate) gives a Golden Ticket, so every run still gets an ultimate.
 

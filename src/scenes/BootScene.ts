@@ -414,8 +414,8 @@ export class BootScene extends Phaser.Scene {
     g.fillStyle(0xfff3a0).fillRect(8, 8, 3, 3);
     g.generateTexture('movechip', 22, 22);
     g.clear();
-    // Training Ticket (groen) en Golden Ticket (goud): een kaartje met gaatjes opzij, een ster en een perforatie, 24x16
-    for (const [key, fill, light, dark] of [['ticket_train', 0x2aa84a, 0x9af0a8, 0x0a5a20], ['ticket_gold', 0xf2c230, 0xfff3a0, 0x9a5a00]] as const) {
+    // Training Ticket (groen), Move Ticket (paars) en Golden Ticket (goud): een kaartje met gaatjes opzij, een ster en een perforatie, 24x16
+    for (const [key, fill, light, dark] of [['ticket_train', 0x2aa84a, 0x9af0a8, 0x0a5a20], ['ticket_move', 0x9a4ae0, 0xd8aaff, 0x4a1a7a], ['ticket_gold', 0xf2c230, 0xfff3a0, 0x9a5a00]] as const) {
       g.fillStyle(0x10131c).fillRect(0, 1, 24, 14);
       g.fillStyle(fill).fillRect(1, 2, 22, 12);
       g.fillStyle(light).fillRect(1, 2, 22, 2);

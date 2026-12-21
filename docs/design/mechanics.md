@@ -150,7 +150,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 - **Super Sonic and Super Shadow** (move upgrades of their ultimates): 3 turns. The turns go on in the next wave. Switching out, a KO or a new zone ends the form.
   - Both always crit, dodge a flat **70%** (Duncan, 19 Dec 2026; was 50%) plus the Speed Set's +15% (not moves that can't miss, and not enemies with Lock-On) and have one free attack that hits harder every turn: **80, 100, then 150 power**.
   - Every turn Sonic gets SPD +2 and ATK +1, Shadow ATK +2. That makes them equally strong (level 50: 626 and 617 damage over three turns).
-- **Ultimates:** learned at **Lv 30** and cost a full Boost meter.
+- **Ultimates:** learned at **Lv 25** (Duncan, 21 Dec 2026, was Lv 30) and cost a full Boost meter.
   - They never miss and cannot be dodged.
   - Lucky Swing gives no extra hit after an ultimate.
 - **Extra-attack pop-ups:**
@@ -210,7 +210,6 @@ On the HUD, enemies and your fighters show one status tag (priority STN > FRZ > 
   - Knuckles' Guardian: 50%, once per zone.
   - Rival Knuckles' Iron Fists: once per zone, if he was above 50% HP. As a rival this is replaced by Iron Will: once, always.
   - Tutorial: your team never drops below 1 HP.
-  - Wave-5 Emerl: he cannot end your run.
 
 ## 7. EXP, levels and the level cap
 
@@ -221,7 +220,7 @@ On the HUD, enemies and your fighters show one status tag (priority STN > FRZ > 
 - **Next level:** `6 + level × 5` EXP. A level-up adds the growth per stat; HP goes up by the max-HP increase.
 - **Who gets EXP:**
   - everyone who was on the field this wave gets the full EXP;
-  - the bench gets `exp × (Exp Share + 5% per emerald)`, max 100%;
+  - the bench gets `exp × (Exp Share + 25% per EXP Share Up + 5% per emerald)`, max 100%;
   - KO'd members get nothing.
 - **Level cap:** zone boss level + **3**.
   - Per zone: **14, 21, 27, 34, 40, 47, 53, 60, 66**.
@@ -398,7 +397,7 @@ Purple icons under the enemy's HP box, explained on a card at the start of the f
   - **Rouge (rival only):** Fly. Attack; **Beauty Shock** (45 power, your SPD −1); **Secret Kick** (65 power). Rival trait **Boost Bandit** (see above). No passive. Stats raised in Dec 2026 (base 26/14/9/17), she was by far the easiest rival.
   - **Boss Shadow** uses an enemy kit too; see Main bosses below.
 - **Emerl** copies a hero's type, stats and moves (no passive, no ultimate).
-  - **Wave 5:** copies your leader and cannot end your run. If he would, he shuts down instead and drops nothing. If you beat him normally, he drops Exp Share (30%).
+  - **Wave 5:** copies your leader. Beat him and he drops the Exp Share: **50%** for the bench right away, and the only way to get it. Losing to him ends your run, like any other fight (Duncan, 21 Dec 2026: before, he shut down instead of ending your run, and the Exp Share also came after wave 10 and 20).
   - **Wave 85:** copies a random non-leader teammate and keeps the move he learned on wave 5.
   - **Gemerl:** uses Emerl's most-used move every 3rd turn.
 - **Zone bosses** (waves 10/30/50/70)
@@ -411,6 +410,7 @@ Purple icons under the enemy's HP box, explained on a card at the start of the f
     - **Gemerl** (Fly): Null Field + Boost Jammer. Energy Blast can lower your ATK.
   - **Rewards:** better reward odds, ×2 rings, a Chaos Emerald and the zone-boss recovery.
 - **Main bosses** (waves 20/40/60/80): **5 shields**.
+  - **The boss is called after his machine** (Duncan, 21 Dec 2026): Egg Hammer Tank II, Egg Totem and so on, not "Dr. Eggman" every time (`Fighter.nameAs`). Eggman still talks ("Dr. Eggman attacks in the Egg Totem!"). Where there is little room (the HP box, the INFO card) a long name is shorter (`MachineDef.boxName`): Hammer Tank, Egg Ball, Bomber Tank, like Super Egg Robo Z is Egg Robo Z there.
   - **Eggman:** a random type per fight, plus the counter trait of his machine (`MACHINE_COUNTER`): Egg Hammer 3 Lock-On, Egg Hammer Tank II Crit Armor, Egg Ball Quick, Egg Totem Boost Jammer, Egg Cube Null Field, Egg Chaser Steady, Aero Egg Lock-On, Egg Bomber Tank Anti-Heal, Egg Saucer Hardening. Egg Missile, Egg Bomb, and Evil Laugh (ATK +1 while below +2).
     - **His machine depends on the zone** (Sonic Advance 2/3 bosses, `src/scenes/eggBosses.ts`, atlas from `tools/eggbosses/build.py`):
 
@@ -747,9 +747,10 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Each emerald: +5% bench EXP.
   - Relics that use emeralds: Chaos Emerald Replica, Master Emerald Shard.
   - All 7 only shows a message.
-- **Exp Share** (bench EXP), unlocked automatically:
-  - **30%** after wave 10, **50%** after wave 20;
-  - beating wave-5 Emerl normally gives 30% early.
+- **Exp Share** (bench EXP, Duncan 21 Dec 2026):
+  - only from Emerl on wave 5: beat him and the bench gets **50%** right away (losing to him ends the run);
+  - **EXP Share Up** (a rare reward, at most 2): +25% each, for the whole run. It replaced the EXP Charm and the Super EXP Charm (old saves: each charm became one EXP Share Up);
+  - with the emeralds (+5% each) the bench can reach 100%. Before 21 Dec it was 30% after wave 10 and 50% after wave 20, and Emerl gave 30% early.
 - **Unlocks:** Sonic, Tails, Amy from the start. Knuckles and Cream: beat them as a rival. Shadow: beat him as a main boss. Silver: beat Super Egg Robo Z (an UNLOCKED! card before the ending; `FINAL_UNLOCKS` in `unlocks.ts`). Test mode (`?test`) unlocks everything and never saves. In a fight, **T** opens the test menu: relics on/off, team levels/HP/Boost, statuses and stat stages, wave/rival/duo/enemy for the next fight, LUCK (always/never: all your chances hit or miss), rings, bag items and the old hotkeys (1-9, 0, R, E still work).
 
 ## 17. Difficulty

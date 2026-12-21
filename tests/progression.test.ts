@@ -3,7 +3,7 @@ import { BAG_SIZE, ITEMS, bagCount, formatRings, priceAt, rerollCost, rewardRing
 import { Fighter } from '../src/data/fighters';
 import { zoneBossFor, rollZoneBosses, ZONE_BOSSES, ZONE_POOLS, canHaveRival, isBossWave, isMainBossWave, rollZoneOrder, zoneForWave, ZONES } from '../src/data/zones';
 import { isUnlocked } from '../src/data/unlocks';
-import { expShareAfter } from '../src/data/fighters';
+import { EXP_SHARE, SHARE_UP, SHARE_UP_MAX, benchExpRate } from '../src/data/fighters';
 
 describe('shop', () => {
   it('vaste prijzen, zoals goud in Slay the Spire (Duncan, 19 dec 2026): wave 1 en wave 89 hetzelfde', () => {
@@ -117,8 +117,12 @@ describe('unlocks', () => {
 });
 
 describe('Exp Share', () => {
-  it('0% tot wave 10, dan 50%, na wave 20 100%', () => {
-    expect([1, 9, 10, 15, 19, 20, 55].map(expShareAfter)).toEqual([0, 0, 0.3, 0.3, 0.3, 0.5, 0.5]);
+  it('alleen van Emerl op wave 5, meteen 50%; EXP Share Up +25%, 2 keer (Duncan, 21 dec 2026)', () => {
+    expect(EXP_SHARE).toBe(0.5);
+    expect([0, 1, 2].map(n => benchExpRate(EXP_SHARE, 0, n))).toEqual([0.5, 0.75, 1]);
+    expect(SHARE_UP_MAX).toBe(2);
+    // zonder Exp Share (voor wave 5) helpt EXP Share Up de bank ook al
+    expect(benchExpRate(0, 0, 1)).toBe(SHARE_UP);
   });
 });
 

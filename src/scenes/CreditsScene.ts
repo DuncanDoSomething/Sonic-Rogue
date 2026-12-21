@@ -31,6 +31,8 @@ const CREDITS: Array<[string, string?]> = [
   ['Advance 2 story scenes'],
   ['Bacon - Sonic Battle portraits'],
   ['SkyLights, Dinoshi 64 - Eggman'],
+  ['Flare, raidlandguy, SkyLights,'],
+  ["Yo-Yo Boy, Sonikku - Eggman's machines"],
   ['SkyLights - Advance 3 badniks,'],
   ['Super Egg Robo Z'],
   ['Techokami - Leaf Forest level tiles'],

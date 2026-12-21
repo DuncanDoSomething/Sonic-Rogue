@@ -89,10 +89,11 @@ describe('rewards', () => {
     for (let i = 0; i < 300; i++) expect(rollRewards(ctx({ interactive: true })).some(r => !!r.upgrade)).toBe(false);
     expect([10, 30, GOLD_WAVE, 70].map(bossTicket)).toEqual(['train', 'train', 'gold', 'train']);
   });
-  it('Training Ticket en Golden Ticket: tellen op in je buffs', () => {
+  it('Training Ticket, Move Ticket (paars, rare) en Golden Ticket: tellen op in je buffs', () => {
     const c = ctx();
-    R('trainTicket').apply(c); R('trainTicket').apply(c); R('goldTicket').apply(c);
-    expect([c.buffs.trainTickets, c.buffs.goldTickets]).toEqual([2, 1]);
+    R('trainTicket').apply(c); R('trainTicket').apply(c); R('moveTicket').apply(c); R('goldTicket').apply(c);
+    expect([c.buffs.trainTickets, c.buffs.moveTickets, c.buffs.goldTickets]).toEqual([2, 1, 1]);
+    expect(['trainTicket', 'moveTicket', 'goldTicket'].map(id => R(id).tier)).toEqual(['rare', 'rare', 'superRare']);
     expect(R('capsule').available!(ctx())).toBe(false);
     expect(R('capsule').available!(ctx({ interactive: true }))).toBe(true);
   });

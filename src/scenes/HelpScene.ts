@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { markTutorialOffered } from '../data/save';
 import { audio } from '../audio';
-import { EMERALD_EXP_BONUS, EXP_SHARE_STEPS, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MAX_STAGE, type PassiveDef, START_BOOST, TYPE_STRONG, TYPE_WEAK, ULTIMATE_LEVEL } from '../data/fighters';
+import { EMERALD_EXP_BONUS, EXP_SHARE, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MAX_STAGE, type PassiveDef, START_BOOST, TYPE_STRONG, TYPE_WEAK, ULTIMATE_LEVEL } from '../data/fighters';
 import { TEAM_GAUGE_MAX } from '../data/duo';
 import { EFFECTS, FIRST_RIVAL_WAVE, MAIN_BOSS_BOOST, RIVAL_CHANCE, ZONES, ZONE_HELP } from '../data/zones';
 import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT } from '../data/items';
@@ -230,8 +230,8 @@ export function categories(): Category[] {
             'Everyone who fought in a wave',
             'gets the full EXP. So switch!',
             '',
-            `Exp. Share: the bench gets ${EXP_SHARE_STEPS[0][1] * 100}%`,
-            `EXP after wave ${EXP_SHARE_STEPS[0][0]}, ${EXP_SHARE_STEPS[1][1] * 100}% after ${EXP_SHARE_STEPS[1][0]}.`,
+            'Exp. Share: beat Emerl on wave 5',
+            `and the bench gets ${EXP_SHARE * 100}% EXP.`,
             '',
             `    Every Chaos Emerald adds +${Math.round(EMERALD_EXP_BONUS * 100)}%`,
             '    for the bench (all 7: +35%).',

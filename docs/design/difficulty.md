@@ -387,8 +387,8 @@ High and low rolls (HARD, 4000 runs) are something to keep watching:
 ### Emerl, the intro rival (2026-12-11)
 
 - Wave 5 is always Emerl. He copies your leader (type, stats, moves, no ultimate or passive) in his own Sonic Battle sprites (`emerl_<hero>` atlases, `tools/specs/emerl_*.json`). His trick is Copycat: he learns up to 2 moves you use on him.
-- He can't end a run: if he would KO your last teammate, it stays at 1 HP and Emerl shuts down (no drop).
-- Beat him: he drops the Exp. Share (30% for the bench) instead of a relic. Lose it that way and the Exp. Share comes after wave 10 as before. Wave 20 still raises it to 50%.
+- Since 21 Dec 2026 (Duncan) losing to him ends your run, like any other fight. Before, he couldn't: your last teammate stayed at 1 HP and Emerl shut down (no drop).
+- Beat him: he drops the Exp. Share (50% for the bench, 30% before 21 Dec) instead of a relic. It is the only way to get the Exp. Share: there is no step after wave 10 or 20 any more.
 - Gemerl (zone boss) remembers the move Emerl used most and uses it every 3rd turn.
 - Sim: HARD with relics 11.3% win (was 14.7%: no relic on wave 5), deaths on wave 5 0.1%.
 - Wave 85: Emerl rematch. He copies a random teammate (not your leader if possible), still knows the move from wave 5, and is a full rival (counter trait, shields, Copycat). He drops the Gizoid Core: pick Speed, Fly or Power; it counts as a relic of that type (`gizoidSpeed/Fly/Power`, tier GIZOID). Can't be skipped. Sim: 11.2% win, Emerl at 85 won 99.8%.

@@ -2,7 +2,7 @@
 // Rewards na elke wave: 3 monitors, elk met een zeldzaamheid (zoals in PokéRogue).
 // Healen zit vooral in de shop (en kost rings); rewards zijn voor kracht, geld en tijdelijke buffs.
 // ---------------------------------------------------------------------------
-import { DRIVE_ADD, DRIVE_MAX, Fighter, ULTIMATE_LEVEL, MAX_BOOST, MOVES, POLISH_MAX, polishStep, type DriveStat, type MoveDef } from './fighters';
+import { DRIVE_ADD, DRIVE_MAX, Fighter, ULTIMATE_LEVEL, MAX_BOOST, MOVES, POLISH_MAX, SHARE_UP, SHARE_UP_MAX, polishStep, type DriveStat, type MoveDef } from './fighters';
 import { ALTS, type MoveUpgrade } from './moveAlts';
 import type { ZoneEffect } from './zones';
 import { HEAL_FACTOR, heal, rewardRings } from './items';
@@ -44,14 +44,14 @@ export interface RunBuffs {
   cores: Record<CoreStat, number>;
   /** Radio Signal: nog zoveel waves meer kans op duo battles */
   signal: number;
-  /** EXP Charm en Super EXP Charm, de hele run */
-  expCharm: boolean; superExp: boolean;
+  /** EXP Share Up (max 2, de hele run): de bank krijgt per stuk 25% EXP erbij. Verving de EXP Charm en de Super EXP Charm. */
+  shareUp: number;
   /** Critical Lens (max 2) en Impact Ring (max 3), de hele run */
   critLens: number; impact: number;
   /** Chaos Echo: elke aanval krijgt een echo */
   echo: boolean;
-  /** Training (training.ts): Training Tickets (Attack of Move 1 gratis) en Golden Tickets (Move 2 of een ultimate gratis) */
-  trainTickets: number; goldTickets: number;
+  /** Training (training.ts): Training Tickets (een Attack gratis), Move Tickets (Move 1 of 2) en Golden Tickets (de ultimate) */
+  trainTickets: number; moveTickets: number; goldTickets: number;
 }
 export type CoreStat = 'atk' | 'def' | 'spd';
 export const CORE_BOOST = 0.2;
@@ -60,8 +60,6 @@ export const SIGNAL_WAVES = 10;
 export const SIGNAL_DUO = 2;
 /** Weather Machine in Heat en Mirror Ice: zoveel beurten geen zone-effect */
 export const WEATHER_TURNS = 5;
-export const EXP_CHARM = 0.2;
-export const SUPER_EXP = 0.5;
 export const CRIT_LENS = 0.1;
 export const CRIT_LENS_MAX = 2;
 export const IMPACT_FLINCH = 0.05;
@@ -81,8 +79,8 @@ export function tickWaveBuffs(b: RunBuffs) {
 }
 export const emptyBuffs = (): RunBuffs => ({
   shieldHit: false, shieldWaves: 0, dodgeNext: false, dodgeWaves: 0, magnetWaves: 0, critTurns: 0, eliteNext: false, blessTurns: 0, guardTurns: 0,
-  cores: { atk: 0, def: 0, spd: 0 }, signal: 0, expCharm: false, superExp: false, critLens: 0, impact: 0, echo: false,
-  trainTickets: 0, goldTickets: 0,
+  cores: { atk: 0, def: 0, spd: 0 }, signal: 0, shareUp: 0, critLens: 0, impact: 0, echo: false,
+  trainTickets: 0, moveTickets: 0, goldTickets: 0,
 });
 export const HAMMER_CRIT = 0.2;
 export const MAGNET_BONUS = 1;
@@ -230,28 +228,30 @@ export const REWARDS: RewardDef[] = [
   // ---- rare
   { id: 'trainTicket', name: 'Training Ticket', tier: 'rare', icon: 'ticket_train', weight: 1, desc: () => 'A free Attack at the training', short: () => 'A free Attack',
     apply: c => { c.buffs.trainTickets++; return 'Got a Training Ticket! Trade it for a new Attack in the Sonic Factory.'; } },
+  // (het paarse ticket, voor Move 1 en Move 2: Duncan, 21 dec 2026)
+  { id: 'moveTicket', name: 'Move Ticket', tier: 'rare', icon: 'ticket_move', weight: 1, desc: () => 'A free Move 1 or Move 2 at the training', short: () => 'A free Move 1 or Move 2',
+    apply: c => { c.buffs.moveTickets++; return 'Got a Move Ticket! Trade it for a new Move 1 or Move 2 in the Sonic Factory.'; } },
   { id: 'trade', name: "Rouge's Trade", tier: 'rare', icon: 'type_fly', weight: 1.5, desc: () => 'Swap a relic for a random one of the same rarity', short: () => 'Swap one of your relics',
     available: c => !!c.interactive && (c.relics ?? 0) > 0, apply: () => '' },
   { id: 'level', name: 'Level Capsule', tier: 'uncommon', icon: 'monitor_random', weight: 2, desc: () => '+1 level for one teammate', target: 'pick',
     preview: f => `LV ${f.level} > ${f.level + 1}`,
     apply: (_c, t) => { levelUp(t!); return `${t!.name} grew to Lv.${t!.level}!`; } },
-  { id: 'expCharm', name: 'EXP Charm', tier: 'rare', icon: 'monitor_ring5', weight: 1.5, desc: () => `+${Math.round(EXP_CHARM * 100)}% EXP for the whole run`, short: () => `+${Math.round(EXP_CHARM * 100)}% EXP, whole run`,
-    available: c => !c.buffs.expCharm, apply: c => { c.buffs.expCharm = true; return `The team gets ${Math.round(EXP_CHARM * 100)}% more EXP for the rest of the run!`; } },
+  // (de twee EXP Charms werden één reward voor de bank, die twee keer kan komen: Duncan, 21 dec 2026)
+  { id: 'shareUp', name: 'EXP Share Up', tier: 'rare', icon: 'monitor_ring5', weight: 1.5, desc: c => `Bench +${Math.round(SHARE_UP * 100)}% EXP for the whole run (${c.buffs.shareUp}/${SHARE_UP_MAX})`, short: () => `Bench +${Math.round(SHARE_UP * 100)}% EXP, whole run`,
+    available: c => c.buffs.shareUp < SHARE_UP_MAX, apply: c => { c.buffs.shareUp++; return `The Exp. Share got stronger: your bench gets ${Math.round(SHARE_UP * 100)}% more EXP for the rest of the run!`; } },
   { id: 'critLens', name: 'Critical Lens', tier: 'rare', icon: 'mon_tornado', weight: 2, desc: c => `Team +${Math.round(CRIT_LENS * 100)}% crit chance (${c.buffs.critLens}/${CRIT_LENS_MAX})`, short: () => `Team +${Math.round(CRIT_LENS * 100)}% crit chance`,
     available: c => c.buffs.critLens < CRIT_LENS_MAX, apply: c => { c.buffs.critLens++; return `The team gets +${Math.round(CRIT_LENS * 100)}% crit chance for the rest of the run!`; } },
   { id: 'weather', name: 'Weather Machine', tier: 'rare', icon: 'mon_moon', weight: 1.5, short: () => 'Resets the zone effect',
     desc: c => ({ frostbite: 'Frostbite: the whole team is warm again', wind: 'The wind clock goes back to 0', heat: `No Heat for ${WEATHER_TURNS} turns`, mirror: `No Mirror Ice for ${WEATHER_TURNS} turns`, gacha: '', groove: '' })[c.zoneReset?.kind ?? 'heat'],
     available: c => !!c.zoneReset, apply: c => c.zoneReset!.run() },
   // ---- super rare
-  { id: 'goldTicket', name: 'Golden Ticket', tier: 'superRare', icon: 'ticket_gold', weight: 1, desc: () => 'A free Move 1, Move 2 or ultimate at the training', short: () => 'A free move or ultimate',
-    apply: c => { c.buffs.goldTickets++; return 'Got a Golden Ticket! Trade it for any new move in the Sonic Factory.'; } },
+  { id: 'goldTicket', name: 'Golden Ticket', tier: 'superRare', icon: 'ticket_gold', weight: 1, desc: () => 'A free ultimate at the training', short: () => 'A free ultimate',
+    apply: c => { c.buffs.goldTickets++; return 'Got a Golden Ticket! Trade it for a new ultimate in the Sonic Factory.'; } },
   // (de keuze zelf doet het gevecht: het relic-kaartje, 1 uit 2)
   { id: 'capsule', name: 'Relic Capsule', tier: 'superRare', icon: 'capsule', weight: 1.5, desc: () => 'Pick 1 of 2 relics', short: () => 'Pick 1 of 2 relics',
     available: c => !!c.interactive, apply: () => '' },
   { id: 'shard', name: 'Emerald Shard', tier: 'rare', icon: 'shard', weight: 2, desc: () => 'Whole team +1 level',
     apply: c => { c.party.forEach(levelUp); return 'A shard of the Master Emerald! The whole team grew a level.'; } },
-  { id: 'superExp', name: 'Super EXP Charm', tier: 'superRare', icon: 'monitor_ring10', weight: 1.5, desc: () => `+${Math.round(SUPER_EXP * 100)}% EXP for the whole run`, short: () => `+${Math.round(SUPER_EXP * 100)}% EXP, whole run`,
-    available: c => !c.buffs.superExp, apply: c => { c.buffs.superExp = true; return `The team gets ${Math.round(SUPER_EXP * 100)}% more EXP for the rest of the run!`; } },
   { id: 'impact', name: 'Impact Ring', tier: 'superRare', icon: 'monitor_power', weight: 1.5, desc: c => `All attacks: +${Math.round(IMPACT_FLINCH * 100)}% chance to flinch (${c.buffs.impact}/${IMPACT_MAX})`, short: () => `+${Math.round(IMPACT_FLINCH * 100)}% flinch on all attacks`,
     available: c => c.buffs.impact < IMPACT_MAX, apply: c => { c.buffs.impact++; return `Your attacks have a ${Math.round(IMPACT_FLINCH * c.buffs.impact * 100)}% chance to make the enemy flinch!`; } },
   { id: 'alarm', name: 'Eggman Alarm', tier: 'superRare', icon: 'mon_alert', weight: 0, desc: () => 'Zone boss fight next',
