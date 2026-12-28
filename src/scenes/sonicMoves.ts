@@ -130,7 +130,7 @@ export async function bounceAttack(c: HeroCtx) {
   await tween(scene, { targets: s, scaleX: sc.x * 1.35, scaleY: sc.y * 0.6, duration: 50, yoyo: true });
   s.setScale(sc.x, sc.y);
   // 3. hoog boven het doelwit, even hangen
-  const top = Math.max(c.bodyHeight(s) + 4, tc.y - 92);
+  const top = Math.max(c.bodyHeight(s) + 4, tc.y - 92, c.ceiling ?? 0);
   await tween(scene, { targets: s, x: tc.x - dir * 4, y: top, duration: 250, ease: 'Quad.easeOut' });
   await sleep(scene, boosted ? 90 : 40);
   // 4. recht naar beneden
@@ -149,7 +149,7 @@ export async function bounceAttack(c: HeroCtx) {
     }
   }
   // 5. van hem afstuiteren en thuis landen
-  await tween(scene, { targets: s, x: (home.x + tc.x) / 2, y: Math.max(Math.min(tc.y, home.y) - 64, c.bodyHeight(s)), duration: 250, ease: 'Quad.easeOut' });
+  await tween(scene, { targets: s, x: (home.x + tc.x) / 2, y: Math.max(Math.min(tc.y, home.y) - 64, c.bodyHeight(s), c.ceiling ?? 0), duration: 250, ease: 'Quad.easeOut' });
   trail.remove();
   s.play('sonic_fall');
   await tween(scene, { targets: s, x: home.x, y: home.y, duration: 210, ease: 'Quad.easeIn' });

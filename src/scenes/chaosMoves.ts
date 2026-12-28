@@ -8,7 +8,7 @@ import Phaser from 'phaser';
 import { twinkles } from './battleFx';
 import { audio } from '../audio';
 import { drawBolt, shockwave } from './ultimates';
-import { closeIn, impact, jolt, playDone, playUntil, sleep, tween, type HeroCtx } from './heroMoves';
+import { closeIn, impact, jolt, playDone, playUntil, sleep, stopMoving, tween, type HeroCtx } from './heroMoves';
 import { darken, trail } from './moveFx';
 
 export const W = 480, H = 270;
@@ -60,6 +60,8 @@ export async function blink(c: Pick<HeroCtx, 'scene' | 's'>, x: number, y: numbe
   s.setVisible(false);
   audio.sfx('dash', { volume: 0.4, rate: 1.6, throttle: 40 });
   await sleep(scene, o.fast ? 16 : 50);
+  // (een sprongetje dat nog liep telt niet meer: op 2x en 3x trok dat hem anders weer de lucht in)
+  stopMoving(scene, s);
   s.setPosition(x, y).setFlipX(right).setVisible(true);
   flick(scene, x, y - 36, o.color);
   if (!o.fast) { s.play(o.ground ? 'shd_appear' : 'shd_airappear'); await sleep(scene, 115); }
@@ -324,7 +326,7 @@ export async function chaosControl(c: HeroCtx) {
   const em = scene.add.sprite(s.x + dir * 2, s.y - 40, 'emeralds', 'emerald_green_0').setDepth(s.depth + 1).setScale(1.3).play('emerald_green');
   audio.sfx('ringchime', { volume: 0.7 });
   scene.tweens.add({ targets: em, y: s.y - 92, duration: 280, ease: 'Back.easeOut' });
-  const night = scene.add.rectangle(0, 0, W, H, 0x060a30, 1).setOrigin(0).setAlpha(0).setDepth(D - 3), clock = clockFace(scene, D - 2);
+  const night = scene.add.rectangle(-W, -H, W * 3, H * 3, 0x060a30, 1).setOrigin(0).setAlpha(0).setDepth(D - 3), clock = clockFace(scene, D - 2);
   scene.tweens.add({ targets: night, alpha: 0.5, duration: 320 });
   scene.tweens.add({ targets: clock.k, alpha: 0.7, duration: 320 });
   for (let i = 0; i < 3; i++) {
@@ -535,7 +537,7 @@ export interface ChargeCtx {
   mates?: Pt[];
 }
 function dimAll(scene: Phaser.Scene, s: Sprite, alpha: number, color: number, ms = 240) {
-  const d = scene.add.rectangle(0, 0, W, H, color, 1).setOrigin(0).setAlpha(0).setDepth(s.depth - 4);
+  const d = scene.add.rectangle(-W, -H, W * 3, H * 3, color, 1).setOrigin(0).setAlpha(0).setDepth(s.depth - 4);
   scene.tweens.add({ targets: d, alpha, duration: ms });
   return (out = 280) => { scene.tweens.add({ targets: d, alpha: 0, duration: out, onComplete: () => d.destroy() }); };
 }
@@ -694,7 +696,7 @@ export async function bloodChaos(c: ChargeCtx) {
   for (let i = 0; i < 2; i++) {
     audio.sfx('punch', { volume: 0.6, rate: 0.45 });
     s.setTint(0xff6a6a);
-    const pulse = scene.add.rectangle(0, 0, W, H, 0xff0a1a, 0.22).setOrigin(0).setDepth(s.depth - 3).setBlendMode(ADD);
+    const pulse = scene.add.rectangle(-W, -H, W * 3, H * 3, 0xff0a1a, 0.22).setOrigin(0).setDepth(s.depth - 3).setBlendMode(ADD);
     scene.tweens.add({ targets: pulse, alpha: 0, duration: 240, onComplete: () => pulse.destroy() });
     shockwave(scene, s.x, s.y - 38, RED, 34 + i * 14, 240);
     cam.shake(70, 0.004);

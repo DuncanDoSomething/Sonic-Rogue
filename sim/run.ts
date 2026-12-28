@@ -7,7 +7,8 @@ import { HEROES as PLAYABLE, EXTRA_HEROES } from '../src/data/fighters';
 import { Battle, RunLog } from './engine';
 import { goodPlayer } from './policy';
 import { RELICS } from '../src/data/relics';
-import { PRICES } from '../src/data/items';
+import { ITEMS } from '../src/data/items';
+import { tune } from './tune';
 
 const args = process.argv.slice(2);
 const arg = (k: string, d: number) => { const i = args.indexOf(`--${k}`); return i >= 0 ? Number(args[i + 1]) : d; };
@@ -23,6 +24,9 @@ function combos<T>(a: T[], k: number): T[][] {
 
 // --wip: ook de characters die nog in aanbouw zijn (Silver)
 const HEROES = [...PLAYABLE, ...(args.includes('--wip') ? EXTRA_HEROES : [])];
+
+/** Alle prijzen in de shop keer `x` (experimenten shop75, shop125, shop150) */
+const shopPrices = (x: number) => { for (const i of Object.values(ITEMS)) i.cost = Math.round(i.cost * x); };
 
 // experimenten: --exp naam[,naam]  (verandert getallen alleen voor deze simulatie)
 import { CHARGE_MULTS, FIGHTERS, MOVES, PASSIVE_TUNING } from '../src/data/fighters';
@@ -45,6 +49,10 @@ const EXPERIMENTS: Record<string, () => void> = {
   b1: () => { Battle.opts.badnikHp = 1; Battle.opts.badnikAtk = 1; },
   // zonder counter-traits (ter vergelijking)
   noCounters: () => { Battle.opts.noCounters = true; },
+  // Eggman's machines zonder hun eigen regel (bossRules.ts), zoals vóór 21 dec 2026
+  noBossRules: () => { Battle.opts.noBossRules = true; },
+  noWind: () => { Battle.opts.noWind = true; },
+  noHyper: () => { Battle.opts.noHyper = true; },
   // relics: helemaal geen, geen Eggman-relics, geen start-relic, of willekeurig kiezen
   noRelics: () => { Battle.opts.noRelics = true; },
   noCatch: () => { Battle.opts.noCatch = true; },
@@ -134,7 +142,7 @@ const EXPERIMENTS: Record<string, () => void> = {
   team75: () => { Battle.opts.teamPower = 0.75; },
   team50: () => { Battle.opts.teamPower = 0.5; },
   // shopprijzen
-  shop125: () => { PRICES.shop = 1.25; }, shop150: () => { PRICES.shop = 1.5; }, shop175: () => { PRICES.shop = 1.75; },
+  shop75: () => shopPrices(0.75), shop125: () => shopPrices(1.25), shop150: () => shopPrices(1.5),
   // team-moves in solo-gevechten
   noSolo: () => { Battle.opts.noSoloTeam = true; },
   soloFree: () => { Battle.opts.soloFree = true; },
@@ -161,6 +169,8 @@ const EXPERIMENTS: Record<string, () => void> = {
 import { DIFF, HARD, NORMAL } from '../src/data/zones';
 Object.assign(DIFF, args.includes('--normal') ? NORMAL : HARD);
 if (args.includes('--diff')) for (const kv of args[args.indexOf('--diff') + 1].split(',')) { const [k, v] = kv.split('='); (DIFF as unknown as Record<string, number>)[k] = Number(v); }
+// losse getallen proberen: --set "RULES.hammerDown.hp:0.85;FISTS.turns:4" (zie tune.ts)
+if (args.includes('--set')) tune(args[args.indexOf('--set') + 1]);
 const exps = args.includes('--exp') ? args[args.indexOf('--exp') + 1].split(',') : [];
 for (const e of exps) {
   // give=speedShoes+airShoes: begin elke run met deze relics (in plaats van de start-keuze)
@@ -178,7 +188,9 @@ for (const e of exps) {
 void FIGHTERS; void MOVES;
 
 const SIZE = arg('size', 3);
-const teams = combos(HEROES, SIZE);
+// --with tails: alleen teams met dit character (voor het balansen van één character)
+const WITH = args.includes('--with') ? args[args.indexOf('--with') + 1] : '';
+const teams = combos(HEROES, SIZE).filter(t => !WITH || t.includes(WITH));
 const logs: RunLog[] = [];
 const t0 = Date.now();
 let seed = SEED * 100000;
@@ -331,7 +343,8 @@ const result = {
     won: pct(logs.filter(l => l.won).length, logs.length),
   },
   survival, moveUse, economy, eggmanByHero, teams: teamRows, heroes: heroRows, deathBuckets, deathKinds, deathFoes, bosses: bossRows, rivals: rivalRows, fights: fightRows, levels: levelRows, duo, relics,
-  runs: logs.map(l => ({ p: l.party, r: l.reached, w: !!l.won, rel: l.relics })),
+  // per run, voor eigen analyses: team, laatste wave, gewonnen, relics (en op welke wave), waar hij verloor, en alle boss- en rival-gevechten
+  runs: logs.map(l => ({ p: l.party, r: l.reached, w: !!l.won, rel: l.relics, at: l.relicAt, k: l.lostKind, to: l.lostTo, b: l.bosses, rv: l.rivals, end: l.hyper?.end })),
 };
 writeFileSync(OUT, JSON.stringify(result, null, 1));
 

@@ -34,7 +34,7 @@ export const EFFECTS = {
 
 /** Eén regel per effect voor How to Play. */
 export const ZONE_HELP: Record<ZoneEffect['kind'], string> = {
-  heat: 'burns 1/16 HP a turn', gacha: 'gacha ball each wave', groove: 'notes; all 4 = Encore',
+  heat: 'burns 1/16 HP a turn', gacha: 'gacha ball each wave', groove: 'notes, all 4 = Encore',
   frostbite: '5 turns in = frozen', mirror: 'no move repeats', wind: 'gusts swap you out',
 };
 
@@ -77,14 +77,16 @@ export const ZONES: ZoneDef[] = [
 export const EMERALDS = ['red', 'blue', 'yellow', 'green', 'white', 'cyan', 'purple'] as const;
 
 /**
- * De intro-boss op wave 10: Eggman in de Egg Hammer 3, in Route 99 zelf. Een zone-boss (4 schilden, team tot 50% HP),
- * geen main boss. Sim, team van 3: 32% HP kwijt en 7% verloren zonder relic;
- * met Master Emerald Shard 48% en 24%, met Mimic Chip 59% en 42%.
+ * De intro-boss op wave 10: Eggman in de Egg Hammer 3, in Route 99 zelf. Een zone-boss (4 schilden), geen main boss.
  */
 export const INTRO_BOSS = 'eggman';
-/** Zone 1 is NORMAL, maar deze boss krijgt er HP en ATK bij: hij moet een starter relic met een nadeel echt riskant maken. */
-export const INTRO_BOSS_MODS = { hp: 1.25, atk: 1.2 };
-/** Eggman heeft een counter-trait die bij de machine van de zone past. */
+/**
+ * HP en ATK van de boss op wave 10: dit is de knop voor hoe zwaar hij is. Het was 1,25 en 1,2, en met Hammer Down (bossRules.ts) 1 en 1. Maar toen
+ * eindigde 16% van alle runs hier (zonder Knuckles 1 op de 4), terwijl zone 1 bijna niet te verliezen hoort te zijn. Met 0,65 wint 96%, in een beurt of 8
+ * (sim, 27 dec 2026). ATK telt niet voor zijn klap (die is een KO).
+ */
+export const INTRO_BOSS_MODS = { hp: 0.65, atk: 1 };
+/** De counter-trait die Eggman per machine had voordat elke machine zijn eigen regel kreeg (bossRules.ts). Alleen nog voor de vergelijking in de sim (`noBossRules`). */
 export const MACHINE_COUNTER: Record<string, CounterId> = {
   route99: 'lockOn', leafforest: 'critArmor', sunset: 'quick', musicplant: 'boostJammer', toy: 'nullField',
   twinkle: 'steady', iceparadise: 'lockOn', hotcrater: 'antiHeal', skycanyon: 'hardening',
@@ -211,6 +213,8 @@ export interface Difficulty {
   badnikHpGrow?: number; badnikHpFrom?: number; badnikHpMax?: number;
   /** badnik-ATK met een eigen groei per zone (anders: zoneScaling) */
   badnikAtkScaling?: number; badnikAtkFrom?: number;
+  /** rivals (en Shadow als boss): HP/ATK/DEF +rivalScaling per zone, vanaf zone `rivalFrom` */
+  rivalScaling?: number; rivalFrom?: number;
 }
 export const NORMAL: Difficulty = { badnikHp: 1.3, badnikAtk: 1.5, badnikSpd: 1, zoneScaling: 0.08, scalingFrom: 3, bossHp: 1, bossAtk: 1, rivalHp: 1, rivalAtk: 1 };
 // getuned met de sim (dec 2026, 4000 runs, zonder relics): zone 1 ~2% dood (de boss op wave 10), zone 2-4 ~41%,
@@ -223,8 +227,11 @@ export const NORMAL: Difficulty = { badnikHp: 1.3, badnikAtk: 1.5, badnikSpd: 1,
 // HARD is de standaard; ?normal in de URL geeft het oude NORMAL (zone 1 is altijd NORMAL, zie foeMods).
 // 16 dec 2026, na een testrun van Duncan: gewone badniks duurden te lang (zone 2: 3,4 beurten, 36% langer dan 3). Nu hebben ze in elke
 // zone de HP van zone 1 (1,3; vanaf zone 5 +0,04 per zone) en slaan ze harder (1,9 in plaats van 1,5). Een gevecht duurt 2 a 3 beurten.
-export const HARD: Difficulty = { badnikHp: 1.3, badnikHpGrow: 0.04, badnikHpFrom: 5, badnikAtk: 1.9, badnikSpd: 1.25, zoneScaling: 0.08, scalingFrom: 3, bossHp: 1.8, bossAtk: 1.3, rivalHp: 1.2, rivalAtk: 1,
-  badnikAtkScaling: 0.08, badnikAtkFrom: 3 };
+// 27 dec 2026, de balansronde met alle nieuwe bosses erin (docs/design/difficulty.md): de sim-speler koos sinds 13 dec altijd eerst de Mimic Chip, dus de game
+// leek veel zwaarder dan hij was (7% wint, in het echt 35%). Bosses gingen van HP 1,8 en ATK 1,3 naar 2,4 en 1,5, en rivals van HP 1,2 naar 1,7, en ze groeien nu
+// ook per zone mee. Nu wint 14%, en de runs eindigen voor 4% in zone 1, 38% in zone 2-4, 34% in zone 5-8 en 10% in de laatste zone. De badniks bleven zoals ze waren.
+export const HARD: Difficulty = { badnikHp: 1.3, badnikHpGrow: 0.04, badnikHpFrom: 5, badnikAtk: 1.9, badnikSpd: 1.25, zoneScaling: 0.08, scalingFrom: 3, bossHp: 2.4, bossAtk: 1.5, rivalHp: 1.7, rivalAtk: 1,
+  rivalScaling: 0.08, badnikAtkScaling: 0.08, badnikAtkFrom: 3 };
 const normalFlag = () => { try { return new URLSearchParams(window.location.search).has('normal'); } catch { return false; } };
 /** de actieve moeilijkheid (de sim zet hier zijn experimenten in) */
 export const DIFF: Difficulty = { ...(typeof window !== 'undefined' && normalFlag() ? NORMAL : HARD) };
@@ -234,7 +241,7 @@ export function foeMods(wave: number, kind: FoeKind, d: Difficulty = DIFF) {
   // zone 1 (ook de boss op wave 10) altijd NORMAL: zone 1 is niet te verliezen, HARD begint in zone 2
   const dd = wave <= WAVES_PER_ZONE ? NORMAL : d;
   const zone = Math.floor((wave - 1) / WAVES_PER_ZONE) + 1;
-  const stat = kind === 'rival' ? 1 : 1 + dd.zoneScaling * Math.max(0, zone - dd.scalingFrom + 1);
+  const stat = kind === 'rival' ? 1 + (dd.rivalScaling ?? 0) * Math.max(0, zone - (dd.rivalFrom ?? dd.scalingFrom) + 1) : 1 + dd.zoneScaling * Math.max(0, zone - dd.scalingFrom + 1);
   if (kind === 'badnik') {
     // eigen ATK-groei: zo dat ATK (= stat x atk) groeit met badnikAtkScaling in plaats van zoneScaling
     const atkGrow = dd.badnikAtkScaling === undefined ? stat : 1 + dd.badnikAtkScaling * Math.max(0, zone - (dd.badnikAtkFrom ?? dd.scalingFrom) + 1);
@@ -242,21 +249,27 @@ export function foeMods(wave: number, kind: FoeKind, d: Difficulty = DIFF) {
     return { stat, hp, atk: dd.badnikAtk * atkGrow / stat, spd: dd.badnikSpd };
   }
   if (kind === 'boss') return { stat, hp: dd.bossHp, atk: dd.bossAtk, spd: 1 };
-  return { stat, hp: dd.rivalHp, atk: dd.rivalAtk, spd: 1 };
+  return { stat, hp: wave <= WAVES_PER_ZONE ? FIRST_RIVAL_HP : dd.rivalHp, atk: dd.rivalAtk, spd: 1 };
 }
 export function enemyScaling(wave: number) {
   const zone = Math.floor((wave - 1) / WAVES_PER_ZONE);
   return 1 + ENEMY_ZONE_SCALING * Math.max(0, zone - 1);
 }
-/** Boss-Shadow heeft zoveel keer zijn normale HP. */
-export const SHADOW_BOSS_HP = 2;
+/**
+ * Shadow als boss: zijn HP (boven op bossHp) en ATK keer dit, en op wave 20 allebei nog eens keer `first`. Verder groeit hij per zone mee zoals de rivals
+ * (rivalScaling). Zo is hij overal ongeveer even zwaar als Eggman op die wave (sim, 27 dec 2026: 85%, 83%, 84% en 81% wint op wave 20, 40, 60 en 80). Eerst was
+ * hij op wave 20 een loterij (59%, een starter-team minder dan de helft).
+ */
+export const SHADOW_BOSS = { hp: 1.4, atk: 0.7, first: 0.75 };
+export const shadowBossMods = (wave: number) => { const x = wave <= WAVES_PER_ZONE * 2 ? SHADOW_BOSS.first : 1; return { hp: SHADOW_BOSS.hp * x, atk: SHADOW_BOSS.atk * x }; };
 /** Boss-schilden (stukken HP-balk): zone-bosses en main bosses. */
 export const ZONE_BOSS_SHIELDS = 4;
 export const MAIN_BOSS_SHIELDS = 5;
 /** De eindbaas: 6 schilden, elke 2 gebroken schilden een nieuwe fase (3 fases). */
 export const FINAL_BOSS_SHIELDS = 6;
-/** Super Egg Robo Z: minder HP maar hardere klappen dan de groei zou geven (sim: ~15 beurten, ~70% wint, ~7% van alle runs) */
-export const FINAL_BOSS_HP = 0.55;
+/** Super Egg Robo Z: iets minder HP maar hardere klappen dan de groei zou geven. Na hem komt de Hyper Eggrobo nog, en die krijgt een deel van deze HP (FISTS in
+ *  bossRules.ts): samen ongeveer 14 beurten, en 60% van wie hier komt wint (sim, 27 dec 2026; met 0,55 was dat 78%). */
+export const FINAL_BOSS_HP = 0.9;
 export const FINAL_BOSS_ATK = 1.3;
 /** Na een main boss staat iedereen op minstens zoveel Boost. */
 export const MAIN_BOSS_BOOST = 3;
@@ -269,6 +282,8 @@ export const FIRST_RIVAL_WAVE = 5;
 export const RIVAL_CHANCE = 1;
 /** De rival in zone 1 (wave 5) is zachter: geen counter-trait en zoveel levels lager (zone 1 is niet te verliezen). */
 export const FIRST_RIVAL_LEVEL_DOWN = 2;
+/** ... maar hij heeft wel evenveel extra HP als de andere rivals: anders is Emerl al weg voordat hij een move van je heeft gekopieerd (3 beurten in plaats van 2). */
+export const FIRST_RIVAL_HP = 1.7;
 export function canHaveRival(wave: number) { return wave >= FIRST_RIVAL_WAVE && isEliteWave(wave); }
 export function rivalChance(wave: number) {
   if (isBossWave(wave) || wave < FIRST_RIVAL_WAVE) return 0;

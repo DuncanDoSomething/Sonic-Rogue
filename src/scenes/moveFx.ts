@@ -12,9 +12,9 @@ export function trail(c: HeroCtx, delay: number, tint: number) {
   return () => ev.remove();
 }
 
-/** Donker doek achter de vechters (geeft een functie terug die het weer oplicht). */
+/** Donker doek achter de vechters (geeft een functie terug die het weer oplicht). Ruimer dan het scherm: bij de Hyper Eggrobo duikt de camera nog naar je toe als het begint. */
 export function darken(c: HeroCtx, alpha: number, color = 0x05061a, ms = 260) {
-  const d = c.scene.add.rectangle(0, 0, W, H, color, 1).setOrigin(0).setAlpha(0).setDepth(Math.min(c.s.depth, c.target.depth) - 3);
+  const d = c.scene.add.rectangle(-W, -H, W * 3, H * 3, color, 1).setOrigin(0).setAlpha(0).setDepth(Math.min(c.s.depth, c.target.depth) - 3);
   c.scene.tweens.add({ targets: d, alpha, duration: ms });
   return (out = 280) => { c.scene.tweens.add({ targets: d, alpha: 0, duration: out, onComplete: () => d.destroy() }); };
 }

@@ -10,6 +10,7 @@ import { PauseScene } from './scenes/PauseScene';
 import { TeamScene } from './scenes/TeamScene';
 import { CreditsScene } from './scenes/CreditsScene';
 import { HelpScene } from './scenes/HelpScene';
+import { PatchNotesScene } from './scenes/PatchNotesScene';
 import { EndingScene } from './scenes/EndingScene';
 import { SummaryScene } from './scenes/SummaryScene';
 import { audio } from './audio';
@@ -31,7 +32,7 @@ async function start() {
     pixelArt: true,
     roundPixels: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [BootScene, TitleScene, CharSelectScene, BattleScene, SettingsScene, PauseScene, TeamScene, CreditsScene, HelpScene, EndingScene, SummaryScene, FactoryScene],
+    scene: [BootScene, TitleScene, CharSelectScene, BattleScene, SettingsScene, PauseScene, TeamScene, CreditsScene, HelpScene, PatchNotesScene, EndingScene, SummaryScene, FactoryScene],
   });
   audio.init(game);
   controls.init(game);

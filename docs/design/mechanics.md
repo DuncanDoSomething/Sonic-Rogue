@@ -38,15 +38,16 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - wave 10: the **intro boss**, Eggman in the Egg Hammer 3 (counts as a zone boss);
   - waves 30 / 50 / 70: **zone boss** (Chaos 0, Gamma, Gemerl);
   - waves 20 / 40 / 60 / 80: **main boss** (Eggman, 10% Shadow if he is not in your party);
-  - wave 90: **final boss**, Super Egg Robo Z.
+  - wave 90: **final boss**, Super Egg Robo Z, and right after it the Hyper Eggrobo.
   - An extra zone-boss fight can be added by the Eggman Alarm (currently not in the reward pool).
   - Elites are switched off in the code.
 - **Duo battles (2v2)** can happen on normal waves from wave 2 (see [13](#13-duo-battles)).
 - **Sonic Factory (the hub; the old AI world map is gone):** at the start of the run, at the start of every zone after the first, and before wave 90. You walk around as Sonic (movement and animations 1:1 with Sonic Advance 3) and jump into a monitor to go to a zone; ZONES does the same with the mouse or on touch. From zone 3 it is where you pick the next zone. The last monitor in the row is the final zone; it opens before wave 90. **M / Esc** (or the menu button top right) opens the pause menu there too. See [hub.md](hub.md) and [routes.md](routes.md).
 - **Saving:** the run auto-saves at the start of every wave, after a win before the rewards (as wave + 1), and once you leave the Sonic Factory. Save & Quit goes back to the title. **Continue** puts you where you were (Duncan, 19 Dec 2026): Save & Quit in the Factory = back in the Factory (at the start of a run: Tails waits there again if you had not taken the start relic yet, `startHub`); Save & Quit in a fight = straight back into that fight, also the first fight of a zone, without the Factory again (`hubDone`). The run has a seed: the enemy, rival, duo roll and rewards of a wave are the same after reloading. In-fight luck (damage roll, crits, accuracy, dodges, multi-hit counts) is not seeded.
-- **End:** losing (nobody left alive) deletes the save and shows the Summary. Winning wave 90 shows the Ending, then the Summary.
+- **End:** losing (nobody left alive) deletes the save and shows the Summary. Winning wave 90 shows the Ending, then the Summary. The Ending has one SKIP, top right: it (or X) skips all of it, also during the talk.
   - **Summary:** **Z PLAY AGAIN** goes straight to team select for a new run, **X TITLE SCREEN** back to the title (Duncan, 19 Dec 2026).
 - **First GAME START:** with no saved run, a FIRST TIME? window asks once (Tails peeks over its edge): **PRACTICE** starts the practice fight from How to Play, **PLAY** goes to team select. BACK closes it and it asks again next time; doing the practice fight from How to Play also counts (`sonicrogue_tutorial_offered`).
+- **Patch Notes** (28 Dec 2026): PATCH NOTES in the title menu, under HOW TO PLAY, shows what is new since the last version on the site. The button carries a **NEW!** sticker until you open it. What you have read is remembered with the `id` of that update (`sonicrogue_notes_seen`), so the sticker comes back for everybody with the next update. With `?test` nothing is saved. How the screen works, and how to write the notes: [ui-consistency.md](ui-consistency.md#patch-notes-28-dec-2026).
 - **Tails' tips** (each once, on by default, off in Settings; `src/data/tips.ts`):
   - **Start of your first fight, in this order:** your **card** (bottom right: HP, BOOST and what fills it, the EXP line), the **rank meter**, and then what is on the field: a hero under **30% HP** (also later, the first time it happens) and the **passive tab** above the card (Sonic Speed, Lucky Swing, Psychokinesis: only when that tab shows, so also when such a hero comes in later by a switch or after a KO).
   - **Later, the first time:** your first rank, the **zone rank** after GOT THROUGH (rank bonus, and the Ring Bank in plain words: 10% of the rings you have, max 100), **Emerl** on wave 5 (he copies one of your team and can't join you; the normal rival tip, "beat them to unlock them", comes with the first rival you can unlock), the first **duo** (a move for each hero, then which enemy to hit) followed by the gold SS glow, **TEAM ULT** full (pick Team), the first **relic choice** (relic types in their colours, SPEED blue, FLY yellow, POWER red, and set bonuses, the bar bottom left), and the older ones (shop, switch, rival, boss, KO, zone effect, level cap).
@@ -61,7 +62,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - Advantage ×**1.5**, disadvantage ×**0.67**, same type ×1.
   - A crit turns a disadvantage into ×1.
   - There is no same-type bonus.
-  - Eggman gets a random type each fight. The final boss changes type per phase.
+  - Eggman gets a random type each fight, except in a machine with its own rule (a fixed type, see [Main bosses](#machines-with-their-own-rule)). Super Egg Robo Z takes the type that beats your best hero in every new phase, and the fists and the cockpit of the Hyper Eggrobo each have their own type.
 - **Stat stages:** ATK / DEF / SPD / ACC, from −6 to +6.
   - Positive stages: ×(1 + 0.25 per stage), so +1 = ×1.25 and +6 = ×2.5.
   - Negative stages: ÷(1 + 0.25 per stage), so −1 = ×0.8 and −6 = ×0.4.
@@ -103,7 +104,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 ## 3. Turn order, accuracy, crits, dodge
 
 - **1v1 order:**
-  1. Speed Shoes relic: your first attack of the wave goes first
+  1. Speed Shoes relic: your first attack of the wave goes first (in a duo battle: the first attack you pick; a switch still goes before it)
   2. a **Quick** enemy always goes first, even before Guard (with Mimic Chip you can be Quick too)
   3. higher priority goes first
   4. higher SPD goes first; **you win speed ties**
@@ -111,9 +112,9 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 - **Priorities:** Guard 3. Priority 1: Homing Attack, Knuckle Punch, Copter Dive, Super Combo, Chao Blessing, Belly Slide, Chaos Dolphin, Bunny Hop. Everything else 0.
 - **Accuracy:** a hit lands if `random × 100 < accuracy × ACC-stage multiplier`. Ultimates and enemies with **Lock-On** never miss.
 - **Crits:**
-  - **Chance:** base **6.25%** (1/16).
+  - **Chance:** base **6.25%** (1/16). On top of that: Critical Lens, Air Shoes, and Silver's +10% for every Fly enemy he hit first (`Fighter.critUp`, until the zone boss). What someone has on top of the base is a **CRIT row on their stat card** (hold C), only when there is something (`extraCrit`, 22 Dec 2026). Amy's Lucky Swing is not in it, that has its own tab.
     - Amy's Hammer buff: +20% for 3 turns.
-    - Amy's Lucky Swing: see [Amy](#amy).
+    - Amy's Lucky Swing: see [Amy](#amy-power).
     - Super Shadow: 100%.
     - Air Shoes: +5% per raised SPD stage.
     - Air Necklace: the whole chance ×1.5.
@@ -145,7 +146,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
   - It fully blocks the next hit that turn: 0 damage, no crit, no Boost.
   - It also blocks the bomb.
   - It cannot be used twice in a row.
-  - In a duo, a guarding Knuckles jumps in front of his partner.
+  - In a duo, a guarding Knuckles jumps in front of his partner, but only for a real attack: not when that enemy raises its stats, or loses its turn (a stun, a flinch, stopped time). Then his Guard stays up for the next one (22 Dec 2026).
   - Move upgrades: **Tag Guard** swaps him out after the counter and gives the teammate a free hit, **Spike Guard** takes 35% of the hit, **Team Guard** blocks the next 2 hits on the whole team. See [move-upgrades.md](move-upgrades.md).
 - **Super Sonic and Super Shadow** (move upgrades of their ultimates): 3 turns. The turns go on in the next wave. Switching out, a KO or a new zone ends the form.
   - Both always crit, dodge a flat **70%** (Duncan, 19 Dec 2026; was 50%) plus the Speed Set's +15% (not moves that can't miss, and not enemies with Lock-On) and have one free attack that hits harder every turn: **80, 100, then 150 power**.
@@ -161,7 +162,7 @@ Where things live: rules and numbers in `src/data/` (`fighters.ts`, `zones.ts`, 
 
 ## 5. Statuses
 
-On the HUD, enemies and your fighters show one status tag (priority STN > FRZ > PSN > SHK). The party screen shows **every** status and lowered stat of each character as tags on its card, bench included.
+On the HUD, enemies and your fighters show one status tag (priority STN > FRZ > PSN > SHK). The party screen shows **every** status and lowered stat of each character as tags on its card, bench included. In Twinkle Snow the snowflake with the Frostbite count is the first of those tags (22 Dec 2026: it used to cover the HP number).
 
 - **Statuses stick to the character.** Stun, freeze and poison stay when you switch out and carry over to the next wave. They only tick down while that character is on the field, one step per turn, **the winning turn included** (so one-shotting wave after wave doesn't keep you poisoned forever). On a winning turn poison and Frostbite can KO, but never your last standing hero. Stat stages do reset on a switch (see [2](#2-stats-types-and-damage)), but carry over to the next wave if you don't switch.
   - **Cleared by:** a **Cure Ring** (shop item, any teammate, also from the bench), beating the **zone boss** (every 10th wave), or a Revive / Chao Blessing revive.
@@ -197,7 +198,7 @@ On the HUD, enemies and your fighters show one status tag (priority STN > FRZ > 
 
 - **Switching in battle** (Party):
   - It costs your turn and the enemy gets a free hit.
-  - The Mystic Melody relic makes this free once per fight, for 5 fights.
+  - The Mystic Melody relic makes this free once per fight, for 5 fights. In a duo battle the switch then happens at once, and the new fighter still picks a move this turn (22 Dec 2026).
   - Glove Punch swaps Tails out for free when it lands.
 - **KO:** you pick the next fighter. KO'd members stay down until the next zone boss is beaten, or until a Revive or Chao Blessing.
 - **Losing:** nobody left alive. In a duo, a slot without a bench replacement stays empty.
@@ -205,7 +206,7 @@ On the HUD, enemies and your fighters show one status tag (priority STN > FRZ > 
 - **Healing:** there is no automatic healing between normal waves, except Chao Care (Cream).
   - **After every boss** (Duncan, 19 Dec 2026: you go to the Sonic Factory after every zone anyway): the whole team is fully healed, KO'd members included. Until then a zone boss only got everyone to 50%.
   - **After a main boss** also at least 3 Boost each.
-  - Egg Mobile Core turns this off. Calm zones no longer heal on arrival.
+  - With the Egg Mobile Core your team only heals to 75% of its max HP (whoever has more keeps it, a KO'd hero comes back at 75% too). Until 27 Dec 2026 it turned the healing off. Calm zones no longer heal on arrival.
 - **Survive at 1 HP ("HUNG ON"):**
   - Knuckles' Guardian: 50%, once per zone.
   - Rival Knuckles' Iron Fists: once per zone, if he was above 50% HP. As a rival this is replaced by Iron Will: once, always.
@@ -287,14 +288,14 @@ Every hero has the basic **Attack**: 40 power, 95 accuracy, free, +1 Boost (Shad
   - Everyone who is still standing is healed to full, and **one** KO'd teammate revives at 50%. With two down, you pick who comes back.
   - +50% team damage for 5 turns.
   - It no longer stops zone effects (Dec 2026); of her ultimates only Chao Army does.
-- **Chao Army** (move upgrade) **stops bad zone effects for 3 turns:** Heat, Frostbite, Mirror Ice and Winds (the turn of the ultimate doesn't count; using it again restarts the count). Then the effect comes back with fresh counters. Gachapop and Groove are not affected.
+- **Chao Army** (move upgrade) **stops bad zone effects for 3 turns:** Heat, Frostbite, Mirror Ice and Winds (the turn of the ultimate doesn't count; using it again restarts the count). Then the effect comes back with fresh counters. Gachapop and Groove are not affected, and against the Egg Chaser the cold stays.
 
 ### Shadow (Speed)
 - **Passive: Ultimate Lifeform**
   - **Chaos Spear:** in duo battles every hit he lands also strikes the other enemy for 50% of the full hit (not on moves that already hit both). The full hit counts, also the part past the first enemy's last HP (Duncan, 20 Dec 2026: a 150 hit on an enemy with 100 HP left sends a 75 spear, not 50). A KO with the spear also gives +1 Boost.
   - **Chaos Control:** the zone clocks stop for him, and only for him (his duo partner gets the zone as usual):
     - Twinkle Snow: his Frostbite counter doesn't go down on the field.
-    - Sky Canyon: the wind can't blow him out. Alone on the field (1v1), the wind clock stands still; in a duo it only targets his partner.
+    - Sky Canyon: the wind can't blow him out. Alone on the field (1v1), the wind clock stands still; in a duo it only targets his partner. Against the [Egg Saucer](#machines-with-their-own-rule) the clock always runs, because a gust opens its hand: he stays, and whoever was in it is free.
     - Music Plant: Wrong Note can't stun him. He still gets notes and Encore.
   - The rest of the zone works on him as normal: Heat burns him, gacha buffs and Mirror Ice count, and his stats can be lowered.
   - +1 Boost per KO.
@@ -359,7 +360,7 @@ Purple icons under the enemy's HP box, explained on a card at the start of the f
 
 - **Rivals** (wave 5 of each zone)
   - **Who:** Sonic, Tails, Knuckles, Cream, Amy or Rouge, picked from those not in your party. Never the same as the last rival; the game prefers ones not met this run, then ones still locked.
-  - **Level and shields:** same level as badniks. Zone 1 rivals are 2 levels lower and have no counter. **2 shields** (+1 each with Rival's Challenge or Chaos Emerald Replica).
+  - **Level and shields:** same level as badniks. Zone 1 rivals are 2 levels lower and have no counter. **2 shields** (+1 with the Chaos Emerald Replica). **×1.7 HP**, Emerl on wave 5 too, and from zone 3 they grow 8% per zone like the badniks (27 Dec 2026; it was ×1.2 without growth, and they were gone in 2-4 turns).
   - **Talk:** a short chat before the fight and after the win (Talk setting).
   - **AI:**
     - heals when low;
@@ -367,6 +368,8 @@ Purple icons under the enemy's HP box, explained on a card at the start of the f
     - sets up in its first turns;
     - otherwise usually picks its strongest move.
     - It never uses an ultimate, except Tails once (Overcharge).
+    - A move that costs you 4 Boost or more never comes twice in a row (`FOE_REST_COST`): an enemy pays no Boost, so boss Shadow could use Chaos Control every turn.
+    - An attack that also heals (Amy's Hammer Twirl) heals an enemy only 40% of what it heals you (`FOE_SELF_HEAL`), or she got up to 25% back every turn.
   - **Rival traits:**
     - Sonic **Head Start**: a free attack before the fight.
     - Tails **Overcharge**: once he ends a turn below half HP he charges up (a card warns you). On the next turn he strikes first with Thunder Shoot and stuns you for that turn. Once per fight. Guard still blocks it, and a teammate you switch in can act normally the turn after.
@@ -401,7 +404,7 @@ Purple icons under the enemy's HP box, explained on a card at the start of the f
   - **Wave 85:** copies a random non-leader teammate and keeps the move he learned on wave 5.
   - **Gemerl:** uses Emerl's most-used move every 3rd turn.
 - **Zone bosses** (waves 10/30/50/70)
-  - **Wave 10 (intro boss):** always Dr. Eggman in the **Egg Hammer 3**, in Route 99 itself. His normal moves, Lock-On and a random type, with +25% HP and +20% ATK on top of the zone-1 numbers, but zone-boss shields (4), rewards and recovery. Sim, team of 3: 32% HP lost and 7% of fights lost (Master Emerald Shard 48% / 24%, Mimic Chip 59% / 42%).
+  - **Wave 10 (intro boss):** always Dr. Eggman in the **Egg Hammer 3**, in Route 99 itself. Since 21 Dec 2026 he has his own rule, **Hammer Down** (see [below](#machines-with-their-own-rule)): POWER, no counter trait, the zone-1 numbers with **×0.65 HP** (`INTRO_BOSS_MODS`; ×1 until 27 Dec 2026), zone-boss shields (4), rewards and recovery. Sim, whole runs: 96% of the fights won in 8 turns, 98% with Sonic, Tails and Amy, 98-100% with Knuckles. With ×1 HP it was 84% in 11 turns, and 1 in 6 runs ended here ([difficulty.md](difficulty.md#the-balance-round-27-dec-2026)).
   - **Waves 30 / 50 / 70:** Chaos 0, Gamma and Gemerl in a random order, one each.
   - **Level and shields:** level +2, **4 shields**.
   - **Bosses:**
@@ -411,33 +414,235 @@ Purple icons under the enemy's HP box, explained on a card at the start of the f
   - **Rewards:** better reward odds, ×2 rings, a Chaos Emerald and the zone-boss recovery.
 - **Main bosses** (waves 20/40/60/80): **5 shields**.
   - **The boss is called after his machine** (Duncan, 21 Dec 2026): Egg Hammer Tank II, Egg Totem and so on, not "Dr. Eggman" every time (`Fighter.nameAs`). Eggman still talks ("Dr. Eggman attacks in the Egg Totem!"). Where there is little room (the HP box, the INFO card) a long name is shorter (`MachineDef.boxName`): Hammer Tank, Egg Ball, Bomber Tank, like Super Egg Robo Z is Egg Robo Z there.
-  - **Eggman:** a random type per fight, plus the counter trait of his machine (`MACHINE_COUNTER`): Egg Hammer 3 Lock-On, Egg Hammer Tank II Crit Armor, Egg Ball Quick, Egg Totem Boost Jammer, Egg Cube Null Field, Egg Chaser Steady, Aero Egg Lock-On, Egg Bomber Tank Anti-Heal, Egg Saucer Hardening. Egg Missile, Egg Bomb, and Evil Laugh (ATK +1 while below +2).
+  - **Eggman:** every machine has a fixed type and its own rule, and no counter trait anymore (26 Dec 2026: the Egg Saucer was the last one). Before that he had a random type per fight, the counter trait of his machine, and the moves Egg Missile, Egg Bomb and Evil Laugh. Those are only left in the sim, to compare with (`MACHINE_COUNTER`, the option `noBossRules`).
     - **His machine depends on the zone** (Sonic Advance 2/3 bosses, `src/scenes/eggBosses.ts`, atlas from `tools/eggbosses/build.py`):
 
-      | Zone | Machine | Egg Missile | Egg Bomb |
+      | Zone | Machine | Type | Its own rule |
       |---|---|---|---|
-      | Route 99 (wave 10) | Egg Hammer 3 | the hammer head swings over on its chain | slams twice |
-      | Leaf Forest | Egg Hammer Tank II | hammer on its chain arm | same, bigger impact |
-      | Sunset Hill | Egg Ball No.2 | rolls over you | same |
-      | Toy Kingdom | Egg Cube | rocket up, arrow, rocket down | plus a second blast |
-      | Music Plant | Egg Totem | spiked disc | the disc bounces back for a second hit |
-      | Twinkle Snow | Egg Chaser | spiked ball | charges with spinning wheels |
-      | Ice Paradise | Aero Egg | flies over you and drops 3 bombs | same |
-      | Hot Crater | Egg Bomber Tank | cannon bomb + fire pillar | two bombs |
-      | Sky Canyon | Egg Saucer | laser turret | giant fist |
+      | Route 99 (wave 10) | Egg Hammer 3 | POWER | [Hammer Down](#machines-with-their-own-rule) |
+      | Leaf Forest (wave 20) | Egg Hammer Tank II | SPEED, its hammer POWER | [Knock Off the Hammer](#machines-with-their-own-rule) |
+      | Sunset Hill | Egg Ball No.2 | SPEED | [Momentum](#machines-with-their-own-rule) |
+      | Toy Kingdom | Egg Cube | POWER | [Roll the Dice](#machines-with-their-own-rule) |
+      | Music Plant | Egg Totem | FLY | [Feedback](#machines-with-their-own-rule) |
+      | Twinkle Snow | Egg Chaser | SPEED | [Frost Wheels](#machines-with-their-own-rule) |
+      | Ice Paradise | Aero Egg | FLY | [Bombing Run](#machines-with-their-own-rule) |
+      | Hot Crater | Egg Bomber Tank | POWER | [Return Fire](#machines-with-their-own-rule) |
+      | Sky Canyon | Egg Saucer | FLY | [The Big Hand](#machines-with-their-own-rule) |
 
-      The moves are still Eggman's own; machine-specific movesets that play with the zone effects come later.
     - **He fights in the zone itself** (its own backdrop), not in X-Zone/XX. Shadow as main boss still fights in XX.
     - **Below 50% HP** the music switches to the Sonic Advance 2 pinch theme.
     - **Defeat:** explosions over the machine, it goes dark and empty, and Eggman flees in his Egg Mobile.
-  - **Boss Shadow** (10% if Shadow is not in your party): ×2 HP. Chaos Spear lowers your DEF (until you switch out, a Cure Ring or the zone boss); he uses Super Barrage once below 50%. Beating him unlocks Shadow.
+<a id="machines-with-their-own-rule"></a>
+  - **Machines with their own rule** (from 21 Dec 2026, `src/data/bossRules.ts`, used by the game and the sim; the design of all of them is in [enemy-kits.md](enemy-kits.md)). Such a machine has **one rule** on a big banner at the start, a **fixed type** and no counter trait, and **one thing changes at its last shield** (on the ENRAGE! banner). A broken shield only raises stats that matter for the rule. INFO (V) says what it does this turn and explains the whole rule, and so does its orange icon under the HP bar, with the turns until the big hit. The rule is not on the route card: you go in blind.
+    - **Egg Hammer 3 (wave 10, POWER): Hammer Down.**
+
+      | Turn | What it does | Damage it takes | What you see |
+      |---|---|---|---|
+      | 1 | Charges, no attack | 50% | the hammer hangs on 1 chain ball |
+      | 2 | Charges, no attack | 50% | 2 balls, swinging; Eggman: "Hold still, hedgehog!" |
+      | 3 | **Slam: KOs your fighter**, always after your move | 150% | 3 balls, swinging hard, and the orange "!" |
+      | 4 | Repairs: heals 25% of its max HP (a broken shield stays broken) | 100% | the hammer lies on its base and smokes, Eggman climbs out to fix it |
+
+      - **Last shield:** charges only 1 turn.
+      - **It loses a turn** (a stun, a flinch, stopped time, a wrong note): the hammer drops and it starts charging again. While it is stunned it takes normal damage.
+      - **The slam is an insta-kill** (Duncan, 21 Dec 2026: with a relic you could survive it). It does 100% of your max HP, and nothing makes it softer: not your type or DEF, no relic (Bubble Shield, Shield, Phantom Ruby), no shield on your team, no Guardian Chao, no debris, no Big Hug, no Lullaby or ice, and Knuckles doesn't hang on with 1 HP either. None of those are used up by it. What does work is not getting hit: a dodge (Sonic Speed, the Speed Set, Light Speed, Invincibility, Light Shield, Spring), a miss (a lower ACC), Guard, or stopping it with a stun. Spike Guard still lets 35% through. In the code: `isKo(move)` (a move with `fixedFrac: 1`).
+      - A broken shield raises its DEF or SPD, not its ATK. The par for a rank is 10 turns.
+      - The Chaos Emerald Replica still adds a shield and a counter trait, but never Quick (the slam has to come after your move).
+      - Playtested by Duncan (21 Dec 2026, with Amy): it feels good, and with good preparation you should never have to lose.
+    - **Egg Hammer Tank II (wave 20): Knock Off the Hammer.** The first boss fight of **2 vs 2**: two of your heroes against the **hammer** (POWER, its own HP bar and 2 shields) and the **tank** (SPEED, the boss bar with 5 shields). It plays like a duo battle: a move and a target per hero, the free team move, moves that hit both.
+
+      | The hammer is | The hammer | Eggman in the tank |
+      |---|---|---|
+      | up | hits **both your heroes** in one swing (Hammer Swing, 35 power each), from ATK +3 | takes **80% less** damage, and after the hammer he gives it **ATK +1** |
+      | off | lies on the ground with BACK IN 2 under it | takes full damage. First he only panics ("My hammer!"), then 2 very weak bumps (15 power), and then the hammer is back |
+
+      - **The tank falls = you win**, also while the hammer is up. A new hammer has full HP, both shields and ATK +3 again.
+      - **Last shield:** the next rebuild takes 1 turn.
+      - **If Eggman loses his turn** (stun, stopped time) he gives no ATK, or doesn't build that turn.
+      - Shadow's Chaos Spear on the tank behind the hammer also does 80% less.
+      - The tank has 30% more HP than a normal main boss (you are with two), the hammer 40% of that. Arrive with **one hero left** and both have 45% of their HP; that hero fights alone.
+      - A broken shield raises the tank's DEF or SPD, the hammer gets nothing. The Chaos Emerald Replica gives both of them a shield. The rank is that of a boss, not of a duo, with a par of 11 turns.
+      - **You always pick who fights**, also when wave 19 was a 2 vs 2 (22 Dec 2026: the two of wave 19 used to just stay).
+      - **The hammer hits both heroes** (Duncan, 21 Dec 2026): first the one in front, and in the same swing the other. Each has their own chance to dodge or be missed, and each hit fills the team meter. Someone with **Guard** up steps in front and stops it for both. With one hero left it hits only that one.
+      - Sim, team of 3: 95% of fights won in 8.1 turns (the same as when it hit one hero for 50 power), about 3 swings per fight at 27% of a hero's max HP each, and the hammer comes off 1.9 times. With one hero left (full HP) 52%, it was 60% against the old boss.
+    - **Egg Ball No.2 (Sunset Hill, wave 40, SPEED): Momentum.** You only meet it when you choose Sunset Hill for waves 31-40.
+
+      | | Its roll (Egg Roll, 45 power) | What you see |
+      |---|---|---|
+      | Every turn | comes **after your move**, and then it gains **SPD +1** | its wheel spins faster, with stripes, dust and sparks; the tag ROLL +30% under it |
+      | It is ahead of your fighter in SPD | **+10% damage for every SPD raise** it is ahead (up to +60% against a fighter at 0) | the stripes go from white to yellow to red; from 2 ahead it rolls out of the screen on the left and comes back on the right |
+      | One of its stats dropped this turn, before the roll | **50% damage**, without the SPD bonus. The next turn it is back to normal | it wobbles, ROLL -50%, and it bounces off you |
+
+      - **Last shield, its last stand:** the roll now comes before your normal moves. Your priority moves and Guard still go first, so only those can slow it down or finish it in time. The orange "!" is next to it.
+      - **What counts as a debuff:** anything that really lowers a stat of the ball: Sabotage (every attack Tails lands, and Copter Dive has priority, so also at the last shield), Blue Tornado (priority too), Chao Attack, a team move, the Rhythm Badge, blowing its raises away (Sonic Wind) or stealing them (Magic Hand). A stat that is already at its lowest doesn't count, and neither does being frozen (that does take 3 SPD off its lead).
+      - **Your own SPD raises count too:** the bonus is the difference. So Sonic keeps up with it, and switching to someone without raises makes the roll harder.
+      - **A lost turn** (a stun, stopped time): no roll and no SPD.
+      - A broken shield always gives it SPD, like in Sonic Advance 3, where it rolls faster the more you hit it. It has 1.5x the HP of a normal main boss, or the fight is over before it gets going. The par is 9 turns.
+      - After its third roll Eggman says: "Rolling, rolling... you can't stop me now!"
+      - Guard: it bounces back off him. A miss: your fighter jumps over it.
+      - Sim, team of 3: 93% of fights won in 6.2 turns. On average it is 3 SPD ahead, and a roll does 19% of a hero's max HP. With Tails in front two out of three rolls are halved.
+    - **Egg Totem (Music Plant, wave 40, FLY): Feedback.** You only meet it when you choose Music Plant for waves 31-40. Its three spiked discs start dark.
+
+      | | What happens | What you see |
+      |---|---|---|
+      | **Every Boost you spend** on a move | lights **one disc** after the move, from the bottom up: a 1-Boost move lights one, a 2-Boost move two, and a move of 3 Boost or more (every ultimate) all three at once | a spark per Boost flies from your fighter into a disc, it glows orange, DISCS 2/3 next to it, and the number at its orange icon |
+      | The third disc | it **strikes back right away** for **25% of the max HP** of the fighter who lit it, then all discs go dark. What the move cost on top of that is not saved up. Its normal turn still comes | the "!" at two lit discs, because now every Boost move sets it off; then FEEDBACK!, the discs fly at you one by one, and come back dark |
+      | Its own turn | Disc Throw (35 power), with its top disc | |
+      | It loses a turn (a stun, a flinch, stopped time, a **Wrong Note**) | all discs go **dark**, and nothing lights until it can act again | DISCS OFF |
+
+      - **Per Boost, not per move (Duncan, 23 Dec 2026).** First every Boost move lit one disc, whatever it cost, but then the strike hardly ever came (1 of 6 fights in the sim).
+      - **Last shield:** two lit discs are enough, so a 2-Boost move sets it off at once. The limit from before your move counts: when your move breaks that shield with two discs lit, the next Boost move sets off the strike. What the Fight menu says is always what happens.
+      - **What lights nothing:** a normal Attack, items, team moves, switching, counters, and a move that happens to be free (Shadow after a KO). The Rhythm Badge makes a move 1 Boost cheaper, so it also lights one disc less.
+      - **The strike is a hit like any other:** you can dodge it, it can miss with a lower ACC, shields and relics soften it, it gives Boost, and it can KO. It never crits, and your type and DEF don't matter. **Guard** that lights the last disc blocks that same strike and counters it; with Tag Guard your teammate comes in for a free hit. Sonic's Chili Dog hits back after a dodge.
+      - A Boost move that beats it, or that KOs your own fighter, sets nothing off. A broken shield never turns the discs dark.
+      - **Groove stays on** in this fight. The notes are rolled before you choose, so when it has the Wrong Note, your Boost moves light nothing that turn.
+      - The Fight menu says what a move does to it: DISCS +1, DISCS +2, or STRIKES BACK.
+      - Dr. Eggman, at the first disc: "Every trick you pull just powers up my Totem!"
+      - A broken shield gives it ATK or DEF. It has 1.2x the HP of a normal main boss. The par is 12 turns.
+      - The Totem is so tall that its head reaches the ring counter and the item slots, so its words, the "!" and the big comic words come to the left of it, and damage numbers to the right (`MachineDef.tall`).
+      - Sim, team of 3, with the Groove notes: 86% of fights won, half of them within 6 turns (the old Eggman there: 89%). It strikes back in half of the fights, about once per fight ([difficulty.md](difficulty.md#egg-totem-wave-40-in-music-plant-feedback)).
+    - **Egg Cube (Toy Kingdom, wave 40, POWER): Roll the Dice.** You only meet it when you choose Toy Kingdom for waves 31-40. At the start of every turn, before you choose, the cube tumbles to a new side. The side that lies on top counts for that whole turn.
+
+      | Side | Your hits on it | Its attack that turn | What you see |
+      |---|---|---|---|
+      | **Shield** | do **half** the damage | Egg Rocket | a grey shield, the box stays closed, SHIELD -50% DMG under it |
+      | **Spikes** | **cost your fighter 25% of their max HP** each, but never KO | Spiked Ball (a spiked ball on a spring) | spikes on the front, SPIKES -25% HP |
+      | **Eggman** | do **50% more** damage, the cockpit is open | Toy Plane | Eggman hangs out of the side, EGGMAN +50% DMG |
+      | **Bomb** (only at the last shield) | normal damage | Bomb Toss: a bomb that stays at your feet and goes off **2 turns later** | a bomb on the spring, BOMB; later the bomb at your feet with the number of turns next to it |
+
+      - **The sides come out of a bag** (`rollDice`), so every 3 turns show every side once, and it never lies on the same side twice in a row. Bad luck doesn't exist here, waiting for the right side always works.
+      - **It attacks every turn, equally hard on every side** (40 power). The sides only change what your own hits do.
+      - **Spikes:** every hit counts, so a multi-hit move costs 25% per hit. A blow that beats it costs nothing. Counters are safe, a super form doesn't feel the spikes, a team move counts as one hit (you see it after the film), and a miss costs nothing.
+      - **It loses a turn** (a stun, a flinch, stopped time): next turn it does **not** roll (NO ROLL), once for every turn it lost. So you can keep it on its Eggman side.
+      - **Last shield:** the bag starts over with a fourth side, and the Bomb always comes first. The bomb hits for **35% of the max HP** of whoever stands there, also if you switched, instead of its normal attack that turn. It never misses by itself, but you can dodge it, **Guard** blocks and counters it, and if Eggman loses that turn the bomb is off (BOMB OFF). It never throws a second bomb while one is lit.
+      - The Fight menu says what the side does to each move: HALF DAMAGE, COSTS 25% HP, 25% HP A HIT or +50% DAMAGE. INFO (V) says which side is up, and how long the bomb still takes.
+      - The Gachapop ball still drops at the start, after its first roll.
+      - Dr. Eggman: "Roll the dice, hedgehog!" A broken shield gives it ATK or DEF. It has 1.2x the HP of a normal main boss. The par is 14 turns, because waiting for a side costs time.
+      - Sim, team of 3: 87% of fights won in 10 turns. A player who doesn't look at the sides wins 83% and loses 40% more HP to the spikes ([difficulty.md](difficulty.md#egg-cube-wave-40-in-toy-kingdom-roll-the-dice)).
+    - **Egg Chaser (Twinkle Snow, wave 60, SPEED): Frost Wheels.** You only meet it when you choose Twinkle Snow for waves 51-60. It attacks every turn, and the whole fight is about the [Frostbite](#twinkle-snow-frostbite-decided-by-duncan) count of your team. This is the second version, Duncan's own rule after playing the first one (24 Dec 2026).
+
+      | | What happens | What you see |
+      |---|---|---|
+      | **The start** | your whole team gets **+3 Frostbite**, up to **7**, the maximum in this fight only (9 with the Winter Scarf). A rested team goes from 5 to 7 | FROSTBITE +2 in green (what you really get), and a line that explains it |
+      | **Every hit** | **-1** off the count of the fighter it hits, on top of the 1 every turn: 7, 5, 3, 1, frozen in the 4th turn if every hit lands | FROSTBITE -1, snowflakes, and the count next to the name drops right away |
+      | **15% per hit** | your fighter is **trapped in an ice block for 2 turns**. After that it can't happen again for 4 turns | the ice grows around your fighter, ICE BLOCK, the tag ICE 2 |
+      | **You break a shield** | the fighter in the field gets **+1 at the start of the next turn** | FROSTBITE +1 in green |
+      | **Last shield: Blizzard** | Eggman repairs the machine to **50% of its max HP** and a blizzard starts: **ACC -1 for your whole team at the start of every turn**, down to -6 | the BLIZZARD! banner, a snow storm that gets worse every turn, BLIZZARD -1 under the wave name, and its wheels freeze to blue ice |
+
+      - **Its attacks**, in turn, both 35 power: **Wheel Rush** (it rears up on its back wheel, races over your fighter, off the left side of the screen and back in from the right) and **Spiked Ball** (the cockpit rolls over like in Sonic Advance 3 and shoots the spiked ball on its chain).
+      - **The order in a turn:** the hit takes 1 off, the KO comes at the end of the turn as always in Twinkle Snow, and the +1 of a broken shield only comes at the start of the next turn. So a fighter on 1 who breaks a shield still freezes, and whoever comes in gets the +1.
+      - **In the ice block** a fighter can't attack, dodge or do a team move: the button Fight says **Wait**, and Knuckles doesn't hit back (he does get his ATK +1). You can still switch, and on the bench the ice melts by itself, 1 turn per round. Items work too, and a Cure Ring breaks the block. If the machine moved first, that turn already counts as the first of the two. In the last turn the block has cracks, then BROKE FREE! The Frostbite count goes on in the block.
+      - **Who can't be trapped:** a fighter with Steady and a super form (the word IMMUNE, and its 4 turns of rest don't start). Antidote makes it 1 turn. A dodge, a miss or Guard is no hit, so no cold and no ice. Shadow and a team with the Sunglasses don't get cold, but the ice block and the Blizzard do work on them.
+      - **The Blizzard** counts for the bench too, and a switch doesn't get rid of it. **Ultimates never miss** (the Fight menu shows ACC 100), like always. The repair doesn't bring shields back, so the last half is one long HP bar.
+      - **What keeps you warm:** switching in time (+2 per turn on the bench), breaking shields, a dodge, a miss or Guard, Shadow (he never gets cold on the field), the Sunglasses, the Winter Scarf, and a quick win. Super forms do get cold.
+      - **Frostbite stays on for the whole fight.** Chao Army still hits, but doesn't stop the cold ("The Egg Chaser keeps it freezing!"), and if the zone was still calm from the wave before, he brings the cold back at the start. After the fight the maximum is 5 again.
+      - **The sign under it** says what the next hit means for the fighter in the field: HIT: FROSTBITE -1, NEXT HIT = KO! (orange) or KO THIS TURN! (red). It is gone while the machine is stunned, and for a fighter who doesn't get cold. INFO (V) counts the turns and says if the ice block can come now, the ZONE panel (B) has a row for the machine and one for the Blizzard, and BUFFS shows the ice block and the Blizzard.
+      - Dr. Eggman: "Feeling a little cold? Hohoho!", at the first ice block "Chill out, hedgehog! Hohoho!", and at the first frozen fighter "Hohoho! One frozen hedgehog!"
+      - A broken shield gives it ATK or SPD, not DEF. It has 1.15x the HP of a normal main boss and hits a bit softer, so the cold is the danger, not the damage. (That is still a bit more than the 1.4x Duncan chose on 25 Dec 2026: a normal main boss got a third more HP on 27 Dec.) The par is 12 turns, because switching and the repair cost time.
+      - A miss: your fighter jumps over the whole machine, or the chain is just too short and the ball lands in the snow in front of you. Guard: the machine or the ball bounces back.
+      - Beaten: the ice breaks, the storm dies down, and the wheels come off and roll out of the screen, past your fighter.
+      - Sim, team of 3: 75% of fights won in 9 turns, an ice block in 4 or 5 out of 10 fights, and someone freezes in 1 out of 7. A player who ignores the cold wins 73%, and someone freezes in 3 out of 10 ([difficulty.md](difficulty.md#egg-chaser-wave-60-in-twinkle-snow-frost-wheels)).
+    - **Aero Egg (Ice Paradise, wave 60, FLY): Bombing Run.** You only meet it when you choose Ice Paradise for waves 51-60. Every third turn it climbs out of reach, and the turn after it bombs your whole team, the bench too.
+
+      | Turn | What it does | What you can do | What you see |
+      |---|---|---|---|
+      | 1 | **Tail Swing** (60 power): it swings the skull ball at the end of its tail | everything hits it | CLIMBS NEXT TURN on the edge of its platform |
+      | 2 | **climbs**, always after your move, and doesn't attack | everything still hits it, and a switch costs you no damage | CLIMBS THIS TURN in orange, then it flies to the top of the screen and gets the orange "!" |
+      | 3 | **Bombing Run** (85 power), always after your move: a bomb on every hero who can still fight | **knock it down: one hit is enough**, but only some moves reach it | BOMBS THIS TURN! in red. The bench jumps into the field, and it flies over all of you |
+
+      Then it starts over: tail, climb, bombs.
+
+      - **What reaches it up there:** Fly moves (every attack of Tails and Cream, Silver's Scrap Magnet and Debris Storm, and a tick of that storm too) and everything that never misses: ultimates (also the dive of Maximum Heat), the attacks of a super form, team moves, and an attack aimed by the Riders Goggles (your first attack of the wave). All other attacks go under it: OUT OF REACH!. Poison and Thunder Field still hurt it, but don't knock it down.
+      - **The Fight menu says it:** KNOCKS DOWN or OUT OF REACH. A move that costs Boost and can't reach it is locked, except Mirage Dash and Storm Front, which also do something on a miss. The normal Attack always works: it misses, but still gives its Boost. Guard, healing, Chaos Boost, super forms, items and switching work like always.
+      - **Knocked down:** it crashes on its own platform and loses that turn, so no bombs. After that it counts from the start: two turns with its tail, and then it climbs again.
+      - **It loses a turn** (a stun, a flinch, stopped time): on the ground it climbs a turn later, up there it comes back down without dropping its bombs.
+      - **The bombs:** every bomb is a normal attack, so type, DEF, Guard, dodging, shields and relics count, and everyone who is hit gets the usual Boost. The bench has a small HP bar above their heads. Someone on the bench can be KO'd (that is a C, and the boss heals everyone after the fight, like always).
+      - **Last shield:** the quiet turn is gone. It attacks and climbs in the same turn, and bombs the turn after: every other turn.
+      - **[Mirror Ice](#ice-paradise-slippery-mirror-ice-decided-by-duncan) joins in:** the move you use while it climbs can't be used the turn after. So save your Fly move for when it is up there, bring a second one, or switch.
+      - Dr. Eggman: "Catch me if you can, hedgehog!", "Bombs away!", and when it is knocked down "My Aero Egg! You'll pay for that!"
+      - A broken shield gives it ATK or DEF, not SPD (it climbs and bombs after you anyway). It has 1.3x the HP of a normal main boss. The par is 16 turns, because it is out of reach for most teams in one of the three turns.
+      - It is the machine of Sonic Advance 2, with its tail on loose joints that swings along with every move, like in the real game. It drops the same bombs, with the same fire.
+      - Sim, team of 3: 80% of fights won in 10 turns. It is knocked down 1.5 times per fight, and the bombs fall in 4 out of 10 fights. A player who ignores the rule wins 73% and gets bombed in 6 out of 10 ([difficulty.md](difficulty.md#aero-egg-wave-60-in-ice-paradise-bombing-run)).
+    - **Egg Bomber Tank (Hot Crater, wave 80, POWER): Return Fire.** You only meet it when you choose Hot Crater for waves 71-80. The harder you hit it in a turn, the bigger the bomb it fires back the turn after.
+
+      | HP it lost in your turn | Its next bomb | What you see |
+      |---|---|---|
+      | less than half a shield, or nothing | **Small Bomb** (30 power): a normal attack | it slides into the cannon while you choose, with SMALL BOMB on the edge of its platform |
+      | half a shield or more | **Big Bomb** (90 power): three times the damage | it is pumped up in the cannon, BIG BOMB! and the orange "!" |
+      | more than a whole shield | **Huge Bomb** (90 power): three times the damage on your whole team, the bench too | pumped up twice, so heavy that the cannon sinks, HUGE BOMB! and the orange "!" |
+
+      - **You always know what is coming:** it loads at the start of the turn, before you choose, and fires after your move, at whoever is in the field then. So you can still guard, heal or switch in someone sturdy.
+      - **Everything from your turn counts together:** every hit of a multi-hit, a counter, a team move, a tick of Debris Storm and the Healing Ring. A normal hit stops at the next shield, so one blow is almost always a big bomb at most. A huge one takes more: two hard hits, a team move, or a blow that breaks two shields. Poison and Thunder Field don't load it.
+      - **The Fight menu says what the move loads** for the turn after: LOADS SMALL, LOADS BIG or LOADS HUGE, or for example SMALL OR BIG when it depends on the roll. Nothing when that move beats it for sure.
+      - **It loses a turn** (a stun, a flinch, stopped time): the bomb goes off in its own cannon. A small one costs it a quarter of a shield, a big one half a shield and a huge one a whole shield, so it can break a shield or even beat it. BACKFIRES! in green under the tank says it is going to happen. That damage doesn't load the next bomb. Eggman is black with soot, and the turn after he has a new cannon.
+      - **Last shield:** every bomb is a size bigger, so it always fires at least a big one, also when you don't hit it.
+      - **The bombs** are normal attacks, so type, DEF, Guard, dodging, shields and relics count, and everyone who is hit gets the usual Boost. For the huge one the bench jumps into the field, like with the Aero Egg, and someone on the bench can be KO'd (that is a C, and the boss heals everyone after the fight, like always).
+      - **The heat of Hot Crater joins in:** it burns your fighter every turn, so holding back costs HP too. The zone wants a fast fight, the tank a slow one.
+      - Dr. Eggman: "Go on, hedgehog, hit me as hard as you can!", "Thanks for the ammo, hedgehog!" (the first big or huge bomb), "This one is big enough for all of you!" (huge) and "That one was for you, not for me!" (the first time it backfires).
+      - A broken shield gives it ATK or DEF, not SPD (it fires after you anyway). It has 1.15x the HP of a normal main boss. The par is 12 turns.
+      - It is the machine of Sonic Advance 2. Its cannon hangs on a bolt, like in the real game: it swings slowly up and down, kicks back when it fires, and breaks off when the tank is beaten. The skull bomb is the official one, drawn two and three times as big for the other two sizes. The burst cannon and the soot are our own pixels, in the colours of the tank.
+      - Sim, team of 3: 75% of fights won in 10 turns. A big bomb in 8 out of 10 fights, a huge one in 3 or 4 out of 10, and it backfires in 8 out of 10. A player who ignores the rule wins 71% ([difficulty.md](difficulty.md#egg-bomber-tank-wave-80-in-hot-crater-return-fire)).
+    - **Egg Saucer (Sky Canyon, wave 80, FLY): The Big Hand.** You only meet it when you choose Sky Canyon for waves 71-80. Its giant hand grabs someone from your bench, and you have two turns to break two shields and get them back.
+
+      | Turn | What it does (always after your move) | What you see |
+      |---|---|---|
+      | 1 | The hand grabs a random teammate on your bench. That is its whole turn, your fighter feels nothing | the hand hangs open next to the machine, GRABS THIS TURN on the edge of its platform |
+      | 2 | Laser Gun: a normal attack on your fighter | your teammate hangs in its fist, with SHIELDS 0/2 and 2 TURNS under it |
+      | 3 | The hand squeezes: your teammate is KO'd | KO THIS TURN! in red, and the orange "!" |
+      | after that | It grabs again, and again | |
+
+      - **Break 2 shields and the hand lets go.** Only shields you break after the grab count, and the counter shows how many you have. Your teammate lands next to your fighter and hops back to the bench. If it still has to act that turn, it only fires its gun, and the turn after that it can grab again.
+      - **A gust of [Strong Winds](#sky-canyon-strong-winds-decided-by-duncan) opens the hand too.** Whoever was in it is the one who lands in the field, in the place of your fighter. In this fight the wind always blows: with Shadow in the field or with the Sunglasses the clock runs as well. Then your fighter stays, and your teammate goes back to the bench. The ZONE panel and the WINDS chip say it.
+      - **In the fist** you can't be switched in, and you don't join a team move or a move that swaps you in (Air Lift, Baton Dash). Healing them works. The party menu shows GRABBED, and their small head above your card turns red.
+      - **Nobody left to grab:** the hand punches your fighter (PUNCHES THIS TURN).
+      - **Your fighter is KO'd and the only one left is in the fist:** the hand drops them, and they fight on.
+      - **It loses a turn** (a stun, a flinch, stopped time): the countdown waits a turn.
+      - **The Fight menu says what the move does for the hand:** NO SHIELD, SHIELDS 1/2, IT LETS GO, or MAYBE when it depends on the roll.
+      - **Last shield:** the hand grabs your whole bench and the self-destruct goes on. You have exactly one turn to beat it. Otherwise it blows itself up, for 50% of your fighter's max HP. That can't be dodged by luck, but Guard and Mirage Dash work. **Survive the blast and you win the fight**, and everyone is free. If it KOs your fighter while the rest is in the fist, the run is over. A gust frees your bench, but the self-destruct goes on. The Fight menu says BEATS IT or MAY BEAT IT.
+      - Dr. Eggman: "Need a hand, hedgehog? Hohoho!", "I'll just borrow your friend for a while!", "Hey! I wasn't done with that one!" (the first time you free someone), "Time's up! Say goodbye to Tails!", "Fine! Then I'll take ALL of you!" and "If I can't win, nobody wins!"
+      - It has 1.2x the HP of a normal main boss, in **7 shields instead of 5**: enough for three rescues and then the last one. A broken shield gives it ATK or DEF, not SPD (it moves after you anyway). The par is 12 turns.
+      - It is the machine of Sonic Advance 2: the ring with Eggman's pod and a gun, and the hand on an arm that locks on to you and then smacks. The open hand, the fist, the links and the gun are the official sprites. Here the arm hangs loose, so it swings along with every hit, and the gun follows you.
+      - Sim, team of 3: 76% of fights won in 10 turns. It grabs 2.2 times per fight: 1 in 3 is freed by breaking shields, 1 in 3 by the wind, and 1 in 5 is KO'd. A player who ignores the rule wins 75% ([difficulty.md](difficulty.md#egg-saucer-wave-80-in-sky-canyon-the-big-hand)).
+  - **Boss Shadow** (10% if Shadow is not in your party): ×1.4 HP and ×0.7 ATK on top of the boss numbers, on wave 20 both ×0.75 again, and he grows per zone like the rivals (`SHADOW_BOSS`; 27 Dec 2026, it was ×2 HP, and on wave 20 he won 4 out of 10 fights). Chaos Spear lowers your DEF (until you switch out, a Cure Ring or the zone boss); he uses Super Barrage once below 50%. Beating him unlocks Shadow.
   - **Rewards:** full team heal, at least 3 Boost each, and a choice of 1 of 3 Eggman relics (no skip).
-- **Final boss: Super Egg Robo Z** (wave 90)
-  - **6 shields**, no zone effect.
-  - Every 2 broken shields: next phase, ATK +1 and a new type (Power → Speed → Fly).
-  - Its moves get heavier each phase, ending with Missile Barrage every 2nd turn.
+- **Final boss** (wave 90, 26 Dec 2026): two robots in a row, in space, so without a zone effect. Nobody heals in between: your team fights on with the HP it has left. Its three rules live in `src/data/bossRules.ts`, with the same banner, signs and INFO text as the machines above. The whole fight counts as one for your rank, with a par of 16 turns.
+  - **Part 1, Super Egg Robo Z: It Learns.** Every phase it turns into the type that beats your best hero.
+    - **6 shields in three phases of two.** It starts as POWER. Every new phase gives it ATK +1 and the type that beats the hero who did the most damage in the phase before.
+    - **All the damage your team does counts:** moves, team moves, counters and Debris Storm. A hit stops at the shield line, and only the HP it really lost counts.
+    - **Silver is CHAOS**, and no type beats that, so then it looks at your second-best hero. If nobody else did any damage, it takes a fixed order (Power, Speed, Fly).
+    - **You can see it coming:** INFO (V) says who it is studying now, which type beats that hero and how many shields are left. The new phase comes with a banner (FLY TYPE! It learned from Knuckles, ATK rose!), and Eggman says it out loud: "I've seen every move your Knuckles made!"
+    - **Its moves get heavier:** Robo Missile (45 power) and Robo Punch (70), from phase 2 also Missile Barrage (85) every third turn, and in phase 3, with its head broken, every second turn.
+    - A broken shield also raises its ATK, DEF or SPD, like with every boss. Nothing extra happens at its last shield, because the Hyper Eggrobo comes right after.
+    - Dr. Eggman: "My robot studies every move you make!"
+  - **Part 2, the Hyper Eggrobo: Two Fists.** It rises behind the wreck ("You haven't won yet! Behold, the Hyper Eggrobo!") and your fighter stands in the middle, with a fist on each side. One hero against two enemies, so it is no duo battle and you have no partner in the field.
+
+    | | Smash Fist (POWER) | Jammer Fist (FLY) |
+    |---|---|---|
+    | HP | 0.4x that of Super Egg Robo Z, 4 shields | the same |
+    | Every turn | Mega Punch (50 power) | Jammer Punch (30 power), and every hit lowers a random stat of yours |
+    | Behind you | 50% more damage | 50% more damage |
+    | The last one left | 30% more damage, and every hit resets one of your raised stats | the same |
+
+    - **Turning around is free:** B, a click or a tap on the other fist, or on its card. The view turns with you, and the other fist is then the one behind you.
+    - **The fist in front of you strikes first**, then the one behind you. So Guard blocks the fist you look at. Whoever goes down to the first fist doesn't get hit by the second, and neither does the next hero.
+    - **Moves that hit both enemies** also reach the fist behind you, and so does Shadow's Chaos Spear (half damage), like in a duo battle.
+    - **A stun or a flinch** stops the fist you hit. A move that gives you an extra turn stops both. After a switch or a team move both fists still attack, except after the free switch of Mystic Melody.
+    - **A broken shield gives a fist nothing.** When a fist breaks, your fighter turns to the other one and a banner says what changes: LAST FIST! Hits 30% harder, resets raised stats.
+    - A tag under the fist behind you says BEHIND YOU +50%, and under the last one LAST FIST +30%. When a fist hits harder, that shows next to your fighter too (BACK ATTACK +50%). INFO (V) shows a card for each fist, with the rule once next to them.
+    - Dr. Eggman: "You can't watch both of my fists! Hohoho!"
+  - **Part 3, Dr. Eggman: Last Stand.** Both fists down, and the cockpit breaks open: Eggman himself (SPEED), right above your fighter.
+    - **You have 3 turns to beat him.** After that the robot explodes and the run is over, whatever HP you have left: "Time's up! We go down together!"
+    - **The clock always runs:** also in a turn where you switch, someone is KO'd or he is stunned. Only a free switch and an item cost no turn. Thunder Field, Debris Storm or a counter can still beat him at the end of the last turn, before the explosion.
+    - **A normal boss HP bar without shields:** 0.9x the HP of Super Egg Robo Z. So one big hit can take all of it, and this is the moment for your Boost, your ultimate and a team move.
+    - **He keeps attacking:** Egg Mines (65 power) every turn.
+    - Dr. Eggman: "If I go down, you're coming with me!"
+  - **Between the parts** nothing resets in your team: KO'd heroes stay down, stat raises, Boost and poison stay, and you don't get a new item. What was on the last enemy (a stun, Thunder Field, Debris Storm) is gone.
+  - **The camera** (Duncan chose 2A and 3A from the mock-ups, 26 Dec 2026): with the two fists you see everything from far, and it dives in as soon as somebody attacks, so the moves are as big as in any fight. When you look left the whole field is mirrored (`BattleCamera.mirror`): the fist you look at always hangs in the same spot of the field, so every move works on both sides. In the last part the camera is close, with Eggman in his cockpit above your fighter, who takes a run-up over two platforms for every move.
+  - **The Chaos Emerald Replica** gives both fists 1 extra shield, but no counter traits.
+  - **The art:** the official sheet of the Hyper Eggrobo from Sonic Advance 3, ripped by raidlandguy (`tools/build_hyperrobo.py`). The field is in `src/scenes/hyperStage.ts`, the camera in `src/scenes/battleCamera.ts`.
+  - Sim, whole runs: whoever gets here wins 60% of these fights, in 14 turns ([difficulty.md](difficulty.md#the-balance-round-27-dec-2026)).
 - **Shields** (bosses and rivals): a single hit stops at the next shield line. **A team move goes straight through** (Duncan, 19 Dec 2026: a team ult that stopped on a shield sometimes did almost nothing): its whole damage lands, and every shield line it crosses breaks (`shieldCap(..., pierce)`, for every move with `team`). A big hit can break extra shields only if its leftover damage is large enough: 2x / 4x / 8x / 16x a shield's HP for 1 / 2 / 3 / 4 extra (same formula as PokéRogue).
-  - **Every broken shield** raises ATK, DEF or SPD of that boss or rival by 1 at random (not a maxed stat). **A boss's DEF stops at +2** (Duncan, 19 Dec 2026: some bosses got far too tanky), from rage and from its own moves (`BOSS_DEF_MAX`, `Fighter.stageCap`); ATK and SPD still go to +6. Rivals keep the normal +6. Replaces the old Enrage trait. The last shield of a boss gets the ENRAGE! banner. Super Egg Robo Z gets it too, on top of his phases. Bosses are clearly harder because of it (Duncan wants to play it first); boss HP ×1.6 instead of ×1.8 would make them about as hard as before.
+  - **Every broken shield** raises ATK, DEF or SPD of that boss or rival by 1 at random (not a maxed stat). **A boss's DEF stops at +2** (Duncan, 19 Dec 2026: some bosses got far too tanky), from rage and from its own moves (`BOSS_DEF_MAX`, `Fighter.stageCap`); ATK and SPD still go to +6. Rivals keep the normal +6. Replaces the old Enrage trait. The last shield of a boss gets the ENRAGE! banner. This also counts when Silver's Debris Storm or Shadow's Chaos Spear breaks the shield (`shieldBroke`, 22 Dec 2026). Super Egg Robo Z gets it too, on top of its phases; the fists of the Hyper Eggrobo don't. Bosses are clearly harder because of it (Duncan wants to play it first); boss HP ×1.6 instead of ×1.8 would make them about as hard as before.
   - **Broken stays broken** (18 Dec 2026): a shield breaks once. If the enemy heals above its line (Cream's Chao Revival, a heal move), it does not come back, so it gives no new stat raise and no second ENRAGE!. The bar only draws the lines of the shields that are still there (`shieldsBroken` on the fighter, counted in `shieldCap`). Super Egg Robo Z's phase follows the broken shields too.
 - **Extra zone bosses**
   - **Source:** Eggman Alarm (the next eligible wave).
@@ -465,7 +670,7 @@ Purple icons under the enemy's HP box, explained on a card at the start of the f
 - **Counters reset** when you enter a zone with another effect (frostbite, notes, wind clock).
 - **The winning turn** counts too: Frostbite (bench warm-up included), Heat, the wind clock and the Guardian Chao and Chao Army timers all tick. Heat and Frostbite never take your last standing hero. If the wind clock reaches a gust on that turn it stays at 4/4 and the gust comes at the start of the next wave. Exception: beating the zone boss ends the zone, so nothing ticks. Breather doesn't heal.
 - **Party screen:** in Twinkle Snow every card shows that character's Frostbite counter, bench included.
-- **Code:** rules and numbers in `src/data/zoneFx.ts`, the HUD in `src/scenes/zoneHud.ts`. The sim does not model the new effects yet.
+- **Code:** rules and numbers in `src/data/zoneFx.ts`, the HUD in `src/scenes/zoneHud.ts`. The sim knows the Groove notes and Frostbite, the other effects not yet.
 - **Test menu (?test, T):** WAVE tab, ZONE row (play the wave in that zone) and GACHA row (force a ball).
 
 ### 12.1 Zone effect rework (built Dec 2026)
@@ -492,6 +697,7 @@ At the start of every wave (also rival and boss waves) the gacha machine is play
 - **Odds:** common 90%, rare 10% (so 22.5% per common ball, 5% per rare ball).
 - **Eggman 2 and Eggman 3** can't roll on the first wave of Toy Kingdom (decided by Duncan: you shouldn't lose HP the moment you arrive). That wave rolls from Rings, Sonic and Eggman 1 (30% each) and the Chao (10%).
 - Eggman 1 and 3 matter because stat stages carry over between waves when you don't switch.
+- Against the Egg Cube (wave 40) the ball drops after the cube's first roll. With Eggman 3 you can't switch away from a bomb.
 
 #### Twinkle Snow: Frostbite (decided by Duncan)
 
@@ -501,6 +707,7 @@ Your active character is cold and gets a countdown of 5. If they are still on th
 - **Your last character standing** is KO'd too: the run is lost. Keep a second fighter alive in Twinkle Snow.
 - **Only your side:** rivals and bosses don't get it, because they can't switch.
 - **HUD:** the counter shows next to the info box (5 snowflakes or a number), with a warning at 1.
+- **The Egg Chaser** (wave 60) takes 1 extra off the count with every hit. In that fight the count goes up to 7, your team starts with +3, every shield you break gives 1 back, and Frostbite can't be stopped ([its rule](#machines-with-their-own-rule)).
 
 - **Huddle (2v2):** you can switch only one character per turn, so in a duo battle the two actives keep each other warm: their counters go down only every other turn.
 
@@ -547,7 +754,9 @@ Backup notes (not picked, kept for later, e.g. relics or other zones):
 - **Mirror:** only stat changes from moves are mirrored. When a move changes the user's own stats, the other side gets the same change, drops included (Glide Attack: the enemy gets ATK +1 and DEF −1).
 - **Both sides:** enemies follow both rules too, so an enemy's Harden or Rev Up gives you the raise.
 - **Basic Attack:** stays usable twice in a row when the character has no Boost, so nobody gets stuck.
+- **The Aero Egg** (wave 60) makes it count double: the move you use while it climbs can't knock it down the turn after ([its rule](#machines-with-their-own-rule)).
 - **No loops:** only stat changes from a move's own self-effect are mirrored. A mirrored change is never mirrored back, and changes from passives, counter traits (Hardening), relics, items and the gacha are not mirrored.
+  - **With the Mimic Chip** (it copies the enemy's stat raises, 27 Dec 2026) every raise still goes to the other side once at most. Your own raise that the ice gives to the enemy is a copy, so the chip doesn't take it back. A raise from the enemy's move already reaches you through the ice, so the chip doesn't add it a second time. What the ice doesn't mirror (a broken shield, Hardening) the chip copies as usual. In the code: `mirrors`, `mirrorStage` and `mimicRaise` in `BattleScene.ts`, and the same rule in `sim/engine.ts`.
 - Counters setup stackers like Amy and Shadow hard.
 - Shadow's passive (immune to zone effects) needs a change later.
 
@@ -561,6 +770,8 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 - **Only your side:** rivals and bosses can't switch.
 - **HUD:** to be worked out; the gust must be telegraphed (e.g. a windsock that starts flapping on turn 3).
 - **The wind clock carries over** to the next wave, like the other zone counters (it's the zone's effect, not the fight's).
+- **Against the [Egg Saucer](#machines-with-their-own-rule)** the wind is on your side: a gust also opens its giant hand, and whoever was in it is the one who lands in the field. In that fight the clock always runs, also with Shadow in the field or with the Sunglasses (your fighter stays, only the hand opens).
+- **The mountains stand still and only the clouds move** (26 Dec 2026), like in Sonic Advance 2. They used to scroll, but their picture doesn't repeat, so a seam moved through the screen.
 
 **Setup counterplay:** a forced switch resets stat changes (Amy keeps her ATK), so Sky Canyon, Ice Paradise and the gacha's Eggman balls all punish free stacking. That's on purpose: setup (especially Amy) is too strong right now. More counterplay comes with the item/reward revamp.
 
@@ -620,7 +831,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - **Chaos Echo:** a second hit with 25% of the damage multiplier and no side effects of the move. It can crit, and passives that react to hits (Sabotage, Guardian) do trigger.
 - **Rings** (since 19 Dec 2026, design in [rings.md](rings.md); rules in `src/data/ranks.ts`)
   - **No rings after a wave.** Every won wave gets a rank: S (within the par, the enemy never hurt you), A (within the par), B (won), C (someone on your team was KO'd). Duo battles: SS (the enemies never hit you, 5 points), S (within 2 turns), A (within 3), B, C. Using an item does not cost the S. Only real damage from the enemy counts as being hit (its attacks, its spikes, a reflection); statuses such as poison and zone effects such as the gachapop or the heat do not (Duncan, 19 Dec 2026). A KO is always a C, also from frostbite.
-  - **Par:** badniks, elites, duos and rivals 2 turns; zone boss 5; main boss and the final 6. Time Attack: +1 turn.
+  - **Par:** badniks, elites and duos 2 turns; rivals 6 (Emerl on wave 5: 3); zone boss 9; Shadow as a main boss 6; the final boss 16; a machine has its own (Egg Hammer 3: 10, Egg Hammer Tank II: 11, Egg Ball No.2: 9, Egg Totem: 12, Egg Cube: 14, Egg Chaser: 12, Aero Egg: 16, Egg Bomber Tank: 12, Egg Saucer: 12). Time Attack: +1 turn. About 3 out of 4 won fights make the par. (New on 27 Dec 2026, because bosses and rivals got more HP; rivals were 3, zone bosses 7, the final boss 13.)
   - **Rank meter:** on the left of the field, like Sonic Rush's tension gauge: red (S), yellow (A), blue (B) drain as you lose a rank. In a duo battle a soft gold glow with slowly rising sparkles shows that SS is still possible; the first hit ends it with a short burst. The clock shows the coming turn: yellow on the last turn within the par, red after it. Nothing blinks. A won wave flashes its rank letter.
   - **Zone payout:** when you walk into the Sonic Factory: points (SS 5, S 3, A 2, B 1, C 0) × (10 + 3 per zone) rings, plus the Ring Bank: 10% of what you bring (max 100). Wild ×1.5, Shovel Claw ×1.2, Light Shield ×1.1 (after zone 1); on the "GOT THROUGH" screen they are tabs on top of the RANK BONUS row (red WILD x1.5, a relic in its own colour, short names if they don't fit side by side; 20 Dec 2026: inside the row they ran over the numbers). The "GOT THROUGH" screen shows every wave, RANK BONUS, RING BANK (with what it is: "10% OF 340", or "10%, MAX 100"), TOTAL and the zone rank (the average: S from 2.6, A from 1.8, B from 1). With many SS waves (wider letters) the row of ranks slides together, so it never runs under ZONE RANK. While it is up, the battle keys do nothing (T, M, Z went to the fight behind it). SS ranks are kept in a save too (until 19 Dec 2026 Continue dropped them). After a boss the victory jingle goes back to the music of the zone you just cleared, until you reach the Sonic Factory (it played the next zone's music, which you only pick there).
   - **Ring bags** (half a Ring Monitor): a beaten Piggy Bank, a KO with Treasure Dig, and 3 from the Gachapop's ring ball.
@@ -633,9 +844,9 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 
     | Item | Price | From wave | Effect |
     |---|---|---|---|
-    | Health Ring | 45 | 1 | heal 20 HP or 10% |
-    | Super Ring | 100 | 11 | heal 50 HP or 25% |
-    | Hyper Ring | 200 | 31 | heal 100 HP or 50% |
+    | Health Ring | 45 | 1 | heal 10% HP, at least 20 HP |
+    | Super Ring | 100 | 11 | heal 25% HP, at least 50 HP |
+    | Hyper Ring | 200 | 31 | heal 50% HP, at least 100 HP |
     | Chili Dog | 380 | 51 | full heal |
     | Revive | 500 | 30 | bring a KO'd teammate back at 50%. Before that, a KO lasts until the zone boss is beaten |
     | Cure Ring | 125 | 1 | clears stun, freeze, poison and lowered stats of one teammate (bench too) |
@@ -644,7 +855,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
     - Nothing leaves the shop anymore: later waves only add items.
   - **Reroll:** 45 rings, doubling with every reroll on the same screen. Magic Gloves make the first one free.
   - **Buying:** you first pick who gets it (or your bag) and can still go back; you pay when you pick. It does not close the screen. Egg Mobile Core halves item prices.
-  - **Heal strength:** heals in battle are ×0.5 against Anti-Heal, ×0.75 with Egg Engine and ×1.2 with Jet Anklet.
+  - **Heal strength:** heals in battle are ×0.5 against Anti-Heal, ×0.85 with Egg Engine and ×1.2 with Jet Anklet.
 - **Bag:** 2 slots and 1 item per fight. Tails' Toolbox: +1 slot (+2 after wave 20) and 2 items per fight.
   - Using an item costs no turn.
   - Toss an item with C.
@@ -673,12 +884,12 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Spring (common): in rival and boss fights, the first attack on your team has a 30% chance to miss.
   - Bounce Bracelet (common): +1 Boost per dodge.
   - Air Shoes (uncommon): +5% crit chance per raised SPD stage.
-  - Speed Shoes (uncommon): your first attack each wave goes first and gives +1 Boost.
+  - Speed Shoes (uncommon): your first attack each wave goes first and gives +1 Boost. In a duo battle that is the first attack you pick.
   - Time Stone (rare): once per fight, when a hit leaves you below 30% HP: an extra turn (all enemies skip their next action).
 - **Fly relics:**
   - Rhythm Badge (common): each of your hits has a 30% chance to lower a random enemy stat by 1.
   - Jet Anklet (common): healing on your team ×1.2.
-  - Mystic Melody (uncommon): once per fight a switch gives the enemy no free turn. Works in 5 fights, then it is used up (it still counts for the Fly set).
+  - Mystic Melody (uncommon): once per fight a switch gives the enemy no free turn. Works in 5 fights, then it is used up (it still counts for the Fly set). In a duo battle the new fighter still picks a move.
   - Air Necklace (uncommon): your chances ×1.5: crits, stat drops (Rhythm Badge, Trumpet-style chances), stuns (Glove Punch 75%, team moves), Homing Attack's second hit, Lucky Swing. Not dodge.
   - Thunder Shield (rare): at the start of every turn, the lowered stats of your fighters jump to the enemy (yours go back to 0).
 - **Power relics:**
@@ -692,7 +903,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Magic Gloves (common): first reroll free.
   - Small "nice to have" commons (added Dec 2026 so the pool isn't seen in full every run):
     - Star Post: after every rival fight the team heals 15%.
-    - Dash Panel: rival and boss fights start with +1 Boost for who is on the field.
+    - Dash Panel: rival and boss fights start with +1 Boost for who is on the field (in a 2 vs 2 boss fight both). Like Egg Engine and Ancient Light it works after you chose who fights (`relicFieldStart`, 22 Dec 2026), so it never goes to someone who leaves.
     - Fake Emerald: rings worth 4 Ring Monitors when you get it (265 on wave 15, 885 on wave 75; the card shows the number), then nothing. Not a Chaos Emerald (Master Emerald Shard ignores it).
     - Discount Card: shop prices ×0.8 (multiplies with Egg Mobile Core).
     - Winter Scarf: Frostbite counter 7 instead of 5, Heat burns 1/32 instead of 1/16.
@@ -714,12 +925,14 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - Chocola's Ribbon (Cream): Chao Care gives +1 Boost.
   - Inhibitor Rings (Shadow): he keeps his raised stats when he switches out (not when KO'd), and every Boost he gains, spends or gets free (a free Chaos Control counts 4) gives him +2% DMG, max +50%. Both reset after the zone boss. Boost gained above the max doesn't count, stolen Boost neither.
 - **Eggman relics** (effect → side effect; hold C on the card to see the side effect):
-  - Egg Engine: even waves 50% chance of a full Boost meter → healing ×0.75.
+  - Egg Engine: even waves 50% chance of a full Boost meter for your whole team, the bench too → healing ×0.85.
   - Phantom Ruby: every raised stat step (+1 ATK, DEF or SPD) of a fighter gives that fighter +5% DMG and −3% damage taken. No cap; lowered stats and accuracy don't count → at the start of a wave 25% chance that it strikes: 1 of the 3 stats at random, and all changes of that stat (raised and lowered) are reset for the whole team. It can hit a stat without changes, then nothing happens.
   - Death Egg Blueprint: 4 monitors → 30% two Eggman Monitors, 50% one, 20% none.
-  - Egg Mobile Core: shop −50% → no recovery after bosses.
-  - Chaos Emerald Replica: counts as +1 emerald, +8% damage per emerald → bosses and rivals +1 shield and +1 random counter trait.
-  - Mimic Chip: in rival and boss fights your team copies their counter traits (a purple MIMIC CHIP! cut-in shows which) (Lock-On, Hardening, Steady, Quick, Crit Armor, Null Field, ...) → the team's max HP ×0.5.
+  - Egg Mobile Core: shop −50% → after bosses your team only heals to 75% HP.
+  - Chaos Emerald Replica: counts as +1 emerald, +10% damage per emerald → bosses and rivals +1 shield and +1 random counter trait.
+  - Mimic Chip: in rival and boss fights your team copies their counter traits (a purple MIMIC CHIP! cut-in shows which) (Lock-On, Hardening, Steady, Quick, Crit Armor, Null Field, ...) → the team's max HP ×0.85.
+    - **And their stat raises** (Duncan's yes on 27 Dec 2026): every time a stat of a rival or boss goes up, whoever is on the field for you gets the same amount. A small MIMIC CHIP bar says COPIED ATK +1, and the battle log has it too. It counts for moves (Rev Up, Harden), broken shields, Hardening and Guardian, the Egg Ball's SPD every turn, the hammer of the Egg Hammer Tank II (every new hammer starts at ATK +3, so you get +3 as well) and the ATK of every new phase of Super Egg Robo Z. Raises the enemy starts the fight with count as well (Warmed Up of rival Amy).
+    - Not copied: drops, raises of your own team, and what [Mirror Ice](#ice-paradise-slippery-mirror-ice-decided-by-duncan) already copied. So the two can never keep copying each other. You get what the enemy really got (rival Knuckles' raises are doubled, so yours are too). Copied raises are normal raises: they are gone when you switch out.
   - Egg Anchor: +10% damage per SPD stage you are below the enemy → priority moves lower your SPD by 1 (and that sticks).
   - Badnik Battery: Attack +1 Boost, other moves −1 cost → getting hit gives no Boost.
 - **Starter relics** (Tails' guide)
@@ -738,7 +951,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
     - Flame Shield: waves 1–10 the first attack each wave does ×2; after that +25% damage.
     - Animal Capsule: +3% damage per 10 badniks beaten.
     - Dark Gaia Shard: +30% damage, max HP ×0.85.
-    - Rival's Challenge: 10% extra rival chance after wave 10; rivals get +1 shield and drop a 1-of-3 non-common relic.
+    - Rival's Challenge: 10% extra rival chance after wave 10; rivals drop a 1-of-3 non-common relic. (No extra shield any more since 27 Dec 2026: rivals got tougher themselves, and with the shield on top it was the weakest start relic.)
 - **Gizoid Core** (wave-85 Emerl): you choose whether it counts as Speed, Fly or Power.
 
 ## 16. Emeralds, Exp Share, unlocks
@@ -751,7 +964,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
   - only from Emerl on wave 5: beat him and the bench gets **50%** right away (losing to him ends the run);
   - **EXP Share Up** (a rare reward, at most 2): +25% each, for the whole run. It replaced the EXP Charm and the Super EXP Charm (old saves: each charm became one EXP Share Up);
   - with the emeralds (+5% each) the bench can reach 100%. Before 21 Dec it was 30% after wave 10 and 50% after wave 20, and Emerl gave 30% early.
-- **Unlocks:** Sonic, Tails, Amy from the start. Knuckles and Cream: beat them as a rival. Shadow: beat him as a main boss. Silver: beat Super Egg Robo Z (an UNLOCKED! card before the ending; `FINAL_UNLOCKS` in `unlocks.ts`). Test mode (`?test`) unlocks everything and never saves. In a fight, **T** opens the test menu: relics on/off, team levels/HP/Boost, statuses and stat stages, wave/rival/duo/enemy for the next fight, LUCK (always/never: all your chances hit or miss), rings, bag items and the old hotkeys (1-9, 0, R, E still work).
+- **Unlocks:** Sonic, Tails, Amy from the start. Knuckles and Cream: beat them as a rival. Shadow: beat him as a main boss. Silver: beat the final boss, the Hyper Eggrobo included (an UNLOCKED! card before the ending; `FINAL_UNLOCKS` in `unlocks.ts`). Test mode (`?test`) unlocks everything and never saves. In a fight, **T** opens the test menu: relics on/off, team levels/HP/Boost, statuses and stat stages, wave/rival/duo/enemy for the next fight, LUCK (always/never: all your chances hit or miss), rings, bag items and the old hotkeys (1-9, 0, R, E still work).
 
 ## 17. Difficulty
 
@@ -760,16 +973,17 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 
 | | HARD | NORMAL |
 |---|---|---|
-| Badnik HP | ×2.3 | ×1.3 |
-| Badnik ATK | ×1.5 | ×1.5 |
+| Badnik HP | ×1.3, from zone 5 +0.04 per zone | ×1.3 |
+| Badnik ATK | ×1.9 | ×1.5 |
 | Badnik SPD | ×1.25 | ×1 |
-| Boss HP / ATK | ×1.8 / ×1.3 | ×1 / ×1 |
-| Rival HP | ×1.2 | ×1 |
-| Per zone from zone 3 | +8% HP/ATK/DEF (not rivals) | same |
+| Boss HP / ATK | ×2.4 / ×1.5 | ×1 / ×1 |
+| Rival HP | ×1.7 (on wave 5 too) | ×1.7 on wave 5, then ×1 |
+| Per zone from zone 3 | +8% HP/ATK/DEF, rivals too | the same, but not for rivals |
 
 - **Special cases:**
-  - Boss Shadow: ×2 HP.
-  - Final boss: HP ×0.55, ATK ×1.3.
+  - Wave 10 (Egg Hammer 3): HP ×0.65.
+  - Boss Shadow: HP ×1.4 and ATK ×0.7 on top of the boss numbers, on wave 20 both ×0.75 again.
+  - Final boss: Super Egg Robo Z has HP ×0.9 and ATK ×1.3. The Hyper Eggrobo has the same ATK, with 0.4x of that HP in each fist and 0.9x for Eggman.
   - Duo enemies: HP ×0.75.
 
 ## 18. Interaction cheat sheet
@@ -807,7 +1021,7 @@ Every 3-4 turns the wind blows very hard and forcefully switches your character 
 
 **KOs and healing**
 - **KO'd teammates** stay down until a zone boss, a Revive or Chao Blessing. A revive also clears their statuses.
-- **Egg Mobile Core** removes the boss recovery.
+- **Egg Mobile Core** limits the boss recovery to 75% HP.
 
 ## Known gaps and dead code
 
@@ -815,7 +1029,7 @@ Things that exist in the code but do nothing at the moment, and comments that di
 - `refundOnKo` (Boost back on a KO) is handled, but no move uses it.
 - The Shadow free-ultimate chain (`resets: 'ownKo'`, `ULT_CHAIN_MAX`) is only used by Chaos Rampage (a move upgrade). Super Barrage is never free.
 - `Fighter.basicPlus` and `critPlus` (old Power Gloves / Hammer Gloves) are always 0 now.
-- Mimic Chip copies counter traits only; Boost Jammer and Anti-Heal do nothing on your side (enemies don't pay Boost and rarely heal).
+- Mimic Chip: of the counter traits, Boost Jammer and Anti-Heal do nothing on your side (enemies don't pay Boost and rarely heal).
 - The `shellUp` trait (Tank Slam) exists, but no badnik has it; Shell Tank has Hard Shell.
 - Elites are off (`elite = false`); the elite ring and relic branches are dead.
 - The Chao Care comment says 10%; the code uses 5% (field) and 1–5% (bench).

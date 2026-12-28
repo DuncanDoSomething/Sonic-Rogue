@@ -7,11 +7,12 @@ import {
   hitCount, meanHits, drainOf, banditCharge, stealBoost, BANDIT_START, shieldRage, stagesAfterSwitch, FORMS, sabotageStat, isDebuffed, drawCard, multiHitCount, MULTI_HIT_ODDS, applyFoeKit, HEAL_POWER_MAX, GUARDIAN_TURNS, GUARDIAN_TAKEN,
   BOSS_DEF_MAX, shellHit, traitMove, patternMove, rivalMove, rivalCounter, COUNTER_FOR_HERO, canStun, chaosControlled, chaosSpearSplash, calcHit as calcHitCT, dodgeChance as dodgeCT, chargeMult, CHARGE_MULT, spikeRecoil, poisonDamage, PIGGY_MAX_DEF,
 } from '../src/data/fighters';
-import { DEBRIS_TAKEN, HARDEN_HITS, hardenHit, MAX_DEBRIS, EXTRA_HEROES, debrisFor, moveType, psychoStat, emerlDef, liftDebris, startStorm, usesDebris } from '../src/data/fighters';
+import { DEBRIS_TAKEN, FOE_REST_COST, HARDEN_HITS, hardenHit, MAX_DEBRIS, EXTRA_HEROES, debrisFor, moveType, extraCrit, PSYCHO_CRIT, psychoStat, emerlDef, liftDebris, startStorm, usesDebris } from '../src/data/fighters';
 import { ALTS } from '../src/data/moveAlts';
 import { inhibitorDmg } from '../src/data/relics';
+import { mulberry32 } from '../src/data/rng';
 import { fighterFromSave, fighterToSave } from '../src/data/save';
-import { mainBossFor, MAIN_BOSS_SHIELDS, SHADOW_BOSS_CHANCE, enemyScaling, rivalChance, rivalLevelBonus } from '../src/data/zones';
+import { FIRST_RIVAL_HP, HARD, mainBossFor, MAIN_BOSS_SHIELDS, SHADOW_BOSS, SHADOW_BOSS_CHANCE, enemyScaling, foeMods, rivalChance, rivalLevelBonus, shadowBossMods } from '../src/data/zones';
 
 /** Vaste "random": geeft steeds dezelfde waarde terug, zodat de uitkomst voorspelbaar is. */
 const fixed = (v: number) => () => v;
@@ -717,6 +718,21 @@ describe('balans: zones, rivals en EXP', () => {
     expect(b.maxHp).toBeGreaterThan(a.maxHp);
     expect(b.spd).toBe(a.spd);
   });
+  it('rivals groeien vanaf zone 3 ook per zone mee, en Emerl op wave 5 heeft evenveel extra HP als de rest', () => {
+    const stat = (w: number) => foeMods(w, 'rival', HARD).stat;
+    expect([stat(5), stat(15)]).toEqual([1, 1]);
+    expect(stat(25)).toBeCloseTo(1 + HARD.rivalScaling!);
+    expect(stat(85)).toBeCloseTo(1 + 7 * HARD.rivalScaling!);
+    expect(foeMods(5, 'rival', HARD).hp).toBe(FIRST_RIVAL_HP);
+    expect(foeMods(15, 'rival', HARD).hp).toBe(HARD.rivalHp);
+    // zone 1 blijft verder NORMAL, ook de boss (die heeft zijn eigen knop)
+    expect(foeMods(10, 'boss', HARD).hp).toBe(1);
+    expect(foeMods(20, 'boss', HARD).hp).toBe(HARD.bossHp);
+  });
+  it('Shadow als boss is op wave 20 zachter dan later', () => {
+    expect(shadowBossMods(20)).toEqual({ hp: SHADOW_BOSS.hp * SHADOW_BOSS.first, atk: SHADOW_BOSS.atk * SHADOW_BOSS.first });
+    for (const w of [40, 60, 80]) expect(shadowBossMods(w), String(w)).toEqual({ hp: SHADOW_BOSS.hp, atk: SHADOW_BOSS.atk });
+  });
   it('rivals: altijd op waves die op 5 eindigen (ook wave 5: Emerl), nooit op gewone waves of een boss, op jouw level', () => {
     expect([5, 10, 14, 15, 16, 25, 31, 35, 40].map(rivalChance)).toEqual([1, 0, 0, 1, 0, 1, 0, 1, 0]);
     expect([15, 30, 49, 50].map(rivalLevelBonus)).toEqual([0, 0, 0, 0]);
@@ -930,6 +946,17 @@ describe('badnik-eigenschappen (enemy-variatie)', () => {
     s.hp = 1;
     const picks = new Set(Array.from({ length: 20 }, (_, i) => rivalMove(k, s, () => (i % 10) / 20).id));
     for (const id of picks) expect(MOVES[id].power, id).toBeGreaterThan(0);
+  });
+
+  it('een vijand doet een dure move (4+ Boost) nooit twee beurten achter elkaar, ook niet voor de KO', () => {
+    const sh = new Fighter('shadow', 20), s = new Fighter('sonic', 20);
+    applyFoeKit(sh);
+    const picks = (last: string) => { sh.lastMove = last; return new Set(Array.from({ length: 40 }, (_, i) => rivalMove(sh, s, mulberry32(i)).id)); };
+    expect(MOVES.chaosControl.cost).toBeGreaterThanOrEqual(FOE_REST_COST);
+    expect(picks('spinAttack')).toContain('chaosControl');
+    expect(picks('chaosControl')).not.toContain('chaosControl');
+    s.hp = 1;
+    expect(picks('chaosControl')).not.toContain('chaosControl');
   });
 
   it('Shell Up: na het opladen slaat Shell Tank met Tank Slam (x1,5)', () => {
@@ -1178,14 +1205,21 @@ describe('Silver: puin verzamelen', () => {
     expect(moveType(new Fighter('amy', 20), MOVES.hammerSmash)).toBe('power');
   });
 
-  it('Psychokinesis: Speed geeft SPD, Power geeft ATK, Fly een willekeurige stat, tot +6; hij houdt het als hij wisselt', () => {
+  it('Psychokinesis: Speed geeft SPD, Power geeft ATK (tot +6), Fly 10% crit-kans; hij houdt het als hij wisselt', () => {
     const f = new Fighter('silver', 20), foe = (id: string) => new Fighter(id, 20);
     expect(psychoStat(f, foe('sharkjet'))).toBe('spd');
     expect(psychoStat(f, foe('octo'))).toBe('atk');
-    expect([0, 0.4, 0.9].map(r => psychoStat(f, foe('beetle'), fixed(r)))).toEqual(['atk', 'def', 'spd']);
+    expect(psychoStat(f, foe('beetle'))).toBe('crit');
+    const base = critChance(f); f.critUp = 2 * PSYCHO_CRIT;
+    expect(critChance(f) - base).toBeCloseTo(0.2);
+    // op de statkaart: alles bij elkaar (Critical Lens, Air Shoes per SPD-verhoging), en keer de Air Necklace
+    expect(extraCrit(f)).toBeCloseTo(0.2);
+    const g = new Fighter('sonic', 20); expect(extraCrit(g)).toBe(0);
+    Object.assign(g, { critFlat: 0.1, spdCrit: 0.05, chanceMult: 1.5 }); g.stages.spd = 2;
+    expect(extraCrit(g)).toBeCloseTo(0.3);
+    expect(fighterFromSave(JSON.parse(JSON.stringify(fighterToSave(f)))).critUp).toBeCloseTo(0.2);   // (Save & Quit midden in een zone)
     f.stages.atk = MAX_STAGE;
     expect(psychoStat(f, foe('octo'))).toBeUndefined();
-    expect([0, 0.9].map(r => psychoStat(f, foe('beetle'), fixed(r)))).toEqual(['def', 'spd']);   // (een volle stat doet niet meer mee)
     f.stages = { atk: 3, def: -2, spd: 1, acc: -1 };
     expect(stagesAfterSwitch(f)).toEqual({ atk: 3, def: 0, spd: 1, acc: 0 });   // (verhogingen blijven, verlagingen gaan weg)
   });

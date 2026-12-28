@@ -31,6 +31,8 @@ export interface HeroCtx extends UltCtx {
   boosted?: boolean;
   /** De grond onder het doelwit (ook als het zweeft). */
   floor: number;
+  /** Hoger mag hij niet komen: de Aero Egg hangt buiten bereik en hij gaat eronderdoor. */
+  ceiling?: number;
   /** In welke zone ze vechten (voor de lucht erboven, zie voyage.ts). */
   zone?: string;
   /** Ultimate van Shadow: een gratis vervolg na een KO (korter), en hoeveel Boost hij erin stopte. */
@@ -53,8 +55,9 @@ export interface HeroCtx extends UltCtx {
   rotorWash: (x: number, y: number) => void;
 }
 
+/** Bewegen en wachten tot het klaar is. Ook als iemand hem halverwege stopt (stopMoving): anders blijft het spel voor altijd wachten. */
 export const tween = (scene: Phaser.Scene, cfg: Phaser.Types.Tweens.TweenBuilderConfig) =>
-  new Promise<void>(r => scene.tweens.add({ ...cfg, onComplete: () => r() }));
+  new Promise<void>(r => scene.tweens.add({ ...cfg, onComplete: () => r(), onStop: () => r() }));
 export const sleep = (scene: Phaser.Scene, ms: number) => new Promise<void>(r => scene.time.delayedCall(ms, () => r()));
 
 /** Animatie afspelen en wachten tot hij klaar is (met vangnet). */
@@ -120,15 +123,32 @@ async function hopHome(c: HeroCtx) {
 /** Een klap (Sonic Battle, zie battleFx.ts). */
 export function impact(scene: Phaser.Scene, x: number, y: number, dir: number, color: number, size = 1) { hitStar(scene, x, y, dir, color, size); }
 
-/** Het doelwit schokt even mee met een klap (alleen x, zodat het zweven gewoon doorloopt). */
-export function jolt(scene: Phaser.Scene, t: Sprite, dir: number, px = 3) {
-  // (snel achter elkaar: steeds vanaf dezelfde plek, anders schuift hij langzaam weg)
-  const j = (t.getData('jolt') as { x: number; n: number } | undefined) ?? { x: t.x, n: 0 };
-  j.n++;
-  t.setData('jolt', j);
-  t.x = j.x;
-  scene.tweens.add({ targets: t, x: j.x + dir * px, duration: 35, yoyo: true, onComplete: () => { if (--j.n > 0 || !t.active) return; t.x = j.x; t.setData('jolt', undefined); } });
+/**
+ * Even opzij en weer terug: een schokje of een echte klap (`home`: zijn vaste plek, als je die weet). Loopt de vorige nog, dan telt de plek van
+ * voor die klap, anders schuift hij bij elke klap een stukje op. Is de vorige weggehaald voordat hij klaar was, dan telt zijn plek niet meer
+ * (vroeger bleef die bewaard: dan sprong elke volgende vijand bij een klap naar de plek van een oude).
+ */
+export function nudge(scene: Phaser.Scene, t: Sprite, dx: number, cfg: { duration: number; hold?: number; ease?: string }, home?: number) {
+  const old = nudged(t), x = home ?? old?.x ?? t.x;
+  old?.tw.remove();
+  t.x = x;
+  const tw = scene.tweens.add({ targets: t, x: x + dx, yoyo: true, ...cfg, onComplete: () => { if (t.active) t.setX(x).setData('nudge', undefined); } });
+  t.setData('nudge', { x, tw });
 }
+/** Het schokje dat nu loopt, met de plek van ervoor. */
+export function nudged(t: Sprite) {
+  const n = t.getData('nudge') as { x: number; tw: Phaser.Tweens.Tween } | undefined;
+  return n && !n.tw.isPendingRemove() && !n.tw.isRemoved() && !n.tw.isFinished() && !n.tw.isDestroyed() ? n : undefined;
+}
+/** Het doelwit schokt even mee met een klap (alleen x, zodat het zweven gewoon doorloopt). */
+export function jolt(scene: Phaser.Scene, t: Sprite, dir: number, px = 3) { nudge(scene, t, dir * px, { duration: 35 }); }
+/** De tweens die een sprite verplaatsen of draaien (zijn kleur, grootte en doorzichtigheid tellen niet). */
+export const movers = (scene: Phaser.Scene, t: Sprite) =>
+  scene.tweens.getTweensOf(t).filter(tw => (tw.data as Array<{ key?: string }>).some(d => ['x', 'y', 'angle', 'rotation'].includes(d.key ?? '')));
+/** (stop en niet remove: wie op zo'n beweging wacht, moet verder kunnen. Een rivaal die Grab All ontweek liet het spel zo hangen.) */
+export function stopMoving(scene: Phaser.Scene, t: Sprite) { movers(scene, t).forEach(tw => (tw as Phaser.Tweens.Tween).stop()); }
+/** Loopt deze tween eindeloos door (zweven, knipperen)? */
+export const endless = (tw: Phaser.Tweens.BaseTween) => ((tw.data ?? []) as Array<{ repeat?: number }>).some(d => d.repeat === -1);
 
 /** Blauwe schim van Sonic die vanuit een andere hoek uithaalt (de "te snel om te zien"-klappen). */
 export function afterimage(c: HeroCtx, x: number, y: number, frame: string, faceRight: boolean) {

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Ending na wave 90 (Super Egg Robo Z verslagen): de groepsfoto uit de Sonic Advance 3-ending,
+// Ending na wave 90 (de Hyper Eggrobo verslagen): de groepsfoto uit de Sonic Advance 3-ending,
 // een kort gesprekje tussen je teamleden, de vier plaatjes uit de ending als filmstrip,
 // CONGRATULATIONS, en dan de run summary. X / Esc slaat alles over.
 // ---------------------------------------------------------------------------
@@ -17,8 +17,8 @@ const FONT = '"Press Start 2P", monospace';
 
 /** Eerste regel: wie vooraan staat viert de overwinning. */
 const CHEER: Record<string, [Mood, string]> = {
-  sonic: ['happy', "That's the last of Eggman's toys! Super Egg Robo Z is scrap metal now."],
-  tails: ['happy', 'We did it! Super Egg Robo Z is nothing but spare parts now!'],
+  sonic: ['happy', "That's the last of Eggman's toys! The Hyper Eggrobo is scrap metal now."],
+  tails: ['happy', 'We did it! The Hyper Eggrobo is nothing but spare parts now!'],
   knuckles: ['smug', "Hmph. Eggman's biggest robot, and it still couldn't take a punch."],
   amy: ['happy', 'We did it! Eggman\'s ultimate weapon, smashed to pieces!'],
   cream: ['happy', 'We won! Cheese, we really won!'],

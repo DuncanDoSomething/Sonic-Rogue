@@ -89,7 +89,7 @@ Reworked 2026-12-13 from Duncan's updated document ("Sonic rogue rogelikelements
 | Uncommon | EXP Scope | +1% EXP for every 10 rings you hold (max +50%). Replaces Treasure Scope; still needs balancing |
 | Uncommon | Chao Egg | Hatches after 10 waves into a random rare relic |
 | Uncommon | Shield | Use 3+ Boost on a move: the next hit you take this fight does 30% less damage (doesn't stack) |
-| Rare | Sunglasses | Heat, Frostbite, Winds and Mirror Ice don't affect your team (was uncommon). Groove and Gachapop stay, they can help you (17 Dec 2026) |
+| Rare | Sunglasses | Heat, Frostbite, Winds and Mirror Ice don't affect your team (was uncommon). Groove and Gachapop stay, they can help you (17 Dec 2026). Against the Egg Saucer the wind still blows its hand open, and your fighter stays (26 Dec 2026) |
 | Rare | Crystal Ring | Ultimates cost 1 Boost less |
 | Rare | Ancient Light | At the start of a rival or boss fight, pick a stance: Attack (ATK +3) or Defend (DEF +3) |
 | Rare | Healing Ring | Every heal on your team hits the enemy for 2% of your rings (was 20%: far too strong). Replaces Emerald Radar |
@@ -115,12 +115,12 @@ Pick 1 of 3. Very strong, always with a catch.
 
 | Relic | Upside | Downside |
 |---|---|---|
-| Egg Engine | Every 2 waves, 50% chance your Boost meter starts full | All healing is 25% weaker |
+| Egg Engine | Every 2 waves, 50% chance that your whole team starts with full Boost (only your fighter until 27 Dec 2026) | All healing is 15% weaker (was 25%) |
 | Phantom Ruby | +5% damage and −3% damage taken per raised stat step (was +35% damage) | Start of a wave: 25% chance to reset all changes of 1 random stat (was: 20% of waves become a zone boss) |
 | Death Egg Blueprint | 4 reward monitors instead of 3 | 80% chance at least one is an Eggman Monitor, 30% chance two are |
-| Egg Mobile Core | Shop prices -50% | You no longer heal after bosses |
-| Chaos Emerald Replica | Counts as an extra Chaos Emerald, and +8% damage per Chaos Emerald (was +3%) | Bosses and rivals have 1 extra shield and 1 extra trait |
-| Mimic Chip (new, name open) | In rival and boss fights your team copies their traits | All allies permanently lose 50% max HP |
+| Egg Mobile Core | Shop prices -50% | After bosses, your team only heals to 75% HP (no healing at all until 27 Dec 2026) |
+| Chaos Emerald Replica | Counts as an extra Chaos Emerald, and +10% damage per Chaos Emerald (was +3%, and +8% until 27 Dec 2026) | Bosses and rivals have 1 extra shield and 1 extra trait |
+| Mimic Chip (new, name open) | Your team copies the traits and stat raises of rivals and bosses (only the traits until 27 Dec 2026) | Your team has 15% less max HP (was 50% until 27 Dec 2026) |
 | Egg Anchor (new, name open) | +10% damage for every SPD stage you are slower than the enemy | Priority moves lower your SPD by 1 |
 | Badnik Battery | Basic Attack gives +1 extra Boost, and moves cost 1 Boost less (not ultimates) | Getting hit gives no Boost |
 
@@ -158,7 +158,7 @@ Built: the start choice (since 19 Dec 2026 with Tails in the Sonic Factory, see 
 | Power | Flame Shield | Waves 1-10: your first attack each wave does double damage. After wave 10: +25% |
 | Power | Animal Capsule | Every 10 badniks you defeat: +3% DMG for the team, permanently, no cap. May need a buff once events are in |
 | Power | Dark Gaia Shard | -15% max HP for the whole team, +30% damage (was -25%) |
-| Power | Rival's Challenge | Rivals have an extra shield and can show up on random waves. Beating one always gives an uncommon or rare relic choice (1 of 3) |
+| Power | Rival's Challenge | Rivals can show up on random waves (they also had an extra shield until 27 Dec 2026, when rivals got tougher themselves). Beating one always gives an uncommon or rare relic choice (1 of 3) |
 
 ## Difficulty (needed for relics)
 
@@ -223,15 +223,19 @@ The reworked relics and sets above are in the game and in the sim. Choices made 
 - **Thunder Shield:** stat drops only (not stun, freeze or poison), at the start of every turn.
 - **Healing Ring, Flame Ring, Hammer Gloves:** never KO (like Spikes).
 - **Ancient Light:** the stance goes to the fighter(s) on the field at the start of the fight.
-- **Mimic Chip:** copies counter traits (Lock-On, Hardening, Steady, Quick, Crit Armor, Null Field, Enrage); Boost Jammer and Anti-Heal do nothing on your side.
+- **Mimic Chip:** copies counter traits (Lock-On, Hardening, Steady, Quick, Crit Armor, Null Field, Enrage); Boost Jammer and Anti-Heal do nothing on your side. Eggman's machines and the zone bosses have no counter traits any more, so it only finds those at rivals (from wave 15). Since 27 Dec 2026 it **also copies every stat raise of a rival or boss** for whoever is on the field (Duncan's yes). A raise goes round once at most: what Mirror Ice already copied it leaves alone, so the two can't keep copying each other. All the cases are in [mechanics.md](mechanics.md).
 - **Egg Anchor:** compares SPD stages (yours vs the enemy's), not raw SPD.
 - **EXP Scope:** +1% per 10 rings, max +50% (placeholder numbers).
 - Saves with Treasure Scope / Emerald Radar load as EXP Scope / Healing Ring.
+- **In a 2 vs 2 (22 Dec 2026):**
+  - Relics that do something when the fight starts (Egg Engine, Dash Panel, Ancient Light) wait until you chose who fights, and then work for **everyone on the field** (`relicFieldStart`). Before, they went to whoever stood there before the choice.
+  - Speed Shoes: the first attack **you** pick goes first, also when a partner or a guard comes before it.
+  - Mystic Melody: the free switch works here too. The one who comes in still picks a move, and the enemies don't get a turn.
 
 ## Implementation status (2026-12-11, first version)
 
 All relic effects are in the game (BattleScene: `hasRelic`, `relicDamage`, `applyRelicStats`, `relicWaveStart`, `relicWaveEnd`, `relicRewards`). Choices made while building:
-- Egg Engine's catch makes all healing 25% weaker (moves too), matching the card text.
+- Egg Engine's catch makes all healing 15% weaker (moves too), matching the card text. The numbers on the cards of the Eggman relics come from `EGGMAN` in `src/data/relics.ts`, and a test checks that the texts say the same.
 - Eggman relics can't be skipped: after a main boss you must take one.
 - Flame Ring never KOs (like Spikes); Time Stone skips the turn of the enemy that hit you.
 - (Old version, replaced in Dec 2026; still true for the Eggman Alarm.) Phantom Ruby waves use the zone's own boss with zone-boss shields, level and loot odds, but they don't count as boss waves (no emerald, no recovery).

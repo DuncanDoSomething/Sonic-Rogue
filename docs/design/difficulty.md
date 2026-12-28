@@ -1,6 +1,6 @@
 # Difficulty
 
-Design for making the game hard enough for relics. Status: **design, nothing built**. Comes before relics (see `relics.md`): relics may be broken, so enemies have to push back. Duncan's notes are worked in.
+How hard the game is, and why. Status: **built and balanced** (last round: [27 Dec 2026](#the-balance-round-27-dec-2026), with every Eggman machine and the final boss in the game). The first part of this page is the original design from 11 Dec 2026, further down come the measurements in the order they were made. Duncan's notes are worked in.
 
 ## Summary
 
@@ -17,16 +17,16 @@ Design for making the game hard enough for relics. Status: **design, nothing bui
 
 ## Where we are now
 
-From the balance sim (comments in `src/data/zones.ts`, 1,000 runs per team):
+From the balance sim, 27 Dec 2026 (3,600 runs, [the whole story](#the-balance-round-27-dec-2026)):
 
 | | Now |
 |---|---|
-| Turns per normal fight | ~3.4 |
-| HP lost per normal fight | ~7.7% |
-| Average run ends at | wave 62 (median 59) |
-| Runs that win (wave 90) | ~10% |
+| Average run ends at | wave 54 (median 50) |
+| Runs that end in zone 1 / 2-4 / 5-8 / the final zone | 4% / 38% / 34% / 10% |
+| Runs that win (wave 90) | 14% |
+| Turns against a rival / a zone boss / a machine / the final boss | 5 / 8 / 8-13 / 14 |
 
-What makes it easy:
+Before the design on this page (early December 2026) fights took ~3.4 turns and cost ~7.7% HP, and this is what made it easy back then:
 
 - **Almost every badnik has one move** and always just attacks.
 - **Enemies pick moves at random.** Rivals don't save Boost for their ultimate; only boss Shadow uses his, once, below half HP.
@@ -234,8 +234,8 @@ The existing traits (Hard Shell, Spikes, Mirror Shine, Ring Thief, Bomb Toss, Ch
 |---|---|---|
 | Badnik HP / ATK / SPD | x1.3 / x1.5 / x1 | x2.3 / x1.1 / x1.25 |
 | Zone scaling | +8% per zone from zone 3 | +1.5% per zone from zone 2 |
-| Zone + main bosses HP / ATK | x1 / x1 | x1.8 / x1.3 |
-| Rivals HP / ATK | x1 / x1 | x1.2 / x1 |
+| Zone + main bosses HP / ATK | x1 / x1 | x1.8 / x1.3 (since 27 Dec 2026 x2.4 / x1.5) |
+| Rivals HP / ATK | x1 / x1 | x1.2 / x1 (since 27 Dec 2026 x1.7 / x1, and +8% per zone) |
 
 Sim results (4000 runs each, no relics):
 
@@ -451,6 +451,8 @@ Sim (5000 runs, HARD, with relics and team moves in solo battles): 8.8% wins, me
 
 ## The game got easier on 17 Dec 2026
 
+> **Read this with care:** these win rates come from a sim that broke boss shields too easily, see [below](#the-sim-broke-shields-too-easily-found-21-dec-2026).
+
 Found on 19 Dec while balancing the training ([shop.md](shop.md#balance-sim-19-dec-2026)). `npm run sim` on HARD, 1200 runs per line.
 
 | Version | Mean wave | Wins |
@@ -475,4 +477,332 @@ What in 452829d did it (each change put back on its own, on top of 393d275):
 - **The biggest cause is the shield rule.** Since 452829d a broken shield stays broken when a boss or rival heals above it. Before, the shield came back and you had to break it again. The new rule is fairer, so rather than undoing it, the difficulty has to come back somewhere else.
 - **More boss and rival HP alone is not enough** (tried on the version with the training): bossHp 2.2 and rivalHp 1.45 give 36% wins; 2.5 and 1.6 give 33%; with bossAtk 1.45 and rivalAtk 1.1 on top, 26%.
 - **Next:** a balance pass with Duncan, tuned with relics and the training on (ROADMAP).
-- **Postponed (Duncan, 19 Dec 2026):** in the next version every enemy gets its own kit, which changes all of this, so the big balance pass comes after that. Until then the sim is for comparisons (does a change make the game easier or harder than before?) and for the ring economy. Every new enemy kit must also go into `sim/engine.ts`, or the sim stops matching the game.
+- **Done on 27 Dec 2026**, see [the balance round](#the-balance-round-27-dec-2026). It was postponed (Duncan, 19 Dec 2026): in the next version every enemy gets its own kit, which changes all of this, so the big balance pass comes after that. Until then the sim is for comparisons (does a change make the game easier or harder than before?) and for the ring economy. Every new enemy kit must also go into `sim/engine.ts`, or the sim stops matching the game.
+
+## The sim broke shields too easily (found 21 Dec 2026)
+
+Found while tuning the Egg Ball. When the sim player worked out how much damage a move would do, `shieldCap` already counted the shields as broken on the real boss. So he "thought" shields away: hits no longer stopped at them, and the boss didn't get its raise for a broken shield. The game itself never had this, only the sim. Fixed in `sim/policy.ts` (`capped`).
+
+- **It was in the sim from 17 to 21 Dec**, since a broken shield stays broken (`shieldsBroken`). So every number from those days about bosses and rivals is too rosy, and so are the win rates in the section above.
+- **The game is not as easy as that section says:** 23% wins and wave 58 on average (before the Eggman rules), not 45% and wave 75. Still above the goal of 5-10%, but much closer. "The biggest cause is the shield rule" was mostly this fault.
+- **The pars for ranks came from the same sim** and were too strict: rivals 2, zone bosses 5, main bosses 6. Now 3, 7 and 8, so again about 3 out of 4 won fights make it ([rings.md](rings.md)).
+- **The sim also never met Sunset Hill on wave 40**, because it didn't choose between two zones like you do in the Sonic Factory. Now it picks one of the two at random.
+
+## Eggman's machines with their own rule (from 21 Dec 2026)
+
+Each machine is measured when it goes in ([enemy-kits.md](enemy-kits.md)). `npm run sim -- --exp noBossRules` plays them the old way.
+
+**Egg Hammer 3, wave 10 (Hammer Down).** All 20 teams of 3, 60 fights each, HARD, with the repaired sim:
+
+| Version | Wins | With Knuckles | Without | Turns (won) | KOs per fight |
+|---|---|---|---|---|---|
+| Before (Egg Missile, Egg Bomb, Evil Laugh, +25% HP) | 99% | 99.7% | 99% | 5.1 | 0.07 |
+| Hammer Down, relics and shields soften the slam (what Duncan first played) | 86% | 99.7% | 72% | 11.1 | 0.80 |
+| **Hammer Down, the slam is an insta-kill (in the game)** | **83%** | **98%** | **68%** | **11.0** | **0.90** |
+| The same with -15% HP | 90% | 99% | 81% | 9.6 | 0.74 |
+| The same with -30% HP | 95% | 99.7% | 90% | 8.6 | 0.61 |
+
+- **Per team:** Sonic, Tails and Amy (what you start with) 87%, with -15% HP 92.5%. Hardest: Sonic, Cream and Shadow, 31% (51% with -15% HP).
+- Saving more Boost for the 150% turn makes no difference for the sim player.
+- Duncan played it and it feels good to him, so the HP stayed until he asked for the balance round. Since 27 Dec 2026 it has 0.65x this HP, because 1 in 6 runs ended here ([the balance round](#the-balance-round-27-dec-2026)). The rule and the insta-kill are the same.
+
+**Egg Hammer Tank II, wave 20 (Knock Off the Hammer).** All 20 teams of 3, 50 fights each, HARD, with the repaired sim:
+
+| Version | Wins | Turns (won) | Hammer swings | A swing does | KOs per fight |
+|---|---|---|---|---|---|
+| Before (1 vs 1) | 93% | 8.4 | | | 0.27 |
+| The hammer hits one hero for 50 power (what Duncan first played) | 95.4% | 8.5 | 3.2 | 37% of one hero | 0.22 |
+| Both heroes, 50 power | (94.7% in the old sim, against 97.3%) | | | | |
+| **Both heroes, 35 power (in the game)** | **94.8%** | **8.1** | **3.0** | **27% of each** | **0.21** |
+| Both heroes, 30 power | 95.5% | 8.1 | 3.0 | 24% of each | 0.19 |
+
+- **With one hero left** (full HP): 52%, it was 60% against the old boss.
+
+**Egg Ball No.2, wave 40 in Sunset Hill (Momentum).** All 20 teams of 3, 24 to 60 runs each, HARD:
+
+| Version | Wins | Turns (won) | A roll does | SPD ahead |
+|---|---|---|---|---|
+| Before (random type, Quick) | 83% | 6.3 | 28% of max HP | |
+| 45 power, 1.2x HP | 93% | 5.6 | 19% | 3.2 |
+| 45 power, 1.3x HP, a broken shield gives DEF instead of SPD | 90% | 7.0 | 18% | 2.4 |
+| **45 power, 1.4x HP, a broken shield gives SPD (in the game)** | **93%** | **6.2** | **19%** | **3.3** |
+| 45 power, 1.5x HP | 91% | 6.6 | 20% | 3.4 |
+| 50 power, 1.4x HP | 89% | 6.2 | 21% | 3.3 |
+
+- The sim player only halves 8% of the rolls, because it doesn't switch to Tails or Cream for it. With Tails in front it is 65%, with Cream 37%.
+- **Hardest:** teams without POWER, like Sonic, Tails and Shadow.
+
+<a id="egg-totem-wave-40-in-music-plant-feedback"></a>
+**Egg Totem, wave 40 in Music Plant (Feedback).** 22 Dec 2026, all 20 teams of 3, HARD. First the numbers for its HP and its own attack, 100 to 200 runs per team, still without the Groove notes:
+
+| Version | Wins | Turns (won) |
+|---|---|---|
+| Before (random type, Boost Jammer) | 92% | 6.9 |
+| 45 power, 1.2x HP | 85% | 8.1 |
+| 45 power, 1.0x HP | 88% | 6.9 |
+| 40 power, 1.1x HP | 88% | 7.3 |
+| 35 power, 1.1x HP | 92% | 7.1 |
+| **35 power, 1.2x HP (in the game)** | **91%** | **7.6** |
+
+**The sim now plays with the Groove notes** in 1 vs 1 fights (it didn't know them before), because a Wrong Note is part of this rule. That shows how often the strike really comes, 120 to 150 runs per team (450 for the version in the game):
+
+| Version | Wins | Fights with a strike | Strikes per fight |
+|---|---|---|---|
+| Before (random type, Boost Jammer) | 89% | | |
+| Every Boost move lights one disc (the first version) | 89% | 16% | 0.2 |
+| The first version, but a Wrong Note turns off one disc, not all three | 89% | 18% | 0.2 |
+| The first version with two discs, one at the last shield | 88% | 35% | 0.6 |
+| The first version, and a broken shield lights a disc too | 88% | 57% | 0.8 |
+| **Every Boost you spend lights a disc (in the game since 23 Dec 2026)** | **86%** | **48%** | **1.0** |
+| The same, the player ignores the discs | 85% | 51% | 1.1 |
+
+- A won fight takes 6 turns or less half of the time, and 9 or less three out of four times (73%), so the par is 9.
+- Three out of four strikes come from a move of 3 Boost or more, with no disc lit before it. Per fight 3.6 discs light up, and a Wrong Note turns the lit ones dark 0.4 times.
+- A team that arrives with full Boost gets it in 57% of the fights, and wins just as often (87%).
+- **For the balance pass:** with 1.1x HP instead of 1.2x it would be 88%. A harder strike doesn't change much: with 35% or 50% of max HP the wins went down by 1 to 3 points (measured with the first version).
+- **Hardest:** Tails, Knuckles and Amy (two POWER heroes against a FLY machine), 64%. Teams with Sonic win 92% of the time.
+
+**Whole runs with the Egg Totem and the Groove notes** (23 Dec 2026, 6400 runs): 16% wins and wave 49 on average. Eggman on wave 40 is won 90% of the time.
+
+<a id="egg-cube-wave-40-in-toy-kingdom-roll-the-dice"></a>
+**Egg Cube, wave 40 in Toy Kingdom (Roll the Dice).** 23 Dec 2026, all 20 teams of 3, HARD, 100 to 150 runs per team:
+
+| Version | Wins | Turns (won) | KOs per fight |
+|---|---|---|---|
+| Before (random type, Null Field) | 90% (only 114 fights) | 7.1 | 0.32 |
+| 35 power, 1.2x HP, the bomb goes off after 1 turn | 89% | 9.6 | 0.55 |
+| 35 power, 1.2x HP, the bomb goes off after 2 turns | 89% | 9.6 | 0.56 |
+| 35 power, 1.4x HP, 2 turns | 86% | 10.9 | 0.67 |
+| **40 power, 1.2x HP, 2 turns (in the game)** | **87%** | **9.8** | **0.65** |
+| The same, the player doesn't look at the sides | 83% | 10.0 | 0.94 |
+| The same, with Silver in the team | 89% | 9.7 | 0.63 |
+
+- **How often the rule matters:** a hit does 5% of its HP on Shield, 12% on Spikes and 15% on Eggman. The sim player saves Boost on Shield (0.55 per move against 1.7 on the other sides), and still pricks itself 1.4 times per fight, together 42% of an HP bar (2 times and 59% when it doesn't look).
+- **The bomb** is thrown in half of the fights (49%) and goes off in 13%, the other fights are over by then. It hits 87% of the time (Guard and dodges take the rest) and KOs your fighter 13% of the time.
+- Its own attack does 18% of a hero's max HP. It loses 11% of its turns.
+- 77% of the won fights take 12 turns or less, so the par is 12.
+- **Hardest:** Sonic, Amy and Shadow, 61%. **Easiest:** teams with Cream, 94%.
+- **For the balance pass:** HP is the best knob (1.4x HP is 3 points harder), the fuse of the bomb hardly matters.
+
+**Whole runs with the Egg Cube** (23 Dec 2026, 6480 runs): 16% wins and wave 49 on average, the same as before. Eggman on wave 40 is won 88% of the time.
+
+<a id="egg-chaser-wave-60-in-twinkle-snow-frost-wheels"></a>
+**Egg Chaser, wave 60 in Twinkle Snow (Frost Wheels).** 24 Dec 2026, all 20 teams of 3, HARD, 1700 fights per line for the version in the game. The sim now knows Frostbite in the whole of Twinkle Snow (the count, the warm bench, the Winter Scarf, the Weather Machine), and like in the game a new turn starts right away when your fighter is KO'd by a hit. The sim player looks at the cold and switches in time, and in the Blizzard it picks moves by how often they still hit.
+
+| Version | Wins | Turns (won) | KOs per fight | Of which frozen |
+|---|---|---|---|---|
+| Before (random type, Steady), no Frostbite in the sim | 91% | | | |
+| Before, with Frostbite | 86% | | | |
+| First version (1 off per hit, 2 at the last shield, 1.4x HP) | 77% | 8.7 | 0.86 | 0.34 |
+| Duncan's rule, normal HP | 84% | | | |
+| Duncan's rule, 1.2x HP (the version he played) | 78% | 8.1 | 0.68 | 0.12 |
+| **Duncan's rule, 1.4x HP (in the game since 25 Dec)** | **75%** | **8.8** | **0.79** | **0.15** |
+| The same, the player ignores the cold | 73% | 8.1 | 0.95 | 0.41 |
+
+- **Back to 1.4x HP (25 Dec 2026):** Duncan played it with 1.2x: the mechanics work well, but it was a bit too easy.
+- **How often the rule matters:** its hit lands 5.8 times per fight for 19% of a hero's max HP. Someone sits in an ice block in 45% of the fights (69% of those are won), and the Blizzard starts in 70% (78% of those are won: after it, the player needs 4 more moves on average, at ACC -2.8).
+- **The cold itself is milder than in the first version:** someone freezes in 14% of the fights (29% when the player ignores it). The start with 7 and the warmth of the shields do that. The difference between looking at the cold and ignoring it is now 2 points, it was 9.
+- 75% of the won fights take 11 turns or less, so the par stays 11.
+- **Hardest:** Shadow with Sonic and Tails, 58%, or with two of Sonic, Tails and Knuckles, 60%. **Easiest:** Cream and Amy with Tails, 93%, or with Shadow or Knuckles, 90%.
+- **For the balance pass:** HP is the best knob (0.1x HP is 2 to 3 points). To make the cold count more: a lower maximum, less at the start, or 2 off per hit.
+
+**Whole runs with the Egg Chaser and Frostbite** (24 Dec 2026, 6480 runs): 15% wins and wave 49 on average (13.5% and wave 48 with the Egg Chaser's first version). Eggman on wave 60 is won 86% of the time, the Egg Chaser and the Aero Egg (still without its own rule) together.
+
+<a id="aero-egg-wave-60-in-ice-paradise-bombing-run"></a>
+**Aero Egg, wave 60 in Ice Paradise (Bombing Run).** 25 Dec 2026, all 20 teams of 3, HARD, 450 fights for the version in the game and 230 per other line. The sim now knows Mirror Ice in the whole of Ice Paradise (no move twice in a row, mirrored stat changes, the Sunglasses, the Weather Machine). The sim player looks a turn ahead: it saves a move that reaches the machine, and guards or heals when it has none.
+
+| Version | Wins | Turns (won) | KOs per fight |
+|---|---|---|---|
+| Before (random type, Lock-On), no Mirror Ice in the sim | 91% | | |
+| Before, with Mirror Ice | 93% | 6.8 | |
+| Bombing Run, tail 65, bombs 85, 1.3x HP | 78% | | |
+| Bombing Run, tail 60, bombs 80, 1.3x HP | 78% | | |
+| Bombing Run, tail 60, bombs 85, 1.2x HP | 79% | | |
+| **Bombing Run, tail 60, bombs 85, 1.3x HP (in the game)** | **80%** | **10.1** | **0.80** |
+| The same, the player ignores the rule | 73% | 8.6 | 1.12 |
+
+- **How often the rule matters:** it climbs 2.4 times per fight (in 95% of the fights). It is knocked down 1.5 times (in 76%) and the bombs fall 0.7 times (in 42%, or in 63% when the player ignores the rule). A bomb costs a hero 40% of their max HP, its tail 30%.
+- **Half of the KOs are from the bombs**, and most of those on the bench.
+- **A Fly hero helps, but you don't need one:** 83% with Tails or Cream in the team, 72% without. An ultimate or a team move knocks it down too.
+- **Hardest:** Knuckles, Amy and Shadow, 53%, and Tails, Knuckles and Shadow, 68%. **Easiest:** Sonic, Cream and Amy, 100%, and Sonic, Tails and Knuckles, 93%.
+- **At the last shield it attacks before it climbs.** On Duncan's card it only climbs, every other turn. In the sim that gave a loop: a team with a Fly move knocked it down every time and it never attacked again.
+- 75% of the won fights take 13 turns or less, so the par is 13.
+- **For the balance pass:** the power of the bombs and its HP both change little (0.1x HP is about 1 point), so to make it harder, let it climb more often.
+
+**Whole runs with the Aero Egg and the Egg Chaser at 1.4x HP** (25 Dec 2026, 6480 runs): 14% wins and wave 48 on average (15% and wave 49 before). Eggman on wave 60 is won 79% of the time (86% before), the Egg Chaser and the Aero Egg together.
+
+<a id="egg-bomber-tank-wave-80-in-hot-crater-return-fire"></a>
+**Egg Bomber Tank, wave 80 in Hot Crater (Return Fire).** 25 Dec 2026, HARD, teams of 3. A run that gets to wave 80 is rare, so the sim saved 1143 whole runs right before this fight (team, moves, relics, buffs and levels), and every version plays the same 1143 fights, 2 to 4 times each. The sim player looks a turn ahead: for every move it knows how big the next bomb gets, guards or switches when a big one is loaded, and knows what a stun does to it. "Ignores the rule" = it thinks every bomb is a small one.
+
+| Version (power of a small bomb / a big or huge one) | Wins | The player ignores the rule |
+|---|---|---|
+| Before (random type, Anti-Heal) | 85%, in 6.5 turns | |
+| 45 / 90, double like on Duncan's card | 74% | 73% |
+| 36 / 90, 2.5 times | 77% | 75% |
+| 30 / 90, three times | 78% | 75% |
+| **35 / 105, three times (in the game)** | **75%, in 10.3 turns, 1.0 KOs per fight** | **71%** |
+| 40 / 120, three times | 72% | 68% |
+| 25 / 100, four times | 77% | 74% |
+| In the game, with 1.2x HP | 75% | |
+| In the game, with 1.4x HP | 74% | |
+| In the game, without the heat | 79% (measured at 45 / 90) | |
+
+- **Three times instead of double.** With double damage holding back is worth 1 point, so always going all in was the best plan. With three times it is worth 4, and both ways win. It is one number (`tankBig` and `tankHuge` in `fighters.ts`, `RETURN.times` for the texts).
+- **How often the rule matters:** per fight 4.6 small bombs (14% of a hero's max HP each), 1.9 big ones (34%) and 0.4 huge ones (44%). A big one in 77% of the fights, a huge one in 34%.
+- **It backfires 1.7 times per fight** (in 79% of the fights), and in 1 out of 10 fights that is what beats it. Losing a turn is the strongest answer to this machine.
+- **At the last shield** the fight takes 2 more rounds. A huge bomb KOs someone on the bench 0.2 times per fight.
+- **Hardest:** Sonic, Knuckles and Shadow, 53%, and Sonic, Amy and Shadow, 56%: Speed takes more from it, and nobody there hits it with Fly. **Easiest:** with Cream, 91 to 94%.
+- 75% of the won fights take 13 turns or less, so the par is 13.
+- **For the balance pass:** its HP changes almost nothing (0.1x is less than 1 point), the power of the bombs does (5 power on the small one, 15 on the others, is 3 points).
+
+**Whole runs with the Egg Bomber Tank** (25 Dec 2026, 6480 runs): 13% wins and wave 48 on average (14% before). Eggman on wave 80 is won 82% of the time (87% before), the tank and the Egg Saucer (without its own rule back then) together.
+
+<a id="egg-saucer-wave-80-in-sky-canyon-the-big-hand"></a>
+**Egg Saucer, wave 80 in Sky Canyon (The Big Hand).** 26 Dec 2026, HARD, teams of 3. Measured like the tank: 1180 runs saved right before this fight, and every version plays the same fights twice. The sim now knows the wind in the whole of Sky Canyon (a gust swaps your fighter for a random teammate). The sim player looks ahead: when someone is in the fist it puts everything on those two shields (unless a gust is about to free them), it switches in a hero who can break them while the hand is busy grabbing, and for the blast it guards, heals or puts in a fighter who survives it. "Ignores the hand" = it plays as if nobody is in there.
+
+| Version | Wins | Turns (won) | KOs per fight |
+|---|---|---|---|
+| Before (random type, Hardening) | 85% | 8.4 | 0.5 |
+| The Big Hand, 5 shields, 1.3x HP | 80% | 8.6 | 0.8 |
+| The Big Hand, 7 shields, 1.2x HP | 77% | 9.2 | 0.9 |
+| **The Big Hand, 7 shields, 1.3x HP (in the game)** | **76%** | **9.7** | **0.9** |
+| The same, the player ignores the hand | 75% | 9.1 | 0.9 |
+| The same, without the wind | 74% | 8.6 | 0.9 |
+| The Big Hand, 7 shields, 1.4x HP | 73% | 10.1 | 1.0 |
+| The Big Hand, gun and punch 10 power stronger | 73% | 9.7 | 1.0 |
+
+- **Seven shields instead of five.** In the first version (5 shields, and the hand waited a turn after it let go) the wind did almost all the rescuing: 48% of the grabbed heroes were freed by a gust and only 18% by shields. With 7 thinner shields and a hand that grabs again right away it is 33% by shields and 34% by the wind.
+- **How often the rule matters:** it grabs 2.2 times per fight, and 1 in 5 of them is KO'd in the fist. In 45% of the fights nobody is KO'd at all.
+- **Who can break 2 shields in 2 turns?** On average 53% at the moment of the grab: Shadow 88%, Amy 83%, Sonic 82%, Silver 66%, Tails 31%, Cream 16% and Knuckles 8%. So the type matters most here: SPEED heroes save their friends, the others need an ultimate, a team move or the wind.
+- **The last shield** comes in 48% of the fights. The player beats it before the blast in 55% of those, survives the blast in 26%, blocks it in 13%, and is KO'd by it in 5%.
+- **Ignoring the hand costs only 1 point**, because this machine wants what the sim player does anyway: hit as hard as it can. That is on purpose, it is the other half of the choice on wave 80 (the tank punishes it).
+- **Hardest:** Knuckles, Amy and Silver, 50%, and Tails, Knuckles and Cream, 60%. **Easiest:** Sonic, Cream and Shadow, 94%.
+- 75% of the won fights take 12 turns or less, so the par is 12.
+- **For the balance pass:** 0.1x HP is 1 to 3 points, 10 power on the gun and the punch is 3 points.
+
+**Whole runs with the Egg Saucer and the wind** (26 Dec 2026, 6480 runs): 12% wins and wave 48 on average (13% before). Eggman on wave 80 is won 76% of the time (82% before), the tank and the Egg Saucer together. **Every Eggman machine has its own rule now.**
+
+<a id="final-boss-wave-90"></a>
+**Final boss, wave 90 (It Learns, Two Fists, Last Stand).** 26 Dec 2026, HARD, teams of 3. Measured like the Egg Saucer: 869 runs saved right before this fight, and every version plays the same fights two or three times. The sim player looks at the fist it wants to break, turns so the hard hitter isn't behind him, and saves nothing in Eggman's last 3 turns. "Doesn't think" = it looks at a random fist, or it doesn't know about the clock.
+
+| Version | Wins | Turns (won) | KOs per fight |
+|---|---|---|---|
+| Before (Super Egg Robo Z alone, Power, Speed, Fly) | 91% | 4.8 | 0.6 |
+| Super Egg Robo Z alone, It Learns | 89% | 5.0 | 0.7 |
+| **All three parts (in the game)** | **60%** | **10.7** | **1.3** |
+| The same, a random fist | 57% | 10.5 | 1.4 |
+| The same, doesn't know the clock | 59% | 10.4 | 1.3 |
+| Eggman with 0.7x HP (0.9x in the game) | 64% | 10.6 | 1.3 |
+| Eggman with 1.1x HP | 55% | 10.7 | 1.4 |
+| 2 turns for Eggman | 51% | 10.1 | 1.3 |
+| 4 turns for Eggman | 62% | 10.9 | 1.4 |
+| Fists with 0.3x HP (0.4x in the game) | 62% | 10.1 | 1.3 |
+| Fists with 0.5x HP | 57% | 10.9 | 1.4 |
+| All its punches and mines 10 power stronger | 54% | 10.4 | 1.5 |
+| All its punches and mines 10 power weaker (the Jammer Fist 6) | 61% | 10.7 | 1.2 |
+
+- **Where it ends:** 11% at Super Egg Robo Z, 15% at the fists, 7% KO'd by Eggman, and 8% in the explosion. He still has 39% of his HP then.
+- **How long the parts take:** Super Egg Robo Z 5 turns, the fists 4.4 and Eggman 2. 37% of the wins have all 3 turns left, 38% two and 24% win in the very last turn, so the clock really is tight.
+- **It is long because nobody heals.** Your team reaches the fists with 56% of its HP and 2.3 heroes, and Eggman with 48% and 2.2.
+- **It learns costs only 2 points**, because most teams have more than one hero who does damage. It turned FLY and SPEED far more often than POWER.
+- **The sim player almost always breaks the Smash Fist first**, and looks at it from the start. A random fist costs 3 points. If players find that too obvious, make the Jammer Fist worse to keep, for example 2 stats per hit.
+- **The back attack is worth 1 to 2 points** in each direction (no bonus 61%, double damage 58%), because turning is free. It is there to make you look around, not to make the fight hard.
+- **With Silver in the team:** 56% (1374 fights). With Shadow 63%.
+- **Hardest:** Cream, Amy and Tails, 35%, and Cream, Knuckles and Tails, 42%: not enough damage for the clock. **Easiest:** Knuckles, Amy and Shadow, 80%.
+- 75% of the won fights take 13 turns or less, so the par is 13.
+- **For the balance pass:** Eggman's HP (0.2x is 4 to 5 points) and the number of turns on his clock (1 turn less is 8 points) change the most, the HP and the shields of the fists only a little.
+
+**Whole runs with the new final boss** (26 Dec 2026, 6480 runs): **7% wins** and wave 47 on average. Without the Hyper Eggrobo the same runs win 11%. The final boss itself is won 59% of the time (88% before). So with every Eggman rule in the game the sim player is back inside the goal of 5-10%.
+
+**Whole runs** (1200 per line, repaired sim): 23% wins and wave 58 on average with the old Eggman, **18% and wave 49** with these three rules (20% and wave 53 with -15% HP on wave 10). Wave 10 now ends 19% of the runs, it was 1%.
+
+## The balance round (27 Dec 2026)
+
+Duncan asked for it once every Eggman machine and the final boss were in and approved. All numbers here are the sim player with a random team of 3 out of the six normal heroes, HARD, relics and training on.
+
+**The sim was wrong again, in the other direction.** Since 13 Dec the sim player always took the **Mimic Chip** (and the Egg Anchor) first when it could choose an Eggman relic. The Mimic Chip halved the HP of the whole team, and since the machines have no counter traits left to copy it gave nothing back: 0.8% wins instead of 23%. So **every win rate of whole runs between 13 and 27 Dec is far too low**. The game looked like 7% wins and was really 35%. The tables per boss above are not touched by this: they compare the same saved runs with each other.
+
+| | Before (35% wins) | **Now (3,600 runs)** | Goal |
+|---|---|---|---|
+| Runs that win | 34.7% | **14.2%** (+-1.1) | ~10% |
+| Run ends at, on average | wave 62 | **wave 54** | |
+| Ends in zone 1 | 15.6% | **4.5%** | 0-5% |
+| Ends in zones 2-4 | 16.7% | **37.6%** | ~40% |
+| Ends in zones 5-8 | 23.0% | **33.5%** | ~35% |
+| Ends in the final zone | 10.0% | **10.2%** | ~10% |
+
+So three things were off: wave 10 was the hardest fight of the first half, everything after it was too easy, and rivals were no wall at all (98-100% won in 2 to 4 turns, for 5-15% of your HP).
+
+**What changed:**
+
+| | Was | Is now | Why |
+|---|---|---|---|
+| Egg Hammer 3, wave 10 | HP x1 | **x0.65** | ended 1 in 6 runs. Its rule and the slam are the same |
+| All other bosses | HP x1.8, ATK x1.3 | **x2.4, x1.5** | |
+| Rivals | HP x1.2, no growth | **x1.7, and +8% per zone from zone 3** | |
+| Emerl, wave 5 | HP x1 | **x1.7** | he was gone in 2 turns, before he had copied anything |
+| Extra HP of a machine | Ball 1.4, Chaser 1.4, Tank 1.3, Saucer 1.3 | **1.5, 1.15, 1.15, 1.2** | they were the outliers with the new boss numbers. The other four stayed |
+| Bombs of the Egg Bomber Tank | 35 / 105 / 105 | **30 / 90 / 90** | |
+| Boss Shadow | HP x2 | **HP x1.4, ATK x0.7, wave 20 both x0.75 again**, grows per zone | on wave 20 he won 4 out of 10 fights, while Eggman won 1 out of 20 |
+| Super Egg Robo Z | HP x0.55 | **x0.9** (the fists and Eggman get a part of it, so they grow along) | |
+| Enemies that heal with an attack | the same as you | **40% of it** | rival Amy healed 25% per Hammer Twirl and pays no Boost for it |
+| Enemy moves of 4+ Boost | every turn | **never twice in a row** | only boss Shadow's Chaos Control |
+| Tails | HP 26, growth 3.4 / DEF growth 1.3 | **28, 3.7 / 1.4** | he and Shadow won least often |
+| Shadow (hero) | HP 20, growth 2.6 | **22, 2.8** | |
+
+**Bosses, per fight** (won, and the turns of a won fight; "before" is the same sim with the old numbers):
+
+| Wave | Boss | Before | Now |
+|---|---|---|---|
+| 10 | Egg Hammer 3 | 84%, 11 turns | **96%, 8** |
+| 20 | Egg Hammer Tank II | 95%, 8 | **88%, 10** |
+| 20 / 40 / 60 / 80 | Shadow | 59% / 78% / 91% / 89%, 3-4 | **85% / 83% / 84% / 81%, 4-6** |
+| 30 / 50 / 70 | Chaos 0 | 97% / 98% / 94%, 5 | **91% / 91% / 89%, 6-8** |
+| 30 / 50 / 70 | Chaos Gamma | 98% / 95% / 94%, 8 | **92% / 91% / 87%, 11** |
+| 30 / 50 / 70 | Gemerl | 94% / 94% / 93%, 6 | **88% / 87% / 90%, 7** |
+| 40 | Egg Ball No.2 | 97%, 6 | **88%, 8** |
+| 40 | Egg Cube | 94%, 10 | **83%, 13** |
+| 40 | Egg Totem | 94%, 9 | **85%, 11** |
+| 60 | Aero Egg | 94%, 10 | **88%, 13** |
+| 60 | Egg Chaser | 87%, 10 | **79%, 10** |
+| 80 | Egg Bomber Tank | 84%, 10 | **84%, 10** |
+| 80 | Egg Saucer | 88%, 9 | **84%, 11** |
+| 90 | Final boss | 78%, 11 | **60%, 14** |
+
+**Rivals:** Emerl on wave 5 still can't be lost (99.9%), but takes 3 turns instead of 2. From wave 15 on they are won 96-98% of the time in 5 to 6 turns, for about 20% of the HP of the whole team (it was 98-100% in 2 to 4 turns, for 5-15%). Hardest are Amy (93%), Knuckles and Sonic (94%). They end 16% of the runs, it was 6%.
+
+**Heroes** (wins of the runs with that hero, all +-1.7): Sonic 17%, Cream 16%, Knuckles 15%, Amy 15%, Shadow 12%, Tails 11%. Silver, measured apart in his own teams, 12%. Without their extra HP Tails and Shadow were at 8% and 10%.
+
+**Eggman relics.** Four of them cost more than they gave with the new numbers, so their catch got lighter, and the Mimic Chip got something to copy. Wins when it is the only Eggman relic of the whole run, taken at wave 20 (a normal run gets one from every main boss, so these are lower than the 12-14% above). All with the final numbers, 1,200 runs each, +-1.5; no Eggman relic and the Mimic Chip 2,400 runs, +-1:
+
+| Relic | What changed | Wins |
+|---|---|---|
+| Phantom Ruby | nothing | 9.7% |
+| Badnik Battery | nothing | 7.8% |
+| Egg Mobile Core | bosses heal to 75% HP (was no healing) | 7.3% |
+| Egg Engine | your whole team, healing -15% (was only your fighter, -25%) | 6.5% |
+| **Mimic Chip** | **copies stat raises too**, max HP -15% (was only traits, -50%) | **6.5%** |
+| Chaos Emerald Replica | +10% damage per emerald (was +8%) | 5.9% |
+| Death Egg Blueprint | nothing | 5.4% |
+| *No Eggman relic* | | *5.4%* |
+| Egg Anchor | nothing | 4.9% |
+
+The four old versions were at 1-6% when they were compared (with 8% for no Eggman relic at that moment).
+
+**The Mimic Chip and stat raises.** Copying traits alone was worth nothing: only rivals from wave 15 on still have them, and with -15% HP it won 3.1%, less than no relic at all. On 27 Dec Duncan said yes to copying the stat raises of rivals and bosses too, with one condition: no endless loop with Mirror Ice. With it the chip is at 6.5%, in the middle of the group. It helps against rivals (Knuckles 88% -> 93% won, Amy 90% -> 93%) and against bosses (Egg Cube 73% -> 82%, Aero Egg 71% -> 82%, final boss 40% -> 48%). Each raise goes to the other side once at most ([mechanics.md](mechanics.md#ice-paradise-slippery-mirror-ice-decided-by-duncan)).
+
+The game as a whole did not get easier from it: 12.0% wins (+-1.3, 2,400 runs, with the chip in its new place in the sim player's order), and 13.1% for the same 2,400 runs before it. That is within the noise.
+
+**Start relics** (average 13%): Training Weights 21%, Time Attack and Master Emerald Shard 18%, most of the others 9-15%, Tails' Toolbox 6% (11% when every run gets it). **Rival's Challenge** dropped to the last place (10%, and wave 39 on average) because the tougher rivals came on top of its extra shield. Without that shield it is back at 15%, so the shield is gone.
+
+**Pars** follow from this: 3 out of 4 won fights again ([rings.md](rings.md)).
+
+**14% is a bit above the goal, on purpose.** This is already a big step (35% to 14%), bosses have to be fun first (Duncan, 22 Dec 2026), and the sim is not a human: it knows every rule from the first fight and never forgets a type, but it plans less far ahead. So Duncan plays this version first. The two knobs to turn after that are `bossHp` and `rivalHp` in `HARD` (`src/data/zones.ts`):
+
+| | Wins | Run ends at, on average |
+|---|---|---|
+| **In the game: bossHp 2.4, rivalHp 1.7** | **14.2%** | **wave 54** |
+| bossHp 2.6 | 12.0% | wave 52 |
+| rivalHp 1.9 | 12.6% | wave 51 |
+
+**How to measure again:** `npm run sim`, with `--with tails` for the teams of one hero and `--set DIFF.bossHp:2.6,FISTS.hp:0.5` to try a number without changing the game (`sim/tune.ts` lists what you can set).

@@ -38,6 +38,9 @@ function petals(scene: Phaser.Scene, x: number, y: number, n: number, r = 70) {
     scene.tweens.add({ targets: p, y: `+=${rnd(24, 60)}`, x: `+=${rnd(-26, 26)}`, rotation: `+=${rnd(2, 5)}`, alpha: 0, delay: 400, duration: rnd(600, 1000), ease: 'Sine.easeIn', onComplete: () => p.destroy() });
   }
 }
+/** CRITICAL! boven het doelwit. Hangt dat zo hoog dat er een HP-vak voor zit (Aero Egg), dan eronder. */
+const critWord = (scene: Phaser.Scene, tc: { x: number; y: number }, dir: number) =>
+  void (tc.y < 76 ? bigText(scene, tc.x, tc.y + 38, 'CRITICAL!', '#ff8fc8') : bigText(scene, tc.x - dir * 44, Math.max(40, tc.y - 50), 'CRITICAL!', '#ff8fc8'));
 /** PLAT: het doelwit klapt in elkaar en veert weer op, zoals in een tekenfilm. */
 function squash(c: HeroCtx, flat = 0.35, hold = 170) {
   if (c.missed) return;
@@ -607,8 +610,7 @@ export async function teamTwirl(c: HeroCtx) {
   if (!c.missed) {
     // een hart voor iedereen: naar de hoofdjes van het team (of, als die er niet zijn, omhoog)
     audio.sfx('heal1', { volume: 0.6 });
-    const icons = dir > 0 ? (c.teamIcons ?? []).filter(i => i.visible) : [];
-    const goals: Pt[] = [{ x: home.x, y: home.y - 34 }, ...icons.map(i => ({ x: i.x + i.displayWidth / 2, y: i.y + i.displayHeight / 2 }))];
+    const goals: Pt[] = [{ x: home.x, y: home.y - 34 }, ...(dir > 0 ? c.teamIcons ?? [] : [])];
     goals.forEach((to, i) => {
       const h = scene.add.sprite(tc.x, tc.y, 'amyfx', 'afx_healheart_0').setScale(1.2).setDepth(27), a = { x: tc.x, y: tc.y }, k = { t: 0 };
       scene.tweens.add({
@@ -834,7 +836,7 @@ export async function tornadoHammer(c: HeroCtx) {
     for (let i = 0; i < 3; i++) scene.time.delayedCall(i * 90, () => shockwave(scene, tc.x, tc.y, i % 2 ? 0xffffff : DEEP, 130 + i * 40, 480));
     lovePop(scene, tc.x, tc.y - 10, 22, 90);
     fxOnce(scene, tc.x, tc.y, 'fx_burst', 2, 18);
-    void bigText(scene, tc.x - dir * 44, Math.max(40, tc.y - 50), 'CRITICAL!', '#ff8fc8');
+    critWord(scene, tc, dir);
   }
   light(420);
   await sleep(scene, 560);
@@ -971,7 +973,7 @@ export async function allIn(c: HeroCtx) {
   await tween(scene, { targets: [hammer], y: foot, duration: 170, ease: 'Quad.easeIn', onUpdate: () => s.setPosition(gx - dir * 150, hammer.y - 72) });
   shade.destroy();
   c.strike();
-  const inv = scene.add.rectangle(0, 0, W, H, 0xffffff, 1).setOrigin(0).setDepth(30);
+  const inv = scene.add.rectangle(-W, -H, W * 3, H * 3, 0xffffff, 1).setOrigin(0).setDepth(30);
   scene.tweens.add({ targets: inv, alpha: 0, duration: 380, delay: 60, onComplete: () => inv.destroy() });
   cam.shake(760, c.missed ? 0.012 : 0.03);
   audio.sfx('bosshit', { volume: 1 });
@@ -984,7 +986,7 @@ export async function allIn(c: HeroCtx) {
   if (!c.missed) {
     stars(scene, gx, tc.y, 11, 0xfff27a, 110);
     lovePop(scene, gx, tc.y - 20, 18, 120);
-    void bigText(scene, tc.x - dir * 44, Math.max(40, tc.y - 50), 'CRITICAL!', '#ff8fc8');
+    critWord(scene, tc, dir);
   }
   c.dust(gx, foot, 14);
   scene.tweens.add({ targets: hammer, scaleY: K * 0.9, duration: 70, yoyo: true });

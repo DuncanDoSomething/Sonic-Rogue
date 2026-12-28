@@ -54,9 +54,9 @@ export function bagCount(bag: Record<string, number>) {
  * dus hij groeit mee met je team terwijl de prijs gelijk blijft.
  */
 const healer = (id: string, name: string, flat: number, part: number, cost: number, minWave: number, rings: number, extra: Partial<ItemDef> = {}): ItemDef =>
-  ({ id, name, desc: `Heals ${flat} HP or ${Math.round(part * 100)}%`, short: `+${flat} HP or ${Math.round(part * 100)}%`, cost, minWave, rings, heals: [flat, part], use: f => `${f.name} recovered ${heal(f, flat, part)} HP!`, ...extra });
+  ({ id, name, desc: `Heals ${Math.round(part * 100)}% HP (at least ${flat} HP)`, short: `+${Math.round(part * 100)}% HP (min ${flat})`, cost, minWave, rings, heals: [flat, part], use: f => `${f.name} recovered ${heal(f, flat, part)} HP!`, ...extra });
 const reviver = (id: string, name: string, part: number, cost: number, minWave: number): ItemDef =>
-  ({ id, name, desc: `Revives a KO teammate with ${Math.round(part * 100)}% HP`, short: `KO > ${Math.round(part * 100)}% HP`, cost, minWave, rings: 0, revive: part,
+  ({ id, name, desc: `Revives a KO teammate with ${Math.round(part * 100)}% HP`, short: `Revive at ${Math.round(part * 100)}% HP`, cost, minWave, rings: 0, revive: part,
     use: f => { f.hp = Math.max(1, Math.ceil(f.maxHp * part)); f.cleanse(); return `${f.name} is back in the fight with ${f.hp} HP!`; } });
 
 /** Vanaf de shop na deze wave is een Revive te koop. */
@@ -70,7 +70,7 @@ export const ITEMS: Record<string, ItemDef> = {
   // (pas na wave 30: wie eerder KO gaat, blijft KO tot de zone-boss verslagen is)
   revive:     reviver('revive', 'Revive', 0.5, 500, REVIVE_WAVE),
   // statussen en verlaagde stats blijven aan je character hangen (ook op de bank) tot dit item of de zone-boss
-  cureRing: { id: 'cureRing', name: 'Cure Ring', desc: 'Cures statuses and lowered stats', short: 'Cures ailments', cost: 125, minWave: 1, rings: 0, cure: true,
+  cureRing: { id: 'cureRing', name: 'Cure Ring', desc: 'Cures status effects and stat drops', short: 'Cures ailments', cost: 125, minWave: 1, rings: 0, cure: true,
     use: f => { f.cleanse(); return `${f.name} feels fresh again!`; } },
 };
 

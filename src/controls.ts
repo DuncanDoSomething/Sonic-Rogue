@@ -48,8 +48,12 @@ class Controls {
       const look: Look = e.pointerType === 'touch' || e.pointerType === 'pen' ? 'touch' : 'keys';
       setTimeout(() => this.set(look), 0);
     }, true);
+    // (voor elke toets eerst de wachtrij van Phaser leeg, zie clearQueue)
+    for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, () => this.clearQueue(), true);
     window.addEventListener('keydown', e => {
       if (!e.isTrusted) return;
+      // ingedrukt houden herhaalt alleen de richting (pijltjes en WASD), net als op een controller: anders gaat een venster steeds open en dicht
+      if (e.repeat && !/^(arrow\w+|[wasd])$/i.test(e.key)) { e.stopImmediatePropagation(); if (e.key === ' ') e.preventDefault(); return; }
       const pad = performance.now() - this.padAt < 150;
       // sommige handhelds sturen bij een knop ook nog een gewone toets: niet dubbel laten tellen
       if (pad && (e.key.startsWith('Arrow') || ['Enter', 'Escape', 'GoBack', 'BrowserBack'].includes(e.key))) { e.stopImmediatePropagation(); e.preventDefault(); return; }
@@ -94,7 +98,13 @@ class Controls {
     // (Phaser kijkt voor sommige toetsen naar keyCode, en die kun je niet in elke browser meegeven)
     Object.defineProperty(e, 'keyCode', { get: () => KEY_CODES[key] ?? 0 });
     document.body.dispatchEvent(e);
-    // Phaser loopt bij elke toets de hele wachtrij van dit frame weer langs; deze is al verwerkt
+    this.clearQueue();
+  }
+  /**
+   * Phaser geeft een toets meteen door, maar loopt daarbij de hele wachtrij van dit beeldje opnieuw langs. Druk je twee keer snel terwijl
+   * het spel even hapert (er gaat een scherm open), dan telde de eerste druk zo drie keer. Alles wat er al in staat is verwerkt: weg ermee.
+   */
+  private clearQueue() {
     const kb = this.game?.input.keyboard as unknown as { queue: KeyboardEvent[] } | null | undefined;
     if (kb) kb.queue = [];
   }

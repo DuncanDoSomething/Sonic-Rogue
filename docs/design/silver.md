@@ -2,7 +2,7 @@
 
 **Status (2026-12-19): phases 1 and 2 built; he goes into the game with the Sonic Factory version.** Phase 1: sprites, debris, his Attack, two moves and ultimate. Phase 2: ten move upgrades (with ESP Silver) and his relic. Also his own type CHAOS, with a type for most upgrades. Everything works in solo and duo battles, in saves and in the sim. He is in `EXTRA_HEROES` (was `WIP_HEROES`), not in `HEROES`: he is no rival (Duncan, 19 Dec 2026: not for now), and Emerl copies Shadow instead. Still open: see the end.
 
-**Where to play him:** beat the final boss once (Super Egg Robo Z): an UNLOCKED! card comes before the ending, and from then on he is in team select (`FINAL_UNLOCKS` in `src/data/unlocks.ts`). Before that, team select shows him locked: ??? and BEAT THE GAME TO UNLOCK. With `?test` everyone is unlocked (and nothing is saved). He has no talks with rivals yet, but he has his own lines in the ending (20 Dec 2026). The "IN PROGRESS" label in team select is gone.
+**Where to play him:** beat the final boss once (Super Egg Robo Z and the Hyper Eggrobo): an UNLOCKED! card comes before the ending, and from then on he is in team select (`FINAL_UNLOCKS` in `src/data/unlocks.ts`). Before that, team select shows him locked: ??? and BEAT THE GAME TO UNLOCK. With `?test` everyone is unlocked (and nothing is saved). He has no talks with rivals yet, but he has his own lines in the ending (20 Dec 2026). The "IN PROGRESS" label in team select is gone.
 
 ## Idea
 
@@ -39,7 +39,7 @@ Duncan's idea (2026-12-17). Silver has a type of his own, with a Chaos Emerald a
 ## Debris
 
 - At most **6** pieces, always visible around him, with a small counter (`DEBRIS 4/6`).
-- **Passive, Psychokinesis:** every attack he lands lifts 1 piece. His first hit of every wave also raises a stat by 1: a Speed enemy gives SPD, a Power enemy ATK, a Fly enemy a random one (ATK, DEF or SPD). No limit below the normal +6, and he keeps his raises when he switches out (until the zone boss is beaten, like everyone).
+- **Passive, Psychokinesis:** every attack he lands lifts 1 piece. His first hit of every wave also gives him something: SPD +1 from a Speed enemy, ATK +1 from a Power enemy, and **+10% crit chance** from a Fly enemy (Duncan, 21 Dec 2026; it was a random stat). No limit below the normal +6, the crit chance keeps adding up, and he keeps all of it when he switches out (until the zone boss is beaten or he is KO'd, like everyone's raises). His tab above the HP box only shows the debris (DEBRIS 4/6): with the crit chance next to it, it got too busy (Duncan, 22 Dec 2026). The total has its own row on his stat card (hold C), under SPD, his pick from two mock-ups, and it is in the BUFFS window.
 - This is Duncan's second version. The first one gave a raise on every hit; in the sim that made Silver the second strongest of the team. Once per wave puts him in the middle without any other change.
 - **Shield:** if he has debris and gets hit, 1 piece breaks and that hit does half damage.
 - He keeps his debris between waves and when he switches out (badnik fights are only 1-3 turns, so starting from zero every wave would never pay off).
@@ -121,6 +121,7 @@ Duncan's rule: use the sprite sheets as much as possible, draw as little as poss
 - The trip to space (`src/scenes/voyage.ts`) is shared by ESP Silver, Super Sonic and Super Shadow: the zone, the sky that fits it (Hub Skies from Sonic Advance 3), low orbit, and True Area 53 from Sonic Advance 2. Made by `tools/build_skies.py`.
 - Meteor Smash plays in the zone itself, only darker. The stars of X-Zone are for Grand Meteor.
 - Still made in code: only the glow around debris and ESP Silver (copies of his own sprites) and plain dark overlays.
+- His icon (23 Dec 2026) is drawn pixel by pixel, after a drawing by JustASonicFan (DeviantArt) and his own sprite, with the rules of the Sonic Battle life icons. One letter in the map in `tools/build_silver_icon.py` is one pixel; the script puts it in the fight (`head_silver`), in the monitor (`oneup_silver`) and on the character select screen. Duncan picked the version from the side with one eye, looking ahead. Before this he had a recoloured Super Sonic icon.
 - His voice line "It's no use!" (Sonic the Hedgehog, 2006) plays only in the move It's No Use!, when he throws the enemy back.
 
 ## Still to do

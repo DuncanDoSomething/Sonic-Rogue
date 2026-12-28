@@ -53,7 +53,7 @@ type Cfg = Omit<Phaser.Types.Tweens.TweenBuilderConfig, 'onComplete' | 'targets'
 
 export const mid = (s: Spr): Pt => ({ x: s.x, y: s.y - s.displayHeight * (s.originY - 0.5) });
 /** Vijanden zonder lucht boven hun frame. */
-const BIG = new Set(['badniks', 'eggbosses', 'eggrobo', 'eggman', 'chaos0', 'gamma', 'gemerl']);
+const BIG = new Set(['badniks', 'eggbosses', 'eggrobo', 'hyperrobo', 'eggman', 'chaos0', 'gamma', 'gemerl']);
 /** Waar zijn hoofd zit (de frames van de helden hebben lucht boven zich). */
 const headY = (s: Spr) => s.y - (s.originY < 1 ? s.displayHeight / 2 : BIG.has(s.texture.key) ? s.displayHeight : Math.min(s.displayHeight, 42 * s.scaleY));
 export const lerp = Phaser.Math.Linear;
@@ -392,7 +392,7 @@ export class Film {
     name.setPosition(nx, 225);
     c.add([g, name]);
     // de regel, met de gouden woorden
-    const parts = line.split('*').map((t, i) => text(this.scene, 0, 243, t, i % 2 ? KIT.textGold : KIT.text, 8, '#000000', 3)).filter(p => p.text);
+    const parts = line.split('*').flatMap((t, i) => t ? [text(this.scene, 0, 243, t, i % 2 ? KIT.textGold : KIT.text, 8, '#000000', 3)] : []);
     let x = 30;
     for (const p of parts) { p.setX(x); x += p.width - 3; }
     c.add(parts);
@@ -499,6 +499,7 @@ export class Film {
     const f = this.foes[i];
     const s = this.add(this.scene.add.sprite(f.x, f.y, f.texture.key, f.frame.name).setOrigin(f.originX, f.originY).setScale(f.scaleX, f.scaleY).setFlipX(f.flipX).setDepth(f.depth + 0.1), 'field');
     f.setVisible(false); this.hidden.add(f);
+    f.setData('standIn', s);   // (de ketting van de Hammer Tank loopt mee met de stand-ins)
     return s;
   }
   /** De echte vijanden weer in beeld (vlak voor de schade), en de stand-ins weg. */

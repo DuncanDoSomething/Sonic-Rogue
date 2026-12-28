@@ -6,25 +6,27 @@
 //
 // De keuzes van de speler (welke move, wie erin, welke reward) maakt een `Policy` (zie policy.ts).
 // ---------------------------------------------------------------------------
-import {
+import { chaosControlled, chaosSpearSplash,
   BLESS_BONUS, BLESS_TURNS, GUARDIAN_TURNS, GUARDIAN_TAKEN, BOOST_ON_HIT, BOSS_DEF_MAX, chaoCareBench, CHAO_CARE_HEAL, FIGHTER_TYPES, FLINCH_CHANCE,
-  Fighter, FIGHTERS, HEROES, DEBRIS_TAKEN, MAX_DEBRIS, liftDebris, psychoStat, startStorm, usesDebris, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE, rivalCounter, canStun, hitCount, FORMS, MARK_BONUS, SUPER_VULNERABLE, isDebuffed, type CounterId, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
-  benchExpRate, calcHit, emptyStages, shieldCap, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase,
+  Fighter, FIGHTERS, HEROES, DEBRIS_TAKEN, MAX_DEBRIS, liftDebris, PSYCHO_CRIT, psychoStat, startStorm, usesDebris, canIce, MAX_BOOST, MAX_PARTY, MOVES, MoveDef, LIFEFORM_KO_BOOST, RIVAL_HEROES, isCharFoe, drainOf, patternMove, rivalMove, koMove, EMERL, emerlDef, EMERL_COPY_MAX, EXP_SHARE, rivalCounter, canStun, hitCount, FORMS, MARK_BONUS, SUPER_VULNERABLE, isDebuffed, type CounterId, SASH_MIN_HP, dodgeChance, StageKey, ULT_CHAIN_MAX,
+  benchExpRate, calcHit, isKo, emptyStages, shieldCap, onLastShield, FOE_SELF_HEAL, makeHammer, startHammerTank, FINAL_PHASE_TYPES, finalPhaseFor, enterFinalPhase, startLearning, learnFrom, learnShields, makeFists, makeLastEggman, resetRaise,
   CHARGE_MULT, COUNTERS, stagesAfterSwitch, shieldRage, banditCharge, stealBoost, BANDIT_START, BANDIT_CHANCE, FREEZE_TURNS, chargeMult, luckyExtraChance, drawCard, CARD_HEAL, CARD_BOOST, CHEER_MAX, ALL_IN_HEAL, SPIKE_TAKEN, TEAM_GUARD_HITS, HEAT_GIFT_MAX, HUG_SHIELD_MAX, isGuardian, GUARDIAN_MAX_ATK, GUARDIAN_SURVIVE_CHANCE, RIVAL_REVIVE_ATK, applyRival, applyFoeKit, sabotageStat, THUNDER_SPLIT, chaoRevival, ironWill, rivalOptions, PIGGY_MAX_DEF, poisonDamage, shellHit, spikeRecoil, traitMove, traitEndOfTurn, mirrorReflect, THIEF_BONUS, hardenHit,
 } from '../src/data/fighters';
 import {
-  EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, SHADOW_BOSS_HP, ZONE_BOSS_SHIELDS, ZoneEffect,
+  EMERALDS, MAIN_BOSS_BOOST, MAIN_BOSS_SHIELDS, shadowBossMods, ZONE_BOSS_SHIELDS, ZoneEffect,
   foeMods, INTRO_BOSS, INTRO_BOSS_MODS, MACHINE_COUNTER, START_RINGS, isBossWave, isEliteWave, isMainBossWave, mainBossFor, rivalChance, rivalLevelBonus, rollZoneOrder, zoneForWave, isFinalWave, FINAL_BOSS_SHIELDS, FINAL_BOSS_HP, FINAL_BOSS_ATK,
   rollZoneBosses, zoneBossFor, extraZoneBoss, FIRST_RIVAL_LEVEL_DOWN,
   levelCap,
   foeLevelFor, waveInZone,
 } from '../src/data/zones';
-import { CALM_KINDS, CALM_TURNS } from '../src/data/zoneFx';
+import { BREATHER_HEAL, CALM_KINDS, CALM_TURNS, FROST_TURNS, FROST_WARM, STACCATO_POWER, WIND_SURE, rollNote, windGust, type Note } from '../src/data/zoneFx';
+import { FIXED_ZONES, applyRouteChoice, routeOptions } from '../src/data/routes';
+import { BOSS_RULES, CHILL, HAMMER, KNOCK, bombsAway, chillOf, climbIn, discsOff, frostRound, hammerBack, hammerDue, hammerOff, handCrush, handGrab, handOpens, handRound, handShields, holding, iceChance, iceHit, isHigh, knockDown, lightDiscs, loadCannon, loadedBomb, reload, backfire, rollDice, ruleTaken, ruleDebuff, ruleFor, ruleMove, ruleNext, ruleRoundEnd, snowShields, startRule, ownMoves, faceFist, fistOf, resetsRaise, standRound } from '../src/data/bossRules';
 import { BOSS_TIER_ODDS, HAMMER_CRIT, MAGNET_BONUS, RewardCtx, RewardDef, RunBuffs, SHIELD_FACTOR, TIER_ODDS, Tier, emptyBuffs, rollRewards } from '../src/data/rewards';
 import { DUO_FOE_HP, DUO_SECOND_REWARD, TEAM_BLESS_BONUS, TEAM_GAUGE_MAX, duoChance, soloPower, teamMoveFor, type TeamMoveDef } from '../src/data/duo';
 import { rewardRings, ringBag, BAG_SIZE, ITEMS, ITEMS_PER_FIGHT, ItemDef, bagCount, shopStock, HEAL_FACTOR } from '../src/data/items';
-import { PAR, TIME_ATTACK_PAR, waveRank, zonePay, type FightKind, type Rank } from '../src/data/ranks';
-import { SIGIL_PER, STAR_POST_HEAL, DISCOUNT, FAKE_EMERALD_MONITORS, SCARF_HEAT, GOGGLES_DMG, SHIELD_RELIC_BOOST, SHIELD_RELIC_TAKEN, SHARD_NONE, SHARD_PER, SHARD_TAKEN, REPLICA_PER, inhibitorDmg, RELICS, RELIC_LIST, RelicDef, rollEggman, rollRelics, rubySteps, rubyHit, RUBY_DMG, RUBY_GUARD, setLevel, startChoices } from '../src/data/relics';
+import { TIME_ATTACK_PAR, parFor, waveRank, zonePay, type FightKind, type Rank } from '../src/data/ranks';
+import { EGGMAN, SIGIL_PER, STAR_POST_HEAL, DISCOUNT, FAKE_EMERALD_MONITORS, SCARF_HEAT, SCARF_TURNS, GOGGLES_DMG, SHIELD_RELIC_BOOST, SHIELD_RELIC_TAKEN, SHARD_NONE, SHARD_PER, SHARD_TAKEN, inhibitorDmg, RELICS, RELIC_LIST, RelicDef, rollEggman, rollRelics, rubySteps, rubyHit, RUBY_DMG, RUBY_GUARD, setLevel, startChoices } from '../src/data/relics';
 import { CORE_BOOST, CRIT_LENS, ECHO_PART, IMPACT_FLINCH, REWARDS, SIGNAL_DUO, bossTicket, canEcho, echoOf, tickWaveBuffs } from '../src/data/rewards';
 import type { Wallet } from '../src/data/training';
 
@@ -32,6 +34,7 @@ export type Rng = () => number;
 /** Uit het veld: alle stages terug naar 0 (Amy houdt haar ATK). Stun, gif en ijs gaan mee naar de bank. */
 function dropStages(f: Fighter, keepRaises = false) {
   f.stages = stagesAfterSwitch(f, keepRaises);
+  if (f.fainted) f.critUp = 0;
   f.glovesDef = 0;
   f.dodged = false;
   f.leaveForm();
@@ -73,6 +76,8 @@ export interface Policy {
   recruit(b: Battle, newbie: Fighter): number;
   /** Duo battle: op welke vijand valt deze held aan? */
   target(b: Battle, hero: Fighter, foes: Fighter[]): Fighter;
+  /** Hyper Eggrobo: naar welke van de twee vuisten draait je fighter zich deze beurt? */
+  face?(b: Battle, fists: Fighter[]): Fighter;
   /** Duo battle: de team-meter is vol. De team-move nu gebruiken (en op wie)? undefined = niet. */
   teamMove(b: Battle, tm: TeamMoveDef, heroes: Fighter[], foes: Fighter[]): Fighter | undefined;
   /** Welke relic (index), of -1 = overslaan. */
@@ -99,11 +104,11 @@ export interface RunLog {
   itemsUsed: number;
   /** per wave-soort: gevechten en hoeveel HP-% het team gemiddeld verloor */
   fights: Record<string, { n: number; turns: number; hpLost: number }>;
-  /** bosses: [wave, gewonnen?] */
-  bosses: Array<{ wave: number; id: string; won: boolean; turns: number }>;
+  /** bosses: [wave, gewonnen?]; `rule` = de regel van Eggman's machine (bossRules.ts), `lost` = hoeveel van je team-HP het kostte, `up` = wie er nog staat */
+  bosses: Array<{ wave: number; id: string; won: boolean; turns: number; rule?: string; lost?: number; up?: number }>;
   /** hoe vaak elke rank (S/A/B/C) */
   ranks?: Record<string, number>;
-  rivals: Array<{ wave: number; id: string; won: boolean }>;
+  rivals: Array<{ wave: number; id: string; won: boolean; turns?: number; lost?: number; up?: number }>;
   /** level van je team (gemiddeld) per 10 waves, en het level van de vijand */
   levels: Array<{ wave: number; team: number; foe: number }>;
   /** duo battles: hoeveel, hoeveel gewonnen, en welke team-moves (en hoe vaak) */
@@ -111,7 +116,35 @@ export interface RunLog {
   duo: { waves: number; won: number; teamMoves: Record<string, number>; gaugeAtEnd: number; soloMoves?: number };
   /** relics aan het eind van de run (in de volgorde waarin je ze kreeg) */
   relics: string[];
+  /** op welke wave je elke relic kreeg (1 = de start-relic) */
+  relicAt: Record<string, number>;
+  /** Twinkle Snow: hoe vaak er iemand bevroor, en hoe vaak daarvan bij de Egg Chaser */
+  frozen?: number;
+  frozenBoss?: number;
+  /** hoe vaak er iemand in een blok ijs kwam te zitten (Egg Chaser) */
+  iced?: number;
+  /** Aero Egg: hoe vaak hij bommen gooide, hoe vaak hij neergehaald werd, en hoe vaak zijn bommen iemand op de bank KO sloegen */
+  aeroRuns?: number;
+  aeroDowns?: number;
+  aeroBench?: number;
+  /** Egg Bomber Tank: hoe vaak hij elke maat afvuurde, en hoe vaak een bom in zijn eigen kanon afging */
+  tankFired?: Record<string, number>;
+  tankBackfires?: number;
+  /** Egg Saucer: hoe vaak zijn hand iemand pakte, hoe vaak die vrijkwam (schilden, wind), hoe vaak hij dichtkneep, en hoe vaak hij ontplofte (en je fighter daarbij KO ging) */
+  handGrabs?: number;
+  handFreed?: number;
+  handGusts?: number;
+  handKos?: number;
+  handBlasts?: number;
+  handBlastKos?: number;
+  /** Super Egg Robo Z: welk type hij werd in fase 2 en 3 */
+  roboTypes?: string[];
+  /** De eindbaas: beurten per deel, en hoe het afliep ('' = gewonnen, anders het deel waarin je verloor; 'boom' = de robot ontplofte) */
+  hyper?: { robo: number; fists: number; egg: number; end: string; types: string[]; hpAt: number[]; upAt: number[]; reset: number; leftAt?: number };
 }
+
+/** Eggman-relics die de sim-speler nooit als start-relic neemt (hij is er een stuk slechter mee) */
+const NO_START = ['mimicChip'];
 
 export class Battle {
   rng: Rng;
@@ -174,7 +207,7 @@ export class Battle {
   log: RunLog;
   // relics (zie src/data/relics.ts en BattleScene)
   relics: string[] = [];
-  relicState: { lifeBelt?: number; melody?: number; flyDmg?: number; speedExtra?: number; chaoEgg?: number; timeAttack?: number; capsule?: number; lastBoss?: string; heatGift?: number; emerlMove?: string } = {};
+  relicState: { lifeBelt?: number; melody?: number; flyDmg?: number; speedExtra?: number; chaoEgg?: number; timeAttack?: number; capsule?: number; lastBoss?: string; heatGift?: number; emerlMove?: string; wind?: number } = {};
   emerlUses: Record<string, number> = {};
   rv = { speedShoes: false, spring: false, melody: false, timeStone: false, powerGloves: false, turns: 0, ruby: false, lightShield: false, flame: false, shield: false, goggles: false };
   timeStopped = new Set<Fighter>();
@@ -187,17 +220,22 @@ export class Battle {
   itemsPerFight() { return ITEMS_PER_FIGHT + (this.has('tailsToolbox') ? 1 : 0); }
 
   /** Experimenten met regels die niet in src/data staan (zie run.ts --exp). */
-  static opts: { noCatch?: boolean; eggPick?: string; noRelics?: boolean; noEggman?: boolean; noStartRelic?: boolean; giveRelics?: string[]; randomRelics?: boolean; noCounters?: boolean; duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; noSoloTeam?: boolean; soloFree?: boolean; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; introBoss?: string; introMods?: { hp: number; atk: number }; introCounter?: CounterId; noMachine?: boolean; noRage?: boolean; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; noCap?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number } = {};
+  static opts: { noGroove?: boolean; noFrost?: boolean; noMirror?: boolean; noWind?: boolean; aeroBlind?: boolean; tankBlind?: boolean; tankCare?: number; handBlind?: boolean; noBossRules?: boolean; noCatch?: boolean; eggPick?: string; noRelics?: boolean; noEggman?: boolean; noStartRelic?: boolean; giveRelics?: string[]; randomRelics?: boolean; noCounters?: boolean; duoReward?: number; noDuo?: boolean; duoMult?: number; duoHp?: number; gaugeMax?: number; noSoloTeam?: boolean; soloFree?: boolean; teamPower?: number; bossRandomType?: boolean; eggmanLevel?: number; introBoss?: string; mainBoss?: string; introMods?: { hp: number; atk: number }; introCounter?: CounterId; noMachine?: boolean; noRage?: boolean; noSash?: boolean; sashMin?: number; dodge?: [number, number]; noTraits?: boolean; tankNoShell?: boolean; extraMult?: number; oldRivals?: boolean; rivalShields?: number; noRivalTraits?: boolean; onlyTrait?: string; noRivalLevel?: boolean; noCap?: boolean; lateRivalMult?: number; guardMax?: number; sashChance?: number; badnikHp?: number; badnikAtk?: number; endless?: boolean; roboHp?: number; roboLevel?: number; roboAtk?: number; noHyper?: boolean; hyperItems?: boolean; faceBlind?: boolean; standBlind?: boolean; saveUp?: number; eggTurns?: number } = {};
 
   constructor(partyIds: string[], private policy: Policy, seed: number, private maxWave = 200) {
     this.rng = seeded(seed);
     this.party = partyIds.map(id => new Fighter(id, 5));
     this.player = this.party[0];
     this.zoneOrder = rollZoneOrder(this.rng);
+    // (in het spel kies je vanaf de derde zone uit twee: de sim neemt er een willekeurige. Zonder dit stond Sunset Hill nooit op wave 40)
+    for (let i = FIXED_ZONES; i < this.zoneOrder.length; i++) {
+      const o = routeOptions(this.zoneOrder, i, this.rng);
+      if (o.length > 1) this.zoneOrder = applyRouteChoice(this.zoneOrder, i, pick(this.rng, o).zone);
+    }
     this.zoneBosses = rollZoneBosses(this.rng);
     this.log = {
       party: partyIds, reached: 0, lostTo: '', lostKind: 'none', per: {}, fights: {}, bosses: [], rivals: [], levels: [], picks: {}, bought: {}, itemsUsed: 0,
-      byZone: {}, duo: { waves: 0, won: 0, teamMoves: {}, gaugeAtEnd: 0 }, relics: [],
+      byZone: {}, duo: { waves: 0, won: 0, teamMoves: {}, gaugeAtEnd: 0 }, relics: [], relicAt: {},
     };
     for (const f of this.party) this.stat(f);
   }
@@ -217,8 +255,9 @@ export class Battle {
   run(): RunLog {
     // start-relic: 1 uit 4 (Tails' keuze), of een vaste set voor een experiment
     for (const id of Battle.opts.giveRelics ?? []) this.addRelic(id);
-    // (de startkeuze is willekeurig: de policy kan starters niet goed vergelijken, zo komt elke starter even vaak voor)
-    if (!Battle.opts.noRelics && !Battle.opts.noStartRelic && !Battle.opts.giveRelics) { const o = startChoices(this.party.map(f => f.def.id), this.rng); this.addRelic(o[Math.floor(this.rng() * o.length)].id); }
+    // (de startkeuze is willekeurig: de policy kan starters niet goed vergelijken, zo komt elke starter even vaak voor.
+    //  Alleen wat niemand bij de start zou nemen valt af: de helft van je HP kwijt, of nooit meer genezen na een boss)
+    if (!Battle.opts.noRelics && !Battle.opts.noStartRelic && !Battle.opts.giveRelics) { const o = startChoices(this.party.map(f => f.def.id), this.rng).filter(r => !NO_START.includes(r.id)); this.addRelic(o[Math.floor(this.rng() * o.length)].id); }
     while (this.wave <= this.maxWave) {
       const won = this.playWave();
       if (!won) break;
@@ -250,7 +289,7 @@ export class Battle {
   private parNow() {
     const kind: FightKind = isFinalWave(this.wave) && !Battle.opts.endless ? 'final' : isMainBossWave(this.wave) ? 'mainBoss'
       : this.isBoss || this.rv.ruby || this.alarmWave ? 'boss' : this.rival ? 'rival' : this.waveDuo ? 'duo' : this.elite ? 'elite' : 'normal';
-    return PAR[kind] + (this.has('timeAttack') ? TIME_ATTACK_PAR : 0);
+    return (this.enemy?.rule ? BOSS_RULES[this.enemy.rule.id].par : parFor(kind, this.wave)) + (this.has('timeAttack') ? TIME_ATTACK_PAR : 0);
   }
   /** Een zone is klaar: de rings van je ranks (en de Ring Bank) erbij, vóór de training. */
   private payZone() {
@@ -269,7 +308,7 @@ export class Battle {
     this.downsAtStart = this.downsNow();
     this.party.forEach(f => {
       // stun, gif, ijs en verlaagde stats blijven hangen tot een Cure Ring of de zone-boss
-      f.evade = 0; f.psychoDone = false; f.windup = ''; f.guarding = false; f.lastMove = '';
+      f.evade = 0; f.psychoDone = false; f.windup = ''; f.guarding = false; f.lastMove = ''; f.held = false;
       if (isGuardian(f)) f.stages.atk = Math.min(0, f.stages.atk);   // Guardian: zijn ATK geldt per wave
       if (f.glovesDef) { f.stages.def -= f.glovesDef; f.glovesDef = 0; }
     });
@@ -304,7 +343,7 @@ export class Battle {
     const ruby = this.rv.ruby;
     this.elite = false;
     const mainBoss = boss && isMainBossWave(this.wave);
-    const id = rivalId ?? (finalBoss ? 'eggrobo' : mainBoss ? mainBossFor(this.wave, this.party.map(f => f.def.id), this.rng) : boss ? (this.wave <= 10 && Battle.opts.introBoss) || zoneBossFor(this.wave, this.zoneBosses) : ruby ? extraZoneBoss(this.wave, this.zoneBosses, this.relicState.lastBoss, this.rng) : pick(this.rng, zone.enemies));
+    const id = rivalId ?? (finalBoss ? 'eggrobo' : mainBoss ? (Battle.opts.mainBoss && !this.party.some(f => f.def.id === Battle.opts.mainBoss) ? Battle.opts.mainBoss : mainBossFor(this.wave, this.party.map(f => f.def.id), this.rng)) : boss ? (this.wave <= 10 && Battle.opts.introBoss) || zoneBossFor(this.wave, this.zoneBosses) : ruby ? extraZoneBoss(this.wave, this.zoneBosses, this.relicState.lastBoss, this.rng) : pick(this.rng, zone.enemies));
     if ((boss && !mainBoss && !finalBoss) || ruby) this.relicState.lastBoss = id;
     this.enemy = new Fighter(id, foeLevelFor(this.wave, !!(boss || this.elite || ruby)) + (rivalId && !Battle.opts.noRivalLevel ? rivalLevelBonus(this.wave) : 0));
     this.charFoe = isCharFoe(id);
@@ -319,12 +358,12 @@ export class Battle {
     this.foeUltUsed = false;
     this.ultStun = undefined;
     this.foeBless = 0;
-    if (this.charFoe && boss) { applyFoeKit(this.enemy); this.enemy.hpMult = SHADOW_BOSS_HP * foeMods(this.wave, 'boss').hp; this.enemy.hp = this.enemy.maxHp; }
+    if (this.charFoe && boss) { applyFoeKit(this.enemy); const sm = shadowBossMods(this.wave); this.enemy.hpMult = sm.hp * foeMods(this.wave, 'boss').hp; this.enemy.atkMult *= sm.atk; this.enemy.hp = this.enemy.maxHp; }
     if (boss) this.enemy.segments = finalBoss ? FINAL_BOSS_SHIELDS : mainBoss ? MAIN_BOSS_SHIELDS : ZONE_BOSS_SHIELDS;
     if (ruby) this.enemy.segments = ZONE_BOSS_SHIELDS;
     if (boss || ruby) this.enemy.stageCap = { def: BOSS_DEF_MAX };
     if (finalBoss) {
-      this.enemy.phase = 1; this.enemy.typeOverride = FINAL_PHASE_TYPES[0];
+      if (Battle.opts.noBossRules) { this.enemy.phase = 1; this.enemy.typeOverride = FINAL_PHASE_TYPES[0]; } else startLearning(this.enemy);
       if (Battle.opts.roboLevel) this.enemy.level += Battle.opts.roboLevel;
       this.enemy.hpMult = Battle.opts.roboHp ?? FINAL_BOSS_HP;
       this.enemy.atkMult = Battle.opts.roboAtk ?? FINAL_BOSS_ATK;
@@ -342,7 +381,6 @@ export class Battle {
       if (!Battle.opts.oldRivals) {
         applyRival(this.enemy);
         if (rivalId === EMERL && this.wave > 10 && this.relicState.emerlMove && !this.enemy.moves.includes(this.relicState.emerlMove)) this.enemy.extraMoves.push(this.relicState.emerlMove);
-        if (this.has('rivalsChallenge')) this.enemy.segments += 1;
         if (Battle.opts.rivalShields !== undefined) this.enemy.segments = Battle.opts.rivalShields;
         if (Battle.opts.noRivalTraits) { this.enemy.rivalTrait = undefined; this.enemy.stages.atk = 0; this.enemy.sashUsed = false; }
         if (Battle.opts.onlyTrait && this.enemy.rivalTrait !== Battle.opts.onlyTrait) { this.enemy.rivalTrait = undefined; this.enemy.stages.atk = 0; this.enemy.sashUsed = false; }
@@ -350,29 +388,39 @@ export class Battle {
       // de rival in zone 1 is zachter: geen counter-trait (zie hierboven) en 2 levels lager
       if (this.wave <= 10) { this.enemy.level = Math.max(1, this.enemy.level - FIRST_RIVAL_LEVEL_DOWN); this.enemy.hp = this.enemy.maxHp; }
     }
-    if (id === 'eggman' && !Battle.opts.noCounters && !Battle.opts.noMachine) {
+    // een machine met een vaste regel (bossRules.ts): die regel en een vast type, geen counter-trait
+    const rule = id === 'eggman' && !Battle.opts.noBossRules && !Battle.opts.noMachine ? ruleFor(zone.id) : undefined;
+    if (rule) { this.enemy.rule = startRule(rule.id); if (rule.shields) this.enemy.segments = rule.shields; if (rule.hp) { this.enemy.hpMult *= rule.hp; this.enemy.hp = this.enemy.maxHp; } }
+    if (id === 'eggman' && !rule && !Battle.opts.noCounters && !Battle.opts.noMachine) {
       const mc = (this.wave <= 10 && Battle.opts.introCounter) || MACHINE_COUNTER[zone.id];
       if (mc && !this.enemy.has(mc)) this.enemy.counters.push(mc);
     }
     if ((boss || ruby || rivalId) && this.has('emeraldReplica')) {
       this.enemy.segments += 1;
-      const extra = (Object.keys(COUNTERS) as CounterId[]).filter(c => !this.enemy.has(c));
+      const extra = (Object.keys(COUNTERS) as CounterId[]).filter(c => !this.enemy.has(c) && !(rule && c === 'quick'));
       if (extra.length) this.enemy.counters.push(pick(this.rng, extra));
     }
-    if (id === 'eggman' || (boss && !mainBoss && Battle.opts.bossRandomType)) this.enemy.typeOverride = pick(this.rng, FIGHTER_TYPES);
+    if (rule) { this.enemy.typeOverride = rule.type; this.diceRoll(); }
+    else if (id === 'eggman' || (boss && !mainBoss && Battle.opts.bossRandomType)) this.enemy.typeOverride = pick(this.rng, FIGHTER_TYPES);
     if (id === 'eggman' && Battle.opts.eggmanLevel) { this.enemy.level += Battle.opts.eggmanLevel; this.enemy.hp = this.enemy.maxHp; }
+    // (Egg Chaser: hij neemt zijn eigen kou mee, dus daar ligt Frostbite nooit stil)
+    if (rule?.id === 'frostWheels') this.zoneCalm = 0;
     this.applyZoneEffect(this.zoneCalm > 0 || finalBoss ? undefined : zone.effect);
+    if (rule?.id === 'frostWheels') for (const f of this.party) f.cold = Math.min(this.frostMax(), f.cold + CHILL.start);
+    this.syncSky();
     // Battle Style "Switch" (standaard): gratis wisselen voor elke wave behalve de eerste
     if (this.wave > 1 && this.party.filter(f => !f.fainted).length > 1) {
       const to = this.policy.preWave(this);
       if (to !== this.player && !to.fainted) this.switchTo(to);
     }
     this.duo = false; this.partner = undefined; this.foes = []; this.teamBless = 0; this.skipUsed = false;
-    if (!boss && !ruby && !this.rival && !this.elite && !Battle.opts.noDuo && this.party.filter(f => !f.fainted).length >= 2 && this.rng() < duoChance(this.wave) * (Battle.opts.duoMult ?? 1) * (this.buffs.signal > 0 ? SIGNAL_DUO : 1)) {
+    if (rule?.id === 'knockOff') this.startHammerTank();
+    else if (!boss && !ruby && !this.rival && !this.elite && !Battle.opts.noDuo && this.party.filter(f => !f.fainted).length >= 2 && this.rng() < duoChance(this.wave) * (Battle.opts.duoMult ?? 1) * (this.buffs.signal > 0 ? SIGNAL_DUO : 1)) {
       this.startDuo(zone.enemies);
     }
     this.chaoCare();
     this.relicWaveStart();
+    this.windStart();
     if (this.rival && this.enemy.rivalTrait === 'boostBandit') stealBoost(this.enemy, this.player, BANDIT_START);
     // rival-truc: Head Start (gratis aanval)
     if (this.rival && this.enemy.rivalTrait === 'headStart') {
@@ -386,18 +434,45 @@ export class Battle {
     for (const f of this.party) {
       f.field = emptyStages();
       if (!this.has('sunglasses')) for (const [k, v] of Object.entries(effect?.stages ?? {})) f.field[k as StageKey] = v;
+      if (effect?.kind !== 'frostbite') f.cold = this.frostMax();
+      f.slippery = effect?.kind === 'mirror' && !this.has('sunglasses') && !Battle.opts.noMirror;
     }
+    if (effect?.kind !== 'wind') this.relicState.wind = 0;
     this.fieldEffect = effect;
   }
+  /** Ice Paradise: gaat een stat-verandering van een move van `att` ook naar `tgt`? (niet als je team een Sunglasses heeft) */
+  private mirrors(att: Fighter, tgt: Fighter) {
+    return this.fieldEffect?.kind === 'mirror' && !Battle.opts.noMirror && !this.has('sunglasses') && !tgt.fainted && this.party.includes(att) !== this.party.includes(tgt);
+  }
+  /** Wie er voor jouw kant in het veld staat (levend). */
+  private fieldHeroes() { return (this.duo ? this.heroes() : [this.player]).filter(f => !f.fainted); }
+  private bigFight() { return isBossWave(this.wave) || this.rv.ruby || !!this.rival; }
+  /**
+   * Een stat omhoog of omlaag (zoals changeStage in BattleScene). `copy`: wie een verhoging van een vijand met de Mimic Chip ook krijgt. Wat Mirror Ice al
+   * kopieerde krijgt niemand nog een keer, en een kopie is van jouw team en dus geen verhoging van een vijand: zo blijft het nooit rondgaan.
+   */
+  private raise(f: Fighter, k: StageKey, by: number, copy = this.fieldHeroes()) {
+    const before = f.stages[k];
+    f.raise(k, by);
+    this.mimicRaise(f, k, f.stages[k] - before, copy);
+  }
+  private mimicRaise(e: Fighter, k: StageKey, n: number, who = this.fieldHeroes()) {
+    if (n <= 0 || this.party.includes(e) || !this.has('mimicChip') || !this.bigFight()) return;
+    for (const f of who) if (!f.fainted) f.raise(k, n);
+  }
+  /** Mimic Chip: een vijand komt met verhoogde stats het veld in. */
+  private mimicStart(foes: Fighter[]) { for (const e of foes) for (const [k, n] of raisesOf(e)) this.mimicRaise(e, k, n); }
 
   // ------------------------------------------------------------------ relics
   addRelic(id: string) {
     if (!RELICS[id] || this.relics.includes(id)) return;
     this.relics.push(id);
+    this.log.relicAt[id] ??= this.wave;
     if (id === 'chaoEgg') this.relicState.chaoEgg = 0;
     if (id === 'fakeEmerald') this.rings += rewardRings(this.wave, FAKE_EMERALD_MONITORS);
     if (id === 'inhibitorRings') this.party.forEach(f => { f.boostMoved = 0; });
     if (id === 'sunglasses') this.applyZoneEffect(this.fieldEffect);
+    if (id === 'winterScarf') this.party.forEach(f => { f.cold += SCARF_TURNS; });
     this.applyRelicStats();
   }
   /** Relic-keuze (de policy kiest). */
@@ -414,7 +489,7 @@ export class Battle {
       f.basicGainPlus = this.has('badnikBattery') ? 1 : 0;
       f.chanceMult = this.has('airNecklace') ? 1.5 : 1;
       f.spdCrit = this.has('airShoes') ? 0.05 : 0;
-      f.hpMult = (this.has('darkGaiaShard') ? 0.85 : 1) * (this.has('mimicChip') ? 0.5 : 1);
+      f.hpMult = (this.has('darkGaiaShard') ? 0.85 : 1) * (this.has('mimicChip') ? EGGMAN.mimicHp : 1);
       f.hp = Math.min(f.hp, f.maxHp);
     }
   }
@@ -428,11 +503,12 @@ export class Battle {
     const ta = Math.min(3, Math.floor((this.relicState.timeAttack ?? 0) / 10));
     if (this.has('timeAttack') && ta > 0) for (const f of team) f.stages.spd = Math.max(f.stages.spd, ta);
     if (this.has('bubbleShield') && this.wave > 10 && this.rng() < 0.5) this.buffs.shieldHit = true;
-    if (this.has('eggEngine') && this.wave % 2 === 0 && this.rng() < 0.5) for (const f of field) if (!f.fainted) f.gainBoost(MAX_BOOST);
-    const big = isBossWave(this.wave) || this.rv.ruby || !!this.rival;
+    if (this.has('eggEngine') && this.wave % 2 === 0 && this.rng() < EGGMAN.engineChance) for (const f of this.party) if (!f.fainted) f.gainBoost(MAX_BOOST);
+    const big = this.bigFight();
     for (const f of this.party) f.counters = [];
-    if (this.has('dashPanel') && big && !this.player.fainted) this.player.gainBoost(1);
+    if (this.has('dashPanel') && big) for (const f of field) if (!f.fainted) f.gainBoost(1);
     if (this.has('mimicChip') && big) { const t = [...new Set(this.foesUp().flatMap(f => f.counters))]; for (const f of this.party) f.counters = [...t]; }
+    this.mimicStart(this.foesUp());
     // Ancient Light: de sim kiest altijd Attack
     if (this.has('ancientLight') && big) for (const f of field) if (!f.fainted) f.raise('atk', 3);
   }
@@ -444,7 +520,7 @@ export class Battle {
     this.hpTick(f);
     if (this.set('fly') >= 3) f.healBuff = 2;
     const foe = this.foesUp()[0];
-    if (this.has('healingRing') && foe && foe.hp > 1) foe.hp -= Math.min(foe.hp - 1, Math.max(1, Math.floor(this.rings * 0.02)));
+    if (this.has('healingRing') && foe && foe.hp > 1) { const n = Math.min(foe.hp - 1, Math.max(1, Math.floor(this.rings * 0.02))); foe.hp -= n; loadCannon(foe.rule, n); }
   }
   private heal(f: Fighter, amount: number) {
     const h = Math.min(f.maxHp - f.hp, Math.ceil(amount * this.healFactor()));
@@ -475,7 +551,7 @@ export class Battle {
     // alle procenten tellen op (zoals in de game); alleen de echte "2x" van Flame Shield vermenigvuldigt
     let m = 1;
     if (this.has('phantomRuby')) m += RUBY_DMG * rubySteps(att.stages);
-    if (this.has('emeraldReplica')) m += REPLICA_PER * this.emeraldPower();
+    if (this.has('emeraldReplica')) m += EGGMAN.replicaPer * this.emeraldPower();
     if (this.has('flameRing')) m += 0.2;
     if (this.has('lifeBelt')) m += (this.relicState.lifeBelt ?? 0) / 100;
     m += (this.relicState.flyDmg ?? 0) / 100;
@@ -524,14 +600,14 @@ export class Battle {
 
   /** counter-traits: Boost Jammer en Anti-Heal zolang zo'n vijand staat */
   lastRivalCounter?: CounterId;
-  private foesUp(): Fighter[] { return this.duo ? this.aliveFoes() : this.enemy && !this.enemy.fainted ? [this.enemy] : []; }
+  private foesUp(): Fighter[] { return this.duo || this.foes.length ? this.aliveFoes() : this.enemy && !this.enemy.fainted ? [this.enemy] : []; }
   private updateAuras() {
     const jam = this.foesUp().some(f => f.has('boostJammer')) ? 1 : 0;
     const battery = this.has('badnikBattery') ? 1 : 0;
     for (const f of this.party) f.costPlus = jam - battery;
     HEAL_FACTOR.value = this.healFactor();
   }
-  private healFactor() { return (this.foesUp().some(f => f.has('antiHeal')) ? 0.5 : 1) * (this.has('eggEngine') && !Battle.opts.noCatch ? 0.75 : 1) * (this.has('jetAnklet') ? 1.2 : 1); }
+  private healFactor() { return (this.foesUp().some(f => f.has('antiHeal')) ? 0.5 : 1) * (this.has('eggEngine') && !Battle.opts.noCatch ? EGGMAN.engineHeal : 1) * (this.has('jetAnklet') ? 1.2 : 1); }
 
   private chaoCare() {
     const cream = this.party.find(f => f.def.passive?.id === 'chaoCare' && !f.fainted);
@@ -562,13 +638,16 @@ export class Battle {
     if (this.player.fainted && !this.handleFaint()) return this.lose(kind, this.enemy.def.id);
     const hpBefore = this.teamHpFrac();
     const foeId = this.enemy.def.id;
-    let turns = 0;
+    let turns = 0, free = false;
     const MAX_TURNS = 200;
     /** gewonnen: boeken, en is er nog iemand over? */
     const won = () => {
+      // (de eindbaas: na Super Egg Robo Z komt meteen de Hyper Eggrobo)
+      if (this.enemy.def.id === 'eggrobo' && !Battle.opts.noBossRules && !Battle.opts.noHyper) { const n = this.hyperEggrobo(turns); if (n < 0) return this.lose(kind, foeId); turns += n; }
       this.recordFight(kind, turns, hpBefore);
-      if (this.isBoss) this.log.bosses.push({ wave: this.wave, id: foeId, won: true, turns });
-      if (this.rival) this.log.rivals.push({ wave: this.wave, id: foeId, won: true });
+      const cost = { turns, lost: Math.max(0, hpBefore - this.teamHpFrac()), up: this.party.filter(f => !f.fainted).length };
+      if (this.isBoss) this.log.bosses.push({ wave: this.wave, id: foeId, won: true, rule: this.enemy.rule?.id, ...cost });
+      if (this.rival) this.log.rivals.push({ wave: this.wave, id: foeId, won: true, ...cost });
       this.winTick();
       this.winWave();
       return this.party.every(f => f.fainted) ? this.lose(kind, foeId) : true;
@@ -576,16 +655,11 @@ export class Battle {
     while (turns++ < MAX_TURNS) {
       this.turn++;
       this.updateAuras();
-      // gratis item voor de beurt
-      if (this.itemsUsed < this.itemsPerFight()) {
-        const use = this.policy.item(this);
-        if (use && (this.bag[use.id] ?? 0) > 0) {
-          this.bag[use.id]--;
-          ITEMS[use.id].use(use.target);
-          this.itemsUsed++;
-          this.log.itemsUsed++;
-        }
-      }
+      this.grooveRoll();
+      // (de eerste keer rolde hij al bij het begin van het gevecht, en een gratis wissel is geen nieuwe ronde)
+      if (turns > 1 && !free) { this.diceRoll(); this.frostRound(); this.cannonRound(); this.gripRound(); }
+      free = false;
+      this.freeItem();
       // Maximum Heat: de beurt na het opladen gaat de duik vanzelf
       const dive = this.player.windup;
       this.player.windup = '';
@@ -594,12 +668,16 @@ export class Battle {
         this.stat(this.player).switches++;
         this.switchTo(a.to);
         // Spring: één keer per gevecht geen gratis beurt voor de vijand
-        if (this.has('mysticMelody') && this.rv.melody && (this.relicState.melody ?? 0) < 5) { this.rv.melody = false; this.relicState.melody = (this.relicState.melody ?? 0) + 1; continue; }
+        if (this.has('mysticMelody') && this.rv.melody && (this.relicState.melody ?? 0) < 5) { this.rv.melody = false; this.relicState.melody = (this.relicState.melody ?? 0) + 1; free = true; continue; }
         const move = this.pickEnemyMove();
         this.enemy.chargeReady = this.enemy.charged;
         this.act(this.enemy, this.player, move);
         this.tickSuper();
-        if (this.player.fainted && !this.handleFaint()) return this.lose(kind, foeId);
+        // (Egg Saucer: zijn knal is het einde van het gevecht, ook als er daarna iemand anders voor je fighter in moet)
+        if (this.blownUp()) return this.lose(kind, foeId);
+        if (this.enemy.fainted && this.enemy.rule?.id === 'bigHand') return won();
+        // (na een KO begint er in het spel meteen een nieuwe ronde, dus dan loopt er niks af)
+        if (this.player.fainted) { if (!this.handleFaint()) return this.lose(kind, foeId); continue; }
         this.endOfTurn();
         if (this.enemy.fainted) return won();
         this.calmTick();
@@ -608,8 +686,9 @@ export class Battle {
         continue;
       }
       this.runTurn(a.move, a.ally);
+      if (this.blownUp()) return this.lose(kind, foeId);
       if (this.enemy.fainted) return won();
-      if (this.player.fainted && !this.handleFaint()) return this.lose(kind, foeId);
+      if (this.player.fainted) { if (!this.handleFaint()) return this.lose(kind, foeId); continue; }
       this.endOfTurn();
       // (Debris Storm kan hem aan het eind van de beurt nog neerslaan)
       if (this.enemy.fainted) return won();
@@ -621,6 +700,101 @@ export class Battle {
     // te lang (zou niet moeten): telt als verloren
     this.log.lostTo = 'stalled';
     return this.lose(kind, `stalled:${foeId}`);
+  }
+
+  /** Een gratis item voor de beurt (hooguit `itemsPerFight` per gevecht). */
+  private freeItem() {
+    if (this.itemsUsed >= this.itemsPerFight()) return;
+    const use = this.policy.item(this);
+    if (!use || (this.bag[use.id] ?? 0) <= 0) return;
+    this.bag[use.id]--;
+    ITEMS[use.id].use(use.target);
+    this.itemsUsed++;
+    this.log.itemsUsed++;
+  }
+
+  // ------------------------------------------------------------------ de Hyper Eggrobo (deel 2 en 3 van de eindbaas; Two Fists en Last Stand in bossRules.ts)
+  /** De vuisten die nog staan, de voorste (waar je fighter naar kijkt) eerst. */
+  fists() { return this.foes.filter(f => fistOf(f) && !f.fainted).sort((a, b) => Number(b === this.enemy) - Number(a === this.enemy)); }
+  /** Je fighter draait zich naar deze vuist om (dat kost niks): die is nu `enemy`, en de andere is achter hem. */
+  private face(f: Fighter) {
+    this.enemy = f;
+    faceFist(f, this.foes.find(x => x !== f && !x.fainted));
+  }
+  /** Is er net een vuist kapot, dan kijkt je fighter naar de andere. */
+  private fistCheck() { const f = this.fists()[0]; if (f) this.face(f); }
+
+  /** Meteen na Super Egg Robo Z: eerst de twee vuisten, dan Eggman zelf in zijn open cockpit. Geeft terug hoeveel beurten het duurde, of -1 als je verloor. */
+  private hyperEggrobo(roboTurns: number): number {
+    const robo = this.enemy, last = () => this.party.filter(f => !f.fainted).length <= 1;
+    const log = this.log.hyper = { robo: roboTurns, fists: 0, egg: 0, end: 'fists', types: [] as string[], hpAt: [] as number[], upAt: [] as number[], reset: 0 } as NonNullable<RunLog['hyper']>;
+    /** een deel is klaar: de beurt telt gewoon af (gif, Guardian Chao), en je team geneest niet */
+    const next = () => { this.statusTick(this.player, last()); this.calmTick(); this.flinched.clear(); this.timeStopped.clear(); log.hpAt.push(this.teamHpFrac()); log.upAt.push(this.party.filter(f => !f.fainted).length); if (Battle.opts.hyperItems) this.itemsUsed = 0; return !this.player.fainted || this.handleFaint(); };
+    if (!next()) return -1;
+    this.foes = makeFists(robo, robo.segments - FINAL_BOSS_SHIELDS);
+    this.face(this.foes[0]);
+    for (let turns = 1; turns < 200; turns++) {
+      const stand = this.enemy.rule?.id === 'lastStand' ? this.enemy.rule : undefined;
+      this.turn++;
+      this.updateAuras();
+      const up = this.fists();
+      if (up.length > 1) this.face(Battle.opts.faceBlind ? pick(this.rng, up) : this.policy.face?.(this, up) ?? up[0]);
+      this.freeItem();
+      const dive = this.player.windup;
+      this.player.windup = '';
+      const a: Action = dive ? { kind: 'move', move: MOVES[dive] } : this.policy.action(this);
+      if (a.kind === 'switch') {
+        this.stat(this.player).switches++;
+        this.switchTo(a.to);
+        if (this.has('mysticMelody') && this.rv.melody && (this.relicState.melody ?? 0) < 5) { this.rv.melody = false; this.relicState.melody = (this.relicState.melody ?? 0) + 1; turns--; continue; }
+        for (const e of stand ? [this.enemy] : this.fists()) this.foeActs(e);
+        this.tickSuper();
+      } else this.runTurn(a.move, a.ally);
+      if (stand) log.egg++; else log.fists++;
+      const down = () => (stand ? this.enemy.fainted : !this.fists().length);
+      let ended = false;
+      if (!down()) {
+        if (this.player.fainted) { if (!this.handleFaint()) return -1; }
+        else {
+          this.endOfTurn();
+          this.fistCheck();
+          ended = !down();
+          if (ended) { this.calmTick(); if (this.player.fainted && !this.handleFaint()) return -1; }
+        }
+      }
+      if (down()) {
+        if (stand) { log.end = ''; log.leftAt = stand.left; return turns; }
+        // allebei de vuisten stuk: het midden gaat open
+        if (!next()) return -1;
+        this.foes = [];
+        this.enemy = makeLastEggman(robo);
+        if (Battle.opts.eggTurns) this.enemy.rule!.left = Battle.opts.eggTurns;
+        log.end = 'egg';
+        continue;
+      }
+      if (stand && standRound(stand)) { log.end = 'boom'; return -1; }
+    }
+    return -1;
+  }
+  /** Een vijand is aan de beurt (de vuist achter je kan het ook zijn: `enemy` wijst dan even naar hem). */
+  private foeActs(e: Fighter) {
+    if (e.fainted || this.player.fainted) return;
+    const was = this.enemy;
+    this.enemy = e;
+    const move = this.pickEnemyMove();
+    e.chargeReady = e.charged;
+    this.act(e, this.player, move);
+    if (this.tagged) this.tagOut(e);
+    this.enemy = was;
+    this.fistCheck();
+  }
+  /** Tag Guard ving de klap: hij wisselt met een teamgenoot, en die slaat meteen gratis. */
+  private tagOut(e: Fighter) {
+    this.tagged = false;
+    const alive = this.bench();
+    if (this.player.fainted || e.fainted || !alive.length) return;
+    this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]);
+    this.tagHit(this.player, e);
   }
 
   private teamHpFrac() {
@@ -638,13 +812,24 @@ export class Battle {
   private lose(kind: RunLog['lostKind'], foe: string) {
     this.log.lostKind = kind;
     this.log.lostTo = foe;
-    if (this.isBoss) this.log.bosses.push({ wave: this.wave, id: foe, won: false, turns: 0 });
+    if (this.isBoss) this.log.bosses.push({ wave: this.wave, id: foe, won: false, turns: 0, rule: (this.foes.find(f => f.rule) ?? this.enemy).rule?.id });
     if (this.rival) this.log.rivals.push({ wave: this.wave, id: foe, won: false });
     return false;
   }
 
   // ------------------------------------------------------------------ beurt
   pickEnemyMove(): MoveDef {
+    const e = this.enemy;
+    if (e.rule?.id === 'bigHand') e.rule.prey = this.bench().length;
+    if (e.rule && !ownMoves(e.rule)) return MOVES[ruleMove(e.rule, onLastShield(e))];
+    if (e.def.part) return MOVES[e.def.moves[0]];
+    // Ice Paradise: ook de vijand doet nooit twee keer achter elkaar hetzelfde
+    const m = this.pickEnemyMoveRaw();
+    if (this.fieldEffect?.kind !== 'mirror' || Battle.opts.noMirror || m.id !== e.lastMove) return m;
+    const other = e.moves.filter(id => id !== m.id && MOVES[id] && !MOVES[id].heal).map(id => MOVES[id]);
+    return other.length ? pick(this.rng, other) : m;
+  }
+  private pickEnemyMoveRaw(): MoveDef {
     const e = this.enemy;
     // boss-Shadow en rival-Tails (Overcharge): onder de helft één keer de ultimate
     if (this.charFoe && (this.isBoss || e.rivalTrait === 'overcharge') && e.def.ultimate && !this.foeUltUsed && e.hp < e.maxHp * 0.5) {
@@ -668,6 +853,64 @@ export class Battle {
     return Battle.opts.noTraits ? normal() : traitMove(e, normal);
   }
 
+  // ---- Music Plant, Feel the Groove (zoneFx.ts): elke ronde een noot voor jou en voor de vijand. Alleen 1 tegen 1, niet in een duo.
+  private beat = new Map<Fighter, { now?: Note; last?: Note; got: Set<Note>; encore?: boolean }>();
+  /** Wrong Note of de Encore van de ander: die is deze ronde zijn beurt kwijt (je ziet het voor je kiest) */
+  offBeat = new Set<Fighter>();
+  private noteOn(f: Fighter, n: Note) { return this.beat.get(f)?.now === n; }
+  private grooveRoll() {
+    this.offBeat.clear();
+    if (this.fieldEffect?.kind !== 'groove' || Battle.opts.noGroove) { this.beat.clear(); return; }
+    const two = [this.player, this.enemy].map(f => { const b = this.beat.get(f) ?? { got: new Set<Note>() }; this.beat.set(f, b); return { f, b }; });
+    two.forEach(({ b }, i) => {
+      b.now = undefined;
+      if (b.encore) { b.encore = false; b.got.clear(); this.offBeat.add(two[1 - i].f); } else b.now = b.last = rollNote(b.last, this.rng);
+    });
+    // Harmony: dezelfde noot, dan doen ze allebei niks
+    if (two[0].b.now && two[0].b.now === two[1].b.now) two[0].b.now = two[1].b.now = undefined;
+    for (const { f, b } of two) {
+      if (!b.now) continue;
+      b.got.add(b.now);
+      if (b.got.size >= 4) b.encore = true;
+      if (b.now === 'wrong' && canStun(f) && !chaosControlled(f)) this.offBeat.add(f);
+    }
+    if (this.offBeat.has(this.enemy) && this.enemy.rule?.id === 'feedback') discsOff(this.enemy.rule);
+  }
+  /** Egg Cube: aan het begin van elke ronde, vóór je kiest, rolt hij naar een andere kant (niet na een beurt die hij kwijt was). */
+  private diceRoll() {
+    const e = this.enemy;
+    if (e.rule?.id === 'rollDice' && !e.fainted) rollDice(e.rule, onLastShield(e), e.stun + (this.timeStopped.has(e) ? 1 : 0), this.rng);
+  }
+  /** Egg Chaser: aan het begin van elke ronde wordt wie er staat warmer van een kapot schild, smelt het ijs op de bank, en kost de Blizzard iedereen ACC. */
+  private frostRound() {
+    const e = this.enemy;
+    if (e.rule?.id !== 'frostWheels' || e.fainted) return;
+    const { warm, acc } = frostRound(e.rule);
+    if (warm && this.getsCold(this.player)) this.player.cold = Math.min(this.frostMax(), this.player.cold + warm);
+    for (const f of this.party) { f.field.acc = -acc; if (f.fainted) f.iced = 0; else if (f !== this.player && f.iced > 0) f.iced--; }
+  }
+  /** Egg Bomber Tank: aan het begin van elke ronde zit er een nieuwe bom in zijn kanon, zo groot als je hem vorige beurt raakte. */
+  private cannonRound() {
+    const e = this.enemy;
+    if (e.rule?.id === 'returnFire' && !e.fainted) reload(e.rule, e.maxHp / e.segments, onLastShield(e));
+  }
+  /** Egg Saucer: aan het begin van elke ronde kan een open hand weer grijpen. */
+  private gripRound() {
+    const e = this.enemy;
+    if (e.rule?.id === 'bigHand' && !e.fainted) handRound(e.rule, this.bench().length);
+  }
+  /** Hij verliest zijn beurt met een bom in zijn kanon: die gaat daar af. */
+  private backfire(e: Fighter) {
+    if (!loadedBomb(e.rule)) return;
+    const cap = shieldCap(e, backfire(e.rule!, e.maxHp / e.segments));
+    e.hp = Math.max(0, e.hp - cap.damage);
+    this.log.tankBackfires = (this.log.tankBackfires ?? 0) + 1;
+    if (!e.fainted && cap.broken && !Battle.opts.noRage) this.shieldBroke(e, cap.broken);
+  }
+  private grooveEnd() {
+    for (const f of [this.player, this.enemy]) if (!f.fainted && this.noteOn(f, 'breather')) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * BREATHER_HEAL));
+  }
+
   private runTurn(playerMove: MoveDef, ally?: Fighter) {
     const enemyMove = this.pickEnemyMove();
     this.enemy.chargeReady = this.enemy.charged;
@@ -675,48 +918,115 @@ export class Battle {
     this.turnStart();
     const shoes = this.has('speedShoes') && this.rv.speedShoes && isAttack(playerMove);
     if (shoes) this.rv.speedShoes = false;
-    const playerFirst = shoes ? true : this.enemy.has('quick') ? false : playerMove.priority !== enemyMove.priority ? playerMove.priority > enemyMove.priority : this.player.spd >= this.enemy.spd;
-    const order: Array<'p' | 'e'> = playerFirst ? ['p', 'e'] : ['e', 'p'];
+    const playerFirst = shoes ? true : this.enemy.has('quick') ? false : playerMove.priority !== enemyMove.priority ? playerMove.priority > enemyMove.priority
+      : this.noteOn(this.player, 'syncope') !== this.noteOn(this.enemy, 'syncope') ? this.player.spd <= this.enemy.spd : this.player.spd >= this.enemy.spd;
+    const order: Array<'p' | 'e' | Fighter> = playerFirst ? ['p', 'e'] : ['e', 'p'];
     // solo: een team-move kost je beurt (met soloFree niet)
     const teamed = this.soloTeamMove() && !Battle.opts.soloFree;
+    this.fistCheck();
     if (this.enemy.fainted) return;
+    // (Hyper Eggrobo: ze vallen allebei aan, en de vuist achter je komt altijd na de vuist waar je naar kijkt)
+    const [front, behind] = this.fists();
+    if (front) order[order.indexOf('e')] = front;
+    if (behind) order.splice(!playerFirst && this.player.spd >= behind.spd ? 2 : order.indexOf(front) + 1, 0, behind);
     this.flinched.clear();
     const user = this.player;
     for (const side of order) {
+      if (side instanceof Fighter) { this.foeActs(side); continue; }
       if (side === 'p' && (this.player !== user || teamed)) continue;
-      const [att, tgt, move] = side === 'p' ? [this.player, this.enemy, playerMove] : [this.enemy, this.player, enemyMove];
+      // (de vuist waar hij naar keek ging net kapot: hij draait zich om naar de andere)
+      if (this.foes.length) this.fistCheck();
+      // (Egg Saucer: wat zijn hand doet hangt af van jouw move, en hij komt altijd als laatste)
+      const [att, tgt, move] = side === 'p' ? [this.player, this.enemy, playerMove] : [this.enemy, this.player, this.enemy.rule?.id === 'bigHand' ? this.pickEnemyMove() : enemyMove];
       if (att.fainted || tgt.fainted) continue;
+      if (this.foes.length) { this.lastLanded = false; this.lastDealt = 0; }
       this.act(att, tgt, move, att === this.player ? ally : undefined);
+      // Super Combo, Thunder Shoot en zo raken allebei de vuisten, en Shadow's Chaos Spear vliegt door naar de andere
+      if (side === 'p' && move.spread && this.lastLanded && !att.fainted && behind && !behind.fainted && behind !== tgt) this.spreadTo(att, behind, move);
+      else if (side === 'p' && behind !== tgt) this.spearTo(att, behind, move);
+      this.fistCheck();
       // solo: elke aanval die je doet vult de team-meter (geraakt worden niet)
       if (side === 'p' && isAttack(move) && this.party.length > 1 && !Battle.opts.noSoloTeam) this.teamGauge = Math.min(Battle.opts.gaugeMax ?? TEAM_GAUGE_MAX, this.teamGauge + 1);
       const e = this.enemy;
-      if (side === 'e' && this.tagged) {
-        this.tagged = false;
-        const alive = this.party.filter(f => !f.fainted && f !== this.player);
-        if (!this.player.fainted && !e.fainted && alive.length) { this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]); this.tagHit(this.player, e); }
-      }
+      if (side === 'e' && this.tagged) this.tagOut(e);
       if (side === 'p' && e.rivalTrait === 'copycat' && !e.fainted && !e.moves.includes(move.id) && (move.cost ?? 0) < MAX_BOOST && !move.ally && !move.fillDebris && !move.storm && move.guardKind !== 'catch' && e.extraMoves.length < EMERL_COPY_MAX) e.extraMoves.push(move.id);
       if (side === 'p' && shoes && !att.fainted) att.gainBoost(1);
       // Glove Punch (Tails): raak = wisselen met een teamgenoot (U-turn)
       if (side === 'p' && move.pivot && this.lastLanded && !att.fainted && !this.enemy.fainted) {
-        const alive = this.party.filter(f => !f.fainted && f !== att);
+        const alive = this.bench();
         const baton = move.baton ? raisesOf(att) : move.stealRaises ? this.stolen : [];
         if (!alive.length && move.stealRaises) for (const [k, v] of baton) att.raise(k, v);
         if (alive.length) { this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]); for (const [k, v] of baton) this.player.raise(k, v); for (const [k, v] of Object.entries(move.pivotStages ?? {})) this.player.raise(k as StageKey, v ?? 0); if (this.has('gloveSpring')) this.gloveSpringFor = this.player; }
       }
     }
     this.flinched.clear();
+    ruleRoundEnd(this.enemy);
     this.player.guarding = false;
     this.player.debrisSafe = false;
     this.tickSuper();
   }
 
+  /** Een move die alle vijanden raakt: dezelfde klap op de andere (wat maar een keer gebeurt, gebeurde bij de eerste). */
+  private spreadTo(att: Fighter, other: Fighter, move: MoveDef) {
+    const was = this.enemy;
+    this.enemy = other;
+    this.doAttack(att, other, { ...move, power: move.power + (move.perDebris ?? 0) * att.debrisThrown, perDebris: undefined, throwDebris: undefined, noLift: true, selfStages: undefined, teamTwirl: undefined, clearField: undefined }, undefined, 0, 1, false);
+    this.enemy = was;
+  }
+
+  /** Ultimate Lifeform (Shadow): zijn klap raakt de andere vijand ook, voor de helft (duo battles en de twee vuisten). */
+  private spearTo(att: Fighter, other: Fighter | undefined, move: MoveDef) {
+    if (!other || other.fainted || att.fainted || move.spread || !this.lastLanded || this.lastDealt <= 0 || !chaosControlled(att)) return;
+    const cap = shieldCap(other, Math.max(1, Math.round(chaosSpearSplash(this.lastDealt) * ruleTaken(other)))), before = other.hp;
+    other.hp = Math.max(0, other.hp - cap.damage);
+    this.stat(att).dmg += before - other.hp;
+    if (other.fainted) { this.stat(att).kos++; att.gainBoost(LIFEFORM_KO_BOOST); }
+    else if (cap.broken && !Battle.opts.noRage) this.shieldBroke(other, cap.broken);
+  }
+
   private act(att: Fighter, tgt: Fighter, move: MoveDef, ally?: Fighter) {
+    // Egg Totem (Feedback): hoeveel Boost kost deze move echt, en zat hij vóór de move al op zijn laatste schild?
+    const boost = this.party.includes(att) ? att.paysFor(move) : 0, totem = boost > 0 ? this.foesUp().find(f => f.rule?.id === 'feedback') : undefined, was = !!totem && onLastShield(totem);
+    const lost = this.actInner(att, tgt, move, ally) === 'lost';
+    if (lost) this.backfire(att);
+    else if (att.rule?.id === 'returnFire') (this.log.tankFired ??= {})[move.id] = (this.log.tankFired[move.id] ?? 0) + 1;
+    // Eggman's boss: na zijn beurt door naar de volgende stap van zijn regel (beurt kwijt = opnieuw opladen)
+    if (att.rule && !att.fainted) {
+      ruleNext(att.rule, { lost, last: onLastShield(att) });
+      const up = BOSS_RULES[att.rule.id].gainSpd;
+      if (up && !lost) this.raise(att, 'spd', up);
+    }
+    this.syncSky();
+    if (this.duo) this.hammerCheck();
+    if (totem && !lost) this.feedback(totem, att, boost, was);
+  }
+  /** Aero Egg: hangt hij nu buiten bereik? Dan kan je team alleen moves kiezen die daar bij komen. */
+  private syncSky() { const up = isHigh(this.enemy) && !this.enemy.fainted && !(this.has('ridersGoggles') && this.rv.goggles); for (const f of this.party) f.skyFoe = up; }
+  /** Egg Totem: elk punt Boost dat een move kostte zet een schijf aan; branden er genoeg, dan slaat hij meteen terug. */
+  private feedback(e: Fighter, hero: Fighter, boost: number, last: boolean) {
+    const r = e.rule!;
+    if (e.fainted || hero.fainted) return;
+    if (e.stun > 0 || this.flinched.has(e) || this.timeStopped.has(e) || this.offBeat.has(e)) return discsOff(r);
+    if (!lightDiscs(r, last, boost)) return;
+    const landed = this.lastLanded, crit = this.lastCrit;
+    this.doAttack(e, hero, MOVES.feedback, undefined, 0, 1, false);
+    this.lastLanded = landed; this.lastCrit = crit;
+    discsOff(r);
+    // (Tag Guard ving de klap: hij wisselt meteen)
+    if (this.tagged && !this.duo) {
+      this.tagged = false;
+      const alive = this.bench();
+      if (!hero.fainted && !e.fainted && alive.length) { this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]); this.tagHit(this.player, e); }
+    }
+  }
+  private actInner(att: Fighter, tgt: Fighter, move: MoveDef, ally?: Fighter): 'lost' | void {
     if (att === this.player) this.stat(att).turns++;
     if (att.def.id === EMERL && move.id !== 'spinAttack') this.emerlUses[move.id] = (this.emerlUses[move.id] ?? 0) + 1;
-    if (this.timeStopped.has(att)) { this.timeStopped.delete(att); return; }
-    if (att.stun > 0) { att.stun--; return; }
-    if (this.flinched.has(att)) return;
+    if (this.timeStopped.has(att)) { this.timeStopped.delete(att); return 'lost'; }
+    if (att.iced > 0) { att.iced--; return 'lost'; }
+    if (att.stun > 0) { att.stun--; return 'lost'; }
+    if (this.flinched.has(att)) return 'lost';
+    if (this.offBeat.has(att)) return 'lost';
     att.lastMove = move.id;
     const freeUse = att.isFree(move);
     if (att === this.player) {
@@ -735,7 +1045,7 @@ export class Battle {
     let dmgBonus = blessed ? 1 + BLESS_BONUS : 1;
     if (this.teamBless > 0 && this.party.includes(att)) dmgBonus *= 1 + this.teamBlessBonus;
     if (att !== this.player && att.charged && att.chargeReady && move.power > 0) { att.charged = false; dmgBonus *= chargeMult(att); }
-    if (att.soothed && isAttack(move)) { att.soothed = false; dmgBonus *= 0.5; }
+    if (att.soothed && isAttack(move) && !isKo(move)) { att.soothed = false; dmgBonus *= 0.5; }
     if (tgt.markedBy && this.party.includes(att) && isAttack(move)) { tgt.markedBy = ''; dmgBonus *= 1 + MARK_BONUS; }
     if (this.party.includes(att)) {
       const aimed = this.has('ridersGoggles') && isAttack(move) && this.rv.goggles;
@@ -756,7 +1066,20 @@ export class Battle {
         if (!this.lastLanded || att.fainted || tgt.fainted) break;
       }
       this.lastLanded = hits > 0;
-    } else this.doAttack(att, tgt, move, ally, critBonus, dmgBonus, freeUse);
+    } else if (this.noteOn(att, 'staccato') && isAttack(move) && !isKo(move)) {
+      // Staccato: twee klappen van 60% (wat één keer gebeurt, gebeurt bij de eerste)
+      const part = { ...move, power: move.power * STACCATO_POWER };
+      this.doAttack(att, tgt, part, ally, critBonus, dmgBonus, freeUse);
+      const first = this.lastLanded;
+      if (!att.fainted && !tgt.fainted) this.doAttack(att, tgt, { ...part, selfStages: undefined, recoil: undefined }, ally, critBonus, dmgBonus, freeUse);
+      this.lastLanded ||= first;
+    } else {
+      this.doAttack(att, tgt, move, ally, critBonus, dmgBonus, freeUse);
+      // de hamer van de Egg Hammer Tank II gaat in dezelfde zwaai door naar de ander
+      const also = this.alsoHit;
+      this.alsoHit = undefined;
+      if (also) { const back = this.ctx(also, att); this.doAttack(att, also, move, ally, critBonus, dmgBonus, freeUse); back(); }
+    }
     att.ultSpent = 0;
     att.dodged = false;
     if (isAttack(move)) att.focused = false;
@@ -786,21 +1109,31 @@ export class Battle {
     const c = luckyExtraChance(att, move);
     return this.teamChance(att, c > 0 && this.party.includes(att) && this.has('longHammer') ? Math.max(c, 0.5) : c);
   }
+  /** Egg Hammer Tank II: deze held raakt de hamer ook */
+  private alsoHit?: Fighter;
   private formFresh = new Set<Fighter>();
   private tickForm(f: Fighter) {
     if (!f?.form || this.formFresh.delete(f)) return;
     const fm = FORMS[f.form];
     f.formTurns--;
-    if (f.formTurns > 0 && !f.fainted) { if (fm.debris) f.debris = MAX_DEBRIS; for (const [k, v] of Object.entries(fm.raises)) f.raise(k as StageKey, v); } else f.leaveForm();
+    if (f.formTurns > 0 && !f.fainted) { if (fm.debris) f.debris = MAX_DEBRIS; for (const [k, v] of Object.entries(fm.raises)) this.raise(f, k as StageKey, v); } else f.leaveForm();
   }
   private lastLanded = false;
+  /** schade van de laatste actie (alle klappen samen, ook wat er na een KO over was): daar rekent Shadow's Chaos Spear mee */
+  private lastDealt = 0;
   private doAttack(att: Fighter, tgt: Fighter, move: MoveDef, ally: Fighter | undefined, critBonus: number, dmgBonus: number, freeUse: boolean) {
     const isPlayer = att === this.player;
+    if (move.rule === 'charge' || move.rule === 'shock') return;
+    if (move.rule === 'crank') { const ham = this.foes.find(f => f.def.part); if (ham) this.raise(ham, 'atk', KNOCK.atkUp); return; }
+    if (move.rule === 'heal') { att.hp += Math.min(att.maxHp - att.hp, Math.ceil(att.maxHp * HAMMER.heal)); return; }
+    if (move.rule === 'climb') return;
+    if (move.rule === 'grab' || move.rule === 'sweep' || move.rule === 'crush') return this.bigHand(att, move);
+    if ((move.rule === 'bombs' || move.rule === 'huge') && !this.bombing) return this.bombRun(att, move, dmgBonus);
     if (move.heal || move.teamHeal) return this.doHeal(att, move, ally ?? att);
     if (move.charge) { att.charged = true; return; }
     if (move.guard) { att.guardMove = move.id; if (move.guardKind === 'team') this.teamGuard = TEAM_GUARD_HITS; else att.guarding = true; return; }
     if (move.windup) { att.windup = move.windup; return; }
-    if (move.form) { att.enterForm(move.form); this.formFresh.add(att); for (const [k, v] of Object.entries(FORMS[move.form].raises)) att.raise(k as StageKey, v); return; }
+    if (move.form) { att.enterForm(move.form); this.formFresh.add(att); for (const [k, v] of Object.entries(FORMS[move.form].raises)) this.raise(att, k as StageKey, v); return; }
     if (move.boostRange) { att.gainBoost(move.boostRange[0] + Math.floor(this.rng() * (move.boostRange[1] - move.boostRange[0] + 1))); if (move.recoil) { att.hp -= Math.min(att.hp - 1, Math.ceil(att.maxHp * move.recoil)); if (this.party.includes(att)) this.hpTick(att); } for (const [k, v] of Object.entries(move.selfStages ?? {})) att.raise(k as StageKey, v ?? 0);
       if (move.teamBoost && this.party.includes(att)) for (const f of this.party) if (f !== att && !f.fainted) f.gainBoost(move.teamBoost);
       if (move.focus) att.focused = true;
@@ -810,6 +1143,7 @@ export class Battle {
     let hit = calcHit(att, tgt, move, this.rng, isPlayer ? critBonus : 0, dmgBonus);
     const status = move.power === 0;
     if (status) hit = { damage: 0, crit: false, missed: false, effect: 1 };
+    let ko = isKo(move);
     const drain = att.rivalTrait === 'boostBandit' && this.rng() >= BANDIT_CHANCE ? 0 : drainOf(att, move);
     const hero = this.party.includes(att);
     const big = isBossWave(this.wave) || this.rv.ruby || !!this.rival;
@@ -817,26 +1151,26 @@ export class Battle {
       this.rv.spring = false;
       if (this.rng() < 0.3) hit = { ...hit, missed: true, damage: 0, crit: false };
     }
-    if (!hero && !hit.missed && !status && this.party.includes(tgt) && this.set('power') >= 3 && this.rng() < 0.15) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * 0.7)) };
+    if (!hero && !hit.missed && !status && !ko && this.party.includes(tgt) && this.set('power') >= 3 && this.rng() < 0.15) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * 0.7)) };
     const hammerHit = hero && !hit.missed && !status && this.has('hammerGloves') && (hit.crit || !!move.multiHit);
     if (hammerHit) hit = { ...hit, damage: Math.max(1, Math.round(hit.damage * 1.1)) };
     if (!hero && !hit.missed && !status && this.party.includes(tgt) && this.has('lightShield') && this.wave <= 10 && this.rv.lightShield) { this.rv.lightShield = false; hit = { ...hit, missed: true, damage: 0, crit: false }; }
-    if (!hero && !hit.missed && !status && this.party.includes(tgt) && this.has('bubbleShield') && this.wave <= 10) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * 0.6)) };
-    if (!hero && !hit.missed && !status && this.party.includes(tgt) && this.has('masterShard') && this.emeraldPower() === 0) hit = { ...hit, damage: Math.ceil(hit.damage * SHARD_TAKEN) };
-    if (!hero && !hit.missed && !status && this.party.includes(tgt) && this.has('phantomRuby')) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * (1 - RUBY_GUARD * rubySteps(tgt.stages)))) };
-    if (!hero && !hit.missed && !status && this.party.includes(tgt) && this.buffs.guardTurns > 0) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * GUARDIAN_TAKEN)) };
+    if (!hero && !hit.missed && !status && !ko && this.party.includes(tgt) && this.has('bubbleShield') && this.wave <= 10) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * 0.6)) };
+    if (!hero && !hit.missed && !status && !ko && this.party.includes(tgt) && this.has('masterShard') && this.emeraldPower() === 0) hit = { ...hit, damage: Math.ceil(hit.damage * SHARD_TAKEN) };
+    if (!hero && !hit.missed && !status && !ko && this.party.includes(tgt) && this.has('phantomRuby')) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * (1 - RUBY_GUARD * rubySteps(tgt.stages)))) };
+    if (!hero && !hit.missed && !status && !ko && this.party.includes(tgt) && this.buffs.guardTurns > 0) hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * GUARDIAN_TAKEN)) };
     if (!isPlayer && !hit.missed && this.party.includes(tgt)) {
       if (this.dodgeFirst) {
         this.dodgeFirst = false;
         hit = { ...hit, missed: true, damage: 0, crit: false };
-      } else if (this.waveShield || this.buffs.shieldHit) {
+      } else if (!ko && (this.waveShield || this.buffs.shieldHit)) {
         hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * SHIELD_FACTOR)) };
         if (!this.waveShield) this.buffs.shieldHit = false;
       }
     }
     let dodged = false;
-    if (tgt.evade > 0) { tgt.evade--; hit = { ...hit, missed: true, damage: 0, crit: false }; dodged = true; }
-    else if (!hit.missed && !status && !move.sure && (move.cost ?? 0) < MAX_BOOST && this.rng() < this.dodge(tgt, att) + (this.party.includes(tgt) && this.set('speed') >= 3 && !att.has('lockOn') ? 0.15 : 0)) { hit = { ...hit, missed: true, damage: 0, crit: false }; dodged = true; }
+    if (tgt.evade > 0 && !tgt.iced) { tgt.evade--; hit = { ...hit, missed: true, damage: 0, crit: false }; dodged = true; }
+    else if (!hit.missed && !status && !move.sure && (move.cost ?? 0) < MAX_BOOST && this.rng() < (tgt.iced > 0 ? 0 : this.dodge(tgt, att) + (this.party.includes(tgt) && this.set('speed') >= 3 && !att.has('lockOn') ? 0.15 : 0))) { hit = { ...hit, missed: true, damage: 0, crit: false }; dodged = true; }
     if (dodged) tgt.dodged = true;
     if (dodged && this.party.includes(tgt) && this.has('bounceBracelet') && !tgt.fainted) tgt.gainBoost(1);
     if (dodged && this.party.includes(tgt) && tgt.def.id === 'sonic' && this.has('chiliDog') && !tgt.fainted && !att.fainted && !move.counter) this.doAttack(tgt, att, { ...MOVES.counterPunch, power: 80 }, undefined, 0, this.relicDamage(tgt, att, MOVES.counterPunch), false);
@@ -846,12 +1180,12 @@ export class Battle {
       tgt.guarding = false;
       const kind = MOVES[tgt.guardMove]?.guardKind;
       caught = kind === 'catch';
-      if (kind === 'spike') { spiked = true; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * SPIKE_TAKEN)), crit: false }; }
+      if (kind === 'spike') { spiked = true; ko = false; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * SPIKE_TAKEN)), crit: false }; }
       else { blocked = true; hit = { ...hit, damage: 0, crit: false }; this.tagged = kind === 'tag' && this.party.includes(tgt) && this.party.some(x => x !== tgt && x !== this.partner && !x.fainted); }
     } else if (this.teamGuard > 0 && !hit.missed && !status && this.party.includes(tgt)) { this.teamGuard--; blocked = covered = true; hit = { ...hit, damage: 0, crit: false }; }
-    if (this.rv.shield && !isPlayer && !hit.missed && !blocked && !status && this.party.includes(tgt)) { this.rv.shield = false; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * SHIELD_RELIC_TAKEN)) }; }
+    if (this.rv.shield && !isPlayer && !hit.missed && !blocked && !status && !ko && this.party.includes(tgt)) { this.rv.shield = false; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * SHIELD_RELIC_TAKEN)) }; }
     // Psychokinesis (Silver): een brokstuk breekt en vangt een deel van de klap op
-    if (usesDebris(tgt) && tgt.debris > 0 && !hit.missed && !blocked && !status) { if (!tgt.debrisSafe) tgt.debris--; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * DEBRIS_TAKEN)) }; }
+    if (usesDebris(tgt) && tgt.debris > 0 && !hit.missed && !blocked && !status && !ko) { if (!tgt.debrisSafe) tgt.debris--; hit = { ...hit, damage: Math.max(1, Math.ceil(hit.damage * DEBRIS_TAKEN)) }; }
     // strike
     let broken = 0;
     let dealt = 0;
@@ -860,20 +1194,27 @@ export class Battle {
       const cap = shieldCap(tgt, hit.damage, !!move.team);
       hit = { ...hit, damage: cap.damage };
       broken = cap.broken;
-      const soak = Math.min(tgt.shieldHp, hit.damage);
+      const soak = ko ? 0 : Math.min(tgt.shieldHp, hit.damage);
       if (soak > 0) { tgt.shieldHp -= soak; hit = { ...hit, damage: hit.damage - soak }; }
+      this.lastDealt += hit.damage;
       const before = tgt.hp;
       tgt.hp = Math.max(0, tgt.hp - hit.damage);
       if (!isPlayer && before > tgt.hp && this.party.includes(tgt)) this.waveHurt = true;
-      if (tgt.hp === 0 && tgt.chaoGuard && this.buffs.guardTurns > 0) { tgt.hp = 1; tgt.chaoGuard = false; }
-      if (tgt.hp === 0 && !tgt.sashUsed && !Battle.opts.noSash && ((isGuardian(tgt) && this.rng() < (Battle.opts.sashChance ?? GUARDIAN_SURVIVE_CHANCE)) || (tgt.def.passive?.id === 'flinch' && before > tgt.maxHp * (Battle.opts.sashMin ?? SASH_MIN_HP)))) { tgt.hp = 1; tgt.sashUsed = true; }
+      if (tgt.hp === 0 && !ko && tgt.chaoGuard && this.buffs.guardTurns > 0) { tgt.hp = 1; tgt.chaoGuard = false; }
+      if (tgt.hp === 0 && !ko && !tgt.sashUsed && !Battle.opts.noSash && ((isGuardian(tgt) && this.rng() < (Battle.opts.sashChance ?? GUARDIAN_SURVIVE_CHANCE)) || (tgt.def.passive?.id === 'flinch' && before > tgt.maxHp * (Battle.opts.sashMin ?? SASH_MIN_HP)))) { tgt.hp = 1; tgt.sashUsed = true; }
       ironWill(tgt);
       dealt = before - tgt.hp;
+      // (Aero Egg: elke klap die hem boven raakt haalt hem naar beneden)
+      if (!tgt.fainted && isHigh(tgt)) { knockDown(tgt.rule!); this.syncSky(); this.log.aeroDowns = (this.log.aeroDowns ?? 0) + 1; }
+      if (hero) loadCannon(tgt.rule, dealt);
       if (dealt > 0 && !tgt.fainted) {
-        if (hardenHit(tgt)) tgt.raise('def', 1);
-        if (!this.party.includes(tgt) && !Battle.opts.noRage) for (const [k, v] of shieldRage(tgt, broken, this.rng).raises) tgt.raise(k, v);
+        if (hardenHit(tgt)) this.raise(tgt, 'def', 1);
+        if (!this.party.includes(tgt) && !Battle.opts.noRage) this.shieldBroke(tgt, broken);
       }
-      if (broken && tgt.def.id === 'eggrobo' && !tgt.fainted) enterFinalPhase(tgt, finalPhaseFor(tgt));
+      if (hero) learnFrom(tgt, att, dealt);
+      if (broken && !tgt.fainted) this.roboPhase(tgt);
+      // (de laatste vuist van de Hyper Eggrobo zet een van je verhoogde stats terug op 0)
+      if (!hero && resetsRaise(att.rule) && dealt > 0 && !tgt.fainted && resetRaise(tgt, this.rng) && this.log.hyper) this.log.hyper.reset++;
       if (isPlayer) {
         this.stat(att).dmg += before - tgt.hp;
         if (tgt.fainted) this.stat(att).kos++;
@@ -888,10 +1229,13 @@ export class Battle {
     }
     if (broken && tgt.def.trait === 'shellUp' && !tgt.fainted && !Battle.opts.noTraits) { tgt.shell = !Battle.opts.tankNoShell; tgt.charged = true; }
     if (isPlayer && !Battle.opts.noTraits) {
-      const back = spikeRecoil(tgt, att, dealt) + mirrorReflect(tgt, att, dealt);
+      const back = spikeRecoil(tgt, att, dealt, !!move.counter) + mirrorReflect(tgt, att, dealt);
       att.hp -= back;
       if (back > 0) this.waveHurt = true;
     }
+    if (move.rule === 'chill' && !hit.missed && !blocked && !tgt.fainted && this.getsCold(tgt)) tgt.cold = Math.max(0, tgt.cold - chillOf(att.rule));
+    // Egg Chaser: kans op een blok ijs
+    if (move.rule === 'chill' && !hit.missed && !blocked && !tgt.fainted && this.rng() < iceChance(att.rule) && canIce(tgt)) { tgt.iced = this.statusTurns(tgt, CHILL.iceTurns); iceHit(att.rule!); this.log.iced = (this.log.iced ?? 0) + 1; }
     if (!hero && dealt > 0 && this.party.includes(tgt)) {
       this.hpTick(tgt);
       if (this.has('powerGloves') && this.rv.powerGloves && !tgt.fainted) { this.rv.powerGloves = false; this.heal(tgt, Math.ceil(dealt * 0.25)); }
@@ -913,18 +1257,21 @@ export class Battle {
       this.lastLanded = !status;
       if (hit.crit) this.lastCrit = true;
       if (hit.crit && hero && this.has('warriorFeather') && !att.fainted) this.heal(att, Math.ceil(att.maxHp * 0.1));
-      if (move.selfHeal && !att.fainted && att.hp < att.maxHp) att.hp += Math.min(att.maxHp - att.hp, Math.ceil(att.maxHp * move.selfHeal * (isPlayer ? this.healFactor() : 1)));
+      if (move.selfHeal && !att.fainted && att.hp < att.maxHp) att.hp += Math.min(att.maxHp - att.hp, Math.ceil(att.maxHp * move.selfHeal * (isPlayer ? this.healFactor() : FOE_SELF_HEAL)));
       if (move.leech && dealt > 0 && !att.fainted) this.heal(att, Math.max(1, Math.ceil(dealt * move.leech)));
       if (move.nurse && isPlayer) { const f = this.party.filter(x => !x.fainted && x.hp < x.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; if (f) { this.heal(f, Math.ceil(f.maxHp * move.nurse)); att.healCount++; } }
       if (move.treasure && isPlayer && tgt.fainted) this.treasure = true;
-      if (move.sapChance && !tgt.fainted && this.rng() < this.teamChance(att, move.sapChance)) { const k = sabotageStat(tgt, this.rng); if (k) tgt.raise(k, -1); }
+      if (move.sapChance && !tgt.fainted && !blocked && this.rng() < this.teamChance(att, move.sapChance)) { const k = sabotageStat(tgt, this.rng); if (k) tgt.raise(k, -1); }
       if (move.soothe && !tgt.fainted) tgt.soothed = true;
       if (move.clearField && isPlayer) this.calmZone();
       if (move.teamTwirl && isPlayer) att.healCount++;
       if (move.teamTwirl && isPlayer) for (const f of this.party) if (!f.fainted) f.hp += Math.min(f.maxHp - f.hp, Math.ceil(f.maxHp * move.teamTwirl * this.healFactor()));
       if (move.critRefund && hit.crit && isPlayer && !att.fainted) att.gainBoost(move.critRefund);
       for (const [k, v] of Object.entries(move.selfStages ?? {})) {
-        if (!att.fainted && !(move.stageCap && att.stages[k as StageKey] >= move.stageCap)) att.raise(k as StageKey, v ?? 0);
+        if (move.stageCap && att.stages[k as StageKey] >= move.stageCap) continue;
+        const ice = this.mirrors(att, tgt);
+        if (!att.fainted) this.raise(att, k as StageKey, v ?? 0, this.fieldHeroes().filter(f => !ice || f !== tgt));
+        if (ice) this.raise(tgt, k as StageKey, v ?? 0, []);
       }
       if (!move.targetChance || this.rng() < this.teamChance(att, move.targetChance)) {
         for (const [k, v] of Object.entries(move.targetStages ?? {})) if (!tgt.fainted) tgt.raise(k as StageKey, v);
@@ -948,24 +1295,27 @@ export class Battle {
       }
       if (move.thunder && hpHighBefore && !tgt.fainted) for (const [k, v] of Object.entries(move.thunder)) tgt.raise(k as StageKey, v ?? 0);
       if (move.refundOnKo && tgt.fainted && isPlayer && !isBossWave(this.wave) && !this.rival) att.gainBoost(move.cost ?? 0);
-      if (move.stealRaises) { this.stolen = tgt.fainted ? [] : raisesOf(tgt); for (const [k] of this.stolen) tgt.stages[k] = 0; }
+      if (move.stealRaises) { this.stolen = tgt.fainted ? [] : raisesOf(tgt); for (const [k] of this.stolen) tgt.stages[k] = 0; if (this.stolen.length) ruleDebuff(tgt); }
       // Sabotage (Tails): random stat van het doelwit -1
       if (att.def.passive?.id === 'sabotage' && !status && !blocked && !tgt.fainted && (att.def.passive.chance === undefined || this.rng() < att.def.passive.chance)) {
         const k = sabotageStat(tgt, this.rng);
         if (k) tgt.raise(k, -1);
       }
       // Psychokinesis: elke rake aanval is ook een stat erbij, naar het type van de vijand
-      if (usesDebris(att) && !att.psychoDone && !move.counter && !move.noLift && !status && !blocked && !att.fainted) { const k = psychoStat(att, tgt, this.rng); if (k) { att.psychoDone = true; att.raise(k, 1); } }
+      if (usesDebris(att) && !att.psychoDone && !move.counter && !move.noLift && !status && !blocked && !att.fainted) { const k = psychoStat(att, tgt); if (k) { att.psychoDone = true; if (k === 'crit') att.critUp += PSYCHO_CRIT; else att.raise(k, 1); } }
       // Debris Storm: wie blijft staan krijgt zijn puin om zich heen
       if (move.storm && !blocked && !tgt.fainted) startStorm(att, tgt, move);
       if (usesDebris(att) && (!move.counter || move.throwDebris) && !move.noLift && !status && !blocked && !att.fainted) liftDebris(att, move);
       // Guardian (Knuckles): elke klap die hij uitdeelt +1 ATK (counters niet)
-      if (isGuardian(att) && !move.counter && !status && !blocked && !att.fainted && att.stage('atk') < (Battle.opts.guardMax ?? GUARDIAN_MAX_ATK)) att.raise('atk', 1);
+      if (isGuardian(att) && !move.counter && !status && !blocked && !att.fainted && att.stage('atk') < (Battle.opts.guardMax ?? GUARDIAN_MAX_ATK)) this.raise(att, 'atk', 1);
       // Rhythm Badge: 30% kans per klap op een random stat -1
       if (hero && this.has('rhythmBadge') && !status && !blocked && !tgt.fainted && this.rng() < this.teamChance(att, 0.3)) { const k = sabotageStat(tgt, this.rng); if (k) tgt.raise(k, -1); }
     }
     if (move.mark && !hit.missed && !tgt.fainted) tgt.markedBy = att.def.id;
-    if (move.blowRaises && !hit.missed && !tgt.fainted) for (const k of Object.keys(tgt.stages) as StageKey[]) tgt.stages[k] = Math.min(0, tgt.stages[k]);
+    if (move.blowRaises && !hit.missed && !tgt.fainted) {
+      if (raisesOf(tgt).length) ruleDebuff(tgt);
+      for (const k of Object.keys(tgt.stages) as StageKey[]) tgt.stages[k] = Math.min(0, tgt.stages[k]);
+    }
     if (move.shock && !hit.missed && !tgt.fainted) tgt.shocked = move.shock;
     if (move.luckyCard && isPlayer && !att.fainted) {
       const card = drawCard(att, this.rng);
@@ -979,18 +1329,61 @@ export class Battle {
       if (att.hp > 1) { att.hp = 1; if (isPlayer) this.hpTick(att); }
       if (tgt.fainted && isPlayer) this.heal(att, Math.ceil(att.maxHp * ALL_IN_HEAL));
     }
-    if (move.benchBoost && this.party.includes(att)) { const open = this.party.filter(f => f !== att && !f.fainted && f.boost < MAX_BOOST), bench = open.filter(f => f !== this.partner), m = pick(this.rng, bench.length ? bench : open); if (m) m.gainBoost(move.benchBoost); }
+    if (move.benchBoost && this.party.includes(att)) { const open = this.party.filter(f => f !== att && !f.fainted && !f.held && f.boost < MAX_BOOST), bench = open.filter(f => f !== this.partner), m = pick(this.rng, bench.length ? bench : open); if (m) m.gainBoost(move.benchBoost); }
     if (move.superTurns && !att.fainted && att.superTurns <= 0) { att.superTurns = move.superTurns; att.superTaken = move.superTaken ?? SUPER_VULNERABLE; }
     this.shadowAfter(att, tgt, move, freeUse);
     if (!hero && this.party.includes(tgt) && !tgt.fainted && !att.fainted && tgt.hp < tgt.maxHp * 0.3 && this.has('timeStone') && this.rv.timeStone) { this.rv.timeStone = false; for (const f of this.foesUp()) this.timeStopped.add(f); }
+    // Egg Saucer: na de knal is er niks meer van hem over (wie dan nog in de vuist zit terwijl je fighter KO gaat, gaat mee)
+    if (move.rule === 'doom') {
+      att.hp = 0;
+      att.rule!.blown = true;
+      this.log.handBlasts = (this.log.handBlasts ?? 0) + 1;
+      if (tgt.fainted) { this.log.handBlastKos = (this.log.handBlastKos ?? 0) + 1; for (const f of this.party) if (f.held) { f.hp = 0; this.stat(f).downs++; } }
+    }
     // It's No Use! (Silver): gevangen, en teruggesmeten
     if (caught && !tgt.fainted && !att.fainted && !move.counter) this.doAttack(tgt, att, MOVES.noUseThrow, undefined, 0, this.has('cyanSigil') ? 1 + SIGIL_PER * tgt.debris : 1, false);
     // Guardian (Knuckles): geraakt (of geblokt) = +1 ATK en meteen terugslaan
     if (isGuardian(tgt) && !move.counter && !status && !hit.missed && !tgt.fainted && !att.fainted) {
-      if (tgt.stage('atk') < (Battle.opts.guardMax ?? GUARDIAN_MAX_ATK)) tgt.raise('atk', 1);
+      if (tgt.stage('atk') < (Battle.opts.guardMax ?? GUARDIAN_MAX_ATK)) this.raise(tgt, 'atk', 1);
       const cm = MOVES[spiked ? 'spikeCounter' : blocked && !covered ? 'guardCounter' : 'counterPunch'];
-      if (cm.power > 0) this.doAttack(tgt, att, cm, undefined, 0, 1, false);
+      // (niet vanuit een blok ijs)
+      if (cm.power > 0 && tgt.iced <= 0) this.doAttack(tgt, att, cm, undefined, 0, 1, false);
     }
+  }
+
+  /** Egg Saucer: zijn hand pakt iemand van de bank (bij zijn laatste schild iedereen, en dan gaat zijn zelfvernietiging aan), of hij knijpt dicht (KO). */
+  private bigHand(e: Fighter, move: MoveDef) {
+    const r = e.rule!;
+    if (move.rule === 'crush') {
+      for (const f of this.party) if (f.held) { f.hp = 0; this.stat(f).downs++; this.log.handKos = (this.log.handKos ?? 0) + 1; }
+      return handCrush(r, this.party);
+    }
+    const prey = this.bench();
+    handGrab(r, move.rule === 'sweep' ? prey : [pick(this.rng, prey)], move.rule === 'sweep');
+    if (move.rule === 'grab') this.log.handGrabs = (this.log.handGrabs ?? 0) + 1;
+  }
+  /** Egg Saucer: hij blies zichzelf op. true = je fighter ging mee en er stond niemand meer naast (wie in de vuist zat gaat ook KO): verloren. */
+  private blownUp() { return this.enemy.rule?.id === 'bigHand' && !!this.enemy.rule.blown && this.party.every(f => f.fainted); }
+
+  /** Aero Egg: bommen op iedereen die nog staat, eerst wie er in het veld staat. Neergehaald? Dan valt er niks. Daarna is hij weer beneden (dus een counter raakt hem gewoon).
+   *  Ook de reusachtige bom van de Egg Bomber Tank raakt je hele team zo. */
+  private bombing = false;
+  private bombRun(att: Fighter, move: MoveDef, dmgBonus: number) {
+    const active = this.player;
+    if (move.rule === 'bombs') {
+      if (!isHigh(att)) return;
+      this.log.aeroRuns = (this.log.aeroRuns ?? 0) + 1;
+      bombsAway(att.rule!);
+    }
+    this.bombing = true;
+    for (const f of [active, ...this.party.filter(x => x !== active)]) {
+      if (f.fainted || att.fainted) continue;
+      this.player = f;
+      this.doAttack(att, f, move, undefined, 0, dmgBonus, false);
+      if (move.rule === 'bombs' && f !== active && f.fainted) this.log.aeroBench = (this.log.aeroBench ?? 0) + 1;
+    }
+    this.player = active;
+    this.bombing = false;
   }
 
   private dodge(tgt: Fighter, att: Fighter) {
@@ -1028,7 +1421,7 @@ export class Battle {
     target.hp += h;
     if (h > 0) att.healCount++;
     if (move.overheal) target.shieldHp = Math.max(target.shieldHp, Math.min(Math.ceil(target.maxHp * HUG_SHIELD_MAX), target.shieldHp + full - h));
-    for (const [k, v] of Object.entries(move.allyStages ?? {})) target.raise(k as StageKey, v ?? 0);
+    for (const [k, v] of Object.entries(move.allyStages ?? {})) this.raise(target, k as StageKey, v ?? 0);
     if (move.allyBoost && target.boost < MAX_BOOST) target.gainBoost(move.allyBoost);
   }
 
@@ -1053,7 +1446,7 @@ export class Battle {
   /** Chao Army: het slechte zone-effect ligt CALM_TURNS beurten stil. */
   private calmZone() {
     const bad = zoneForWave(this.wave, this.zoneOrder).effect;
-    if (bad && CALM_KINDS.includes(bad.kind)) { this.applyZoneEffect(undefined); this.zoneCalm = CALM_TURNS; this.calmFresh = true; }
+    if (bad && CALM_KINDS.includes(bad.kind) && this.enemy.rule?.id !== 'frostWheels') { this.applyZoneEffect(undefined); this.zoneCalm = CALM_TURNS; this.calmFresh = true; }
   }
   /** De tellers aan het eind van een ronde: Guardian Chao, en na CALM_TURNS beurten komt het zone-effect terug. */
   private guardFresh = false;
@@ -1075,6 +1468,26 @@ export class Battle {
     if (k) e.raise(k, -1);
   }
 
+  /** Er braken schilden: hij wordt kwaad (een stat omhoog), en de Egg Chaser maakt je straks warmer en begint bij zijn laatste schild zijn Blizzard. */
+  private shieldBroke(e: Fighter, broken: number) {
+    const rage = shieldRage(e, broken, this.rng);
+    // Egg Saucer: genoeg schilden stuk, dan laat de hand los
+    if (!e.fainted && handShields(e.rule, broken)) { handOpens(e.rule!, this.party); this.log.handFreed = (this.log.handFreed ?? 0) + 1; }
+    if (e.rule?.id === 'frostWheels' && broken && !e.fainted) {
+      snowShields(e.rule, broken, rage.last);
+      if (rage.last) e.hp = Math.max(e.hp, Math.ceil(e.maxHp * CHILL.heal));
+    }
+    for (const [k, v] of rage.raises) this.raise(e, k, v);
+  }
+
+  /** Super Egg Robo Z (It Learns): elke 2 schilden een nieuwe fase, met het type dat wint van de held die de meeste schade deed. */
+  private roboPhase(e: Fighter) {
+    if (e.def.id !== 'eggrobo') return;
+    const was = e.stages.atk;
+    if (enterFinalPhase(e, finalPhaseFor(e))) { (this.log.roboTypes ??= []).push(e.type); this.mimicRaise(e, 'atk', e.stages.atk - was); }
+    learnShields(e);
+  }
+
   /** Debris Storm: Silvers puin raakt de vijand aan het eind van de beurt, ook als hij op de bank zit */
   private stormTick(e: Fighter) {
     if (e.storm <= 0 || !e.stormBy || e.fainted) return;
@@ -1083,20 +1496,25 @@ export class Battle {
     e.hp = Math.max(0, e.hp - cap.damage);
     this.stat(by).dmg += before - e.hp;
     if (e.fainted) { this.stat(by).kos++; return; }
+    loadCannon(e.rule, before - e.hp);
+    if (isHigh(e)) { knockDown(e.rule!); this.syncSky(); this.log.aeroDowns = (this.log.aeroDowns ?? 0) + 1; }
+    learnFrom(e, by, before - e.hp);
     if (cap.broken) {
-      if (e.def.id === 'eggrobo') enterFinalPhase(e, finalPhaseFor(e));
-      if (!Battle.opts.noRage) for (const [k, v] of shieldRage(e, cap.broken, this.rng).raises) e.raise(k, v);
+      this.roboPhase(e);
+      if (!Battle.opts.noRage) this.shieldBroke(e, cap.broken);
     }
   }
 
   private endOfTurn() {
+    this.grooveEnd();
     if (this.teamBless > 0) this.teamBless--;
     if (this.ultStun) { if (this.ultStun.stun > 0) this.ultStun.stun--; this.ultStun = undefined; }
+    for (const f of this.foesUp()) { this.shockTick(f); this.stormTick(f); }
+    this.fistCheck();
     const e = this.enemy;
-    if (e && !e.fainted) { this.shockTick(e); this.stormTick(e); }
     if (e?.fainted) return;
     if (e) {
-      if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) e.raise('def', 1);
+      if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) this.raise(e, 'def', 1);
       if (e.has('nullField') && this.player && !this.player.fainted) for (const k of Object.keys(this.player.stages) as StageKey[]) if (this.player.stages[k] > 0) this.player.stages[k]--;
       if (!Battle.opts.noTraits) {
         const ev = traitEndOfTurn(e, this.rings);
@@ -1106,7 +1524,60 @@ export class Battle {
     }
     this.statusTick(this.player);
     this.heatTick(this.player);
+    this.frostTick();
+    this.windTick();
     if (e) banditCharge(e);
+  }
+  /** Sky Canyon: de windklok aan het eind van elke ronde (hij loopt ook over waves). Op 4 (en op 3 met 50%) waait wie er staat eruit en iemand van de bank erin.
+   *  De Egg Saucer vangt altijd wind, ook als je team er zelf geen last van heeft: dan laat zijn hand los, en wie erin zat waait het veld in. */
+  private windTick(won = false) {
+    const saucer = !won && this.enemy?.rule?.id === 'bigHand' && !this.enemy.fainted;
+    if (this.fieldEffect?.kind !== 'wind' || Battle.opts.noWind || (this.has('sunglasses') && !saucer)) return;
+    if (!saucer && !this.windField().length) return;
+    const clock = (this.relicState.wind ?? 0) + 1, gust = windGust(clock, this.rng);
+    if (won || !gust) { this.relicState.wind = gust ? WIND_SURE : clock; return; }
+    this.windBlow();
+  }
+  /** Stond de windklok op 4 toen je won, dan komt de windstoot aan het begin van de volgende wave. */
+  private windStart() {
+    if (this.fieldEffect?.kind !== 'wind' || Battle.opts.noWind || this.has('sunglasses') || (this.relicState.wind ?? 0) < WIND_SURE || !this.windField().length) return;
+    this.windBlow();
+  }
+  private windField() { return (this.duo ? this.heroes() : [this.player]).filter(f => !f.fainted && !chaosControlled(f)); }
+  private windBlow() {
+    this.relicState.wind = 0;
+    const r = this.enemy?.rule, freed = holding(r) && !this.enemy.fainted ? this.party.filter(f => f.held) : [];
+    if (freed.length) { handOpens(r!, this.party); this.log.handGusts = (this.log.handGusts ?? 0) + 1; }
+    const field = this.has('sunglasses') ? [] : this.windField(), who = field.length > 1 ? pick(this.rng, field) : field[0], bench = freed.length ? freed : this.bench();
+    if (!who || !bench.length) return;
+    const next = pick(this.rng, bench);
+    if (this.duo) this.swapActive(who, next); else this.switchTo(next);
+  }
+  /** Twinkle Snow: beurten tot je bevriest (met de Winter Scarf 2 meer). */
+  frostMax() { return (this.enemy?.rule?.id === 'frostWheels' && !this.enemy.fainted ? CHILL.max : FROST_TURNS) + (this.has('winterScarf') ? SCARF_TURNS : 0); }
+  /** Krijgt deze held het nu koud in het veld? (Shadow niet, en een team met de Sunglasses ook niet) */
+  getsCold(f: Fighter) { return this.fieldEffect?.kind === 'frostbite' && !Battle.opts.noFrost && this.party.includes(f) && !this.has('sunglasses') && !chaosControlled(f); }
+  /** Gaat zijn teller aan het eind van deze ronde omlaag? (in een duo houden je helden elkaar warm: dan maar om de beurt) */
+  coldNext(f: Fighter) { return this.getsCold(f) && !(this.duo && this.heroes().length > 1 && this.turn % 2 === 1); }
+  /** Einde van de ronde: in het veld 1 kouder (0 = bevroren, KO), op de bank warmer. `won`: de laatste die nog staat bevriest niet. */
+  private frostTick(won = false) {
+    if (this.fieldEffect?.kind !== 'frostbite' || Battle.opts.noFrost) return;
+    const field = this.duo ? this.heroes() : [this.player];
+    const last = (this.duo ? field : this.party.filter(f => !f.fainted)).length <= 1;
+    const colder = field.filter(f => this.coldNext(f));
+    for (const f of this.party) {
+      if (f.fainted) continue;
+      if (!field.includes(f)) { f.cold = Math.min(this.frostMax(), f.cold + FROST_WARM); continue; }
+      if (!colder.includes(f)) continue;
+      f.cold = Math.max(won && last ? 1 : 0, f.cold - 1);
+      if (f.cold > 0) continue;
+      f.hp = 0;
+      f.cold = this.frostMax();
+      this.hpTick(f);
+      this.stat(f).downs++;
+      this.log.frozen = (this.log.frozen ?? 0) + 1;
+      if (this.isBoss) this.log.frozenBoss = (this.log.frozenBoss ?? 0) + 1;
+    }
   }
   /** Hot Crater: de hitte (`safe`: laat minstens 1 HP over). Ook op de beurt waarin je wint, behalve na de zone-boss. */
   private heatTick(p: Fighter, safe = false) {
@@ -1120,6 +1591,8 @@ export class Battle {
     const last = this.party.filter(f => !f.fainted).length <= 1;
     this.statusTick(this.player, last);
     if (!this.isBoss) this.heatTick(this.player, last);
+    // (na de boss is de zone voorbij; in een duo liep de teller al, met allebei je helden in het veld)
+    if (!this.isBoss && !this.waveDuo) { this.frostTick(true); this.windTick(true); }
     this.calmTick();
   }
 
@@ -1132,6 +1605,8 @@ export class Battle {
     if (resetStages) dropStages(prev, this.keepRaises(prev));
     prev.windup = '';
     prev.guarding = false;
+    this.beat.delete(prev);
+    next.lastMove = '';   // (Ice Paradise: wie erin komt mag alles weer)
     this.player = next;
     this.openGift(next);
   }
@@ -1152,7 +1627,9 @@ export class Battle {
   }
 
   private handleFaint(): boolean {
-    const alive = this.party.filter(f => !f.fainted);
+    let alive = this.party.filter(f => !f.fainted && !f.held);
+    // (Egg Saucer: staat er niemand anders meer, dan laat de hand vallen wie erin zit)
+    if (!alive.length && this.party.some(f => f.held && !f.fainted)) { handOpens(this.enemy.rule!, this.party); alive = this.party.filter(f => !f.fainted); }
     if (!alive.length) return false;
     this.switchTo(alive.length > 1 ? this.policy.next(this, alive) : alive[0]);
     return true;
@@ -1176,9 +1653,27 @@ export class Battle {
     this.waveFighters.add(this.partner);
   }
 
-  private heroes() { return [this.player, this.partner].filter((f): f is Fighter => !!f && !f.fainted); }
+  /** Egg Hammer Tank II (bossRules.ts, KNOCK): 2 tegen 2, met de hamer als eigen vijand voor de tank. */
+  private startHammerTank() {
+    const tank = this.enemy, others = this.party.filter(f => !f.fainted && f !== this.player);
+    this.duo = true;
+    this.foes = [startHammerTank(tank, others.length + 1, tank.segments - MAIN_BOSS_SHIELDS), tank];
+    this.partner = others.length > 1 ? this.policy.next(this, others) : others[0];
+    if (this.partner) this.waveFighters.add(this.partner);
+  }
+  /** Na elke actie: is de hamer eraf, of net weer klaar? En is de tank op, dan doet de hamer ook niets meer. */
+  private hammerCheck() {
+    const i = this.foes.findIndex(f => f.def.part), tank = this.foes.find(f => f.rule);
+    if (i < 0 || !tank?.rule) return;
+    if (tank.fainted) { this.foes[i].hp = 0; return; }
+    if (tank.rule.phase === 'up' && this.foes[i].fainted) hammerOff(tank.rule, onLastShield(tank));
+    else if (hammerDue(tank.rule)) { this.foes[i] = makeHammer(tank, tank.segments - MAIN_BOSS_SHIELDS); hammerBack(tank.rule); this.mimicStart([this.foes[i]]); }
+  }
+
+  heroes() { return [this.player, this.partner].filter((f): f is Fighter => !!f && !f.fainted); }
   private aliveFoes() { return this.foes.filter(f => !f.fainted); }
-  private bench() { return this.party.filter(f => !f.fainted && f !== this.player && f !== this.partner); }
+  /** Wie er van de bank in kan komen (niet wie in de vuist van de Egg Saucer zit). */
+  bench() { return this.party.filter(f => !f.fainted && !f.held && f !== this.player && f !== this.partner); }
 
   /** Een held in het veld wisselen met de bank (stages weg, net als switchTo). */
   private swapActive(out: Fighter, inn: Fighter) {
@@ -1201,9 +1696,10 @@ export class Battle {
   }
 
   private playDuoWave(): boolean {
-    const kind: RunLog['lostKind'] = 'duo';
+    // (de Egg Hammer Tank II is ook een 2 tegen 2, maar telt als main boss)
+    const lead = this.foes.find(f => f.rule), kind: RunLog['lostKind'] = lead ? 'mainBoss' : 'duo';
     const hpBefore = this.teamHpFrac();
-    const foeId = this.foes.map(f => f.def.id).join('+');
+    const foeId = lead ? lead.def.id : this.foes.map(f => f.def.id).join('+');
     let turns = 0;
     while (turns++ < 200) {
       this.turn++;
@@ -1221,13 +1717,14 @@ export class Battle {
       }
       if (!this.aliveFoes().length && (!ended || this.foes.some(f => f.stormBy && !f.fled))) {
         this.recordFight(kind, turns, hpBefore);
-        this.log.duo.won++;
-        this.enemy = this.foes[0];
+        if (lead) this.log.bosses.push({ wave: this.wave, id: foeId, won: true, turns, rule: lead.rule!.id, lost: Math.max(0, hpBefore - this.teamHpFrac()), up: this.party.filter(f => !f.fainted).length }); else this.log.duo.won++;
+        this.enemy = lead ?? this.foes[0];
+        if (!this.isBoss && !ended) { this.frostTick(true); this.windTick(true); }
         if (!this.duoFaints() && this.party.every(f => f.fainted)) return this.lose(kind, foeId);
         this.duo = false; this.partner = undefined;
         if (this.player.fainted) { const a = this.party.filter(f => !f.fainted); if (!a.length) return this.lose(kind, foeId); this.player = a[0]; }
         this.winTick();
-        this.winWave(this.foes.slice(1).filter(f => !f.fled));
+        this.winWave(this.foes.filter(f => f !== this.enemy && !f.fled && !f.def.part));
         this.foes = [];
         if (this.party.every(f => f.fainted)) return this.lose(kind, foeId);
         return true;
@@ -1251,17 +1748,29 @@ export class Battle {
     if (tm && tmTarget) {
       const lead = both[0].atk >= both[1].atk ? both[0] : both[1];
       this.doTeamMove(lead, lead === both[0] ? both[1] : both[0], tm, tmTarget);
+      this.hammerCheck();
       if (!this.aliveFoes().length || !this.heroes().length) return;
     }
     const heroes = this.heroes();
     {
-      for (const h of heroes) {
+      for (const first of heroes) {
+        let h = first;
         const target = this.policy.target(this, h, this.aliveFoes());
         const ctx = this.ctx(h, target);   // de policy kijkt naar b.player / b.enemy
         const dive = h.windup;
         h.windup = '';
         let a: Action = dive ? { kind: 'move', move: MOVES[dive] } : this.policy.action(this);
         ctx();
+        // Mystic Melody: ook in een duo kost één wissel per gevecht geen beurt (wie erin komt kiest nog iets)
+        if (a.kind === 'switch' && this.has('mysticMelody') && this.rv.melody && (this.relicState.melody ?? 0) < 5 && this.bench().includes(a.to)) {
+          this.rv.melody = false; this.relicState.melody = (this.relicState.melody ?? 0) + 1;
+          this.stat(h).switches++;
+          this.swapActive(h, a.to);
+          h = a.to;
+          const again = this.ctx(h, target);
+          a = this.policy.action(this);
+          again();
+        }
         if (a.kind === 'switch') {
           const b = this.bench();
           if (b.includes(a.to)) { acts.push({ who: h, hero: true, move: MOVES.spinAttack, target, swap: a.to }); continue; }
@@ -1281,10 +1790,14 @@ export class Battle {
       acts.push({ who: e, hero: false, move, target });
     }
     // wissels gaan eerst, net als in Pokémon
-    const speed = (a: Act) => (a.swap ? 99 : a.who.has('quick') ? 50 : a.move.priority) * 10000 + a.who.spd + this.rng() * 0.5;
+    // Speed Shoes: je eerste aanval van de wave gaat eerst
+    const shoes = this.has('speedShoes') && this.rv.speedShoes ? acts.find(a => a.hero && !a.swap && isAttack(a.move)) : undefined;
+    if (shoes) this.rv.speedShoes = false;
+    const speed = (a: Act) => (a.swap ? 99 : a === shoes ? 90 : a.who.has('quick') ? 50 : a.move.priority) * 10000 + a.who.spd + this.rng() * 0.5;
     acts.sort((a, b) => speed(b) - speed(a));
     this.flinched.clear();
     for (const a of acts) {
+      this.hammerCheck();
       if (a.who.fainted) continue;
       if (a.swap) {
         if (!a.swap.fainted && this.bench().includes(a.swap) && (a.who === this.player || a.who === this.partner)) { this.stat(a.who).switches++; this.swapActive(a.who, a.swap); }
@@ -1295,10 +1808,14 @@ export class Battle {
         const target = a.target.fainted ? this.aliveFoes()[0] : a.target;
         if (!target) continue;
         const restore = this.ctx(a.who, target);
+        this.lastLanded = false;
+        this.lastDealt = 0;
         this.act(a.who, target, a.move, a.ally);
+        if (a === shoes && !a.who.fainted) a.who.gainBoost(1);
         // Super Combo en Thunder Shoot raken in een duo beide vijanden
         const other = this.aliveFoes().find(f => f !== target);
-        if (a.move.spread && other && !a.who.fainted && a.who.stun === 0) {
+        this.spearTo(a.who, other, a.move);
+        if (a.move.spread && other && this.lastLanded && !a.who.fainted) {
           this.enemy = other;
           this.doAttack(a.who, other, { ...a.move, power: a.move.power + (a.move.perDebris ?? 0) * a.who.debrisThrown, perDebris: undefined, throwDebris: undefined, noLift: true, selfStages: undefined, teamTwirl: undefined, clearField: undefined }, undefined, 0, 1, false);
         }
@@ -1316,12 +1833,17 @@ export class Battle {
         // Guard (Knuckles) vangt ook een klap op zijn partner op
         const guard = this.heroes().find(h => h !== target && h.guarding);
         if (guard) target = guard;
+        // de hamer van de Egg Hammer Tank II raakt je hele duo (tenzij iemand hem met Guard tegenhoudt)
+        this.alsoHit = a.move.rule === 'swing' && !target.guarding ? this.heroes().find(h => h !== target) : undefined;
         const restore = this.ctx(target, a.who);
-        this.act(a.who, target, a.move);
+        // (Eggman kiest pas als hij aan de beurt is: ging de hamer er deze ronde af, dan schrikt hij)
+        this.act(a.who, target, a.who.rule ? MOVES[ruleMove(a.who.rule, onLastShield(a.who))] : a.move);
         restore();
+        this.alsoHit = undefined;
         if (this.tagged) { this.tagged = false; const b = this.bench(); if (b.length && !target.fainted && !a.who.fainted) { const nx = b.length > 1 ? this.policy.next(this, b) : b[0]; this.swapActive(target, nx); const back = this.ctx(nx, a.who); this.tagHit(nx, a.who); back(); } }
       }
     }
+    this.hammerCheck();
     this.flinched.clear();
     for (const h of [this.player, this.partner]) if (h) { h.guarding = false; h.debrisSafe = false; }
     for (const f of [...this.heroes(), ...this.foes]) if (f.superTurns > 0) f.superTurns--;
@@ -1381,18 +1903,26 @@ export class Battle {
    */
   private soloTeamMove(): boolean {
     const p = this.player, e = this.enemy;
+    if (p.iced > 0) return false;
     if (this.duo || Battle.opts.noSoloTeam || this.teamGauge < (Battle.opts.gaugeMax ?? TEAM_GAUGE_MAX)) return false;
     const big = this.isBoss || !!this.rival, next = this.wave % 5 === 0 ? 0 : 5 - this.wave % 5;
     if (!big && next <= 2) return false;
+    // (Hyper Eggrobo: bewaar hem voor Eggman als de laatste vuist bijna stuk is)
+    if (e.rule?.id === 'twoFists' && this.fists().length === 1 && e.segments - e.shieldsBroken <= 2 && (Battle.opts.saveUp ?? 2) > 1) return false;
+    // (Aero Egg: een team-move haalt hem ook neer, dus wie er zelf niet bij komt bewaart hem voor als hij boven hangt)
+    if (e.rule?.id === 'bombingRun' && !Battle.opts.aeroBlind && p.type !== 'fly' && (climbIn(e.rule, onLastShield(e)) ?? 9) <= 1) return false;
     const hurt = p.hp / p.maxHp < 0.5;
-    const options = this.party.filter(f => f !== p && !f.fainted).map(mate => ({ mate, tm: teamMoveFor(p.def.id, mate.def.id)! })).filter(o => o.tm);
+    const options = this.bench().map(mate => ({ mate, tm: teamMoveFor(p.def.id, mate.def.id)! })).filter(o => o.tm);
     if (!options.length) return false;
     const score = (tm: TeamMoveDef) => soloPower(tm) * (tm.alwaysCrit ? 1.5 : 1) + (tm.skipTurn ? 50 : 0) + (tm.heal ?? 0) * (hurt ? 400 : 60) + (tm.shield ? 30 : 0) + (tm.bless ? 60 * (tm.blessBonus ?? TEAM_BLESS_BONUS) / TEAM_BLESS_BONUS : 0) + (tm.buffs?.length ?? 0) * 20;
     const { mate, tm } = options.sort((a, b) => score(b.tm) - score(a.tm))[0];
     this.teamGauge = 0;
     this.log.duo.soloMoves = (this.log.duo.soloMoves ?? 0) + 1;
-    if (tm.power > 0) this.doAttack(p, e, { id: tm.id, name: tm.name, power: Math.round(soloPower(tm) * (Battle.opts.teamPower ?? 1)), accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, team: true, alwaysCrit: tm.alwaysCrit, critDouble: tm.critDouble, ignoreDefBoost: tm.ignoreDefBoost, desc: '' },
-      undefined, 0, this.teamBless > 0 ? 1 + this.teamBlessBonus : 1, false);
+    // (Hyper Eggrobo: een team-move voor allebei de vijanden raakt ook de vuist achter je)
+    const other = tm.both ? this.fists().find(f => f !== e) : undefined;
+    for (const t of other ? [e, other] : [e]) if (tm.power > 0) { this.enemy = t; this.doAttack(p, t, { id: tm.id, name: tm.name, power: Math.round(soloPower(tm) * (Battle.opts.teamPower ?? 1)), accuracy: 100, priority: 0, anim: 'ultimate', cost: MAX_BOOST, team: true, alwaysCrit: tm.alwaysCrit, critDouble: tm.critDouble, ignoreDefBoost: tm.ignoreDefBoost, desc: '' },
+      undefined, 0, this.teamBless > 0 ? 1 + this.teamBlessBonus : 1, false); }
+    this.enemy = e;
     if (!e.fainted) {
       for (const [k, v] of Object.entries(tm.targetStages ?? {})) e.raise(k as StageKey, v);
       if (tm.sabotage) { const k = sabotageStat(e, this.rng); if (k) e.raise(k, -1); }
@@ -1419,7 +1949,7 @@ export class Battle {
       this.shockTick(e);
       this.stormTick(e);
       if (e.fainted) continue;
-      if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) e.raise('def', 1);
+      if (e.def.trait === 'piggyBank' && !Battle.opts.noTraits && e.stages.def < PIGGY_MAX_DEF) this.raise(e, 'def', 1);
       if (!Battle.opts.noTraits) {
         const ev = traitEndOfTurn(e, this.rings);
         this.rings -= ev.stole;
@@ -1427,12 +1957,15 @@ export class Battle {
         if (ev.fled) { e.fled = true; e.hp = 0; }
       }
     }
+    this.hammerCheck();
     for (const p of this.heroes()) {
       if (p.poison > 0) { p.hp = Math.max(0, p.hp - poisonDamage(p)); p.poison--; this.hpTick(p); if (p.fainted) { this.stat(p).downs++; continue; } }
       if (p.frozen > 0) p.frozen--;
       if (p.healBuff > 0) p.healBuff--;
       this.heatTick(p);
     }
+    this.frostTick();
+    this.windTick();
   }
 
   // ------------------------------------------------------------------ gewonnen
@@ -1465,7 +1998,7 @@ export class Battle {
     this.player.gainExp(exp, this.cap());
     this.teamExp(exp);
     if (isBossWave(this.wave)) {
-      this.party.forEach(f => { f.stages = emptyStages(); f.cleanse(); f.glovesDef = 0; f.sashUsed = false; f.leaveForm(); f.healCount = 0; f.shieldHp = 0; f.chaoGuard = false; }); this.buffs.guardTurns = 0;
+      this.party.forEach(f => { f.stages = emptyStages(); f.critUp = 0; f.cleanse(); f.glovesDef = 0; f.sashUsed = false; f.leaveForm(); f.healCount = 0; f.shieldHp = 0; f.chaoGuard = false; }); this.buffs.guardTurns = 0;
       this.relicState.heatGift = 0;
       this.relicState.lifeBelt = 0;
       this.party.forEach(f => { f.boostMoved = 0; });
@@ -1521,15 +2054,17 @@ export class Battle {
 
   /** Na elke boss het hele team vol (ook KO); na een main boss ook minstens MAIN_BOSS_BOOST Boost (zoals BattleScene). */
   private bossRecovery() {
-    if (this.has('eggMobileCore')) return;
-    const main = isMainBossWave(this.wave);
-    this.party.forEach(f => { f.hp = f.maxHp; if (main) f.boost = Math.max(f.boost, MAIN_BOSS_BOOST); });
+    const main = isMainBossWave(this.wave), to = this.has('eggMobileCore') ? EGGMAN.coreHeal : 1;
+    this.party.forEach(f => { f.hp = Math.max(f.hp, Math.ceil(f.maxHp * to)); if (main) f.boost = Math.max(f.boost, MAIN_BOSS_BOOST); });
   }
 
   rewardCtx(): RewardCtx {
+    // (Weather Machine: in de sim alleen voor Frostbite)
+    const cold = zoneForWave(this.wave, this.zoneOrder).effect?.kind === 'frostbite' && !Battle.opts.noFrost && !isBossWave(this.wave) ? this.party.filter(f => !f.fainted && f.cold < this.frostMax()) : [];
     return {
       player: this.player, party: this.party, wave: this.wave, buffs: this.buffs,
       nextIsBoss: isBossWave(this.wave + 1), gainRings: n => { this.rings += n; },
+      zoneReset: cold.length ? { kind: 'frostbite', run: () => { cold.forEach(f => { f.cold = this.frostMax(); }); return ''; } } : undefined,
     };
   }
 

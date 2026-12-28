@@ -24,7 +24,7 @@ import { richText, wrapChars } from './richText';
 import { KIT, bold, checker, centerIn, text } from './uiKit';
 import { heroesCover } from './waveCards';
 import { addMenuButton } from './ui';
-import { liveZone, zoneArt, zoneWindow } from './zoneCards';
+import { liveZone, zoneArt, zoneArtHalf, zoneWindow } from './zoneCards';
 import { Training, type TrainData } from './training';
 import { TAILS_REACH, TAILS_X, TailsGift, type StartRelic } from './tailsGift';
 
@@ -271,7 +271,7 @@ export class FactoryScene extends Phaser.Scene {
       c.add(this.add.sprite(SCR.x + SCR.w / 2, SCR.y + SCR.h / 2, 'factory', 'fac_static_0').play({ key: 'fac_static', startFrame: m.slot % 4 }));
     } else if (ART_CROP[m.zone]) {
       // een zone uit Advance 1 of 2: een stuk van zijn eigen achtergrond (soms op halve grootte)
-      const [ax, ay, k = 1] = ART_CROP[m.zone], key = k === 2 ? this.halfArt(m.zone) : zoneArt(this, m.zone);
+      const [ax, ay, k = 1] = ART_CROP[m.zone], key = k === 2 ? zoneArtHalf(this, m.zone) : zoneArt(this, m.zone);
       const img = this.add.image(SCR.x - ax / k, SCR.y - ay / k, key).setOrigin(0).setCrop(ax / k, ay / k, SCR.w, SCR.h);
       if (m.state === 'clear') img.setTint(0xb8b8c8);
       c.add(img);
@@ -298,21 +298,6 @@ export class FactoryScene extends Phaser.Scene {
     }
     this.world.add(c);
     return tv;
-  }
-
-  /**
-   * Het zone-plaatje op halve grootte, op het GBA-raster (elke tweede pixel, zoals de GBA zou verkleinen): zo past er meer van
-   * het level in het scherm zonder halve pixels.
-   */
-  private halfArt(zone: string) {
-    const key = `factory_half_${zone}`;
-    if (this.textures.exists(key)) return key;
-    const src = zoneArt(this, zone), f = this.textures.getFrame(src);
-    const dt = this.textures.addDynamicTexture(key, Math.ceil(f.width / 2), Math.ceil(f.height / 2))!;
-    const img = this.make.image({ key: src }, false).setOrigin(0).setScale(0.5);
-    dt.draw(img, 0, 0);
-    img.destroy();
-    return key;
   }
 
   /** Vonkjes die in het scherm omhoog dwarrelen (het vonkje van de Hot Crater-sfeer), op hele pixels. */

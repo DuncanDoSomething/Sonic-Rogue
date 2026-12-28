@@ -48,7 +48,8 @@ export const STAT_COL: Record<string, number> = { ATK: 0xe8443a, DEF: 0x2aa84a, 
 export function statTag(s: Phaser.Scene, stat: string, by: number, note?: string) {
   const up = by > 0;
   const base = Phaser.Display.Color.ValueToColor(STAT_COL[stat] ?? 0x9aa6d8);
-  const dim = note !== undefined;
+  // (staat er een getal in plaats van een woord, zoals ACC -3, dan houdt hij de kleur van de stat)
+  const dim = note !== undefined && !/^[+-]\d/.test(note);
   const top = dim ? 0x5a6a9a : up ? base.color : base.clone().darken(28).color;
   const bottom = dim ? 0x2a3050 : up ? base.clone().darken(38).color : base.clone().darken(55).color;
   const t = text(s, 0, 0, note ? `${stat} ${note}` : stat, up || dim ? '#ffffff' : '#d8dcf0', 8, '#000000', 3).setOrigin(0, 0.5);
@@ -69,10 +70,10 @@ export function statTag(s: Phaser.Scene, stat: string, by: number, note?: string
 }
 
 // ---------------------------------------------------------------- vaste tags bij de HP-box
-export type StatusCode = 'STN' | 'FRZ' | 'PSN' | 'SHK';
-export const STATUS_COL: Record<StatusCode, string> = { STN: '#ffe14a', FRZ: '#9ae8ff', PSN: '#c07aff', SHK: '#a8f04a' };
+export type StatusCode = 'ICE' | 'STN' | 'FRZ' | 'PSN' | 'SHK';
+export const STATUS_COL: Record<StatusCode, string> = { ICE: '#5ab4ff', STN: '#ffe14a', FRZ: '#9ae8ff', PSN: '#c07aff', SHK: '#a8f04a' };
 /** het woord dat even boven de sprite plopt voordat hij naar zijn vaste plek vliegt */
-export const STATUS_WORD: Record<StatusCode, string> = { STN: 'STUNNED', FRZ: 'FROZEN', PSN: 'POISONED', SHK: 'SHOCKED' };
+export const STATUS_WORD: Record<StatusCode, string> = { ICE: 'ICE BLOCK', STN: 'STUNNED', FRZ: 'FROZEN', PSN: 'POISONED', SHK: 'SHOCKED' };
 
 /** Linksboven = (0,0) van de tekst; het vlak loopt van x-6 tot x-6+w. data: w, off (= -6), num (het getal). */
 export function statusTag(s: Phaser.Scene, code: StatusCode, turns: number, small = false) {

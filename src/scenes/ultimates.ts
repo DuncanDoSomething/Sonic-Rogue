@@ -31,13 +31,13 @@ export interface UltCtx {
   center: (s: Sprite) => { x: number; y: number };
   ghost: (s: Sprite, tint?: number) => void;
   burst: (x: number, y: number, color?: number, n?: number) => void;
-  /** hoofdjes van het team in de HUD */
-  teamIcons?: Phaser.GameObjects.Image[];
+  /** waar de hoofdjes van het team hangen, als plekken in het veld */
+  teamIcons?: Array<{ x: number; y: number }>;
 }
 
 // ---------------------------------------------------------------- kleine helpers
 const tween = (scene: Phaser.Scene, cfg: Phaser.Types.Tweens.TweenBuilderConfig) =>
-  new Promise<void>(r => scene.tweens.add({ ...cfg, onComplete: () => r() }));
+  new Promise<void>(r => scene.tweens.add({ ...cfg, onComplete: () => r(), onStop: () => r() }));
 const sleep = (scene: Phaser.Scene, ms: number) => new Promise<void>(r => scene.time.delayedCall(ms, () => r()));
 const rnd = Phaser.Math.Between;
 const rndF = Phaser.Math.FloatBetween;
@@ -123,7 +123,7 @@ async function playCutIn(scene: Phaser.Scene, id: string, title: string) {
   const made: Phaser.GameObjects.GameObject[] = [];
   const keep = <T extends Phaser.GameObjects.GameObject>(o: T) => { made.push(o); return o; };
 
-  const dim = keep(scene.add.rectangle(0, 0, W, H, 0x000000, 0).setOrigin(0).setDepth(D));
+  const dim = keep(scene.add.rectangle(-W, -H, W * 3, H * 3, 0x000000, 0).setOrigin(0).setDepth(D));
 
   // snelheidslijnen achter de band
   const lines = keep(scene.add.container(cx, cy).setDepth(D + 1).setRotation(ang));

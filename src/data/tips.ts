@@ -38,12 +38,14 @@ export const TIPS = tip({
   // (de Ring Bank in gewone woorden: Duncan wist zelf niet wat "10% in the Ring Bank" betekende)
   zoneRank: 'Zone clear! Your wave ranks make a {s}zone rank{/}: better ranks pay more {n}rings{/}. And saving pays: the {s}Ring Bank{/} adds {n}10%{/} of the rings you have (max {n}100{/}).',
   duo: () => `A {s}duo battle{/}! Two of you fight two enemies. Pick a move for each, then ${by('pick {s}which enemy{/} to hit (left/right, or click it)', 'pick {s}which enemy{/} to hit (left/right)', 'tap {s}the enemy{/} to hit')}.`,
+  // (de eindbaas, deel 2: twee vuisten, en omdraaien kost niks)
+  fists: () => `Watch out for the fist {b}behind you{/}! Turning around is {g}free{/}: ${by('press {s}B{/} or click a fist', `press {s}${controls.name('b')}{/}`, 'tap the other {s}fist{/}')}.`,
   // (de types in hun eigen kleur, zoals TYPE_WORD: SPEED blauw, FLY geel, POWER rood)
   relicSets: 'Relics have a type: {a}SPEED{/}, {o}FLY{/} or {x}POWER{/}. Get enough of one type for its {g}set bonus{/}! The bar {s}bottom left{/} shows how close you are.',
 });
 export type TipId = keyof typeof TIPS;
 /** tips waarbij Tails serieus kijkt (gevaar), de rest is blij */
-export const SERIOUS_TIPS: TipId[] = ['zone', 'rival', 'emerl', 'boss', 'ko', 'lowHp'];
+export const SERIOUS_TIPS: TipId[] = ['zone', 'rival', 'emerl', 'boss', 'ko', 'lowHp', 'fists'];
 
 let seen: Set<string> | null = null;
 function load(): Set<string> {

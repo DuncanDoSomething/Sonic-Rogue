@@ -7,7 +7,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio';
 import { Rock, TEAL } from './debris';
-import { closeIn, sleep, tween, type HeroCtx } from './heroMoves';
+import { closeIn, sleep, stopMoving, tween, type HeroCtx } from './heroMoves';
 import { darken, kit, trail } from './moveFx';
 import { bigText } from './ultimates';
 
@@ -91,6 +91,7 @@ export async function warp(c: HeroCtx, x: number, y: number, right: boolean, ms 
   s.setVisible(false);
   audio.sfx('dash', { volume: 0.35, rate: 1.8, throttle: 40 });
   await sleep(scene, ms);
+  stopMoving(scene, s);
   s.setPosition(x, y).setFlipX(right).setAngle(0).setVisible(true);
   blink(scene, x, y - 36);
 }
@@ -343,7 +344,7 @@ export async function meteorSmash(c: HeroCtx) {
   fadeHud(scene, 0, 260);
 
   // ---------------- 1. greep: de lucht wordt donker, de vijand zweeft naar het midden
-  const sky = scene.add.rectangle(0, 0, W, H, 0x020a18, 1).setOrigin(0).setAlpha(0).setDepth(low - 3);
+  const sky = scene.add.rectangle(-W, -H, W * 3, H * 3, 0x020a18, 1).setOrigin(0).setAlpha(0).setDepth(low - 3);
   const dust = scene.time.addEvent({ delay: 45, loop: true, callback: () => { const p = scene.add.sprite(rnd(0, W), H - 20, 'silver').play('dbr_chip').setScale(rndF(0.7, 1.8)).setTint(tint).setAlpha(0.7).setDepth(low - 2.8); scene.tweens.add({ targets: p, y: rnd(20, 150), angle: rnd(-400, 400), alpha: 0, duration: rnd(700, 1400), ease: 'Sine.easeOut', onComplete: () => p.destroy() }); } });
   scene.tweens.add({ targets: sky, alpha: 0.74, duration: 300 });
   s.play('slv_push').setDepth(20);

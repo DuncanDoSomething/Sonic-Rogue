@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
 import { controls, type Look } from '../controls';
-import { KIT, slant, text } from './uiKit';
+import { KIT, bold, centerIn, slant, text } from './uiKit';
 
 export interface KeyBtn {
   /** de toets (kleine letter, of ArrowLeft enz.) */
@@ -76,6 +76,28 @@ function drawCap(s: Phaser.Scene, g: Phaser.GameObjects.Graphics, into: Phaser.G
 }
 /** Hoe breed dat wordt. */
 const capWidth = (k: string) => controls.look !== 'pad' ? 11 : FACE[k] || k === 'm' ? 13 : k.startsWith('Arrow') ? 11 : controls.name(k).length * 8 + 3;
+
+/**
+ * Een losse toets op een gouden plaatje van 20 x 16, voor een knop die al een eigen plaatje heeft (de Z bij CONTINUE). Bij een controller
+ * staat zijn eigen knop er, en bij aanraken niks.
+ */
+export function goldKey(s: Phaser.Scene, x: number, y: number, k: string) {
+  const c = s.add.container(0, 0);
+  const draw = () => {
+    c.removeAll(true);
+    if (controls.look === 'touch') return;
+    const g = s.add.graphics(), bits: Phaser.GameObjects.GameObject[] = [];
+    if (controls.look === 'pad') drawCap(s, g, bits, x + Math.round((20 - capWidth(k)) / 2), y + 3, k);
+    else {
+      bold(g, x, y, 20, 16, KIT.gold, KIT.goldDark, 4);
+      bits.push(centerIn(text(s, 0, 0, k.toUpperCase(), KIT.text, 8, '#000000', 3), x, y, 20, 16, 4));
+    }
+    c.add([g, ...bits]);
+  };
+  draw();
+  c.once(Phaser.GameObjects.Events.DESTROY, controls.onChange(draw));
+  return c;
+}
 
 /** Een rij knoppen. `x` is de linkerkant, het midden of de rechterkant (zie align), `y` de bovenkant. */
 export class KeyBar extends Phaser.GameObjects.Container {

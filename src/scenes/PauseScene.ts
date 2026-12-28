@@ -132,8 +132,11 @@ export class PauseScene extends Phaser.Scene {
       else if (['x', 'escape', 'm', 'backspace'].includes(k)) this.close();
     });
     // terug uit Settings/Help: toetsen resetten en instellingen doorgeven aan het gevecht
-    this.events.on('resume', () => { this.scene.setVisible(true); this.input.keyboard!.resetKeys(); });
-    this.events.on('settings-changed', () => this.scene.get(this.from).events.emit('settings-changed'));
+    const back = () => { this.scene.setVisible(true); this.input.keyboard!.resetKeys(); };
+    const changed = () => { this.scene.get(this.from).events.emit('settings-changed'); };
+    this.events.on('resume', back);
+    this.events.on('settings-changed', changed);
+    this.events.once('shutdown', () => { this.events.off('resume', back); this.events.off('settings-changed', changed); });
     this.refresh(true);
   }
 

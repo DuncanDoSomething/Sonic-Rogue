@@ -21,7 +21,7 @@ type Sprite = Phaser.GameObjects.Sprite;
 export interface ShadowCtx extends UltCtx { missed?: boolean; quick?: boolean; }
 
 const tween = (scene: Phaser.Scene, cfg: Phaser.Types.Tweens.TweenBuilderConfig) =>
-  new Promise<void>(r => scene.tweens.add({ ...cfg, onComplete: () => r() }));
+  new Promise<void>(r => scene.tweens.add({ ...cfg, onComplete: () => r(), onStop: () => r() }));
 const sleep = (scene: Phaser.Scene, ms: number) => new Promise<void>(r => scene.time.delayedCall(ms, () => r()));
 
 /** Animatie afspelen en wachten tot hij klaar is (met vangnet). */
@@ -136,7 +136,7 @@ export async function chaosControl(c: ShadowCtx) {
   // 2. de tijd staat stil: alles donkerblauw, een klok-rune dijt uit, het doelwit bevriest
   cam.flash(160, 220, 255, 230);
   audio.sfx('explosion2', { volume: 0.5 });
-  const still = scene.add.rectangle(0, 0, W, H, 0x0a1440, 0).setOrigin(0).setDepth(12);
+  const still = scene.add.rectangle(-W, -H, W * 3, H * 3, 0x0a1440, 0).setOrigin(0).setDepth(12);
   scene.tweens.add({ targets: still, fillAlpha: 0.55, duration: 180 });
   const clock = scene.add.sprite(em.x, em.y, 'shadowfx', 'sh_rune_blue_0').setDepth(13).setScale(0.3);
   scene.tweens.add({ targets: clock, scale: 6, alpha: 0, angle: 120, duration: 700, ease: 'Cubic.easeOut', onComplete: () => clock.destroy() });
@@ -223,8 +223,9 @@ export interface BoostCtx {
 /** Een rode Chaos Emerald boven zijn hand, rode chaos-energie die naar hem toe trekt, en een rode aura die opvlamt. */
 export async function chaosBoost(c: BoostCtx) {
   const { scene, s, dir } = c;
-  const sc = c.center(s);
-  s.play(c.p.anim('charge'));
+  const sc = c.center(s), pose = c.p.anim('charge');
+  // (Gemerl kan hem onthouden van Emerl, maar heeft geen eigen oplaad-pose: hij blijft gewoon staan)
+  if (scene.anims.exists(pose)) s.play(pose);
   const em = scene.add.sprite(s.x + dir * 4, s.y - 30, 'emeralds', 'emerald_red_0').setDepth(s.depth + 1).setScale(1.2).play('emerald_red');
   audio.sfx('ringchime', { volume: 0.6 });
   await tween(scene, { targets: em, y: s.y - 62, duration: 260, ease: 'Quad.easeOut' });

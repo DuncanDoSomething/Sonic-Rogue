@@ -23,8 +23,8 @@ const STAT_COL: Record<string, string> = { ATK: '#ff6a5a', DEF: '#7cf07c', SPD: 
 const RUN_TOP = 0x24308a, RUN_BOTTOM = 0x0c1048;
 
 const stroke = (s: Phaser.Scene, x: number, y: number, t: string, color: string, size = 8) => text(s, x, y, t, color, size, '#000000', size > 8 ? 5 : 3);
-/** grote getallen kort: 18420 -> 18.4K */
-const short = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${(n / 1000).toFixed(1)}K` : `${n}`);
+/** grote getallen kort: 18420 -> 18.4K, 123456 -> 123K (met een cijfer achter de punt erbij past het niet naast DMG) */
+const short = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 100_000 ? `${Math.floor(n / 1000)}K` : n >= 10_000 ? `${(n / 1000).toFixed(1)}K` : `${n}`);
 
 export class SummaryScene extends Phaser.Scene {
   private data_!: RunSummary;
@@ -115,8 +115,9 @@ export class SummaryScene extends Phaser.Scene {
       c.add(p);
     } else c.add(this.add.image(x + 32, y + 29, 'ui', `head_${f.id}`).setScale(2));
     c.add(stroke(this, x + 58, y + 6, f.name.toUpperCase(), '#ffffff', 16));
-    c.add(stroke(this, x + w - 12, y + 6, `LV ${f.level}`, KIT.textGold).setOrigin(1, 0));
-    if (f.passive) c.add(stroke(this, x + w - 12, y + 17, f.passive.toUpperCase(), KIT.textCyan).setOrigin(1, 0));
+    // (rechts tegen de schuine rand aan: ULTIMATE LIFEFORM past dan net naast SHADOW)
+    c.add(stroke(this, x + w - 4, y + 6, `LV ${f.level}`, KIT.textGold).setOrigin(1, 0));
+    if (f.passive) c.add(stroke(this, x + w - 4, y + 17, f.passive.toUpperCase(), KIT.textCyan).setOrigin(1, 0));
     const sx = x + 58, sy = y + 28;
     ([['ATK', f.atk], ['DEF', f.def], ['SPD', f.spd]] as const).forEach(([l, v], j) => {
       c.add(stroke(this, sx + j * 62, sy, l, STAT_COL[l]));
@@ -129,9 +130,10 @@ export class SummaryScene extends Phaser.Scene {
     };
     chip(0, 'DMG', short(f.dmg), '#b86a00'); chip(80, 'KOS', `${f.kos}`, '#1a8a2a'); chip(160, 'DOWN', `${f.downs}`, '#c8401a');
     if (mvp) {
-      const nx = x + 58 + f.name.length * 16 + 8;
-      const mg = this.add.graphics(); slab(mg, nx, y + 8, 44, 13, true, 6);
-      c.add([mg, text(this, nx + 25.5, y + 11, 'MVP', KIT.textNavy).setOrigin(0.5, 0)]);
+      // op de bovenrand van de kaart, tussen de naam en het level (net als bij game over): nooit over de passive
+      const nx = x + 196;
+      const mg = this.add.graphics(); slab(mg, nx, y - 6, 44, 13, true, 6);
+      c.add([mg, text(this, nx + 25.5, y - 3, 'MVP', KIT.textNavy).setOrigin(0.5, 0)]);
     }
     c.x = W + 20;
     this.tweens.add({ targets: c, x: 0, duration: 380, delay: 150 + i * 110, ease: 'Cubic.easeOut' });

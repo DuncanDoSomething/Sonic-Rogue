@@ -310,12 +310,14 @@ export class TestMenu {
       x += this.btn(x, y + 14, `STN ${f.stun}`, () => { f.stun = f.stun ? 0 : 2; }, { on: f.stun > 0, info: 'Stun: toggles 2 turns.' }) + 2;
       x += this.btn(x, y + 14, `FRZ ${f.frozen}`, () => { f.frozen = f.frozen ? 0 : 3; }, { on: f.frozen > 0, info: 'Freeze: toggles 3 turns (SPD -3, 25% less damage).' }) + 2;
       x += this.btn(x, y + 14, `PSN ${f.poison}`, () => { f.poison = f.poison ? 0 : 3; }, { on: f.poison > 0, info: 'Poison: toggles 3 turns.' }) + 2;
+      x += this.btn(x, y + 14, `ICE ${f.iced}`, () => { f.iced = f.iced ? 0 : 2; }, { on: f.iced > 0, info: 'Ice block of the Egg Chaser: toggles 2 lost turns.' }) + 2;
       this.btn(x, y + 14, 'CURE', () => { f.cleanse(); f.stages = { atk: 0, def: 0, spd: 0, acc: 0 }; }, { col: 0x2aa84a, info: 'Clears statuses and all stat stages.' });
       (['atk', 'def', 'spd', 'acc'] as StageKey[]).forEach((k, j) => {
         const sx = PX + 38 + j * 78;
         const v = f.stages[k];
         this.btn(sx, y + 30, '-', () => { f.stages[k] = Math.max(-6, f.stages[k] - 1); }, { w: 14 });
-        this.label(sx + 18, y + 33, `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`, v > 0 ? '#7cf07c' : v < 0 ? '#ff8a7a' : KIT.text);
+        // (zonder spatie bij +2 of -2: anders schuift het cijfer achter de knop)
+        this.label(sx + 17, y + 33, `${k.toUpperCase()}${v ? (v > 0 ? '+' : '') + v : ' 0'}`, v > 0 ? '#7cf07c' : v < 0 ? '#ff8a7a' : KIT.text);
         this.btn(sx + 60, y + 30, '+', () => { f.stages[k] = Math.min(6, f.stages[k] + 1); }, { w: 14 });
       });
     });
@@ -346,8 +348,8 @@ export class TestMenu {
     for (const l of ['normal', 'always', 'never'] as Luck[]) x += this.btn(x, PY + 96, l.toUpperCase(), () => this.host.setLuck(l), { on: luck === l,
       info: l === 'always' ? 'Every chance that helps you hits: crits, stuns, dodges, extra hits, relic chances.' : l === 'never' ? 'None of your chances hit.' : 'Normal chances.' }) + 3;
     x = row(PY + 118, 'ZONE');
-    const zones: Array<[string | undefined, string]> = [[undefined, 'ANY'], ['toy', 'TOY'], ['musicplant', 'MUS'], ['twinkle', 'SNOW'], ['iceparadise', 'ICE'], ['skycanyon', 'SKY'], ['hotcrater', 'HOT']];
-    for (const [id, l] of zones) x += this.btn(x, PY + 118, l, () => { c.zone = id; }, { on: c.zone === id, info: id ? `Play this wave in ${ZONES.find(z => z.id === id)?.name} (swaps it into this spot of the zone order).` : 'The zone this wave normally is in.' }) + 3;
+    const zones: Array<[string | undefined, string]> = [[undefined, 'ANY'], ['sunset', 'SUN'], ['toy', 'TOY'], ['musicplant', 'MUS'], ['twinkle', 'SNOW'], ['iceparadise', 'ICE'], ['skycanyon', 'SKY'], ['hotcrater', 'HOT']];
+    for (const [id, l] of zones) x += this.btn(x, PY + 118, l, () => { c.zone = id; }, { w: l.length * 8 + 8, on: c.zone === id, info: id ? `Play this wave in ${ZONES.find(z => z.id === id)?.name}. A main boss is then always Eggman, not Shadow.` : 'The zone this wave normally is in.' }) + 2;
     x = row(PY + 140, 'GACHA');
     const balls: Array<[Ball | undefined, string]> = [[undefined, 'ANY'], ['rings', 'RING'], ['sonic', 'SON'], ['egg1', 'E1'], ['egg2', 'E2'], ['chao', 'CHAO'], ['egg3', 'E3']];
     for (const [b, l] of balls) x += this.btn(x, PY + 140, l, () => { c.ball = b; }, { on: c.ball === b, info: b ? `Toy Kingdom: ${BALL_INFO[b].name}, ${BALL_INFO[b].line}.` : 'Toy Kingdom: a random ball.' }) + 3;
@@ -356,7 +358,8 @@ export class TestMenu {
 
   private foeTab() {
     const c = this.cfg;
-    const ids = Object.keys(FIGHTERS).filter(i => !HEROES.includes(i) && !EXTRA_HEROES.includes(i));
+    // (de vuisten en Eggman in zijn cockpit zijn deel 2 en 3 van Super Egg Robo Z: los kunnen ze niet vechten)
+    const ids = Object.keys(FIGHTERS).filter(i => !HEROES.includes(i) && !EXTRA_HEROES.includes(i) && !FIGHTERS[i].part && FIGHTERS[i].atlas !== 'hyperrobo');
     const cols = 14, cs = 24;
     ids.forEach((id, i) => {
       const d = FIGHTERS[id];

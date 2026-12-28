@@ -85,17 +85,20 @@ export class RankMeter {
     if (this.glow) return;
     const key = 'rank_ssglow';
     if (!this.s.textures.exists(key)) {
-      const t = this.s.textures.createCanvas(key, 44, 96)!;
+      // (een ovaal dat naar alle kanten helemaal uitdooft: van een cirkel in een smal plaatje zag je op een lichte lucht de rechte rand)
+      const t = this.s.textures.createCanvas(key, 60, 112)!;
       const ctx = t.getContext();
-      const g = ctx.createRadialGradient(22, 48, 2, 22, 48, 46);
-      g.addColorStop(0, 'rgba(255,220,90,0.75)');
-      g.addColorStop(0.45, 'rgba(255,180,40,0.35)');
-      g.addColorStop(1, 'rgba(255,160,0,0)');
+      ctx.scale(60 / 112, 1);
+      const g = ctx.createRadialGradient(56, 56, 2, 56, 56, 56);
+      g.addColorStop(0, 'rgba(255,214,60,0.95)');
+      g.addColorStop(0.45, 'rgba(255,196,40,0.55)');
+      g.addColorStop(1, 'rgba(255,180,0,0)');
       ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 44, 96);
+      ctx.fillRect(0, 0, 112, 112);
       t.refresh();
     }
-    this.glow = this.s.add.image(9.5, 22, key).setBlendMode(Phaser.BlendModes.ADD).setScale(1.1, 1.05).setAlpha(0);
+    // (gewoon mengen en niet optellen: dan is hij op een lichte lucht ook goud, en niet wit)
+    this.glow = this.s.add.image(9.5, 22, key).setAlpha(0);
     this.root.addAt(this.glow, 0);
     this.s.tweens.add({ targets: this.glow, alpha: 1, duration: 300 });
     this.sparks = this.s.add.particles(0, 0, 'ui', {

@@ -201,7 +201,7 @@ export async function gachaPop(scene: Phaser.Scene, ball: Ball, icon: (x: number
   const info = BALL_INFO[ball];
   const W = scene.scale.width, H = scene.scale.height, cx = W / 2, cy = 100;
   const wait = (ms: number) => new Promise<void>(r => scene.time.delayedCall(ms / timeScale, () => r()));
-  const tween = (cfg: Phaser.Types.Tweens.TweenBuilderConfig) => new Promise<void>(r => scene.tweens.add({ ...cfg, duration: (cfg.duration as number) / timeScale, onComplete: () => r() }));
+  const tween = (cfg: Phaser.Types.Tweens.TweenBuilderConfig) => new Promise<void>(r => scene.tweens.add({ ...cfg, duration: (cfg.duration as number) / timeScale, onComplete: () => r(), onStop: () => r() }));
   // het scherm iets donkerder, zodat alle aandacht naar de bal gaat
   const dim = scene.add.rectangle(0, 0, W, H, 0x000000, 0).setOrigin(0).setDepth(59);
   onTop(dim);

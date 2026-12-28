@@ -67,6 +67,8 @@ export class BattleLog {
     if (word) this.cur.chips.push({ t: word, col: KIT.textGold, tag: true });
   }
   team(a: Fighter, b: Fighter, name: string) { this.flush(); this.cur = this.add({ kind: 'team', who: a, who2: b, mine: true, title: name, titleCol: KIT.textGold }); }
+  /** Dezelfde aanval raakt ook iemand anders (de hamer van de Egg Hammer Tank II): die krijgt een eigen regel. Wat je terugkrijgt zet de eerste regel weer aan. */
+  aside() { const was = this.cur; return () => { this.flush(); this.cur = was; }; }
   item(by: Fighter, name: string, to: Fighter) { this.flush(); this.cur = this.add({ kind: 'item', who: by, mine: true, title: name, target: to === by ? undefined : to }); }
   swap(from: Fighter, to: Fighter, why = '') {
     this.flush();
@@ -101,6 +103,8 @@ export class BattleLog {
     if (o.broken) this.tag(`${o.broken > 1 ? `${o.broken} SHIELDS` : 'SHIELD'} BROKE`, '#3a8ac8', undefined, r);
     if (tgt.hp <= 0) this.ko(r, tgt);
   }
+  /** Iemand gaat in één keer KO, zonder een klap (de Egg Saucer knijpt zijn hand dicht): zijn hoofdje met KO! erbij. */
+  gone(f: Fighter) { this.hp.set(f, f.hp); this.ko(this.cur ?? this.loose(f), f); }
   private ko(r: Row, f: Fighter) { if (!r.chips.some(c => c.t === 'KO!' && (c.who ?? r.target ?? r.who) === f)) r.chips.push({ t: 'KO!', col: this.mine(f) ? '#e8443a' : '#f2a020', tag: true, who: f === (r.target ?? r.who) ? undefined : f }); }
   /** Een vlakje bij de move die nu loopt (MISS, DODGE, BLOCK). */
   tag(t: string, col: string, f?: Fighter, row = this.cur) { const r = row ?? this.loose(f); if (!r.chips.some(c => c.t === t)) r.chips.push({ t, col, tag: true, who: this.other(row, f) }); }

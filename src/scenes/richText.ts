@@ -31,6 +31,8 @@ const GOOD = new Set([
   'raises', 'dodge', 'dodges', 'survives', 'first', 'miss', 'misses', 'doubled', 'doubles', 'harder', 'free', 'crits',
 ]);
 const BAD = new Set(['lowers', 'costs', 'cost', 'recoil']);
+/** na deze woorden is een hoeveelheid HP groen: het gaat om genezen (Duncan, 21 dec 2026) */
+const HEALS = new Set(['heal', 'heals']);
 /** woord ervoor dat ook groen wordt: "never misses", "always hits", "strikes first" */
 const LEADS = new Set(['never', 'always', 'strikes', 'goes']);
 const NUMBER = /^[+\-x]?\d+(\.\d+)?(%|x)?$/i;
@@ -51,6 +53,18 @@ export function wordColors(words: string[]): Array<string | undefined> {
   for (let i = words.length - 2; i >= 0; i--) {
     if (LEADS.has(core(words[i])) && out[i + 1] === RICH.good) out[i] = RICH.good;
   }
+  // "Heals 25% HP (min 25 HP)": wat er geneest is helemaal groen, tot het einde van de zin of tot het iets kost
+  let healing = false;
+  words.forEach((w, i) => {
+    const c = core(w), next = core(words[i + 1] ?? '');
+    if (HEALS.has(c)) healing = true;
+    else if (BAD.has(c)) healing = false;
+    else if (healing && NUMBER.test(c) && (next === 'hp' || next === 'of' || HEALS.has(core(words[i - 1] ?? '')))) {
+      out[i] = RICH.good;
+      if (next === 'hp') out[i + 1] = RICH.good;
+    }
+    if (/[.:!?]$/.test(w)) healing = false;
+  });
   // extra spaties (lege woorden) horen bij het woord ervoor (vooraan: bij het eerste woord),
   // zodat er nooit een tekst-object met alleen spaties is (die meet geen breedte)
   const first = words.findIndex(w => w !== '');
@@ -76,28 +90,50 @@ export function wrapChars(text: string, n: number): string[] {
 }
 
 /**
+ * Kleur per teken van een regel. Van een gekleurd woord krijgt alleen de kern zijn kleur, de haakjes en leestekens eromheen
+ * niet (Duncan, 21 dec 2026: in "(3 times per zone)" was het eerste haakje ook goud). `forced`: een kleur voor een heel woord.
+ */
+export function charColors(line: string, forced?: Array<string | undefined>): Array<string | undefined> {
+  const words = line.split(' '), auto = wordColors(words), out: Array<string | undefined> = [];
+  words.forEach((w, i) => {
+    if (i) out.push(undefined);
+    const f = forced?.[i], lead = w.match(/^[^\w+\-]+/)?.[0].length ?? 0, tail = w.slice(lead).match(/[^\w%]+$/)?.[0].length ?? 0;
+    for (let k = 0; k < w.length; k++) out.push(f ?? (k >= lead && k < w.length - tail ? auto[i] : undefined));
+  });
+  return out;
+}
+
+/** Zo breed is dit stukje in het lettertype: 8 px per letter, maar "fi" en "fl" zijn daarin samen één letter (anders kwam er een gat na "first"). */
+export const textWidth = (t: string) => (t.length - (t.match(/f[il]/g)?.length ?? 0)) * 8;
+
+/** Tekent een regel met een kleur per teken: tekens met dezelfde kleur worden één tekst-object. */
+function drawColors(scene: Phaser.Scene, x: number, y: number, line: string, colors: Array<string | undefined>, base: string, parent?: Phaser.GameObjects.Container, palette?: Record<string, string>, stroke?: string) {
+  // (spaties horen bij het stukje ervoor, en vooraan bij het eerste: een tekst-object met alleen spaties meet geen breedte)
+  const segs: Array<{ t: string; c: string }> = [];
+  let pre = '';
+  for (let i = 0; i < line.length; i++) {
+    const last = segs[segs.length - 1];
+    if (line[i] === ' ') { if (last) last.t += ' '; else pre += ' '; continue; }
+    const k = colors[i], c = k ? palette?.[k] ?? k : base;
+    if (last && last.c === c) last.t += line[i]; else { segs.push({ t: pre + line[i], c }); pre = ''; }
+  }
+  if (!segs.length) segs.push({ t: line, c: base });
+  let cx = x;
+  return segs.map(({ t, c }) => {
+    const o = scene.add.text(cx, y, t, { fontFamily: FONT, fontSize: '8px', color: c, ...(stroke ? { stroke, strokeThickness: 3 } : {}) });
+    parent?.add(o);
+    // (8 px per letter, niet o.width: die telt het randje van de letters mee, en dan komt er een gat voor een punt of haakje)
+    cx += textWidth(t);
+    return o;
+  });
+}
+
+/**
  * Eén regel met kleuren, als tekst-objecten naast elkaar (in `parent` als die er is).
  * Geeft de objecten terug.
  */
 export function richLine(scene: Phaser.Scene, x: number, y: number, line: string, base: string, parent?: Phaser.GameObjects.Container, forced?: Array<string | undefined>, palette?: Record<string, string>, stroke?: string) {
-  const words = line.split(' ');
-  const auto = wordColors(words);
-  const mixed = forced ? auto.map((c, i) => forced[i] ?? c) : auto;
-  const colors = palette ? mixed.map(c => (c ? palette[c] ?? c : c)) : mixed;
-  const objs: Phaser.GameObjects.Text[] = [];
-  let i = 0, cx = x;
-  while (i < words.length) {
-    const color = colors[i] ?? base;
-    let j = i;
-    while (j + 1 < words.length && (colors[j + 1] ?? base) === color) j++;
-    const last = j === words.length - 1;
-    const t = scene.add.text(cx, y, words.slice(i, j + 1).join(' ') + (last ? '' : ' '), { fontFamily: FONT, fontSize: '8px', color, ...(stroke ? { stroke, strokeThickness: 3 } : {}) });
-    objs.push(t);
-    parent?.add(t);
-    cx += t.width;
-    i = j + 1;
-  }
-  return objs;
+  return drawColors(scene, x, y, line, charColors(line, forced), base, parent, palette, stroke);
 }
 
 /** Markup in uitleg-teksten (zelfde letters als de textbox): {g}goed{/} {b}slecht{/} {n}getal{/} {s}stat{/}. */
@@ -120,27 +156,33 @@ function parseMarkup(text: string) {
   return { plain, charCol };
 }
 
+/**
+ * Een hele tekst in regels van `cols` tekens, met de kleur van elk teken: markup eerst, de rest op de gewone manier. De kleuren komen
+ * uit de hele tekst en niet per regel, zodat "Heals" ook telt voor een getal dat net op de volgende regel staat.
+ */
+export function wrapColors(text: string, cols: number): Array<{ line: string; colors: Array<string | undefined> }> {
+  const { plain, charCol } = parseMarkup(text);
+  const auto = charColors(plain.replace(/\n/g, ' '));
+  let cur = 0;
+  return wrapChars(plain, cols).map(line => {
+    const colors: Array<string | undefined> = [...line].map(() => undefined);
+    let pos = 0;
+    for (const w of line.split(' ')) {
+      const at = w ? plain.indexOf(w, cur) : -1;
+      if (at >= 0) {
+        cur = at + w.length;
+        for (let k = 0; k < w.length; k++) colors[pos + k] = charCol[at + k] ?? auto[at + k];
+      }
+      pos += w.length + 1;
+    }
+    return { line, colors };
+  });
+}
+
 /** Een heel stuk tekst, gewrapt op `cols` tekens. Geeft het aantal regels terug. */
 export function richText(scene: Phaser.Scene, x: number, y: number, text: string, cols: number, lineH: number, base: string, parent?: Phaser.GameObjects.Container, palette?: Record<string, string>, stroke?: string) {
-  if (!/\{[a-z]\}/.test(text)) {
-    const lines = wrapChars(text, cols);
-    lines.forEach((l, i) => richLine(scene, x, y + i * lineH, l, base, parent, undefined, palette, stroke));
-    return lines.length;
-  }
-  // met markup: de gemarkeerde woorden in hun kleur, de rest op de gewone manier
-  const { plain, charCol } = parseMarkup(text);
-  const lines = wrapChars(plain, cols);
-  let cur = 0;
-  lines.forEach((l, i) => {
-    const forced = l.split(' ').map(w => {
-      if (!w) return undefined;
-      const at = plain.indexOf(w, cur);
-      if (at < 0) return undefined;
-      cur = at + w.length;
-      return charCol[at];
-    });
-    richLine(scene, x, y + i * lineH, l, base, parent, forced, palette, stroke);
-  });
+  const lines = wrapColors(text, cols);
+  lines.forEach(({ line, colors }, i) => drawColors(scene, x, y + i * lineH, line, colors, base, parent, palette, stroke));
   return lines.length;
 }
 

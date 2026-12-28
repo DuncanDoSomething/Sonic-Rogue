@@ -1,4 +1,4 @@
-# The Sonic Factory hub (built Dec 2026, branch `factory-hub`)
+# The Sonic Factory hub (built Dec 2026, live since 20 Dec)
 
 **Goal:** the world map is replaced by a place you walk around in. Between zones you play as Sonic in the Sonic Factory from Sonic Advance 3, and you pick the next zone by jumping into one of its monitors, like the zone select in SA3. It should feel like the real game: Duncan asked for movement "1:1 with SA3".
 
@@ -59,6 +59,7 @@ The room is SA3's own Sonic Factory, from Spitfya's level map (two layers). It i
 - **Pictures:** SA3 zones use their SA3 zone-select icon. Zones from Advance 1 and 2 show a crop of their own battle backdrop (`ART_CROP`), the same art as the banner and the zone cards.
   - Ice Paradise, Hot Crater and Sky Canyon show it at half size (every other pixel, so it stays on the GBA grid). That fits more of the level in the screen: the searchlights over the ice-blue city, the rock above the clouds, and the misty mountains.
   - Hot Crater also gets the embers from its battles, rising through the screen.
+  - The half-size picture of a zone comes from `zoneArtHalf` in `zoneCards.ts` (28 Dec 2026), because the PATCH NOTES use the same small pictures.
 - **Route choice (2 options):** the whole row stays. The 2 choices are open in their own spots, so you see your whole run: what you cleared, where you can go, and what is still locked.
   - Each choice has a blinking **CALM** (blue) or **WILD!** (red) caption.
   - Under it bobs the up arrow from SA3's screens, in the same colour.
@@ -101,6 +102,7 @@ The room is SA3's own Sonic Factory, from Spitfya's level map (two layers). It i
   - TRAIN and ZONES sit on the right; the sub line can run up to the TRAIN button.
   - On the zone card the CALM / WILD! tag sits on the right instead. The final's card adds the Altar Emerald.
   - The Factory's own picture is rendered live from the room, so its monitors show their real state.
+  - The banner is wider than most backdrops, so a mirrored copy goes next to them. The mountains of Sky Canyon are a plain picture for that reason (28 Dec 2026): as a repeating strip they started over halfway, with a hard edge.
 - **When it changes:** when Sonic stands under a monitor (or under the pipe) for 12 frames. The old banner fades out, and the name and sub line slide in.
 - **What it says:**
   - The Factory itself shows just its name, centred: the chao, the monitors and ZONES already explain the room. The zone number is on the zone card (ZONE n).

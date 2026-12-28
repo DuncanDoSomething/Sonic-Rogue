@@ -1,13 +1,14 @@
 import Phaser from 'phaser';
 import { markTutorialOffered } from '../data/save';
 import { audio } from '../audio';
-import { EMERALD_EXP_BONUS, EXP_SHARE, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MAX_STAGE, type PassiveDef, START_BOOST, TYPE_STRONG, TYPE_WEAK, ULTIMATE_LEVEL } from '../data/fighters';
+import { EMERALD_EXP_BONUS, EXP_SHARE, EXTRA_HEROES, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MAX_STAGE, type PassiveDef, START_BOOST, TYPE_STRONG, TYPE_WEAK, ULTIMATE_LEVEL } from '../data/fighters';
 import { TEAM_GAUGE_MAX } from '../data/duo';
-import { EFFECTS, FIRST_RIVAL_WAVE, MAIN_BOSS_BOOST, RIVAL_CHANCE, ZONES, ZONE_HELP } from '../data/zones';
+import { EFFECTS, MAIN_BOSS_BOOST, ZONES, ZONE_HELP } from '../data/zones';
+import { WILD } from '../data/routes';
 import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT } from '../data/items';
 import { TIER_COLOR, TIER_NAME, TIERS } from '../data/rewards';
-import { KIT, bold, bottomBar, slab, slant, text, titleBanner, centerIn } from './uiKit';
-import { richLine } from './richText';
+import { KIT, TYPE_WORD, bold, bottomBar, slab, slant, text, titleBanner, centerIn } from './uiKit';
+import { richText } from './richText';
 import { BACK, keyBar, liveText } from './keyBar';
 import { PADS, PAD_NAMES, by, controls } from '../controls';
 
@@ -23,12 +24,12 @@ interface Icon { row: number; key?: string; frame?: string; color?: number; scal
 export interface Page { title: string; lines: string[]; icons?: Icon[] }
 export interface Category { name: string; pages: Page[] }
 
-/** Knipt een zin op in regels van max `n` tekens (op woorden). */
+/** Knipt een zin op in regels van max `n` tekens (op woorden; de kleurcodes, zoals {a}Speed{/}, tellen niet mee). */
 function wrap(text: string, n = COLS): string[] {
   const out: string[] = [];
   let line = '';
   for (const w of text.split(' ')) {
-    if ((line + ' ' + w).trim().length > n) { out.push(line); line = w; } else line = (line + ' ' + w).trim();
+    if ((line + ' ' + w).trim().replace(/\{[a-z/]\}/g, '').length > n) { out.push(line); line = w; } else line = (line + ' ' + w).trim();
   }
   if (line) out.push(line);
   return out;
@@ -67,6 +68,7 @@ export function categories(): Category[] {
   const effectZones = (name: string) => ZONES.filter(z => z.effect?.name === name).map(z => z.name).join(', ');
   const heartFor: Record<string, string> = { healthRing: 'heart_25', superRing: 'heart_50', hyperRing: 'heart_75', chiliDog: 'heart_100' };
   const healItems = Object.values(ITEMS).filter(it => heartFor[it.id]);
+  const T = TYPE_WORD;
   return [
     {
       name: 'BASICS',
@@ -111,18 +113,20 @@ export function categories(): Category[] {
         {
           title: 'TYPES',
           lines: [
-            '    SPEED   Sonic',
-            '    FLY     Tails, Cream',
-            '    POWER   Knuckles, Amy',
+            `    ${T.speed}   Sonic, Shadow`,
+            `    ${T.fly}     Tails, Cream`,
+            `    ${T.power}   Knuckles, Amy`,
+            `    ${T.chaos}   Silver`,
             '',
-            'FLY beats POWER',
-            'POWER beats SPEED',
-            'SPEED beats FLY',
+            `${T.fly} beats ${T.power}`,
+            `${T.power} beats ${T.speed}`,
+            `${T.speed} beats ${T.fly}`,
+            `${T.chaos} is always neutral.`,
             '',
             `Advantage: ${pct(TYPE_STRONG)} damage.`,
             `Disadvantage: ${pct(TYPE_WEAK)} damage.`,
           ],
-          icons: [{ row: 0, key: 'type_speed' }, { row: 1, key: 'type_fly' }, { row: 2, key: 'type_power' }],
+          icons: [{ row: 0, key: 'type_speed' }, { row: 1, key: 'type_fly' }, { row: 2, key: 'type_power' }, { row: 3, key: 'type_chaos' }],
         },
         {
           title: 'STAT STAGES',
@@ -242,11 +246,10 @@ export function categories(): Category[] {
           title: 'RIVALS',
           lines: [
             'You start with Sonic, Tails and',
-            `Amy. From wave ${FIRST_RIVAL_WAVE}, on waves`,
-            `ending in 5, there is a ${Math.round(RIVAL_CHANCE * 100)}%`,
-            `chance a rival shows up. Rivals`,
+            'Amy. On waves ending in 5 a rival',
+            'shows up, Emerl on wave 5. Rivals',
             'have 2 shields and their own',
-            'trick (hover the RIVAL label).',
+            by('trick (hover the RIVAL label).', `trick (press ${controls.name('v')} to read it).`, 'trick (tap the RIVAL label).'),
             '',
             'Beat a rival to unlock them. They',
             'can also join your team right',
@@ -264,6 +267,7 @@ export function categories(): Category[] {
         passivePage('KNUCKLES & CREAM', HEROES.slice(2, 4)),
         passivePage('AMY', HEROES.slice(4, 5), ['', by('Press I to see everything a', `Press ${controls.name('i')} to see everything a`, 'Tap INFO to see everything a'), 'character can do.']),
         passivePage('SHADOW', HEROES.slice(5)),
+        passivePage('SILVER', EXTRA_HEROES),
       ],
     },
     {
@@ -279,8 +283,9 @@ export function categories(): Category[] {
             '    B: you won',
             '    C: someone was KO',
             '    SS: a duo without any hit',
+            '',
             'The meter on the left shows it',
-            '(click it or press P for more).',
+            by('(click it or press P for more).', '(click it for more).', '(tap it for more).'),
             'Your ranks pay rings when you',
             'reach the Sonic Factory, plus',
             '10% interest (max 100).',
@@ -341,8 +346,7 @@ export function categories(): Category[] {
         {
           title: 'ZONE EFFECTS',
           lines: [
-            'Every zone after Sunset Hill has',
-            'its own effect:',
+            'Six zones have their own effect:',
             '',
             ...Object.values(EFFECTS).map(e => `${effectZones(e.name)}: ${ZONE_HELP[e.kind]}`),
             '',
@@ -354,31 +358,34 @@ export function categories(): Category[] {
           title: 'ZONE ORDER & BOSSES',
           lines: [
             'Every run starts in Route 99 and',
-            'Leaf Forest. After that the zones',
-            'are shuffled, but the hardest',
-            'ones always come last.',
+            'Leaf Forest. After that you pick',
+            'the next zone in the Sonic',
+            'Factory, a CALM or a WILD one.',
+            `Wild is harder, but pays ${WILD.rings}x`,
+            'rings and its boss has a relic.',
+            'The hardest zones come last.',
             '',
             '    Every 10th wave is a boss. Beat',
             '    it for a Chaos Emerald and a',
             '    patch-up for your team.',
           ],
-          icons: [{ row: 5, key: 'emeralds', frame: 'emerald_blue_0' }],
+          icons: [{ row: 8, key: 'emeralds', frame: 'emerald_blue_0' }],
         },
         badnikPage('BADNIKS 1/2', [
-          ['beetle', 'Shell: 1st hit does half.'],
+          ['beetle', 'Shell: 1st hit deals half.'],
           ['sharkjet', 'Steals 1 Boost per hit.'],
           ['octo', 'Charges up (!): next hit 2x.'],
           ['frog', 'Lowers your ATK.'],
           ['bee', 'Poison: 1/16 HP for 3 turns.'],
-          ['mine', 'Spikes: hitting it hurts.'],
+          ['mine', 'Spikes: 1/8 damage back.'],
         ]),
         badnikPage('BADNIKS 2/2', [
           ['pig', 'DEF up every turn. Ring bag.'],
           ['soldier', 'Can lower your ACC.'],
           ['penguin', 'Always first, gets faster.'],
           ['snowman', 'Freeze: SPD -3, -25% damage.'],
-          ['turtle', 'Shell: 1st hit does half.'],
-        ], ['Hover the label under an enemy\'s', 'HP bar to see what it does.']),
+          ['turtle', 'Shell: 1st hit deals half.'],
+        ], [by('Hover the label under an enemy\'s', `Press ${controls.name('v')} to see what the enemy`, 'Tap the label under an enemy\'s'), by('HP bar to see what it does.', 'does.', 'HP bar to see what it does.')]),
         {
           title: 'STATUSES',
           lines: [
@@ -390,13 +397,23 @@ export function categories(): Category[] {
           ],
         },
         {
-          title: 'MAIN BOSSES & SHIELDS',
+          title: 'MAIN BOSSES',
           lines: [
             '    Every 20th wave: Dr. Eggman.',
             '    Sometimes Shadow takes',
             '    his place. Beat him to unlock',
             '    him.',
             '',
+            'Some of Eggman\'s machines have',
+            'their own rule, like a hammer you',
+            'have to stop in time.',
+            ...by('Press V in the fight to read it.', `Press ${controls.name('v')} in the fight to read it.`, 'Tap the enemy to read it.').split('|'),
+          ],
+          icons: [{ row: 0, key: 'ui', frame: 'head_eggman' }, { row: 1, key: 'ui', frame: 'head_shadow' }],
+        },
+        {
+          title: 'SHIELDS',
+          lines: [
             'A boss HP bar is split into',
             'shields. One hit breaks only one',
             'shield: the damage stops at the',
@@ -404,8 +421,10 @@ export function categories(): Category[] {
             'shield of damage left over)',
             'breaks two at once. A team move',
             'goes straight through them.',
+            '',
+            'Each broken shield makes the boss',
+            'stronger: one stat goes up.',
           ],
-          icons: [{ row: 0, key: 'ui', frame: 'head_eggman' }, { row: 1, key: 'ui', frame: 'head_shadow' }],
         },
       ],
     },
@@ -610,7 +629,7 @@ export class HelpScene extends Phaser.Scene {
     const top = PY + 30;
     const lineStep = Math.min(14, Math.floor((PY + PH - 8 - top) / Math.max(1, p.lines.length)));
     // getallen, stats en effecten in kleur, zodat het geen muur van tekst is
-    p.lines.forEach((line, i) => richLine(this, x0, top + i * lineStep, line, '#ffffff', this.layer));
+    p.lines.forEach((line, i) => richText(this, x0, top + i * lineStep, line, 99, 0, '#ffffff', this.layer));
     for (const ic of p.icons ?? []) {
       const y = top + 4 + ic.row * lineStep;
       if (ic.color !== undefined) {

@@ -15,7 +15,7 @@ const FONT = '"Press Start 2P", monospace';
 const BLUE = 0x1a4ad8, BLUE_D = 0x0a1a6a, YELLOW = 0xffd23a, RED = 0xe8443a, INK = 0x0a0a28;
 
 function tween(scene: Phaser.Scene, cfg: Phaser.Types.Tweens.TweenBuilderConfig) {
-  return new Promise<void>(res => scene.tweens.add({ ...cfg, onComplete: () => res() }));
+  return new Promise<void>(res => scene.tweens.add({ ...cfg, onComplete: () => res(), onStop: () => res() }));
 }
 const wait = (scene: Phaser.Scene, ms: number) => new Promise<void>(res => scene.time.delayedCall(ms, () => res()));
 const timing = (speed: number) => { const k = 1 / Math.sqrt(Math.max(1, speed)); return (ms: number) => Math.round(ms * k); };

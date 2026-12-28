@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRIVE_ADD, DRIVE_MAX, Fighter, MAX_BOOST, MOVES, critChance, movePower } from '../src/data/fighters';
+import { DRIVE_ADD, DRIVE_MAX, Fighter, MAX_BOOST, MOVES, critChance, movePower, polishLabel } from '../src/data/fighters';
 import { wrapChars } from '../src/scenes/richText';
 import { BOSS_TIER_ODDS, CORE_WAVES, REWARDS, TIERS, TIER_ODDS, canEcho, echoOf, emptyBuffs, levelUp, rollRewards, rollTier, GOLD_WAVE, bossTicket, tickWaveBuffs, type RewardCtx } from '../src/data/rewards';
 import { rewardRings } from '../src/data/items';
@@ -97,6 +97,12 @@ describe('rewards', () => {
     expect(R('capsule').available!(ctx())).toBe(false);
     expect(R('capsule').available!(ctx({ interactive: true }))).toBe(true);
   });
+  it('de derde regel in het Fight-menu past naast het terug-knopje (hooguit 12 tekens), ook met Move Polish en Chaos Fusion samen', () => {
+    const f = new Fighter('amy', 30), label = (id: string, n: number, fused: boolean) => { f.polish = n ? { [id]: n } : {}; f.fused = fused ? [id] : []; return polishLabel(f, MOVES[id]); };
+    expect([label('hammerSmash', 0, false), label('hammerSmash', 2, false), label('hammerSmash', 0, true), label('hammerSmash', 3, true)]).toEqual(['', 'POLISH +16', 'FUSED x1.5', 'PWR +24 x1.5']);
+    for (const id of Object.keys(MOVES)) for (const n of [0, 1, 2, 3]) for (const fused of [false, true]) expect(label(id, n, fused).length, id).toBeLessThanOrEqual(12);
+  });
+
   it('Move Polish: +8 power, max 3 per move; Chaos Fusion x1,5, alleen op nieuwe moves en maar één keer', () => {
     const c = ctx(), f = c.party[2], m = MOVES.hammerSmash;
     for (let i = 0; i < 3; i++) R('polish').apply(c, f, 'hammerSmash');
@@ -151,13 +157,22 @@ describe('rewards', () => {
   });
 });
 
-import { RELICS, RELIC_LIST, rollRelics, rollEggman, rubySteps, rubyHit, startChoices, setLevel } from '../src/data/relics';
+import { EGGMAN, RELICS, RELIC_LIST, rollRelics, rollEggman, rubySteps, rubyHit, startChoices, setLevel } from '../src/data/relics';
 describe('relics', () => {
   it('elke relic heeft een naam, beschrijving en icoon; Eggman-relics hebben een nadeel', () => {
     for (const r of RELIC_LIST) {
       expect(r.name && r.desc && r.icon[0], r.id).toBeTruthy();
       if (r.type === 'eggman') expect(r.catch, r.id).toBeTruthy();
     }
+  });
+  it('de tekst van de Eggman-relics noemt de getallen die de game gebruikt', () => {
+    const pct = (n: number) => `${Math.round(n * 100)}%`;
+    expect(RELICS.mimicChip.catch).toContain(`${pct(1 - EGGMAN.mimicHp)} less max HP`);
+    expect(RELICS.mimicChip.desc).toContain('traits and stat raises');
+    expect(RELICS.eggMobileCore.catch).toContain(`to ${pct(EGGMAN.coreHeal)} HP`);
+    expect(RELICS.eggEngine.catch).toContain(`${pct(1 - EGGMAN.engineHeal)} weaker`);
+    expect(RELICS.eggEngine.desc).toContain(`${pct(EGGMAN.engineChance)} chance`);
+    expect(RELICS.emeraldReplica.desc).toContain(`+${pct(EGGMAN.replicaPer)} damage per emerald`);
   });
   it('rival-keuze: 2 verschillende, geen Eggman-relics, niks dat je al hebt, character-relics alleen met dat character', () => {
     for (let i = 0; i < 200; i++) {

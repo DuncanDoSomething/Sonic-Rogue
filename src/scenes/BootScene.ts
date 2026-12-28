@@ -63,6 +63,10 @@ import eggBossesAnims from '../assets/eggbosses_anims.json';
 import eggroboPng from '../assets/eggrobo.png';
 import eggroboAtlas from '../assets/eggrobo.json';
 import eggroboAnims from '../assets/eggrobo_anims.json';
+// de Hyper Eggrobo: twee vuisten, de reuzenrobot en Eggman in de open cockpit (tools/build_hyperrobo.py)
+import hyperRoboPng from '../assets/hyperrobo.png';
+import hyperRoboAtlas from '../assets/hyperrobo.json';
+import hyperRoboAnims from '../assets/hyperrobo_anims.json';
 import sonicFxPng from '../assets/sonicfx.png';
 import sonicFxAtlas from '../assets/sonicfx.json';
 import sonicFxAnims from '../assets/sonicfx_anims.json';
@@ -216,6 +220,7 @@ const CHARACTERS: Array<[string, string, unknown, Record<string, CharAnim>]> = [
   // Eggman (main boss): zelfde opzet als de characters
   ['eggman', eggmanPng, eggmanAtlas, eggmanAnims as Record<string, CharAnim>],
   ['eggrobo', eggroboPng, eggroboAtlas, eggroboAnims as Record<string, CharAnim>],
+  ['hyperrobo', hyperRoboPng, hyperRoboAtlas, hyperRoboAnims as Record<string, CharAnim>],
   // Eggman's machines per zone (tools/eggbosses/build.py): elke frame met een anker op de voet
   ['eggbosses', eggBossesPng, eggBossesAtlas, eggBossesAnims as Record<string, CharAnim>],
   // zone bosses (wave 10 / 30 / 50 / 70) en Rouge (rival): tools/build_sb_char.py + tools/specs/*.json

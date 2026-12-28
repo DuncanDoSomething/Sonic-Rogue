@@ -91,7 +91,7 @@ Voorstel: **TOAST**, één vorm voor alle relics: klein balkje met het relic-ico
 |---|---|
 | Come back, X! / Go, X! / X swaps out! | HOUDEN (kort, Pokémon-gevoel) |
 | X jumps in front of Y! (duo) | POP `GUARD` boven wie inspringt |
-| X is down! / The whole team is down! / Run over at wave N | HOUDEN |
+| X is down! / The whole team is down! / Game over at wave N | HOUDEN |
 | Team move: "X and Y: Tornado Toss!" | WEG: de team-move-cutscene toont de naam al |
 | Team move-effecten (recovered HP, gained Boost, shielded, +50% dmg, Time stopped) | POP per hero, of 1 KAART na de combo |
 

@@ -1,6 +1,6 @@
 # Rings: our money, and what other roguelikes do (Dec 2026)
 
-**Status (19 Dec 2026): ring economy v2 is built** (uncommitted, branch `factory-hub`): fixed prices, no rings after a wave, a rank per wave with the Sonic Rush meter, and the zone payout with the Ring Bank on a Sonic Advance 2 "GOT THROUGH" screen. See [Built](#built-19-dec-2026) below. Ideas C to F are not built.
+**Status: ring economy v2 is live** since 20 Dec 2026: fixed prices, no rings after a wave, a rank per wave with the Sonic Rush meter, and the zone payout with the Ring Bank on a Sonic Advance 2 "GOT THROUGH" screen. See [Built](#built-19-dec-2026) below. Ideas C to F are not built.
 
 Duncan asked: "Is our ring system good like this? Look at how other games in this genre do it (Slay the Spire 2, Hades, PokéRogue and more) and whether we can use that."
 
@@ -148,11 +148,22 @@ My first idea was a Sonic tally after every wave (RING / TIME / PERFECT BONUS). 
   |---|---|---|---|
   | Badniks | 2 turns | zone 1: 88%, zones 2-4: 74%, 5-8: 66%, 9: 54% | 52%, 37%, 28%, 18% |
   | Duo battle | 2 turns | 74% | 20% |
-  | Rival | 2 turns | 64% | 32% |
-  | Zone boss | 5 turns | 77% | 24% |
-  | Main boss | 6 turns | about 74% | about 21% |
+  | Rival | 6 turns (3 before) | 76% | |
+  | Emerl on wave 5 | 3 turns | 79% | |
+  | Zone boss | 9 turns (7 before) | 72% | |
+  | Egg Hammer 3 (wave 10) | 10 turns (12 before) | 82% | |
+  | Egg Hammer Tank II (wave 20) | 11 turns (9 before) | 74% | |
+  | Shadow as a main boss | 6 turns (8 before) | 79% | |
+  | Egg Ball No.2 (wave 40) | 9 turns (7 before) | 72% | |
+  | Egg Totem (wave 40) | 12 turns (9 before) | 75% | |
+  | Egg Cube (wave 40) | 14 turns (12 before) | 73% | |
+  | Egg Chaser (wave 60) | 12 turns (11 before) | 73% | |
+  | Aero Egg (wave 60) | 16 turns (13 before) | 74% | |
+  | Egg Bomber Tank (wave 80) | 12 turns (13 before) | 71% | |
+  | Egg Saucer (wave 80) | 12 turns | 72% | |
+  | Final boss (wave 90: Super Egg Robo Z, the two fists and Eggman count as one fight) | 16 turns (13 before) | 74% | |
 
-  A human gets fewer A's and S's than the sim. With the unique enemies (next version), every enemy can get its own par.
+  The pars for rivals and bosses are from 27 Dec 2026, measured in the 3,600 runs of the balance round ([difficulty.md](difficulty.md#the-balance-round-27-dec-2026)): rivals and bosses got more HP, so their fights take longer. "Before" in the table is the par of 21-26 Dec. A human gets fewer A's and S's than the sim. With the unique enemies (next version), every enemy can get its own par. An Eggman machine with its own rule has one already (`par` in `src/data/bossRules.ts`).
 - **Mock-ups:** first round `tools/mock/rankMock.ts` (W1, W2, Z1, Z2); Duncan wanted them more Sonic-like, so the second round uses Sonic Rush parts: `rush_gauge.gif`, `rush_gauge_states.png`, `rush_results.png`.
 
 ### Fixed prices, like gold in Slay the Spire (Duncan's question, 19 Dec 2026)
@@ -162,7 +173,7 @@ Duncan: shop and training prices no longer grow with the wave; income grows a li
 **My take: yes, better for us.**
 - Prices you can learn ("a Super Ring is 100"), and savings never lose value. That fits the training (already fixed) and the Ring Bank.
 - One knob for the whole economy (the payout per point), so it is easier to balance.
-- Our heals heal a part of max HP ("20 HP or 10%"), so a fixed price stays fair: the heal grows with your team, the price doesn't. PokéRogue needs growing prices because its potions heal a fixed amount of HP.
+- Our heals heal a part of max HP ("10% HP, at least 20"), so a fixed price stays fair: the heal grows with your team, the price doesn't. PokéRogue needs growing prices because its potions heal a fixed amount of HP.
 - Late zones get tighter, because enemies hit harder while income grows slowly. That is more difficulty where the game is now too easy.
 - Watch out: it must not snowball (Slay the Spire 2 even took gold relics out of its shop). Relics and rewards that pay "x B" need fixed amounts.
 

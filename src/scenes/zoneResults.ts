@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { audio } from '../audio';
 import { RING_BANK, type Rank, type ZonePay } from '../data/ranks';
 import { markHud } from './battleCamera';
+import { goldKey } from './keyBar';
 import { KIT, bold, centerIn, slant, text } from './uiKit';
 
 const W = 480, H = 270;
@@ -154,9 +155,7 @@ export function zoneResults(s: Phaser.Scene, d: ZoneResultsData): Promise<void> 
   const cont = s.add.container(0, 0).setAlpha(0);
   cont.add([s.add.image(396, 222, 'rankfx', 'bracket_top').setOrigin(0), s.add.image(401, 226, 'rankfx', 'continue_on').setOrigin(0),
     s.add.image(396, 237, 'rankfx', 'bracket_bottom').setOrigin(0)]);
-  const k = s.add.graphics();
-  bold(k, 372, 224, 20, 16, KIT.gold, KIT.goldDark, 4);
-  cont.add([k, centerIn(t8(s, 'Z'), 372, 224, 20, 16, 4)]);
+  cont.add(goldKey(s, 372, 224, 'z'));
   c.add(cont);
 
   return new Promise(res => {

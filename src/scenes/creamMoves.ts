@@ -344,7 +344,7 @@ export async function lullaby(c: HeroCtx) {
 /** Wat een genees-move nodig heeft: `to` = waar het heen gaat (Cream zelf, of het hoofdje van een teamgenoot in de HUD: `small`). */
 export interface CheerCtx { scene: Phaser.Scene; s: Sprite; dir: number; to: Pt; small: boolean }
 function dimAll(scene: Phaser.Scene, s: Sprite, alpha: number, color: number, ms = 240) {
-  const d = scene.add.rectangle(0, 0, W, H, color, 1).setOrigin(0).setAlpha(0).setDepth(s.depth - 4);
+  const d = scene.add.rectangle(-W, -H, W * 3, H * 3, color, 1).setOrigin(0).setAlpha(0).setDepth(s.depth - 4);
   scene.tweens.add({ targets: d, alpha, duration: ms });
   return (out = 280) => { scene.tweens.add({ targets: d, alpha: 0, duration: out, onComplete: () => d.destroy() }); };
 }

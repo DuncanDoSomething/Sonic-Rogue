@@ -6,7 +6,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio';
 import { BT } from './battleFx';
-import { sleep, tween, type HeroCtx } from './heroMoves';
+import { nudged, sleep, tween, type HeroCtx } from './heroMoves';
 import { TEAL } from './debris';
 import { fadeHud, K, V } from './silverMoves';
 
@@ -124,9 +124,9 @@ export async function impactFrame(c: HeroCtx, ms: number, flip = false) {
  * De interface gaat even uit en komt bij `home` weer aan.
  */
 export function aboard(c: HeroCtx) {
-  const { scene, s, target } = c, x = target.x, y = target.y, half = y - c.center(target).y, sD = s.depth, tD = target.depth, sx = target.scaleX, sy = target.scaleY;
+  const { scene, s, target } = c, x = nudged(target)?.x ?? target.x, y = target.y, half = y - c.center(target).y, sD = s.depth, tD = target.depth, sx = target.scaleX, sy = target.scaleY;
   scene.tweens.killTweensOf(target);
-  target.setData('jolt', undefined).setX(x);
+  target.setData('nudge', undefined).setX(x);
   // (een held staat er niet rustig bij als hij de lucht in geslagen wordt)
   const calm = target.anims.currentAnim?.key ?? '', hurt = calm.endsWith('idle') ? calm.replace(/idle$/, 'hurt') : '', ouch = hurt !== '' && scene.anims.exists(hurt);
   if (ouch) target.play(hurt);

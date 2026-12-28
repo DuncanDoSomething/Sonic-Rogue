@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { TEST_MODE } from '../data/testMode';
 import { Mode7 } from './Mode7';
 import { audio } from '../audio';
-import { clearRun, loadRun, markTutorialOffered, tutorialOffered } from '../data/save';
+import { clearRun, loadRun, markPatchNotesRead, markTutorialOffered, patchNotesRead, tutorialOffered } from '../data/save';
+import { PATCH } from '../data/patchNotes';
 import { FIGHTERS } from '../data/fighters';
 import { KIT, bold, medallion, slab, slant, text, centerIn } from './uiKit';
 import { BACK, keyBar, liveText } from './keyBar';
@@ -12,7 +13,12 @@ import { zoneForWave } from '../data/zones';
 
 const W = 480;
 /** menu rechts: het blauwe vlak, en de opties (eerste x/y, stap, maat) */
-const MENU = { panelX: 302, x: 330, y: 70, step: 36, w: 150, h: 24, peek: 108 };
+const MENU = { panelX: 302, x: 335, y: 51, step: 36, w: 150, h: 24, peek: 108 };
+/**
+ * De NEW!-sticker op PATCH NOTES, zolang je die van deze update nog niet geopend hebt. `at` = waar hij op de knop zit, `room` = de ruimte
+ * links ervan (daar staat de tekst in het midden); als de knop gekozen is schuift alles een stukje op voor de ring.
+ */
+const STICKER = { w: 41, h: 13, lean: 4, y: 5, off: { at: 114, room: 108 }, on: { at: 124, room: 114 } };
 const H = 270;
 const FONT = '"Press Start 2P", monospace';
 
@@ -42,7 +48,7 @@ export class TitleScene extends Phaser.Scene {
   private press!: Phaser.GameObjects.Container;
   private pressBlink?: Phaser.Tweens.Tween;
   /** menu (Sonic Heroes): rechts een schuin blauw vlak met de opties als witte schuine vlakken onder elkaar */
-  private items: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; act: () => void; x: number }> = [];
+  private items: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; act: () => void; x: number; sticker?: Phaser.GameObjects.Container }> = [];
   private menuLayer?: Phaser.GameObjects.Container;
   private menuRing?: Phaser.GameObjects.Sprite;
   private cursor = 0;
@@ -383,6 +389,7 @@ export class TitleScene extends Phaser.Scene {
     const entries: Array<[string, () => void]> = [
       ['GAME START', () => this.openContinue()],
       ['HOW TO PLAY', () => this.openHelp()],
+      ['PATCH NOTES', () => this.openNotes()],
       ['CREDITS', () => this.openCredits()],
       ['OPTIONS', () => this.openSettings()],
     ];
@@ -405,12 +412,24 @@ export class TitleScene extends Phaser.Scene {
       hit.on('pointerdown', () => { if (this.phase === 'menu') { this.cursor = i; act(); } });
       c.add([sg, t, hit]);
       layer.add(c);
-      this.items.push({ c, g: sg, act, x });
+      this.items.push({ c, g: sg, t, act, x, sticker: label === 'PATCH NOTES' && !patchNotesRead(PATCH.id) ? this.newSticker(c) : undefined });
     });
     // cursor: de draaiende ring, net als in het pauzemenu
     this.menuRing = this.add.sprite(0, 0, 'ui', 'ring_0').setScale(0.8).play('ring_spin');
     layer.add(this.menuRing);
     this.menuLayer = layer;
+  }
+
+  /** Een rode NEW!-sticker die zachtjes op en neer wipt (hoort bij de knop, dus hij schuift en vervaagt mee). */
+  private newSticker(on: Phaser.GameObjects.Container) {
+    const { w, h, lean, y, off } = STICKER, n = this.add.container(off.at, y), g = this.add.graphics();
+    slant(g, -2, -2, w + 4, h + 4, lean + 1, KIT.ink);
+    slant(g, 0, 0, w, h, lean, KIT.red, KIT.redDark);
+    g.fillStyle(0xffffff, 0.35).fillRect(lean + 1, 1, w - 2, 1);
+    n.add([g, centerIn(text(this, 0, 0, 'NEW!'), 0, 0, w, h, lean)]);
+    on.add(n);
+    this.tweens.add({ targets: n, y: y - 2, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    return n;
   }
 
   private openMenu() {
@@ -438,6 +457,11 @@ export class TitleScene extends Phaser.Scene {
       const sel = i === this.cursor;
       it.g.clear();
       slab(it.g, 0, 0, MENU.w, MENU.h, sel, 12);
+      if (it.sticker) {
+        const { at, room } = sel ? STICKER.on : STICKER.off;
+        it.sticker.setX(at);
+        centerIn(it.t, 0, 0, room, MENU.h, 12, sel ? 17 : 0);
+      } else centerIn(it.t, 0, 0, MENU.w, MENU.h, 12);
       const tx = it.x - (sel ? 12 : 0);
       (it.c.getData('xt') as Phaser.Tweens.Tween | undefined)?.stop();
       if (instant) it.c.x = tx;
@@ -445,7 +469,7 @@ export class TitleScene extends Phaser.Scene {
     });
     const it = this.items[this.cursor];
     if (!it || !this.menuRing) return;
-    const rx = it.x - 12 + 22, ry = MENU.y + this.cursor * MENU.step + MENU.h / 2;
+    const rx = it.x - 12 + (it.sticker ? 16 : 22), ry = MENU.y + this.cursor * MENU.step + MENU.h / 2;
     this.tweens.killTweensOf(this.menuRing);
     if (instant) this.menuRing.setPosition(rx, ry);
     else this.tweens.add({ targets: this.menuRing, x: rx, y: ry, duration: 90, ease: 'Cubic.easeOut' });
@@ -637,6 +661,16 @@ export class TitleScene extends Phaser.Scene {
     audio.sfx('confirm');
     this.scene.pause();
     this.scene.launch('Credits', { from: this.scene.key });
+  }
+
+  /** Wat er nieuw is; daarna is de NEW!-sticker weg, tot de volgende update. */
+  private openNotes() {
+    audio.sfx('confirm');
+    markPatchNotesRead(PATCH.id);
+    for (const it of this.items) if (it.sticker) { this.tweens.killTweensOf(it.sticker); it.sticker.destroy(); it.sticker = undefined; }
+    this.refreshMenu(true);
+    this.scene.pause();
+    this.scene.launch('PatchNotes', { from: this.scene.key });
   }
 
   /** How to Play, met bovenaan de tutorial (oefengevecht met Tails). */

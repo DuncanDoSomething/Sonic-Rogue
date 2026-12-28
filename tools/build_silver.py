@@ -246,3 +246,5 @@ if len(sys.argv) > 3:
         j['frames'][k] = {'frame': {'x': x, 'y': y0, **sz}, 'rotated': False, 'trimmed': False, 'spriteSourceSize': {'x': 0, 'y': 0, **sz}, 'sourceSize': sz}; x += v.shape[1] + 2
     if 'size' in j.get('meta', {}): j['meta']['size'] = {'w': ui.shape[1], 'h': ui.shape[0]}
     Image.fromarray(ui).save(up); json.dump(j, open(uj, 'w'), indent=1); print('ui', ui.shape)
+    # zijn echte hoofdje, met de hand getekend in de stijl van Sonic Battle: komt over het tijdelijke heen, en op het keuzescherm
+    import build_silver_icon; build_silver_icon.zet(OUT)

@@ -171,7 +171,7 @@ function drive(d: (typeof DRIVES)[number]): RewardDef {
     id: 'chaosDrive', name: `${d.color} Drive`, tier: 'uncommon', icon: d.icon, weight: 3, desc: () => `${K} +${DRIVE_ADD[k]} for one teammate, for the whole run`, short: () => `${K} +${DRIVE_ADD[k]} for one teammate`, target: 'pick',
     available: c => c.party.some(can), canTarget: can,
     preview: f => { const a = statNow(f, k); f.drives[k]++; const b = statNow(f, k); f.drives[k]--; return `${K} ${a} > ${b}`; },
-    apply: (_c, t) => { const a = t!.maxHp; t!.drives[k]++; if (!t!.fainted) t!.hp += t!.maxHp - a; return `${owner(t!)} ${K} went up for good! (${t!.drives[k]}/${DRIVE_MAX})`; },
+    apply: (_c, t) => { const a = t!.maxHp; t!.drives[k]++; if (!t!.fainted) t!.hp += t!.maxHp - a; return `${owner(t!)} ${K} rose permanently! (${t!.drives[k]}/${DRIVE_MAX})`; },
   };
 }
 
@@ -195,21 +195,21 @@ export const REWARDS: RewardDef[] = [
     available: c => c.party.some(f => !f.fainted && f.boost < MAX_BOOST), canTarget: f => !f.fainted && f.boost < MAX_BOOST,
     preview: f => `BOOST ${f.boost} > ${Math.min(MAX_BOOST, f.boost + BOOST_RING)}`,
     apply: (_c, t) => { t!.gainBoost(BOOST_RING); return `${owner(t!)} Boost shot up!`; } },
-  { id: 'heal20', name: 'Ring Bundle', tier: 'common', icon: 'monitor_ring5', desc: () => 'Heal 25 HP or 25%', target: 'pick',
+  { id: 'heal20', name: 'Ring Bundle', tier: 'common', icon: 'monitor_ring5', desc: () => 'Heal 25% HP (min 25 HP)', target: 'pick',
     available: c => c.party.some(hurt), canTarget: hurt, preview: f => healPreview(f, 25, 0.25),
     apply: (_c, t) => `${t!.name} healed ${heal(t!, 25, 0.25)} HP!` },
-  { id: 'signal', name: 'Radio Signal', tier: 'common', icon: 'mon_alert', desc: () => `${SIGNAL_DUO}x duo battles for ${SIGNAL_WAVES} waves: more EXP`, short: () => `${SIGNAL_DUO}x duo battles, ${SIGNAL_WAVES} waves`,
+  { id: 'signal', name: 'Radio Signal', tier: 'common', icon: 'mon_alert', desc: () => `Duo battles ${SIGNAL_DUO}x as likely for ${SIGNAL_WAVES} waves (more EXP)`, short: () => `${SIGNAL_DUO}x duo battles, ${SIGNAL_WAVES} waves`,
     available: c => c.buffs.signal === 0 && c.party.length > 1,
     apply: c => { c.buffs.signal = SIGNAL_WAVES; return `Badniks are coming in pairs for the next ${SIGNAL_WAVES} waves!`; } },
   // ---- uncommon
   { ...drive(DRIVES[0]), name: 'Chaos Drive',
     available: c => DRIVES.some(d => c.party.some(f => f.drives[d.stat] < DRIVE_MAX)),
     roll: (c, rng) => drive(pickOf(DRIVES.filter(d => c.party.some(f => f.drives[d.stat] < DRIVE_MAX)), rng)) },
-  { id: 'polish', name: 'Move Polish', tier: 'uncommon', icon: 'movechip', weight: 2, desc: () => `More power for one move (max ${POLISH_MAX} times)`, short: () => 'More power for one move', target: 'pick',
+  { id: 'polish', name: 'Move Polish', tier: 'uncommon', icon: 'movechip', weight: 2, desc: () => `Raises the power of one move (max ${POLISH_MAX} times)`, short: () => "Raises one move's power", target: 'pick',
     available: c => c.party.some(f => powered(f).some(m => (f.polish[m] ?? 0) < POLISH_MAX)), canTarget: f => powered(f).some(m => (f.polish[m] ?? 0) < POLISH_MAX),
     moves: f => powered(f).filter(m => (f.polish[m] ?? 0) < POLISH_MAX), movePreview: (f, m) => `+${polishStep(MOVES[m])} POWER  ${(f.polish[m] ?? 0) + 1}/${POLISH_MAX}`,
     apply: (_c, t, m) => { m ??= powered(t!).find(x => (t!.polish[x] ?? 0) < POLISH_MAX)!; t!.polish[m] = (t!.polish[m] ?? 0) + 1; return `${owner(t!)} ${MOVES[m].name} got stronger!`; } },
-  { id: 'heal50', name: '1-Up', tier: 'uncommon', icon: 'oneup_{hero}', weight: 2, desc: () => 'Heal 60 HP or 50%', target: 'pick',
+  { id: 'heal50', name: '1-Up', tier: 'uncommon', icon: 'oneup_{hero}', weight: 2, desc: () => 'Heal 50% HP (min 60 HP)', target: 'pick',
     available: c => c.party.some(hurt), canTarget: hurt, preview: f => healPreview(f, 60, 0.5),
     apply: (_c, t) => `1-Up! ${t!.name} healed ${heal(t!, 60, 0.5)} HP!` },
   { id: 'bet', name: 'Double or Nothing', tier: 'uncommon', icon: 'bigring_0', desc: () => 'Bet your rings: win double or lose them', short: () => 'Bet your rings on a coin',
@@ -223,7 +223,7 @@ export const REWARDS: RewardDef[] = [
       c.gainRings(n);
       // niemand gaat er KO van: minimaal 1 HP
       c.party.filter(f => !f.fainted).forEach(f => { f.hp = Math.max(1, f.hp - Math.ceil(f.maxHp * EGGMAN_DAMAGE)); });
-      return `Eggman's trap! The team lost a quarter of their HP, but you grabbed ${n} rings.`;
+      return `Eggman's trap! Your team lost 25% HP, but you got ${n} rings.`;
     } },
   // ---- rare
   { id: 'trainTicket', name: 'Training Ticket', tier: 'rare', icon: 'ticket_train', weight: 1, desc: () => 'A free Attack at the training', short: () => 'A free Attack',
@@ -252,18 +252,18 @@ export const REWARDS: RewardDef[] = [
     available: c => !!c.interactive, apply: () => '' },
   { id: 'shard', name: 'Emerald Shard', tier: 'rare', icon: 'shard', weight: 2, desc: () => 'Whole team +1 level',
     apply: c => { c.party.forEach(levelUp); return 'A shard of the Master Emerald! The whole team grew a level.'; } },
-  { id: 'impact', name: 'Impact Ring', tier: 'superRare', icon: 'monitor_power', weight: 1.5, desc: c => `All attacks: +${Math.round(IMPACT_FLINCH * 100)}% chance to flinch (${c.buffs.impact}/${IMPACT_MAX})`, short: () => `+${Math.round(IMPACT_FLINCH * 100)}% flinch on all attacks`,
+  { id: 'impact', name: 'Impact Ring', tier: 'superRare', icon: 'monitor_power', weight: 1.5, desc: c => `All attacks have a +${Math.round(IMPACT_FLINCH * 100)}% flinch chance (${c.buffs.impact}/${IMPACT_MAX})`, short: () => `+${Math.round(IMPACT_FLINCH * 100)}% flinch on all attacks`,
     available: c => c.buffs.impact < IMPACT_MAX, apply: c => { c.buffs.impact++; return `Your attacks have a ${Math.round(IMPACT_FLINCH * c.buffs.impact * 100)}% chance to make the enemy flinch!`; } },
-  { id: 'alarm', name: 'Eggman Alarm', tier: 'superRare', icon: 'mon_alert', weight: 0, desc: () => 'Zone boss fight next',
+  { id: 'alarm', name: 'Eggman Alarm', tier: 'superRare', icon: 'mon_alert', weight: 0, desc: () => 'Next fight: a zone boss',
     available: c => !c.buffs.eliteNext && !c.nextIsBoss,
-    apply: c => { c.buffs.eliteNext = true; return 'Eggman sounded the alarm! A zone boss is coming. Beat it for boss loot.'; } },
+    apply: c => { c.buffs.eliteNext = true; return 'Eggman sounded the alarm! The next enemy is a zone boss. Beat it for boss rewards.'; } },
   // ---- ultra rare
-  { id: 'fusion', name: 'Chaos Fusion', tier: 'ultraRare', icon: 'emerald_fusion', desc: () => 'One of your new moves gets 50% stronger', short: () => '1.5x power for a new move', target: 'pick',
+  { id: 'fusion', name: 'Chaos Fusion', tier: 'ultraRare', icon: 'emerald_fusion', desc: () => '+50% power for one of your trained moves', short: () => '1.5x power for a new move', target: 'pick',
     available: c => c.party.some(f => fusable(f).length > 0), canTarget: f => fusable(f).length > 0,
     moves: f => fusable(f), movePreview: () => 'x1.5!',
     apply: (_c, t, m) => { m ??= fusable(t!)[0]; t!.fused.push(m); return `${owner(t!)} ${MOVES[m].name} is fused with Chaos energy!`; } },
-  { id: 'echo', name: 'Chaos Echo', tier: 'ultraRare', icon: 'mon_swap', desc: () => `Every normal attack hits again for ${Math.round(ECHO_PART * 100)}%`, short: () => `Attacks hit again for ${Math.round(ECHO_PART * 100)}%`,
-    available: c => !c.buffs.echo, apply: c => { c.buffs.echo = true; return 'Every attack of your team now echoes!'; } },
+  { id: 'echo', name: 'Chaos Echo', tier: 'ultraRare', icon: 'mon_swap', desc: () => `Normal attacks hit again for ${Math.round(ECHO_PART * 100)}% damage`, short: () => `Attacks hit again for ${Math.round(ECHO_PART * 100)}%`,
+    available: c => !c.buffs.echo, apply: c => { c.buffs.echo = true; return "Your team's normal attacks now hit again!"; } },
 ];
 function fusable(f: Fighter) { return f.learned.filter(m => ALTS[m] && MOVES[m].power > 0 && !f.fused.includes(m)); }
 export function healPreview(f: Fighter, flat: number, part: number) { return `HP ${f.hp} > ${Math.min(f.maxHp, f.hp + Math.ceil(Math.max(flat, f.maxHp * part) * HEAL_FACTOR.value))}`; }

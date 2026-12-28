@@ -57,6 +57,39 @@ for name, rows in GLYPHS.items():
                 pic.putpixel((x + 1, y + 1), COL[ch])
     frame(pic).save(f'src/assets/menu/trait_{name}.png')
 
+# ---------------------------------------------------------------- de vaste regels van Eggman's bosses (src/data/bossRules.ts): oranje, net als het "!"
+RULES = {
+    # (de eindbaas: een oog dat je bestudeert, je held tussen twee vuisten, en een stopwatch)
+    'itLearns': ['.g..gg..g.', '..........', '...####...', '.###oo###.', '###oggo###', '###oggo###', '.###oo###.', '...####...', '..........', '.g..gg..g.'],
+    'twoFists': ['..........', '.##....##.', 'g###..###g', 'g##.cc.##g', 'g###cc###g', 'g##.cc.##g', 'g###cc###g', '.##....##.', '..........', '..........'],
+    'lastStand': ['....gg....', '..g####g..', '..######..', '.###o####.', '.###o####.', '.###ooo##.', '.########.', '..######..', '...####...', '..........'],
+    # (een open hand die grijpt, in een gouden manchet)
+    'bigHand': ['...#.#....', '.#.#.#.#..', '.#.#.#.#..', '.#.#.#.#..', '.#######.#', '.#######.#', '.#########', '..#######.', '...#####..', '...ggggg..'],
+    # (de doodskopbom in de loop van zijn kanon)
+    'returnFire': ['.ggg......', 'ggggg.....', 'g.g.g#....', 'ggggg##o..', '.g.g##o##.', '...##o###.', '....######', '.....#####', '......###.', '..........'],
+    # (een bom die naar beneden valt)
+    'bombingRun': ['#.gg..gg.#', '#.gggggg.#', '...g##g...', '..######..', '..######..', '..oooooo..', '..######..', '..######..', '...####...', '....##....'],
+    # (een wiel met een sneeuwvlok)
+    'frostWheels': ['...#..#...', '..######..', '.##c..c##.', '##..cc..##', '.#.cccc.#.', '.#.cccc.#.', '##..cc..##', '.##c..c##.', '..######..', '...#..#...'],
+    'knockOff': ['gggggg....', 'gggggg....', '.####.....', '.####.##..', '.####....#', '.####.##..', '.####...#.', 'gggggg....', 'gggggg....', '..........'],
+    'feedback': ['.....gg...', '....gg....', '...ggggg..', '.....gg...', '....gg....', '...gg.....', '..######..', '##oggggo##', '..######..', '..........'],
+    'momentum': ['..####....', '.######.gg', '###..###..', '##.##.##gg', '##.##.##..', '###..###gg', '.######...', '..####..gg', '..........', '..........'],
+    'rollDice': ['....gggggg', '....g.gg.g', '....gggggg', '.......ggg', '######.g.g', '#.##.#.ggg', '######....', '######....', '#.##.#....', '######....'],
+    'hammerDown': ['..........', 'gg.####.gg', 'gg######gg', 'gg######gg', 'gg.####.gg', '....##....', '....##....', '....##....', '....##....', '....##....'],
+}
+for name, rows in RULES.items():
+    top, low = (236, 104, 34), (112, 30, 10)
+    pic = Image.new('RGBA', (12, 12))
+    for y in range(12):
+        c = tuple(round(a + (b - a) * y / 11) for a, b in zip(top, low)) + (255,)
+        for x in range(12):
+            pic.putpixel((x, y), c)
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch != '.':
+                pic.putpixel((x + 1, y + 1), COL[ch])
+    frame(pic).save(f'src/assets/menu/trait_{name}.png')
+
 # ---------------------------------------------------------------- badnik-traits en moves met een bijeffect: blauwgroen, net als hun oude label
 COL.update({'k': (24, 20, 34, 255), 'y': (255, 210, 58, 255), 'r': (255, 74, 58, 255), 'g': (90, 230, 110, 255), 'b': (90, 160, 255, 255), 'v': (205, 135, 255, 255), 'o': (255, 150, 50, 255)})
 BADNIK = {

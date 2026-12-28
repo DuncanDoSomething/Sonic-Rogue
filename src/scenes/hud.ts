@@ -9,6 +9,8 @@ import { bold } from './uiKit';
 export const HUD = {
   outline: 0x0a0a30,
   cyan: 0x50f8f8,
+  /** de EXP-balk */
+  exp: 0xff7a14,
   blueTop: 0x3a5af0,
   blueBottom: 0x10186a,
   cream: 0xf8f898,

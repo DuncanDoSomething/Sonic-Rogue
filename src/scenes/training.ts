@@ -18,7 +18,7 @@ import { ALTS, ROLE_LABEL } from '../data/moveAlts';
 import { TIER_COLOR } from '../data/rewards';
 import { TICKET_FOR, TICKET_ICON, TICKET_NAME, TRAIN_SLOTS, payOptions, train, trainPrice, trainSlots, trainState, type Pay, type Ticket, type TrainState, type Wallet } from '../data/training';
 import { RingCounter } from './hud';
-import { BACK, keyBar, type KeyBar } from './keyBar';
+import { BACK, keyBar, liveText, type KeyBar } from './keyBar';
 import { RICH, richText } from './richText';
 import { HERO_COLORS, KIT, TYPE_BAR, TYPE_WORD, bold, centerIn, glyphTop, middleIn, slant, text, titleBanner } from './uiKit';
 
@@ -126,10 +126,11 @@ export class Training {
       hit.on('pointerdown', () => { if (this.hero !== i) { this.hero = i; this.afterHero(); } });
       b.add(hit);
     });
-    // (V en B wisselen van teamgenoot: een hintje naast de tabs)
-    if (d.party.length > 1 && controls.look !== 'touch') {
-      b.add(middleIn(text(s, 14, 0, controls.name('v'), '#8a94c8', 8, '#000000', 3).setOrigin(0.5, 0), 46, 34));
-      b.add(middleIn(text(s, 22 + d.party.length * 148 - 6, 0, controls.name('b'), '#8a94c8', 8, '#000000', 3), 46, 34));
+    // (V en B wisselen van teamgenoot: een hintje naast de tabs, met de knop van waar je mee speelt; bij aanraken niks)
+    if (d.party.length > 1) {
+      const hint = (x: number, k: string, mid: number) => b.add(middleIn(liveText(text(s, x, 0, '', '#8a94c8', 8, '#000000', 3).setOrigin(mid, 0), () => controls.look === 'touch' ? '' : controls.name(k)), 46, 34));
+      hint(controls.name('v').length > 1 ? 11 : 14, 'v', 0.5);
+      hint(22 + d.party.length * 148 - 6, 'b', 0);
     }
     // het venster, in de kleur van wie je traint (Duncan: Sonic blauw, Shadow zwart, Tails oranje)
     const { x: wx, y: wy, w: ww, h: wh, lean: LN } = WIN;
@@ -377,18 +378,20 @@ export class Training {
   private note?: { slot: number; pick: number; title: string; body: string };
 
   /**
-   * Een woord dat even midden op de pagina opkomt en wegzweeft (LEARNED!, SWAPPED!). Een lang woord wordt kleiner, zodat het ook op
-   * zijn grootst (x1.15) binnen de pagina blijft.
+   * Een woord op een eigen plaatje, dat even midden op de pagina opkomt en wegzweeft (LEARNED!, SWAPPED!). Zonder plaatje stond het dwars
+   * door de namen van de moves. Een lang woord wordt kleiner, zodat het ook op zijn grootst (x1.15) binnen de pagina blijft.
    */
   private pop(word: string, color: string) {
     if (this.popped) { this.s.tweens.killTweensOf(this.popped); this.popped.destroy(); }
-    const w = this.popped = text(this.s, PAGE.x + PAGE.w / 2, 140, word, color, 16, '#000000', 5).setOrigin(0.5);
-    const k = Math.min(1, (PAGE.w - 16) / (w.width * 1.15));
-    w.setScale(0.6 * k);
-    this.c.add(w);
-    this.s.tweens.chain({ targets: w, tweens: [{ scale: 1.15 * k, duration: 140, ease: 'Back.easeOut' }, { scale: k, duration: 120 }, { y: 120, alpha: 0, delay: 600, duration: 400 }], onComplete: () => w.destroy() });
+    const t = text(this.s, 0, 0, word, color, 16, '#000000', 5), w = t.width + 24, g = this.s.add.graphics();
+    bold(g, -w / 2, -15, w, 30, KIT.blue, KIT.blueDark, 8, KIT.gold);
+    const p = this.popped = this.s.add.container(PAGE.x + PAGE.w / 2, 140, [g, centerIn(t, -w / 2, -15, w, 30, 8)]);
+    const k = Math.min(1, (PAGE.w - 16) / (w * 1.15));
+    p.setScale(0.6 * k);
+    this.c.add(p);
+    this.s.tweens.chain({ targets: p, tweens: [{ scale: 1.15 * k, duration: 140, ease: 'Back.easeOut' }, { scale: k, duration: 120 }, { y: 120, alpha: 0, delay: 600, duration: 400 }], onComplete: () => p.destroy() });
   }
-  private popped?: Phaser.GameObjects.Text;
+  private popped?: Phaser.GameObjects.Container;
 
   /** Kan niet (te duur, level te laag, zit er al in): de pagina schudt even. */
   private shake() {

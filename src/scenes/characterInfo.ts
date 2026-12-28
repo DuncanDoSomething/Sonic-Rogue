@@ -3,7 +3,7 @@
 // Gebruikt in character select (C of I) en midden in een run (I in het gevecht, met tabjes voor je team).
 // ---------------------------------------------------------------------------
 import Phaser from 'phaser';
-import { richLine } from './richText';
+import { richText } from './richText';
 import { BACK, keyBar, liveText } from './keyBar';
 import { by } from '../controls';
 import { moveTypeIcon, type FighterType, BOSS_HEROES, CHAIN_MAX, FIGHTERS, Fighter, MAX_BOOST, MAX_DEBRIS, MOVES, SPEED_POWER, ULTIMATE_LEVEL, fusionOf, polishStep, type MoveDef } from '../data/fighters';
@@ -220,10 +220,8 @@ export function buildCharacterInfo(scene: Phaser.Scene, id: string, o: InfoOptio
     if (r.meta) detail.add(text(scene, RX + RW - 18, ty + 11, r.meta, '#9aa4c4').setOrigin(1, 0));
     ty += r.meta ? 24 : 14;
     // nog niet geleerd: grijs zonder kleuren; anders getallen, stats en effecten in kleur
-    for (const line of wrap(r.desc, 34)) {
-      if (r.learned) richLine(scene, x, ty, line, '#cfd6ee', detail); else detail.add(text(scene, x, ty, line, '#6b7493'));
-      ty += 10;
-    }
+    if (r.learned) richText(scene, x, ty, r.desc, 34, 10, '#cfd6ee', detail);
+    else wrap(r.desc, 34).forEach((line, k) => detail.add(text(scene, x, ty + k * 10, line, '#6b7493')));
   };
   c.moveRow = (d: number) => select(c.row + d);
   select(Math.min(o.row ?? 0, rows.length - 1));

@@ -6,6 +6,8 @@
  * De punten van een zone (SS 5, S 3, A 2, B 1, C 0) betalen rings als je de Sonic Factory in komt, met de Ring Bank erbij.
  * De game (BattleScene) en de sim (sim/engine.ts) gebruiken allebei deze regels.
  */
+import { WAVES_PER_ZONE } from './zones';
+
 export type Rank = 'SS' | 'S' | 'A' | 'B' | 'C';
 export const RANKS: Rank[] = ['SS', 'S', 'A', 'B', 'C'];
 export const RANK_POINTS: Record<Rank, number> = { SS: 5, S: 3, A: 2, B: 1, C: 0 };
@@ -13,10 +15,16 @@ export const RANK_POINTS: Record<Rank, number> = { SS: 5, S: 3, A: 2, B: 1, C: 0
 /** Soort gevecht, voor de par. */
 export type FightKind = 'normal' | 'elite' | 'duo' | 'rival' | 'boss' | 'mainBoss' | 'final';
 /**
- * Binnen zoveel beurten = A (of S). Uit de sim (dec 2026): badniks halen 2 beurten in 54-88% van de waves,
- * een zone-boss 5 beurten in 77%, een main boss 6 beurten in ongeveer 74%.
+ * Binnen zoveel beurten = A (of S). Uit de sim: ongeveer 3 van de 4 gewonnen gevechten halen het. Op 27 dec 2026 opnieuw gemeten, want na de
+ * balansronde duren rivals en bosses langer (eerst: rival 3, zone-boss 7, main boss 8, eindbaas 13).
+ * - `mainBoss` is alleen nog Shadow, een kort en hard gevecht: elke machine van Eggman heeft zijn eigen par (BOSS_RULES in bossRules.ts).
+ * - `final`: Super Egg Robo Z, de twee vuisten en Eggman samen tellen als één gevecht.
  */
-export const PAR: Record<FightKind, number> = { normal: 2, elite: 2, duo: 2, rival: 2, boss: 5, mainBoss: 6, final: 6 };
+export const PAR: Record<FightKind, number> = { normal: 2, elite: 2, duo: 2, rival: 6, boss: 9, mainBoss: 6, final: 16 };
+/** De rival van zone 1 (Emerl op wave 5) is zachter, dus daar ben je ook sneller klaar. */
+export const FIRST_RIVAL_PAR = 3;
+/** De par van een gevecht op deze wave (een machine met een eigen regel heeft zijn eigen par). */
+export const parFor = (kind: FightKind, wave: number) => (kind === 'rival' && wave <= WAVES_PER_ZONE ? FIRST_RIVAL_PAR : PAR[kind]);
 /** Duo: binnen de par = S, nog een beurt later = A. */
 export const DUO_A_EXTRA = 1;
 /** Time Attack (starter-relic): de par is zoveel beurten langer. */

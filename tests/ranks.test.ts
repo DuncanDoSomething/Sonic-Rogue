@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAR, payPerPoint, ringBank, waveRank, zoneLetter, zonePay, zonePoints, type Rank } from '../src/data/ranks';
+import { FIRST_RIVAL_PAR, PAR, parFor, payPerPoint, ringBank, waveRank, zoneLetter, zonePay, zonePoints, type Rank } from '../src/data/ranks';
 
 describe('rank per wave (Duncan, 19 dec 2026)', () => {
   it('S = binnen de par zonder klap, A = binnen de par, B = gewonnen, C = iemand KO', () => {
@@ -19,7 +19,12 @@ describe('rank per wave (Duncan, 19 dec 2026)', () => {
   it('bosses hebben een langere par dan badniks', () => {
     expect(PAR.normal).toBe(2);
     expect(PAR.boss).toBeGreaterThan(PAR.normal);
-    expect(PAR.mainBoss).toBeGreaterThan(PAR.boss);
+    // (`mainBoss` is alleen nog Shadow, een kort gevecht: elke machine van Eggman heeft een eigen par)
+    expect(PAR.mainBoss).toBeGreaterThan(PAR.normal);
+    expect(PAR.final).toBeGreaterThan(PAR.boss);
+    // de rival van zone 1 is zachter, dus daar is de par korter; andere gevechten hebben in elke zone dezelfde
+    expect([5, 15, 85].map(w => parFor('rival', w))).toEqual([FIRST_RIVAL_PAR, PAR.rival, PAR.rival]);
+    expect([5, 15].map(w => parFor('normal', w))).toEqual([PAR.normal, PAR.normal]);
   });
   it('punten stapelen (S 3, A 2, B 1, C 0); de letter is het gemiddelde', () => {
     const z: Rank[] = ['S', 'A', 'A', 'B', 'S', 'C', 'B', 'A', 'S', 'A'];

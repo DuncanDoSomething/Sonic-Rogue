@@ -42,6 +42,20 @@ export function zoneArt(s: Phaser.Scene, zone: string): string {
   return key;
 }
 /**
+ * De achtergrond van een zone nog eens half zo klein (240 x 56), voor de monitoren van de Sonic Factory en de rij zones in de patch
+ * notes: van zones zonder SA3-plaatje zie je dan meer van het level. Precies 1 op de 2 pixels, zodat het scherpe pixels blijven.
+ */
+export function zoneArtHalf(s: Phaser.Scene, zone: string): string {
+  const key = `factory_half_${zone}`;
+  if (s.textures.exists(key)) return key;
+  const src = zoneArt(s, zone), f = s.textures.getFrame(src);
+  const dt = s.textures.addDynamicTexture(key, Math.ceil(f.width / 2), Math.ceil(f.height / 2))!;
+  const img = s.make.image({ key: src }, false).setOrigin(0).setScale(0.5);
+  dt.draw(img, 0, 0);
+  img.destroy();
+  return key;
+}
+/**
  * Het level van een zone dat beweegt: de echte achtergrond uit het gevecht met zijn sfeer (de zoeklichten van Ice Paradise,
  * sneeuw, vonkjes, ...), in `into` en alleen binnen de vorm `pts`. De achtergrond (480 x 222, zoals in het gevecht) staat met
  * zijn linkerbovenhoek op (x, y). Geeft een stop-functie terug.

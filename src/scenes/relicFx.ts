@@ -92,19 +92,19 @@ export interface BannerOpts {
   subColor?: string;
   /** wat er links op de balk staat: een icoon, of een sprite met zijn voeten op de onderrand (`floor`) */
   art?: (x: number, mid: number, floor: number) => Phaser.GameObjects.GameObject;
-  timeScale?: number;
-  /** hoe lang hij blijft staan (ms) */
+  /** hoe lang hij blijft staan (ms, in echte tijd: ook op battle speed 2x en 3x) */
   hold?: number;
   /** als de balk staat (bijv. een meter laten leeglopen) */
   onShow?: () => void;
 }
 /** Mimic Chip: paarse balk met de gekopieerde traits. */
-export const mimicCutIn = (s: Phaser.Scene, traits: string[], icon: (x: number, y: number) => Phaser.GameObjects.Image, timeScale = 1) =>
-  bigBanner(s, { title: 'MIMIC CHIP!', sub: `YOUR TEAM COPIED: ${traits.join(' + ')}`, short: `COPIED: ${traits.join(' + ')}`, colors: [0x9a4ae0, 0x3a1470], subColor: '#e0b0ff', art: icon, timeScale });
+export const mimicCutIn = (s: Phaser.Scene, traits: string[], icon: (x: number, y: number) => Phaser.GameObjects.Image) =>
+  bigBanner(s, { title: 'MIMIC CHIP!', sub: `YOUR TEAM COPIED: ${traits.join(' + ')}`, short: `COPIED: ${traits.join(' + ')}`, colors: [0x9a4ae0, 0x3a1470], subColor: '#e0b0ff', art: icon });
 
 /** Grote balk dwars over het veld voor een moment dat je niet mag missen. */
 export async function bigBanner(s: Phaser.Scene, o: BannerOpts) {
-  const timeScale = o.timeScale ?? 1;
+  // (battle speed versnelt de scene alleen tijdens een aanval: de balk rekent met de klok van dat moment, zo staat hij altijd even lang)
+  const ms = (n: number) => n * s.tweens.timeScale;
   // (boven losse labels zoals "SPD ▲", onder keuzeschermen)
   const c = markHud(s.add.container(W, 0).setDepth(58)).setName('bigBanner');
   const g = s.add.graphics();
@@ -120,10 +120,10 @@ export async function bigBanner(s: Phaser.Scene, o: BannerOpts) {
   // het dim-vlak staat los van de balk (die schuift in), dus apart in beeld zetten
   dim.setPosition(-W, 0);
   audio.sfx('whoosh', { volume: 0.5 });
-  await new Promise<void>(r => s.tweens.add({ targets: c, x: 0, duration: 260 * timeScale, ease: 'Back.easeOut', onComplete: () => r() }));
+  await new Promise<void>(r => s.tweens.add({ targets: c, x: 0, duration: ms(260), ease: 'Back.easeOut', onComplete: () => r() }));
   dim.setPosition(0, 0);
   o.onShow?.();
-  await new Promise<void>(r => s.time.delayedCall((o.hold ?? 1300) * timeScale, () => r()));
-  await new Promise<void>(r => s.tweens.add({ targets: c, x: -W, duration: 220 * timeScale, ease: 'Cubic.easeIn', onComplete: () => r() }));
+  await new Promise<void>(r => s.time.delayedCall((o.hold ?? 1300) * s.time.timeScale, () => r()));
+  await new Promise<void>(r => s.tweens.add({ targets: c, x: -W, duration: ms(220), ease: 'Cubic.easeIn', onComplete: () => r() }));
   c.destroy();
 }

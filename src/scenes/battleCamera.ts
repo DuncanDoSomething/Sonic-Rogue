@@ -43,6 +43,15 @@ export class BattleCamera {
   speed = 1;
   /** Hoe ver het midden van de camera hooguit omlaag mag (in een duo, zodat de vijanden niet achter de HUD verdwijnen). */
   capY?: number;
+  /**
+   * Een veld dat groter is dan het scherm (de Hyper Eggrobo, zie hyperStage.ts): tot waar de camera mag kijken.
+   * Zonder dit is het veld precies het scherm.
+   */
+  private world?: { x: number; y: number; w: number; h: number };
+  /** Het veld staat in spiegelbeeld: je held kijkt de andere kant op, terwijl in het veld alle moves gewoon naar rechts gaan. */
+  flip = false;
+  /** Waar `reset()` naartoe gaat (het midden en hoe ver ingezoomd): normaal het hele veld. */
+  home: { x: number; y: number; z: number };
 
   /** `fieldH`: hoe hoog het veld is boven het paneel; een punt waar je op focust komt in het midden daarvan. */
   constructor(private scene: Phaser.Scene, private w: number, private h: number, private fieldH = h) {
@@ -50,7 +59,10 @@ export class BattleCamera {
     this.main.setBounds(0, 0, w, h);
     this.hud = scene.cameras.add(0, 0, w, h, false, 'hud');
     this.view = { x: w / 2, y: h / 2, z: 1 };
+    this.home = { x: w / 2, y: h / 2, z: 1 };
     this.aim.get = () => ({ x: w / 2, y: h / 2 });
+    // (Phaser neemt het gemiddelde van zoomX en zoomY: in spiegelbeeld is dat 0, en dan schudt het beeld bijvoorbeeld niet meer)
+    Object.defineProperty(this.main, 'zoom', { configurable: true, get: () => (Math.abs(this.main.zoomX) + Math.abs(this.main.zoomY)) / 2, set: (v: number) => this.main.setZoom(v) });
     // flitsen over het hele beeld (de HUD-camera ligt bovenop); faden op allebei, de fade-events blijven op main
     const main = this.main, hud = this.hud;
     const orig = { flash: main.flash, fadeIn: main.fadeIn, fadeOut: main.fadeOut };
@@ -65,6 +77,7 @@ export class BattleCamera {
       // meestal heeft Phaser de camera's dan al opgeruimd (die worden bij de volgende start opnieuw gemaakt)
       if (!scene.cameras.cameras.includes(main)) return;
       Object.assign(main, orig);
+      Reflect.deleteProperty(main, 'zoom');
       main.setZoom(1).setScroll(0, 0).removeBounds();
       scene.cameras.remove(hud);
     });
@@ -86,7 +99,37 @@ export class BattleCamera {
   /** Tijdens een film is de HUD weg: de camera blijft dan boven het paneel (daaronder is geen achtergrond), met een randje over voor als het beeld schokt. */
   private get bottom() { return this.film ? this.fieldH : this.h; }
   private get edge() { return this.film ? 4 : 0; }
-  private get minZoom() { return this.film ? this.h / (this.fieldH - 8) : 0; }
+  private get minZoom() { return this.film ? (this.world ? 1 : this.h / (this.fieldH - 8)) : 0; }
+
+  /** Een groter veld aan (of weer uit: dan staat ook het spiegelbeeld uit en gaat `reset()` weer naar het hele scherm). */
+  setWorld(world?: { x: number; y: number; w: number; h: number }) {
+    this.world = world;
+    // (Phaser's eigen grenzen rekenen verkeerd in spiegelbeeld; clampCenter houdt de camera al binnen de rand)
+    if (world) { this.main.removeBounds(); return; }
+    this.main.setBounds(0, 0, this.w, this.h);
+    this.flip = false;
+    this.home = { x: this.w / 2, y: this.h / 2, z: 1 };
+  }
+  /** Het veld omdraaien rond `x`: als alles in het veld ook van kant wisselt, verandert er in beeld niks (behalve je held, die staat precies op `x`). */
+  mirror(x: number) {
+    this.flip = !this.flip;
+    this.view.x = 2 * x - this.view.x;
+    this.vel.x = -this.vel.x;
+  }
+  /** Alles in het veld schoof net `dx` op: de camera gaat meteen mee, dus in beeld verandert er niks. */
+  nudge(dx: number) { this.view.x += dx; }
+  /** Waar een punt van het veld nu op het scherm staat (voor woorden en kaartjes op de HUD-camera). */
+  toScreen(x: number, y: number) {
+    const { view: v } = this;
+    return { x: this.w / 2 + (x - v.x) * (this.flip ? -v.z : v.z), y: this.h / 2 + (y - v.y) * v.z };
+  }
+  /** Andersom: welke plek in het veld onder een punt op het scherm ligt, zodra de camera staat waar `reset()` hem heen stuurt (een heal vliegt naar een hoofdje op de HUD). */
+  toField(x: number, y: number) {
+    const v = this.home;
+    return { x: v.x + (x - this.w / 2) / (this.flip ? -v.z : v.z), y: v.y + (y - this.h / 2) / v.z };
+  }
+  /** Het stuk van het veld dat nu in beeld is. */
+  get area() { const w = this.w / this.view.z, h = this.h / this.view.z; return { x: this.view.x - w / 2, y: this.view.y - h / 2, w, h }; }
   /** Meteen staan waar hij heen wilde (na een beeldwissel, zodat je de camera niet ziet schuiven). */
   snap() {
     this.view.z = Math.max(this.aim.z, this.minZoom);
@@ -104,6 +147,8 @@ export class BattleCamera {
     const all = id.field | id.hud | id.film | id.over;
     const set = (o: Tagged, cam: CamKind) => {
       o.cameraFilter = all & ~id[cam];
+      // (tekst in het veld moet je ook in spiegelbeeld kunnen lezen)
+      if (this.world && o instanceof Phaser.GameObjects.Text) o.setFlipX(this.flip && (cam === 'field' || (cam === 'film' && this.filmFollows)));
       if (o instanceof Phaser.GameObjects.Container) for (const c of o.list) set(c as Tagged, cam);
     };
     for (const o of this.scene.children.list as Tagged[]) set(o, o.__cam ?? ((o.depth ?? 0) >= HUD_DEPTH ? 'hud' : 'field'));
@@ -148,13 +193,16 @@ export class BattleCamera {
   private clampCenter(p: { x: number; y: number }, zoom: number) {
     const hx = this.w / 2 / zoom, hy = this.h / 2 / zoom;
     const e = this.edge;
-    return { x: Phaser.Math.Clamp(p.x, hx + e, this.w - hx - e), y: Phaser.Math.Clamp(p.y, hy + e, Math.max(hy + e, this.bottom - hy - e)) };
+    // (tijdens een film op een groter veld: alleen het stuk waar de moves zich afspelen)
+    const { x, y, w, h } = this.world && !this.film ? this.world : { x: 0, y: 0, w: this.w, h: this.world ? this.h : this.bottom };
+    return { x: Phaser.Math.Clamp(p.x, x + hx + e, x + w - hx - e), y: Phaser.Math.Clamp(p.y, y + hy + e, Math.max(y + hy + e, y + h - hy - e)) };
   }
 
   private apply() {
-    this.main.setZoom(this.view.z);
+    const z = this.view.z, zx = this.flip ? -z : z;
+    this.main.setZoom(zx, z);
     this.main.centerOn(this.view.x, this.view.y);
-    if (this.film && this.filmFollows) this.film.setZoom(this.view.z).centerOn(this.view.x, this.view.y);
+    if (this.film && this.filmFollows) this.film.setZoom(zx, z).centerOn(this.view.x, this.view.y);
   }
 
   /** `ms` is ongeveer hoe lang de beweging duurt; de veer heeft een smooth-tijd van ongeveer een derde daarvan. */
@@ -175,7 +223,6 @@ export class BattleCamera {
     this.aim = { get: () => p, z: zoom, t, tz: t, offset: true };
   }
 
-
-  /** Terug naar het hele veld. */
-  reset(ms = 500) { this.focus(this.w / 2, this.h / 2, 1, ms); }
+  /** Terug naar het hele veld (of naar het vaste beeld van een groter veld). */
+  reset(ms = 500) { this.focus(this.home.x, this.home.y, this.home.z, ms); }
 }

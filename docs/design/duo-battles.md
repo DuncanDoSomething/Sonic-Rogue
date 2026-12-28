@@ -12,7 +12,9 @@ Sometimes a wave is a duo battle: two of your team on the field against two enem
 |---|---|---|
 | Random duo | Normal waves from wave 2 (wave 1 is always 1 vs 1). The chance grows from 10% at wave 2 to 30% at wave 90 | Two badniks from the zone |
 | Never | Rivals, elites, the tutorial | Rival fights stay 1 vs 1 |
-| Never (for now) | Zone bosses, Eggman/Shadow, Super Egg Robo Z | Bosses stay 1 vs 1. Duo bosses (e.g. Eggman with an Egg Robo) may come later, once duos are built and balanced |
+| Always | Wave 20, the Egg Hammer Tank II (since 21 Dec 2026) | A 2 vs 2 boss: the hammer and the tank ([mechanics.md](mechanics.md#machines-with-their-own-rule)). It has the rank and the rewards of a boss, and you can also fight it with one hero left. Its hammer hits both your heroes in one swing; Guard steps in front and stops it for both |
+| Never (for now) | Other zone bosses, Eggman/Shadow, Super Egg Robo Z | These bosses stay 1 vs 1 |
+| Something else | Wave 90, the two fists of the Hyper Eggrobo (since 26 Dec 2026) | One hero against two enemies, one on each side. No partner, no second set of commands and no free team move: you fight like in a 1 vs 1 and turn around for free ([mechanics.md](mechanics.md#11-rivals-emerl-and-bosses)). Moves that hit both enemies hit both fists, and so does Shadow's Chaos Spear |
 
 A duo only happens when you have at least 2 teammates who can fight. With one left standing it's a normal wave.
 
@@ -22,7 +24,7 @@ The "Eggman Alarm" reward could get a sister: a monitor that makes the next wave
 
 - **Your side:** the first two of your team (the leader and the partner). The team stays at 3, so the third is the whole bench.
 - **Their side:** two enemies. Each one has **75% of its normal HP**, so a duo isn't twice as long as a normal wave. EXP and rings: the first enemy in full, the second **25%** (full EXP for both made the game far too easy, see the simulation below).
-- **Switching:** Party swaps one of your two with the bench and costs that character's turn. Before a duo wave you choose which two start (like the free switch before a wave now).
+- **Switching:** Party swaps one of your two with the bench and costs that character's turn. Before a duo wave you choose which two start (like the free switch before a wave now). The boss of wave 20 is a 2 vs 2 as well: if wave 19 was one too, you still get to pick again who fights him (22 Dec 2026).
 - **KO:** if one of yours goes down, the bench comes in. With an empty bench, you fight on with one.
 
 ## A turn
@@ -31,6 +33,7 @@ The "Eggman Alarm" reward could get a sister: a monitor that makes the next wave
 2. The enemies each pick a move and a target.
 3. All four act in order of priority, then speed.
 4. Is the target already down? The move goes to the other enemy.
+5. Knuckles' Guard steps in front of his partner, but only for a real attack (22 Dec 2026). An enemy that charges, raises a stat or loses its turn does not make him jump.
 
 Enemies target mostly at random, with a preference for type advantage and low HP.
 

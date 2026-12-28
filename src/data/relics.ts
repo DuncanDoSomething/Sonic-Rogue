@@ -30,8 +30,6 @@ const R = (id: string, name: string, type: RelicType, tier: RelicTier, desc: str
 export const SHARD_NONE = -0.2;
 export const SHARD_TAKEN = 1.2;
 export const SHARD_PER = 0.1;
-/** Chaos Emerald Replica: DMG per emerald (de Replica telt zelf ook mee). */
-export const REPLICA_PER = 0.08;
 /** De kleine neutrale relics. */
 export const STAR_POST_HEAL = 0.15;
 export const DISCOUNT = 0.8;
@@ -57,78 +55,94 @@ export const INHIBITOR_PER = 0.02;
 export const INHIBITOR_MAX = 0.5;
 export const inhibitorDmg = (boostMoved: number) => Math.min(INHIBITOR_MAX, boostMoved * INHIBITOR_PER);
 
+/**
+ * De getallen van de Eggman-relics. Op 27 dec 2026 gemeten (docs/design/difficulty.md): vier ervan maakten een run zwaarder in plaats van makkelijker.
+ * Bosses genezen je team sinds 19 dec helemaal, dus daar niks van krijgen (Egg Mobile Core) kostte veel meer dan eerst, en met de helft van je HP (Mimic Chip)
+ * won bijna niemand meer.
+ */
+export const EGGMAN = {
+  /** Mimic Chip: zoveel van zijn max-HP houdt je team over */
+  mimicHp: 0.85,
+  /** Egg Mobile Core: tot zoveel van hun max-HP genezen bosses je team nog */
+  coreHeal: 0.75,
+  /** Egg Engine: de kans dat je hele team met een volle Boost-meter begint (elke 2 waves), en hoeveel genezen nog doet */
+  engineChance: 0.5,
+  engineHeal: 0.85,
+  /** Chaos Emerald Replica: DMG per emerald (de Replica telt zelf ook mee) */
+  replicaPer: 0.1,
+};
 export const RELIC_LIST: RelicDef[] = [
   // ---- Speed
   R('spring', 'Spring', 'speed', 'common', 'In rival and boss fights, the first attack on you has a 30% chance to miss.', ['ui', 'monitor_shoes']),
-  R('bounceBracelet', 'Bounce Bracelet', 'speed', 'common', 'Every time you dodge, +1 Boost.', ['ui', 'ring_0']),
+  R('bounceBracelet', 'Bounce Bracelet', 'speed', 'common', 'Gain 1 Boost when dodging.', ['ui', 'ring_0']),
   R('airShoes', 'Air Shoes', 'speed', 'uncommon', '+5% crit chance for every SPD raise.', ['ui', 'monitor_shoes']),
   R('speedShoes', 'Speed Shoes', 'speed', 'uncommon', 'Your first attack each wave goes first and gives +1 Boost.', ['ui', 'monitor_shoes']),
-  R('timeStone', 'Time Stone', 'speed', 'rare', 'Once per fight, below 30% HP, you get an extra turn.', ['mon_moon']),
+  R('timeStone', 'Time Stone', 'speed', 'rare', 'Once per fight, get an extra turn when below 30% HP.', ['mon_moon']),
   // ---- Fly
   R('rhythmBadge', 'Rhythm Badge', 'fly', 'common', 'Your attacks have a 30% chance to lower a random enemy stat.', ['ui', 'sparkle_0']),
-  R('jetAnklet', 'Jet Anklet', 'fly', 'common', 'Healing on your team is 20% stronger.', ['mon_tornado']),
-  R('mysticMelody', 'Mystic Melody', 'fly', 'uncommon', "Once per fight, switching doesn't give the enemy a free turn. Works 5 times.", ['mon_swap']),
-  R('airNecklace', 'Air Necklace', 'fly', 'uncommon', 'Your chances x1.5: crits, stat drops, stuns, extra attacks. Not dodge.', ['mon_sparkle']),
-  R('thunderShield', 'Thunder Shield', 'fly', 'rare', 'Your lowered stats jump to the enemy the next turn.', ['ui', 'monitor_thunder']),
+  R('jetAnklet', 'Jet Anklet', 'fly', 'common', '+20% healing for your team.', ['mon_tornado']),
+  R('mysticMelody', 'Mystic Melody', 'fly', 'uncommon', "Once per fight, the enemy can't act when you switch (5 uses).", ['mon_swap']),
+  R('airNecklace', 'Air Necklace', 'fly', 'uncommon', 'Your chances of crits, stat drops, stuns and extra attacks are x1.5.', ['mon_sparkle']),
+  R('thunderShield', 'Thunder Shield', 'fly', 'rare', 'At the start of each turn, your stat drops move to the enemy.', ['ui', 'monitor_thunder']),
   // ---- Power
-  R('powerGloves', 'Power Gloves', 'power', 'common', 'The first time you take damage each wave, get 25% of it back.', ['ui', 'monitor_power']),
-  R('hammerGloves', 'Hammer Gloves', 'power', 'common', 'Crits and multi-hits do +10% damage but cost 2% HP.', ['mon_badswirl']),
-  R('flameRing', 'Flame Ring', 'power', 'uncommon', '+20% DMG, but lose 5% HP when your attack does not KO.', ['mon_bad2']),
-  R('warriorFeather', 'Warrior Feather', 'power', 'uncommon', 'Crits heal the attacker 10% of their max HP.', ['mon_bad3']),
-  R('lifeBelt', 'Life Belt', 'power', 'rare', 'Every HP change on your team: +1% DMG (max +50%). Resets every zone.', ['ui', 'monitor_shield']),
+  R('powerGloves', 'Power Gloves', 'power', 'common', 'The first time you take damage each wave, heal 25% of it.', ['ui', 'monitor_power']),
+  R('hammerGloves', 'Hammer Gloves', 'power', 'common', 'Crits and multi-hit moves deal +10% damage but cost 2% HP.', ['mon_badswirl']),
+  R('flameRing', 'Flame Ring', 'power', 'uncommon', "+20% damage, but lose 5% HP when an attack doesn't KO.", ['mon_bad2']),
+  R('warriorFeather', 'Warrior Feather', 'power', 'uncommon', 'Crits heal 10% of max HP.', ['mon_bad3']),
+  R('lifeBelt', 'Life Belt', 'power', 'rare', "+1% damage each time your team's HP changes (max +50%). Resets each zone.", ['ui', 'monitor_shield']),
   // ---- neutraal
-  R('shovelClaw', 'Shovel Claw', 'neutral', 'common', '+20% rings from your zone rank. 15% chance per wave to dig up a Health Ring, if your bag has room.', ['ui', 'monitor_ring10']),
+  R('shovelClaw', 'Shovel Claw', 'neutral', 'common', '+20% rings from zone ranks. 15% chance each wave to find a Health Ring (if your bag has space).', ['ui', 'monitor_ring10']),
   R('magicGloves', 'Magic Gloves', 'neutral', 'common', 'Your first reroll on every reward screen is free.', ['ui', 'monitor_random']),
   // (kleine, handige relics: leuk om te hebben, maar je wint er de run niet mee)
-  R('starPost', 'Star Post', 'neutral', 'common', 'After every rival fight your team heals 15%.', ['ui', 'sparkle_0']),
+  R('starPost', 'Star Post', 'neutral', 'common', 'Your team heals 15% HP after each rival fight.', ['ui', 'sparkle_0']),
   R('dashPanel', 'Dash Panel', 'neutral', 'common', 'Rival and boss fights start with +1 Boost.', ['ui', 'monitor_shoes']),
-  R('fakeEmerald', 'Fake Emerald', 'neutral', 'common', 'Get a big pile of rings right now. It does nothing else.', ['emeralds', 'emerald_purple_0']),
+  R('fakeEmerald', 'Fake Emerald', 'neutral', 'common', 'Gain a lot of rings.', ['emeralds', 'emerald_purple_0']),
   R('discountCard', 'Discount Card', 'neutral', 'common', 'Shop prices -20%.', ['ui', 'monitor_ring5']),
-  R('winterScarf', 'Winter Scarf', 'neutral', 'common', 'Frostbite takes 2 turns longer, and Heat burns half as much.', ['badniks', 'snowman_idle_0']),
+  R('winterScarf', 'Winter Scarf', 'neutral', 'common', 'Frostbite freezes you 2 turns later, and Heat damage is halved.', ['badniks', 'snowman_idle_0']),
   R('antidote', 'Antidote', 'neutral', 'common', 'Poison and Freeze on your team last 1 turn less.', ['mon_sparkle']),
-  R('ridersGoggles', 'Riders Goggles', 'neutral', 'uncommon', "Your first attack each wave can't miss and does +15% DMG.", ['ui', 'monitor_power']),
-  R('fishingRod', "Big's Fishing Rod", 'neutral', 'uncommon', 'After every boss you fish up a free shop item, if your bag has room.', ['ui', 'monitor_random']),
+  R('ridersGoggles', 'Riders Goggles', 'neutral', 'uncommon', "Your first attack each wave never misses and deals +15% damage.", ['ui', 'monitor_power']),
+  R('fishingRod', "Big's Fishing Rod", 'neutral', 'uncommon', 'After each boss, get a free shop item (if your bag has space).', ['ui', 'monitor_random']),
   R('expScope', 'EXP Scope', 'neutral', 'uncommon', '+1% EXP for every 10 rings you hold (max +50%).', ['ui', 'monitor_ring5']),
   R('chaoEgg', 'Chao Egg', 'neutral', 'uncommon', 'Hatches after 10 waves into a random rare relic.', ['chaosdrive']),
-  R('shield', 'Shield', 'neutral', 'uncommon', 'Use 3+ Boost on a move: the next hit you take this fight does 30% less damage.', ['ui', 'monitor_shield']),
-  R('sunglasses', 'Sunglasses', 'neutral', 'rare', "Heat, Frostbite, Winds and Mirror Ice don't affect your team.", ['mon_badmoon']),
+  R('shield', 'Shield', 'neutral', 'uncommon', 'After using a move that costs 3+ Boost, the next hit you take deals 30% less damage.', ['ui', 'monitor_shield']),
+  R('sunglasses', 'Sunglasses', 'neutral', 'rare', "Your team is immune to Heat, Frostbite, Winds and Mirror Ice.", ['mon_badmoon']),
   R('crystalRing', 'Crystal Ring', 'neutral', 'rare', 'Ultimates cost 1 Boost less.', ['ui', 'bigring_0']),
-  R('ancientLight', 'Ancient Light', 'neutral', 'rare', 'Rival and boss fights: pick a stance, ATK +3 or DEF +3.', ['ui', 'sparkle_1']),
-  R('healingRing', 'Healing Ring', 'neutral', 'rare', 'Every heal on your team hits the enemy for 2% of your rings.', ['shard']),
+  R('ancientLight', 'Ancient Light', 'neutral', 'rare', 'At the start of rival and boss fights, choose ATK +3 or DEF +3.', ['ui', 'sparkle_1']),
+  R('healingRing', 'Healing Ring', 'neutral', 'rare', 'Healing your team damages the enemy for 2% of your rings.', ['shard']),
   // ---- character-relics (tellen als uncommon, alleen met dat character in je team)
   R('chiliDog', 'Chili Dog', 'neutral', 'uncommon', 'When Sonic dodges, he counterattacks (80 power).', ['ui', 'oneup_sonic'], { hero: 'sonic' }),
-  R('gloveSpring', 'Glove Spring', 'neutral', 'uncommon', 'After Glove Punch, the next attack of the teammate coming in does +30%.', ['ui', 'oneup_tails'], { hero: 'tails' }),
-  R('fightingGloves', 'Fighting Gloves', 'neutral', 'uncommon', "After Guard, Knuckles' counter does 2x damage and his next attack ignores DEF boosts and half the DEF.", ['ui', 'oneup_knuckles'], { hero: 'knuckles' }),
-  R('longHammer', 'Long Hammer', 'neutral', 'uncommon', 'Extra attack at ATK +6: 30% -> 50%.', ['ui', 'oneup_amy'], { hero: 'amy' }),
+  R('gloveSpring', 'Glove Spring', 'neutral', 'uncommon', 'After Glove Punch, the next attack of the incoming teammate deals +30% damage.', ['ui', 'oneup_tails'], { hero: 'tails' }),
+  R('fightingGloves', 'Fighting Gloves', 'neutral', 'uncommon', "Knuckles' Guard counter deals 2x damage. His next attack ignores DEF raises and half the enemy's DEF.", ['ui', 'oneup_knuckles'], { hero: 'knuckles' }),
+  R('longHammer', 'Long Hammer', 'neutral', 'uncommon', 'At ATK +6, Amy has a 50% chance to attack again (was 30%).', ['ui', 'oneup_amy'], { hero: 'amy' }),
   R('chocolaRibbon', "Chocola's Ribbon", 'neutral', 'uncommon', 'When Chao Care heals the team, your fighter also gets +1 Boost.', ['ui', 'oneup_cream'], { hero: 'cream' }),
-  R('inhibitorRings', 'Inhibitor Rings', 'neutral', 'uncommon', "Switching keeps Shadow's raised stats. +2% DMG per Boost he gains or uses, free too (max +50% per zone).", ['ui', 'oneup_shadow'], { hero: 'shadow' }),
-  R('cyanSigil', 'Cyan Sigil', 'neutral', 'uncommon', 'Silver does +5% damage for every piece of debris he has, and gets 1 piece at the start of each turn.', ['ui', 'oneup_silver'], { hero: 'silver' }),
+  R('inhibitorRings', 'Inhibitor Rings', 'neutral', 'uncommon', "Shadow keeps stat raises when he switches out. +2% damage per Boost gained or spent (max +50% per zone).", ['ui', 'oneup_shadow'], { hero: 'shadow' }),
+  R('cyanSigil', 'Cyan Sigil', 'neutral', 'uncommon', 'Silver deals +5% damage per piece of debris, and gains 1 piece at the start of each turn.', ['ui', 'oneup_silver'], { hero: 'silver' }),
   // ---- Eggman-relics (na een main boss): sterk, altijd met een nadeel
-  R('eggEngine', 'Egg Engine', 'eggman', 'eggman', 'Every 2 waves: 50% chance your Boost meter starts full.', ['mon_eggman'], { catch: 'All healing is 25% weaker.' }),
-  R('phantomRuby', 'Phantom Ruby', 'eggman', 'eggman', 'For every +1 in a stat: +5% DMG and -3% damage taken.', ['mon_alert'], { catch: 'Start of a wave: 25% chance that a random stat resets (ATK, DEF or SPD).' }),
-  R('deathEggBlueprint', 'Death Egg Blueprint', 'eggman', 'eggman', '4 reward monitors instead of 3.', ['ui', 'head_eggman'], { catch: 'Often 1-2 are Eggman Monitors.' }),
-  R('eggMobileCore', 'Egg Mobile Core', 'eggman', 'eggman', 'Shop prices -50%.', ['mon_eggman'], { catch: 'You no longer heal after bosses.' }),
-  R('emeraldReplica', 'Chaos Emerald Replica', 'eggman', 'eggman', 'Counts as an extra Chaos Emerald. +8% DMG per emerald.', ['shard'], { catch: 'Bosses and rivals get 1 extra shield and trait.' }),
-  R('mimicChip', 'Mimic Chip', 'eggman', 'eggman', 'Rival and boss fights: your team copies their traits.', ['mon_badswirl'], { catch: 'Your team has 50% less max HP.' }),
-  R('eggAnchor', 'Egg Anchor', 'eggman', 'eggman', '+10% DMG for every SPD stage you are below the enemy.', ['mon_badmoon'], { catch: 'Priority moves lower your SPD by 1.' }),
+  R('eggEngine', 'Egg Engine', 'eggman', 'eggman', 'Every 2 waves, 50% chance that your whole team starts with full Boost.', ['mon_eggman'], { catch: 'All healing is 15% weaker.' }),
+  R('phantomRuby', 'Phantom Ruby', 'eggman', 'eggman', '+5% damage and -3% damage taken for each stat raise.', ['mon_alert'], { catch: 'At the start of a wave, 25% chance that ATK, DEF or SPD resets.' }),
+  R('deathEggBlueprint', 'Death Egg Blueprint', 'eggman', 'eggman', '4 reward monitors instead of 3.', ['ui', 'head_eggman'], { catch: '80% chance that 1-2 of them are Eggman Monitors.' }),
+  R('eggMobileCore', 'Egg Mobile Core', 'eggman', 'eggman', 'Shop prices -50%.', ['mon_eggman'], { catch: 'After bosses, your team only heals to 75% HP.' }),
+  R('emeraldReplica', 'Chaos Emerald Replica', 'eggman', 'eggman', 'Counts as an extra Chaos Emerald. +10% damage per emerald.', ['shard'], { catch: 'Bosses and rivals get 1 extra shield and trait.' }),
+  R('mimicChip', 'Mimic Chip', 'eggman', 'eggman', 'Your team copies the traits and stat raises of rivals and bosses.', ['mon_badswirl'], { catch: 'Your team has 15% less max HP.' }),
+  R('eggAnchor', 'Egg Anchor', 'eggman', 'eggman', '+10% damage for every SPD stage you are below the enemy.', ['mon_badmoon'], { catch: 'Priority moves lower your SPD by 1.' }),
   // ---- starter relics (alleen bij de start, zoals Neow; tellen mee voor de sets)
   R('lightShield', 'Light Shield', 'speed', 'starter', 'Waves 1-10: dodge the first hit each wave. Then +10% rings from your zone rank.', ['ui', 'monitor_shield']),
   R('timeAttack', 'Time Attack', 'speed', 'starter', 'Your par is 1 turn longer. Every 10 waves won within the par: SPD +1 (max 3).', ['mon_moon']),
-  R('ringEnergy', 'Ring Energy', 'speed', 'starter', '+1% DMG per 25 rings you hold (max +50%).', ['ui', 'ring_0']),
+  R('ringEnergy', 'Ring Energy', 'speed', 'starter', '+1% damage per 25 rings you hold (max +50%).', ['ui', 'ring_0']),
   R('trainingWeights', 'Training Weights', 'speed', 'starter', 'Until wave 30: SPD -1 but +50% EXP. Then SPD +1.', ['ui', 'monitor_power']),
   R('bubbleShield', 'Bubble Shield', 'fly', 'starter', 'Waves 1-10: -40% damage taken. Then 50% chance per wave to halve the next hit.', ['ui', 'monitor_shield']),
-  R('masterShard', 'Master Emerald Shard', 'fly', 'starter', 'Until your 1st emerald: -20% DMG and +20% damage taken. Then +10% DMG per emerald.', ['shard']),
+  R('masterShard', 'Master Emerald Shard', 'fly', 'starter', 'Until your 1st emerald: -20% damage dealt and +20% damage taken. Then +10% damage per emerald.', ['shard']),
   R('tailsToolbox', "Tails' Toolbox", 'fly', 'starter', '+1 bag slot (+2 after wave 20). 2 items per fight.', ['ui', 'oneup_tails']),
   R('mysteryChaoEgg', 'Mystery Chao Egg', 'fly', 'starter', 'After wave 25, choose 1 of 3 rare relics.', ['chaosdrive']),
-  R('flameShield', 'Flame Shield', 'power', 'starter', 'Waves 1-10: first attack 2x damage. Then +25% DMG.', ['ui', 'monitor_thunder']),
-  R('animalCapsule', 'Animal Capsule', 'power', 'starter', 'Every 10 badniks beaten: +3% DMG for your team, for the whole run.', ['mon_badmoon']),
-  R('darkGaiaShard', 'Dark Gaia Shard', 'power', 'starter', '+30% DMG for your team, but max HP -15%.', ['mon_bad3']),
-  R('rivalsChallenge', "Rival's Challenge", 'power', 'starter', 'More rivals (+1 shield). Each drops 1 of 3 good relics.', ['ui', 'head_eggman']),
+  R('flameShield', 'Flame Shield', 'power', 'starter', 'Waves 1-10: the first attack deals 2x damage. After that: +25% damage.', ['ui', 'monitor_thunder']),
+  R('animalCapsule', 'Animal Capsule', 'power', 'starter', 'Your team deals +3% damage for every 10 badniks beaten, for the whole run.', ['mon_badmoon']),
+  R('darkGaiaShard', 'Dark Gaia Shard', 'power', 'starter', 'Your team deals +30% damage, but has 15% less max HP.', ['mon_bad3']),
+  R('rivalsChallenge', "Rival's Challenge", 'power', 'starter', 'Rivals appear more often. Gain uncommon and rare relics on defeat.', ['ui', 'head_eggman']),
   // ---- Gizoid Core: de drop van Emerl op wave 85 (je kiest het type; telt als een relic van dat type)
   R('gizoidSpeed', 'Gizoid Core', 'speed', 'gizoid', 'Counts as a Speed relic for your set.', ['chaosdrive']),
   R('gizoidFly', 'Gizoid Core', 'fly', 'gizoid', 'Counts as a Fly relic for your set.', ['chaosdrive']),
   R('gizoidPower', 'Gizoid Core', 'power', 'gizoid', 'Counts as a Power relic for your set.', ['chaosdrive']),
-  R('badnikBattery', 'Badnik Battery', 'eggman', 'eggman', 'Basic Attack +1 Boost. Other moves cost 1 less.', ['mon_alert'], { catch: 'Hits on you give no Boost.' }),
+  R('badnikBattery', 'Badnik Battery', 'eggman', 'eggman', 'Basic Attacks give 1 extra Boost. Other moves cost 1 less.', ['mon_alert'], { catch: 'Getting hit gives no Boost.' }),
 ];
 export const RELICS: Record<string, RelicDef> = Object.fromEntries(RELIC_LIST.map(r => [r.id, r]));
 
@@ -137,15 +151,15 @@ export type SetType = 'speed' | 'fly' | 'power';
 export const SET_TYPES: SetType[] = ['speed', 'fly', 'power'];
 export const SET_NAMES: Record<SetType, string> = { speed: 'Speed', fly: 'Fly', power: 'Power' };
 export const SET_BONUS: Record<SetType, [string, string]> = {
-  speed: ['The whole team has +15% chance to dodge attacks.', 'Faster than the enemy: 10% chance of an extra turn (3 times per zone).'],
-  fly: ['A healed teammate does +10% damage for 2 turns.', 'Every turn: a random stat of yours drops. Each drop: +2% damage for the rest of the run.'],
-  power: ['15% chance that an attack on you does 30% less damage.', 'Heal 5% of the damage you deal.'],
+  speed: ['Your team has a +15% chance to dodge attacks.', '10% chance of an extra turn when faster than the enemy (3 times per zone).'],
+  fly: ['A healed teammate deals +10% damage for 2 turns.', 'Each turn, a random stat of yours drops by 1. Each drop gives +2% damage for the rest of the run.'],
+  power: ['15% chance to take 30% less damage from an attack.', 'Heal 5% of damage dealt.'],
 };
 /** Dezelfde bonussen, kort genoeg voor de grote balk. */
 export const SET_SHORT: Record<SetType, [string, string]> = {
   speed: ['+15% DODGE FOR THE WHOLE TEAM', '10% CHANCE OF AN EXTRA TURN'],
   fly: ['HEALED TEAMMATES: +10% DMG', 'EVERY STAT DROP: +2% DMG'],
-  power: ['15% CHANCE: 30% LESS DAMAGE', 'HEAL 5% OF THE DAMAGE YOU DEAL'],
+  power: ['15% CHANCE: 30% LESS DAMAGE', 'HEAL 5% OF DAMAGE DEALT'],
 };
 /** Oude relic-ids uit een save die een andere naam kregen (Treasure Scope -> EXP Scope, Emerald Radar -> Healing Ring). */
 export const RELIC_RENAMED: Record<string, string> = { treasureScope: 'expScope', emeraldRadar: 'healingRing' };

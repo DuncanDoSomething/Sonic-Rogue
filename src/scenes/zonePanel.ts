@@ -33,13 +33,15 @@ export interface ZoneInfo {
   have: string[];
   /** Frostbite: zoveel beurten (Winter Scarf: meer) */
   frostMax?: number;
+  /** tegen de Egg Chaser: dan begin je niet op een vast getal */
+  chaser?: boolean;
 }
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const frac = (n: number) => `1/${Math.round(1 / n)}`;
 
 /** De regels van een zone-effect: een korte inleiding en een rij per onderdeel. */
-export function zoneRules(kind: ZoneEffect['kind'], have: string[] = [], frostMax = FROST_TURNS): { intro: string; rows: ZoneRow[] } {
+export function zoneRules(kind: ZoneEffect['kind'], have: string[] = [], frostMax = FROST_TURNS, chaser = false): { intro: string; rows: ZoneRow[] } {
   if (kind === 'groove') return {
     intro: 'Everyone gets a random note each turn, the enemy too.',
     rows: [
@@ -62,11 +64,12 @@ export function zoneRules(kind: ZoneEffect['kind'], have: string[] = [], frostMa
     };
   }
   if (kind === 'frostbite') return {
-    intro: 'Your fighter gets colder every turn. Keep switching! Enemies don\'t feel the cold.',
+    intro: "Your fighter gets colder every turn. Enemies aren't affected.",
     rows: [
-      { name: 'IN THE FIELD', col: RICH.bad, desc: `Starts at {n}${frostMax}{/}, {b}-1{/} per turn. At {n}0{/} it {b}freezes: KO{/}.` },
+      { name: 'IN THE FIELD', col: RICH.bad, desc: `${chaser ? 'The count drops by {b}1{/} every turn.' : `Starts at {n}${frostMax}{/}, {b}-1{/} per turn.`} At {n}0{/} it {b}freezes: KO{/}.` },
       { name: 'ON THE BENCH', col: RICH.good, desc: `{g}+${FROST_WARM}{/} per turn, up to {n}${frostMax}{/}.` },
-      { name: 'DUO BATTLE', col: RICH.stat, desc: 'Two keep each other warm: {b}-1{/} every {n}2{/} turns.' },
+      // (de Egg Chaser is nooit een duo, en daar is de ruimte nodig voor zijn eigen rijen)
+      ...(chaser ? [] : [{ name: 'DUO BATTLE', col: RICH.stat, desc: 'Two keep each other warm: {b}-1{/} every {n}2{/} turns.' }]),
       { name: 'LAST ONE UP', col: RICH.bad, desc: 'If your last fighter freezes, the run is {b}over{/}.' },
     ],
   };
@@ -84,12 +87,12 @@ export function zoneRules(kind: ZoneEffect['kind'], have: string[] = [], frostMa
       { name: `TURN ${WIND_MAYBE}`, col: RICH.num, desc: `{n}${pct(WIND_CHANCE)}{/} chance of a gust.` },
       { name: `TURN ${WIND_SURE}`, col: RICH.bad, desc: 'A gust {b}for sure{/}. Then the clock starts again.' },
       { name: 'STATS', col: RICH.bad, desc: 'It counts as a switch: your stat changes are {b}lost{/}.' },
-      { name: 'NO BENCH', col: RICH.good, desc: 'Nobody left to switch in? Then you stay.' },
+      { name: 'NO BENCH', col: RICH.good, desc: 'If no teammate is left, your fighter stays in.' },
     ],
   };
   return {
-    intro: 'It is boiling hot here. Win fast!',
-    rows: [{ name: 'BURN', col: RICH.bad, desc: 'Your fighter loses {b}1/16 of max HP{/} at the end of every turn. Your bench and the enemy don\'t.' }],
+    intro: 'The heat burns your fighter every turn.',
+    rows: [{ name: 'BURN', col: RICH.bad, desc: 'Your fighter loses {b}1/16 of max HP{/} at the end of every turn. The bench and the enemy aren\'t affected.' }],
   };
 }
 
@@ -109,7 +112,7 @@ export class ZonePanel {
     c.add(dim);
     const g = s.add.graphics();
     c.add(g);
-    const w = 420, x = (W - w) / 2 - 4, rules = I.effect ? zoneRules(I.effect.kind, I.have, I.frostMax) : undefined;
+    const w = 420, x = (W - w) / 2 - 4, rules = I.effect ? zoneRules(I.effect.kind, I.have, I.frostMax, I.chaser) : undefined;
     const body = s.add.container(0, 0);
     c.add(body);
     const intro = rules?.intro ?? 'A calm zone: there is no zone effect here.';

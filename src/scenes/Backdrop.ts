@@ -127,9 +127,9 @@ export const BACKDROPS: Record<string, { build: Builder; platform: PlatformStyle
       const top = -40 * S; // bovenste stuk lucht valt weg, bergen en wolken in beeld
       const parts: Phaser.GameObjects.GameObject[] = [];
       const tweens: Phaser.Tweens.Tween[] = [];
-      const back = scene.add.tileSprite(0, top, W, 96 * S, 'skycanyon_back').setOrigin(0).setTileScale(S);
-      parts.push(back);
-      tweens.push(scene.tweens.add({ targets: back, tilePositionX: 256, duration: 120000, repeat: -1 }));
+      // de bergen staan stil, net als in Sonic Advance 2 (het plaatje sluit niet op zichzelf aan: schuivend liep er een naad door het beeld,
+      // en als los plaatje zet zoneArt er een gespiegelde naast)
+      parts.push(scene.add.image(0, top, 'skycanyon_back').setOrigin(0).setScale(S));
       // 7 wolkenstroken eronder; hoe lager, hoe sneller ze naar links schuiven
       const heights = [4, 4, 8, 8, 8, 16, 40];
       let y = top + 96 * S;

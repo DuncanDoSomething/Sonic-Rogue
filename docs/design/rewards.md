@@ -23,11 +23,11 @@ Until 19 Dec 2026 the normal odds were exactly PokéRogue's (75 / 19.04 / 4.69 /
 | Common | Power / Speed / Guard Core | Whole team +20% ATK / SPD / DEF for 5 waves (PokéRogue's X items). The same Core again only resets its counter to 5; different stats work together. |
 | Common | Ring Monitor | Rings (45 in zone 1, +7 per zone) |
 | Common | Boost Ring | +3 Boost for a teammate you pick |
-| Common | Ring Bundle | Heal 25 HP or 25% (pick a teammate) |
+| Common | Ring Bundle | Heal 25% HP, at least 25 HP (pick a teammate) |
 | Common | Radio Signal | 2x duo battles for 10 waves |
 | Uncommon | Chaos Drive | Red ATK +2, purple SPD +2, green DEF +2, yellow HP +4 for a teammate you pick. Flat points on top of the level stats. Max 5 per stat per character. |
 | Uncommon | Move Polish | +8 power (+3 per hit for multi-hits) for one move. Max 3 per move. |
-| Uncommon | 1-Up | Heal 60 HP or 50% (pick a teammate) |
+| Uncommon | 1-Up | Heal 50% HP, at least 60 HP (pick a teammate) |
 | Uncommon | Level Capsule | +1 level for a teammate you pick (was rare until 17 Dec 2026) |
 | Uncommon | Double or Nothing | Bet 25%, 50% or all your rings on a coin |
 | Rare | Training Ticket | One free Attack at the training in the Sonic Factory ([shop.md](shop.md)) |
@@ -70,9 +70,9 @@ Full screen: the text box and the team panel at the bottom are gone while you pi
 | Ring Monitor | 45 in zone 1, +7 per zone |
 | Eggman Monitor | 4x a Ring Monitor |
 | Ring bag (Piggy Bank, Treasure Dig, ring ball) | half a Ring Monitor |
-| Health Ring (20 HP or 10%) | 45 |
-| Super Ring (50 HP or 25%) | 100 |
-| Hyper Ring (100 HP or 50%) | 200 |
+| Health Ring (10% HP, at least 20) | 45 |
+| Super Ring (25% HP, at least 50) | 100 |
+| Hyper Ring (50% HP, at least 100) | 200 |
 | Chili Dog (100%) | 380 |
 | Revive (50%), in the shop after wave 30 | 500 |
 | Cure Ring | 125 |

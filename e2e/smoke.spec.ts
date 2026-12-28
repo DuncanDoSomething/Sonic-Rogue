@@ -309,7 +309,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     await startBattleWith(page, ['sonic', 'tails']);
     await setup(page, "s.wave = 10; s.relics = ['masterShard']; s.emeralds = 0; s.menu = 'busy'; s.startWave();");
     await noSwitch(page);
-    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.enemy.def.id, s.machine?.name, s.enemy.segments, s.relicDmgBonus(s.player), s.enemy.counters]; })).toEqual(['eggman', 'Egg Hammer 3', 4, 0.8, ['lockOn']]);
+    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.enemy.def.id, s.machine?.name, s.enemy.segments, s.relicDmgBonus(s.player), s.enemy.type, s.enemy.rule?.id, s.enemy.counters]; })).toEqual(['eggman', 'Egg Hammer 3', 4, 0.8, 'power', 'hammerDown', []]);
     // dezelfde klap met en zonder emerald (vaste schade: een deel van je max HP)
     const hurt = async (emeralds: number) => {
       await turn(page, `s.emeralds = ${emeralds}; s.dodgeRoll = () => 1; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.eggMissile, accuracy: 1000, fixedFrac: 0.5 }); s.runTurn({ ...window.MOVES.chaosControl, power: 0, accuracy: 0, cost: 0, priority: 9, selfStages: undefined });`);
@@ -319,6 +319,57 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(without).toBe(Math.ceil(withOne * 1.2));
     await setup(page, "s.enemy.hp = 1; s.enemy.segments = 0; s.runTurn({ ...window.MOVES.homingAttack, accuracy: 1000, priority: 9, power: 900, cost: 0 });");
     await waitForMenu(page, 'reward');
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 10, Hammer Down: two charge turns at half damage, a slam that KOs, a repair, and a stun that resets it', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'knuckles']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await setup(page, "s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.party.forEach(f => { f.level = 10; f.hp = f.maxHp; }); s.wave = 10; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    const step = () => get<unknown[]>('[s.enemy.rule.phase, s.enemy.rule.turn, s.enemy.rule.pose, s.foe.anims.currentAnim.key]');
+    expect(await step()).toEqual(['charge', 1, 1, 'eb_hammer3_idle1']);
+    // (een zwakke aanval die altijd raakt)
+    const hit = "s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 10 });";
+    const round = (js = hit) => turn(page, js);
+    // twee beurten opladen: hij doet niks terug
+    await setup(page, 's.enemy.segments = 0;');
+    await round();
+    expect(await step()).toEqual(['charge', 2, 2, 'eb_hammer3_idle2']);
+    await round();
+    expect(await step()).toEqual(['slam', 2, 3, 'eb_hammer3_idle3']);
+    expect(await get('[s.player.hp === s.player.maxHp, !!s.intentFx]')).toEqual([true, true]);
+    // een stun: de hamer valt, en hij begint opnieuw
+    await round("s.enemy.stun = 1; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });");
+    expect(await step()).toEqual(['charge', 1, 1, 'eb_hammer3_idle1']);
+    expect(await get('[s.player.fainted, s.enemy.stun, !!s.intentFx]')).toEqual([false, 0, false]);
+    // en dan toch de klap: KO, hoeveel HP hij ook had
+    await round(); await round();
+    await setup(page, `s.pickTeammate = () => Promise.resolve(1); ${hit}`);
+    await expect.poll(() => get<string>('s.player.def.id'), { timeout: 30_000 }).toBe('tails');
+    await waitForMenu(page, 'command');
+    expect(await get('[s.party[0].hp, s.party[1].hp === s.party[1].maxHp]')).toEqual([0, true]);
+    expect(await step()).toEqual(['heal', 2, 0, 'eb_hammer3_idle0']);
+    // de beurt erna repareert Eggman hem: 25% HP erbij
+    await setup(page, 's.enemy.hp = Math.round(s.enemy.maxHp * 0.4);');
+    await turn(page, "s.runTurn({ ...window.MOVES.spinAttack, power: 0, accuracy: 0 });");
+    expect(await get('s.enemy.hp - Math.round(s.enemy.maxHp * 0.4) - Math.ceil(s.enemy.maxHp * 0.25)')).toBe(0);
+    expect(await step()).toEqual(['charge', 1, 1, 'eb_hammer3_idle1']);
+    // niets maakt de klap zachter: geen schild, geen relic, en ook Knuckles blijft niet op 1 HP staan. Guard houdt hem wel tegen
+    await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.switchTo(s.party[2]); });
+    const slam = (js: string) => page.evaluate(async js => {
+      const s = (window as any).game.scene.getScene('Battle'), f = s.player;
+      f.hp = f.maxHp; f.guarding = false;
+      new Function('s', 'f', js)(s, f);
+      await s.doAttack(s.enemy, f, (window as any).MOVES.hammerDown);
+      return f.hp / f.maxHp;
+    }, js);
+    expect(await slam("f.guarding = true; f.guardMove = 'guard';")).toBe(1);
+    expect(await slam("s.relics = ['bubbleShield', 'phantomRuby']; s.rv.shield = true; s.waveShield = true; s.buffs.guardTurns = 3; f.chaoGuard = true; f.sashUsed = false; f.shieldHp = 30; f.stages.def = 6; s.surviveRoll = () => 0; s.enemy.soothed = true;")).toBe(0);
+    expect(await get('[s.rv.shield, s.player.chaoGuard, s.player.sashUsed, s.player.shieldHp]')).toEqual([true, true, false, 30]);   // (en er gaat niets aan op)
     expect(errors).toEqual([]);
   });
 
@@ -347,8 +398,9 @@ test.describe('Sonic Rogue smoke tests', () => {
     await waitForMenu(page, 'reward');
     expect(await get('s.party[1].hp')).toBe(before + Math.ceil(await get<number>('s.party[1].maxHp') * 0.15));
     // Discount Card: 20% goedkoper dan normaal; Fishing Rod: na een boss iets in de tas; Scarf: 7 beurten in de kou
+    // (grooveRoll: in Music Plant kan een valse noot de beurt kosten, en de zone van wave 30 is hier toeval)
     const price = await get<number>('s.shopItems[0].price');
-    await setup(page, "s.relics = ['discountCard', 'fishingRod', 'winterScarf']; s.bag = {}; s.wave = 30; s.menu = 'busy'; s.startWave();");
+    await setup(page, "s.grooveRoll = () => {}; s.relics = ['discountCard', 'fishingRod', 'winterScarf']; s.bag = {}; s.wave = 30; s.menu = 'busy'; s.startWave();");
     await noSwitch(page);
     expect(await get('[s.frostMax(), s.player.cold]')).toEqual([7, 7]);
     await setup(page, win);
@@ -373,11 +425,14 @@ test.describe('Sonic Rogue smoke tests', () => {
     await setup(page, "s.forceDuo = true; s.wave = 12; s.menu = 'busy'; s.startWave();");
     await waitForMenu(page, 'command');
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').duo)).toBe(true);
+    await setup(page, 's.teamGauge = 9;');
     // (met accolades: zonder geeft scene.start een groot Phaser-object terug, en dat kopiëren kost Playwright seconden)
     await page.evaluate(() => { (window as any).game.scene.getScene('Battle').scene.start('Title', { toMenu: true }); });
     await expect.poll(() => activeScenes(page)).toContain('Title');
     await startBattleWith(page, ['sonic', 'tails']);
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').duo)).toBe(false);
+    // (een nieuwe run begint met een lege team-meter)
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').teamGauge)).toBe(0);
     expect(errors).toEqual([]);
   });
 
@@ -886,8 +941,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('wave 90: Super Egg Robo Z with 6 shields and 3 phases; beating it plays the ending and the summary', async ({ page }) => {
-    test.setTimeout(120_000);
+  test('wave 90: Super Egg Robo Z learns from your team in 3 phases, then the Hyper Eggrobo; beating Eggman plays the ending and the summary', async ({ page }) => {
+    test.setTimeout(180_000);
     const errors = trackErrors(page);
     await openGame(page);
     await startRun(page);
@@ -910,10 +965,12 @@ test.describe('Sonic Rogue smoke tests', () => {
       return { id: e.def.id, segments: e.segments, type: e.type, phase: e.phase, atk: e.stages.atk, spd: e.stages.spd, anim: e.anim('idle') };
     });
     expect(await boss()).toMatchObject({ id: 'eggrobo', segments: 6, type: 'power', phase: 1 });
-    // 2 schilden kapot -> fase 2 (SPEED, ATK +1); nog 2 -> fase 3 (FLY, kapot hoofd)
+    // 2 schilden kapot -> fase 2 (ATK +1, en het type dat wint van wie de meeste schade deed: Tails, dus SPEED);
+    // nog 2 -> fase 3 (nu leerde hij van Sonic: POWER, en zijn hoofd is kapot)
     // (net boven een schild-grens, zodat één gewone klap precies dat schild breekt)
     // elk gebroken schild geeft ook +1 op een random stat: hier altijd SPD, zodat ATK alleen van de fases komt
     await setup(page, 's.rageRoll = () => 0.9;');
+    await setup(page, "s.enemy.rule.seen = [{ id: 'tails', name: 'Tails', into: 'speed', dmg: 9999 }];");
     await setup(page, 's.enemy.hp = Math.ceil(s.enemy.maxHp * 4 / 6) + 1; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.roboBarrage, accuracy: 0 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 5 });');
     await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
     await waitForMenu(page, 'command');
@@ -921,7 +978,13 @@ test.describe('Sonic Rogue smoke tests', () => {
     await setup(page, 's.enemy.hp = Math.ceil(s.enemy.maxHp * 2 / 6) + 1; s.player.hp = 9999; s.pickEnemyMove = () => ({ ...window.MOVES.roboBarrage, accuracy: 1000 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 5 });');
     await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
     await waitForMenu(page, 'command');
-    expect(await boss()).toMatchObject({ phase: 3, type: 'fly', atk: 2, spd: 2, anim: 'eggrobo_broken' });
+    expect(await boss()).toMatchObject({ phase: 3, type: 'power', atk: 2, spd: 2, anim: 'eggrobo_broken' });
+    // kapot, maar nog niet gewonnen: de Hyper Eggrobo stijgt op met zijn twee vuisten, en daarna hangt Eggman zelf open
+    const part = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.menu === 'command' ? s.stage?.part : undefined; });
+    await setup(page, 's.menu = "busy"; s.enemy.hp = 0; s.winWave();');
+    await expect.poll(part, { timeout: 40_000 }).toBe('fists');
+    await setup(page, 's.menu = "busy"; s.foeSlots.forEach(sl => { sl.f.hp = 0; }); s.foesDown().then(() => s.winWave());');
+    await expect.poll(part, { timeout: 40_000 }).toBe('egg');
     // gewonnen: ending (X slaat over), summary, titelscherm; de save is weg
     await setup(page, 's.menu = "busy"; s.enemy.hp = 0; s.winWave();');
     await expect.poll(() => activeScenes(page), { timeout: 30_000 }).toContain('Ending');
@@ -991,6 +1054,38 @@ test.describe('Sonic Rogue smoke tests', () => {
     await press(page, 'x');
     await expect.poll(() => activeScenes(page)).not.toContain('Help');
     expect(await activeScenes(page)).toContain('Title');
+  });
+
+  test('Patch Notes on the title screen: a NEW! sticker until you open them, every new boss, the tabs, and back', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    const stickers = () => page.evaluate(() => (window as any).game.scene.getScene('Title').items.map((i: { sticker?: unknown }) => !!i.sticker).join());
+    const notes = () => page.evaluate(() => { const n = (window as any).game.scene.getScene('PatchNotes'); return { tab: n.tab, pick: n.pick, col: n.col, onTabs: n.onTabs }; });
+    await press(page, 'z');
+    await page.waitForTimeout(400);
+    await press(page, 'z', 'z');                // skip intro, press start
+    expect(await stickers()).toBe('false,false,true,false,false');
+    await press(page, 'ArrowDown', 'ArrowDown', 'z');
+    await expect.poll(() => activeScenes(page)).toContain('PatchNotes');
+    // elke nieuwe boss in zijn eigen zone (het echte level met de machine), en dan weer de eerste
+    for (let i = 0; i < 10; i++) {
+      expect(await notes()).toEqual({ tab: 0, pick: i, col: 0, onTabs: false });
+      await press(page, i % 2 ? 'z' : 'ArrowRight');
+    }
+    expect((await notes()).pick).toBe(0);
+    await press(page, 'ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown');
+    expect(await notes()).toEqual({ tab: 1, pick: 1, col: 1, onTabs: false });
+    await press(page, 'ArrowUp', 'ArrowUp', 'ArrowRight');
+    expect(await notes()).toMatchObject({ tab: 2, onTabs: true });
+    await press(page, 'x');
+    await expect.poll(() => activeScenes(page)).not.toContain('PatchNotes');
+    expect(await activeScenes(page)).toContain('Title');
+    expect(await stickers()).toBe('false,false,false,false,false');
+    // gelezen blijft gelezen, tot de volgende update
+    await page.reload();
+    await expect.poll(() => activeScenes(page)).toContain('Title');
+    expect(await stickers()).toBe('false,false,false,false,false');
+    expect(errors).toEqual([]);
   });
 
   test('tutorial with Tails: guided fight from How to Play, nothing saved', async ({ page }) => {
@@ -1110,7 +1205,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
-  test('wave 20 is Dr. Eggman (Shadow only rarely): a main boss with 5 shields, one hit breaks one shield', async ({ page }) => {
+  test('wave 20 is Dr. Eggman (Shadow only rarely): the Egg Hammer Tank II, a 2 vs 2 with 5 shields, one hit breaks one shield', async ({ page }) => {
     test.setTimeout(120_000);
     const errors = trackErrors(page);
     await openGame(page);
@@ -1122,23 +1217,660 @@ test.describe('Sonic Rogue smoke tests', () => {
     await fixReward(page);
     await press(page, 'z');
     await waitForMenu(page, 'choice');
-    await press(page, 'ArrowDown', 'z');
+    await press(page, 'ArrowDown', 'z');          // niet wisselen
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('Battle').heroSlots.length), { timeout: 30_000 }).toBe(1);
+    await waitForMenu(page, 'choice');            // wie vecht er mee?
+    await press(page, 'z');
     await waitForMenu(page, 'command');
-    const boss = await page.evaluate(() => {
-      const s = (window as any).game.scene.getScene('Battle');
-      return { id: s.enemy.def.id, segments: s.enemy.segments, max: s.enemy.maxHp, type: s.enemy.type };
+    const foes = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.foeSlots.map((x: any) => ({ id: x.f.def.id, type: x.f.type, segments: x.f.segments, gone: !!x.gone, hp: x.f.hp, max: x.f.maxHp })); });
+    expect(await foes()).toMatchObject([{ id: 'eggHammer', type: 'power', segments: 2, gone: false }, { id: 'eggman', type: 'speed', segments: 5, gone: false }]);
+    // de hamer eraf, en dan een veel te sterke klap op de tank: die stopt op een schild, en is dus nooit meteen KO
+    await setup(page, 's.foeSlots[0].f.hp = 0; s.extraRoll = () => 1; void s.duoFoesDown();');
+    await expect.poll(async () => (await foes())[0].gone).toBe(true);
+    await page.waitForTimeout(600);
+    await setup(page, "s.player.level = 45; const m = { ...window.MOVES.spinAttack, accuracy: 1000, power: 60 }; s.duoPicks = [{ slot: 0, move: m, target: 1 }, { slot: 1, move: { ...m, power: 0 }, target: 1 }]; s.duoPicking = 2; void s.runDuoTurn();");
+    await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
+    await waitForMenu(page, 'command');
+    const tank = (await foes())[1], size = tank.max / 5;
+    expect(tank.hp).toBeGreaterThan(0);
+    expect(tank.hp).toBeLessThan(tank.max);
+    expect(Math.abs(tank.hp / size - Math.round(tank.hp / size))).toBeLessThan(0.05);   // precies op een grens
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 20, Knock Off the Hammer: ATK +1 every turn, the hammer comes off, the tank is open for 2 turns, then it is back', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `const ham = s.foeSlots.find(x => x.f.def.part), tank = s.foeSlots.find(x => x.f.rule); return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await setup(page, "s.mainBossRoll = () => 0.5; s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.party.forEach(f => { f.level = 40; f.hp = f.maxHp; }); s.wave = 20; s.menu = 'busy'; s.startWave();");
+    await waitForMenu(page, 'command');
+    expect(await get('[s.duo, s.waveDuo, s.parNow(), ham.f.stages.atk, tank.f.rule.phase, ham.f.def.id, tank.f.def.id]')).toEqual([true, false, 11, 3, 'up', 'eggHammer', 'eggman']);
+    // een ronde: elke held doet deze klap op dat doelwit (0 = de hamer, 1 = de tank)
+    const round = (power: number, target: number) => turn(page, `const m = { ...window.MOVES.spinAttack, accuracy: 1000, power: ${power} }; s.duoPicks = [0, 1].map(slot => ({ slot, move: m, target: ${target} })); s.duoPicking = 2; void s.runDuoTurn();`);
+    await setup(page, 'for (const x of s.foeSlots) x.f.segments = 0;');
+    await setup(page, 'window.MOVES.hammerSwing.accuracy = 1000;');
+    await round(1, 1);
+    expect(await get('[ham.f.stages.atk, tank.f.rule.phase, !!ham.gone]')).toEqual([4, 'up', false]);
+    // elke klap van de hamer raakt je allebei, en zij staan daarna weer op hun plek
+    expect(await get('s.heroSlots.map(x => [x.f.hp < x.f.maxHp, x.spr.x === x.home.x, x.spr.y === x.home.y])')).toEqual([[true, true, true], [true, true, true]]);
+    await setup(page, 's.party.forEach(f => { f.hp = f.maxHp; });');
+    // de hamer eraf: Eggman is die beurt kwijt aan schrikken, en dan staat de tank 2 beurten open
+    await setup(page, 's.foeSlots[0].f.hp = 1;');
+    await round(1, 0);
+    expect(await get('[tank.f.rule.phase, tank.f.rule.turn, !!ham.gone, !!s.hammerTag, tank.spr.anims.currentAnim.key]')).toEqual(['down', 2, true, true, 'eb_hammer2_open']);
+    await round(1, 1);
+    expect(await get('[tank.f.rule.phase, tank.f.rule.turn, !!ham.gone]')).toEqual(['down', 1, true]);
+    await round(1, 1);
+    expect(await get('[tank.f.rule.phase, !!ham.gone, ham.f.hp === ham.f.maxHp, ham.f.stages.atk, ham.f.segments, !!s.hammerTag]')).toEqual(['up', false, true, 3, 2, false]);
+    // de tank zelf KO = gewonnen, ook al hangt de hamer er nog; daarna de Eggman-relic
+    await setup(page, "s.foeSlots[1].f.hp = 1; s.foeSlots[1].f.segments = 0; const m = { ...window.MOVES.spinAttack, accuracy: 1000 }; s.duoPicks = [0, 1].map(slot => ({ slot, move: m, target: 1 })); s.duoPicking = 2; void s.runDuoTurn();");
+    await waitForMenu(page, 'relic');
+    expect(await get('[s.duo, s.hammerChain === undefined, s.zoneRanks.length > 0]')).toEqual([false, true, true]);
+    expect(errors).toEqual([]);
+  });
+
+  test('relics in a 2 vs 2: Dash Panel and Ancient Light for both heroes, Speed Shoes goes first, Mystic Melody is a free switch', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'amy']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await setup(page, "s.mainBossRoll = () => 0.5; s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.relics = ['dashPanel', 'ancientLight', 'speedShoes', 'mysticMelody']; s.party.forEach(f => { f.level = 60; f.hp = f.maxHp; f.boost = 2; }); s.wave = 20; s.menu = 'busy'; s.startWave();");
+    // eerst van leider wisselen, dan een partner: pas daarna geven de relics iets, en aan allebei
+    await waitForMenu(page, 'choice');
+    await press(page, 'z');
+    await waitForMenu(page, 'choice');
+    await press(page, 'z');
+    await expect.poll(() => get('[s.heroSlots[0]?.f.def.id !== "sonic", s.menu]'), { timeout: 30_000 }).toEqual([true, 'choice']);
+    await press(page, 'z');
+    await expect.poll(() => get('!!s.relicPick'), { timeout: 30_000 }).toBe(true);
+    await press(page, 'z');                     // Ancient Light: Attack
+    await waitForMenu(page, 'command');
+    expect(await get('s.heroSlots.map(x => [x.f.boost, x.f.stages.atk])')).toEqual([[3, 3], [3, 3]]);
+    // Speed Shoes: ook tegen veel snellere vijanden gaat de eerste aanval die je koos voor
+    await setup(page, "s.foeSlots.forEach(x => { x.f.spdMult = 50; }); const m = { ...window.MOVES.spinAttack, accuracy: 1000, power: 1 }; s.duoPicks = [0, 1].map(slot => ({ slot, move: m, target: 1 })); s.duoPicking = 2; void s.runDuoTurn();");
+    await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
+    await waitForMenu(page, 'command');
+    const first = () => get("[s.rv.speedShoes, s.log.rows.filter(r => r.kind === 'move' && r.turn === s.log.turn - 1)[0].who === s.heroSlots[0].f]");
+    expect(await first()).toEqual([false, true]);
+    // Mystic Melody: hij wisselt meteen, de vijanden doen niks, en wie erin komt kiest nog iets
+    const before = await get<[number, string]>('[s.log.turn, s.heroSlots[0].f.def.id]');
+    await setup(page, 's.party.forEach(f => { f.hp = f.maxHp; }); void s.duoSwitchPick();');
+    await waitForMenu(page, 'choice');
+    await press(page, 'z');
+    await waitForMenu(page, 'command');
+    expect(await get('[s.relicState.melody, s.rv.melody, s.duoPicking, s.duoPicks.length, s.log.turn]')).toEqual([1, false, 0, 0, before[0]]);
+    expect(await get('s.heroSlots[0].f.def.id')).not.toBe(before[1]);
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 20 right after a 2 vs 2: you pick again who fights the boss, and Knuckles only jumps in front of a real attack', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['knuckles', 'sonic', 'amy']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await setup(page, "s.mainBossRoll = () => 0.5; s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.party.forEach(f => { f.level = 50; f.hp = f.maxHp; }); s.forceDuo = true; s.forceFoe = 'beetle'; s.wave = 19; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page, 'z');
+    await setup(page, 's.foeSlots.forEach(x => { x.f.hp = 1; }); const m = { ...window.MOVES.spinAttack, accuracy: 1000, power: 200 }; s.duoPicks = [0, 1].map(slot => ({ slot, move: m, target: slot })); s.duoPicking = 2; void s.runDuoTurn();');
+    await waitForMenu(page, 'reward');
+    await fixReward(page);
+    await press(page, 'z');
+    await waitForMenu(page, 'choice');          // Will you switch characters?
+    await noSwitch(page, 'z');                  // nee, en wie vecht er mee?
+    expect(await get('[s.wave, s.duo, s.foeSlots.map(x => x.f.def.id).join(), s.heroSlots.length]')).toEqual([20, true, 'eggHammer,eggman', 2]);
+    // Guard terwijl de partner de hamer eraf slaat: de tank schrikt alleen, dus niemand springt ergens voor
+    await setup(page, "s.__said = []; const say = s.say.bind(s); s.say = (t, ...a) => { s.__said.push(t); return say(t, ...a); }; s.foeSlots[0].f.hp = 1; s.foeSlots[0].f.segments = 0;");
+    const round = async () => {
+      await setup(page, "const m = { ...window.MOVES.spinAttack, accuracy: 1000, power: 60 }, k = s.heroSlots.findIndex(x => x.f.def.id === 'knuckles'); s.heroSlots[k].f.lastMove = ''; s.heroSlots[k].f.boost = 6; s.duoPicks = [{ slot: k, move: window.MOVES.guard, target: 0 }, { slot: 1 - k, move: m, target: 0 }]; s.duoPicking = 2; void s.runDuoTurn();");
+      await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
+      await waitForMenu(page, 'command');
+      return get<boolean>("s.__said.splice(0).some(t => t.includes('jumps in front of'))");
+    };
+    expect(await round()).toBe(false);
+    expect(await get('s.foeSlots[0].gone')).toBe(true);
+    // en als er wel een klap komt: dan springt hij voor zijn partner (de tank kiest hem zo als doelwit)
+    await setup(page, "s.pickEnemyMove = () => ({ ...window.MOVES.tankBump, accuracy: 1000, priority: -9 }); const g = Phaser.Utils.Array.GetRandom; s.__g = g; Phaser.Utils.Array.GetRandom = l => (l.includes(s.heroSlots[0]) ? l.find(x => x.f.def.id !== 'knuckles') : g(l));");
+    expect(await round()).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 40 in Sunset Hill, Momentum: SPD +1 every turn, a debuff halves the roll, and at the last shield it rolls first', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['amy', 'tails']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await setup(page, "s.mainBossRoll = () => 0.5; s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.party.forEach(f => { f.level = 60; f.hp = f.maxHp; }); s.zoneOrder = ['route99', 'leafforest', 'musicplant', 'sunset', 'toy', 'twinkle', 'iceparadise', 'hotcrater', 'skycanyon']; s.wave = 40; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    expect(await get('[s.enemy.name, s.enemy.type, s.enemy.rule.id, s.enemy.segments, s.enemy.counters, s.parNow(), s.enemy.stages.spd, !!s.rollTag]')).toEqual(['Egg Ball No.2', 'speed', 'momentum', 5, [], 9, 0, false]);
+    await setup(page, 'window.MOVES.eggRoll.accuracy = window.MOVES.eggRush.accuracy = 1000; s.enemy.segments = 0;');
+    const hit = (o = '') => `s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1${o} });`;
+    // elke beurt sneller; hij rolt over haar heen en staat daarna weer op zijn plek
+    await turn(page, hit()); await turn(page, hit());
+    expect(await get('[s.enemy.stages.spd, s.rollTag.name, s.player.hp < s.player.maxHp]')).toEqual([2, 'ROLL +20%', true]);
+    expect(await get('[s.foe.x === s.foeHome.x, s.foe.y === s.foeHome.y, s.foe.anims.currentAnim.key]')).toEqual([true, true, 'eb_ball_idle']);
+    // Tails verlaagt een stat (Sabotage): deze rol doet de helft, en daarna rolt hij weer gewoon
+    const words = () => get<string[]>('s.log.rows.flatMap(r => r.chips.map(c => c.t))');
+    expect(await words()).not.toContain('-50%');
+    await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.switchTo(s.party[1]); });
+    await turn(page, hit());
+    expect(await words()).toContain('-50%');
+    expect(await get('s.enemy.rule.slow')).toBe(false);
+    // het laatste schild: hij rolt vóór een gewone move, maar na een priority-move
+    const order = () => get<string[]>("s.log.rows.filter(r => r.kind === 'move' && r.turn === s.log.turn - 1).map(r => r.title)");
+    await setup(page, 's.enemy.segments = 5; s.enemy.shieldsBroken = 4; s.enemy.hp = Math.round(s.enemy.maxHp * 0.15);');
+    await turn(page, hit());
+    expect(await order()).toEqual(['Egg Roll', 'Attack']);
+    await turn(page, hit(', priority: 1'));
+    expect(await order()).toEqual(['Attack', 'Egg Roll']);
+    // breekt het laatste schild door Debris Storm, dan komt de balk met wat er verandert ook
+    await page.evaluate(async () => {
+      const s = (window as any).game.scene.getScene('Battle'), e = s.enemy;
+      s.menu = 'busy'; s.__bars = []; s.foeBanner = (title: string, sub: string) => { s.__bars.push(title, sub); return Promise.resolve(); };
+      e.shieldsBroken = 3; e.hp = Math.round(e.maxHp * 0.21); e.storm = 2; e.stormBy = s.player; e.stormPower = 60;
+      await s.stormTick(e); delete s.foeBanner; s.openCommand();
     });
-    expect(boss).toMatchObject({ id: 'eggman', segments: 5 });
-    expect(['speed', 'fly', 'power']).toContain(boss.type);   // Eggman krijgt een random type
-    // een veel te sterke klap: stopt op de eerste grens (of een paar verder), maar nooit KO
-    // (zonder de 50% extra Homing Attack, anders zijn het twee klappen)
-    await setup(page, 's.player.level = 45; s.player.stages.atk = 2; s.extraRoll = () => 1; s.pickEnemyMove = () => window.MOVES.eggLaugh;');
-    await press(page, 'z', 'z');                 // Fight > de move onder de cursor
+    expect(await get("[s.enemy.shieldsBroken, s.__bars[0], s.__bars[1].includes('It rolls before you now')]")).toEqual([4, 'ENRAGE!', true]);
+    await setup(page, 's.enemy.hp = 1; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 3 });');
+    await waitForMenu(page, 'relic');
+    expect(await get('[s.rollTag === undefined, s.ballSpin === undefined]')).toEqual([true, true]);
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 40 in Music Plant, Feedback: every Boost you spend lights a disc, the third one makes it strike back, a stun turns them dark', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['amy', 'tails']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    // (zonder noten: een Wrong Note dooft zijn schijven ook)
+    await setup(page, "s.mainBossRoll = () => 0.5; s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.grooveRoll = () => {}; s.party.forEach(f => { f.level = 60; f.hp = f.maxHp; f.boost = 6; }); s.zoneOrder = ['route99', 'leafforest', 'sunset', 'musicplant', 'toy', 'twinkle', 'iceparadise', 'hotcrater', 'skycanyon']; s.wave = 40; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    expect(await get('[s.enemy.name, s.enemy.type, s.enemy.rule.id, s.enemy.segments, s.enemy.counters, s.parNow(), s.enemy.rule.lit]')).toEqual(['Egg Totem', 'fly', 'feedback', 5, [], 12, 0]);
+    // zijn gewone schijf mist steeds, dan komt alle schade van Feedback
+    await setup(page, 'window.MOVES.discThrow.accuracy = 0; window.MOVES.feedback.accuracy = 1000; s.enemy.segments = 0;');
+    const basic = 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });';
+    const spend = (n: number) => `s.party.forEach(f => { f.boost = 6; }); s.runTurn({ ...window.MOVES.hammerSmash, accuracy: 1000, power: 1, cost: ${n} });`, boost = spend(1);
+    const state = () => get('[s.enemy.rule.lit, s.foe.anims.currentAnim.key, !!s.intentFx, s.player.maxHp - s.player.hp]');
+    const strike = await get<number>('Math.ceil(s.player.maxHp / 4)');
+    // het Fight-menu zegt bij elke move wat hij doet (Attack, Piko Hammer voor 1 Boost, Hammer Twirl voor 2)
+    const hint = async () => {
+      await setup(page, 's.party.forEach(f => { f.boost = 6; }); s.openFight();');
+      const out = await get("['spinAttack', 'hammerSmash', 'hammerTwirl'].map(id => { s.cursor = s.player.moves.indexOf(id); s.refreshCursor(); return s.ruleHint(window.MOVES[id])?.[0] ?? ''; })");
+      await setup(page, 's.openCommand();');
+      return out;
+    };
+    // een gewone Attack zet niks aan; elk punt Boost een schijf, en bij twee staat het "!" naast hem
+    await turn(page, basic);
+    expect(await state()).toEqual([0, 'eb_totem_idle0', false, 0]);
+    expect(await hint()).toEqual(['', 'DISCS +1', 'DISCS +2']);
+    await turn(page, boost);
+    expect(await state()).toEqual([1, 'eb_totem_idle1', false, 0]);
+    expect(await hint()).toEqual(['', 'DISCS +1', 'STRIKES BACK']);
+    await turn(page, boost);
+    expect(await state()).toEqual([2, 'eb_totem_idle2', true, 0]);
+    expect(await hint()).toEqual(['', 'STRIKES BACK', 'STRIKES BACK']);
+    // de derde: meteen de klap, en de schijven zijn weer uit
+    await turn(page, boost);
+    expect(await state()).toEqual([0, 'eb_totem_idle0', false, strike]);
+    expect(await get("s.log.rows.filter(r => r.kind === 'move').slice(-3).map(r => r.title)")).toEqual(['Piko Hammer', 'Feedback', 'Disc Throw']);
+    // een move van 2 Boost zet er twee tegelijk aan, en een dure move laat hem meteen terugslaan
+    await setup(page, 's.player.hp = s.player.maxHp;');
+    await turn(page, spend(2));
+    expect(await state()).toEqual([2, 'eb_totem_idle2', true, 0]);
+    await setup(page, 's.enemy.rule.lit = 0;');
+    await turn(page, spend(6));
+    expect(await state()).toEqual([0, 'eb_totem_idle0', false, strike]);
+    // verdoofd: wat er brandde gaat uit, en er komt geen klap
+    await setup(page, 's.player.hp = s.player.maxHp; s.enemy.rule.lit = 2; s.enemy.stun = 1;');
+    await turn(page, boost);
+    expect(await state()).toEqual([0, 'eb_totem_idle0', false, 0]);
+    // het laatste schild: twee schijven zijn genoeg
+    await setup(page, 's.enemy.segments = 5; s.enemy.shieldsBroken = 4; s.enemy.hp = Math.round(s.enemy.maxHp * 0.15);');
+    await turn(page, boost);
+    expect(await state()).toEqual([1, 'eb_totem_idle1', true, 0]);
+    await turn(page, boost);
+    expect(await state()).toEqual([0, 'eb_totem_idle0', false, strike]);
+    // de klap kan je KO slaan: dan komt de volgende held
+    await setup(page, 's.pickTeammate = () => Promise.resolve(1); s.player.hp = 3; s.enemy.rule.lit = 1;');
+    await turn(page, boost);
+    expect(await get('[s.party[0].fainted, s.player.def.id, s.enemy.rule.lit]')).toEqual([true, 'tails', 0]);
+    // gaat hij neer op de move die de laatste schijf zou aanzetten, dan komt er geen klap meer
+    await setup(page, "s.enemy.rule.lit = 1; s.enemy.hp = 1; s.player.boost = 6; s.runTurn({ ...window.MOVES[s.player.moves[1]], accuracy: 1000, priority: 3 });");
+    await waitForMenu(page, 'relic');
+    expect(await get('[s.player.hp === s.player.maxHp, s.discGlow === undefined]')).toEqual([true, true]);
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 40 in Toy Kingdom, Roll the Dice: a new side every turn, the spikes cost 25%, a stun keeps the side, and a bomb at the last shield', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await setup(page, "s.mainBossRoll = () => 0.5; s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.effectRoll = () => 0.99; s.party.forEach(f => { f.level = 60; f.hp = f.maxHp; f.boost = 6; }); s.zoneOrder = ['route99', 'leafforest', 'sunset', 'toy', 'musicplant', 'iceparadise', 'twinkle', 'hotcrater', 'skycanyon']; s.wave = 40; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    expect(await get('[s.enemy.name, s.enemy.type, s.enemy.rule.id, s.enemy.segments, s.parNow()]')).toEqual(['Egg Cube', 'power', 'rollDice', 5, 14]);
+    // zijn speelgoed mist steeds, dan komt alle schade van de kanten
+    await setup(page, "for (const id of ['cubePlane', 'cubeSpikes', 'cubeRocket', 'cubeBomb']) window.MOVES[id].accuracy = 0; s.enemy.segments = 0; s.enemy.hp = 99999;");
+    const soft = 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });';
+    const side = () => get<string>('s.enemy.rule.phase'), hurt = () => get<number>('s.player.maxHp - s.player.hp');
+    // elke drie beurten ligt elke kant een keer boven, en alleen de stekels doen pijn
+    const quarter = await get<number>('Math.ceil(s.player.maxHp / 4)'), seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const now = await side();
+      seen.push(now);
+      await setup(page, 's.player.hp = s.player.maxHp;');
+      await turn(page, soft);
+      expect(await hurt(), now).toBe(now === 'spikes' ? quarter : 0);
+    }
+    expect([...seen].sort()).toEqual(['open', 'shield', 'spikes']);
+    // een stun houdt hem op zijn kant, en het Fight-menu weet welke dat is
+    const kept = await side();
+    await setup(page, 's.enemy.stun = 1;');
+    await turn(page, soft);
+    expect(await side()).toBe(kept);
+    // het laatste schild: de bom-kant komt meteen boven, hij gooit hem, en twee beurten later gaat die af voor 35%
+    await setup(page, "Object.defineProperty(s.enemy, 'maxHp', { get: () => 1000 }); s.enemy.segments = 5; s.enemy.shieldsBroken = 3; s.enemy.hp = 201; s.enemy.rule.phase = 'open';");
+    await turn(page, 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 60 });');
+    expect([await get('[s.enemy.shieldsBroken, s.enemy.enraged]'), await side()]).toEqual([[4, true], 'bomb']);
+    await setup(page, 's.enemy.hp = 190; window.MOVES.cubeBomb.accuracy = 1000; window.MOVES.cubeBomb.power = 1;');
+    await turn(page, soft);
+    expect(await get('[s.enemy.rule.bomb, !!s.toyBomb]')).toEqual([1, true]);
+    await setup(page, "s.enemy.rule.phase = 'shield';");
+    await turn(page, soft);
+    expect(await get('[s.enemy.rule.bomb, !!s.toyBomb]')).toEqual([0, true]);
+    await setup(page, "s.enemy.rule.phase = 'shield'; s.player.hp = s.player.maxHp;");
+    await turn(page, soft);
+    expect(await hurt()).toBe(await get('Math.round(s.player.maxHp * 0.35)'));
+    expect(await get('[s.enemy.rule.bomb ?? null, !!s.toyBomb]')).toEqual([null, false]);
+    await setup(page, "s.enemy.hp = 1; s.enemy.rule.phase = 'open'; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000 });");
+    await waitForMenu(page, 'relic');
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 60 in Twinkle Snow, Frost Wheels: +3 at the start, every hit 1 off, the ice block, a broken shield warms you up next turn, and the Blizzard', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['knuckles', 'amy']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await setup(page, "s.mainBossRoll = () => 0.5; s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.effectRoll = () => 0.99; s.party.forEach(f => { f.level = 80; f.hp = f.maxHp; f.boost = 6; }); s.zoneOrder = ['route99', 'leafforest', 'sunset', 'musicplant', 'toy', 'twinkle', 'iceparadise', 'hotcrater', 'skycanyon']; s.wave = 60; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    // iedereen begint met 3 meer, tot 7
+    expect(await get('[s.enemy.name, s.enemy.type, s.enemy.rule.id, s.enemy.segments, s.parNow(), s.frostMax(), s.party.map(f => f.cold)]')).toEqual(['Egg Chaser', 'speed', 'frostWheels', 5, 12, 7, [7, 7]]);
+    await setup(page, 'window.MOVES.chaserRush.accuracy = window.MOVES.chaserBall.accuracy = 1000; s.enemy.segments = 0; s.enemy.hp = 99999;');
+    const hit = 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });', raak = 's.effectRoll = () => 0;', mis = 's.effectRoll = () => 0.99;';
+    const words = () => get<string[]>("s.log.rows.filter(r => r.turn === s.log.turn - 1).flatMap(r => [r.title, ...r.chips.map(c => c.t)])");
+    // een klap haalt er 1 af, en de beurt zelf ook
+    await turn(page, hit);
+    expect(await get('[s.player.cold, s.player.iced, s.coldTag.name]')).toEqual([5, 0, 'HIT: FROSTBITE -1']);
+    // Guard: geen kou en geen ijs, ook al zou het raak zijn
+    await turn(page, `${raak} s.player.cold = 7; s.runTurn(window.MOVES.guard);`);
+    expect(await get('[s.player.cold, s.player.iced, s.enemy.rule.rest ?? 0]')).toEqual([6, 0, 0]);
+    // vast in het ijs: daarna kan hij het vier beurten niet, en de knop Fight is Wait
+    await turn(page, `${raak} s.player.cold = 7; ${hit}`);
+    expect(await get('[s.player.cold, s.player.iced, s.iceBlocks.size, s.enemy.rule.rest, s.askText()]')).toEqual([5, 2, 1, 4, 'Trapped in ice! Switch or wait?']);
+    // in het ijs slaat Knuckles niet terug
+    const hp = await get<number>('s.enemy.hp');
+    await setup(page, `${mis} s.cursor = 0; s.refreshCursor(); s.confirm();`);
     await waitForMenu(page, 'command');
-    const hp = await page.evaluate(() => (window as any).game.scene.getScene('Battle').enemy.hp);
-    expect(hp).toBeGreaterThan(0);
-    const size = boss.max / 5;
-    expect(Math.abs(hp / size - Math.round(hp / size))).toBeLessThan(0.05);   // precies op een grens
+    expect(await get('[s.player.cold, s.player.iced, s.enemy.hp]')).toEqual([3, 1, hp]);
+    expect(await words()).toContain('TRAPPED');
+    // wisselen kan ook, en op de bank smelt het vanzelf (Knuckles komt eruit, en wordt weer warm)
+    await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.switchTo(s.party[1]); });
+    await turn(page, hit);
+    expect(await get("[s.player.def.id, s.party[0].iced, s.party[0].cold, s.iceBlocks.size]")).toEqual(['amy', 0, 5, 0]);
+    // een schild kapot: de warmte komt pas aan het begin van de volgende beurt (7, min de klap, min de beurt, plus 1)
+    await setup(page, "s.player.cold = 7; Object.defineProperty(s.enemy, 'maxHp', { get: () => 1000 }); s.enemy.segments = 5; s.enemy.shieldsBroken = 1; s.enemy.hp = 605;");
+    await turn(page, 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 60 });');
+    expect(await get('[s.enemy.shieldsBroken, s.player.cold]')).toEqual([2, 6]);
+    // op 1 is dat te laat: ze bevriest, en de warmte is voor wie er dan in komt
+    await setup(page, 's.pickTeammate = () => Promise.resolve(0); s.party[0].cold = 5; s.player.cold = 1; s.enemy.hp = 405;');
+    await turn(page, 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 60 });');
+    expect(await get('[s.enemy.shieldsBroken, s.party[1].fainted, s.player.def.id]')).toEqual([3, true, 'knuckles']);
+    // het laatste schild: weer half heel, en elke beurt ACC -1 voor het hele team (een ultimate mist nooit)
+    await setup(page, 's.party[1].fainted = false; s.party[1].hp = s.party[1].maxHp; s.player.cold = 7; s.enemy.hp = 205;');
+    await turn(page, 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 60 });');
+    expect(await get('[s.enemy.shieldsBroken, s.enemy.hp <= 500 && s.enemy.hp > 300, s.enemy.rule.blizzard, s.party.map(f => f.field.acc), s.fieldText.text, !!s.blizzard]')).toEqual([4, true, 1, [-1, -1], 'BLIZZARD -1', true]);
+    await turn(page, `s.player.cold = 7; ${hit}`);
+    expect(await get('[s.enemy.rule.blizzard, s.party.map(f => f.field.acc), s.fieldText.text]')).toEqual([2, [-2, -2], 'BLIZZARD -2']);
+    // verslagen: het ijs en de storm zijn weg, en het maximum is weer gewoon
+    await setup(page, 's.enemy.hp = 1; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 3 });');
+    await waitForMenu(page, 'relic');
+    expect(await get('[s.party.map(f => [f.iced, f.field.acc]), !!s.blizzard, !!s.coldTag, s.frostMax()]')).toEqual([[[0, 0], [0, 0]], false, false, 5]);
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 60 in Ice Paradise, Bombing Run: climbs out of reach, bombs the bench too, one Fly hit knocks it down, and the last shield', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'knuckles']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await setup(page, "s.mainBossRoll = () => 0.5; s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.effectRoll = () => 0.99; s.party.forEach(f => { f.level = 80; f.hp = f.maxHp; f.boost = 6; }); s.zoneOrder = ['route99', 'leafforest', 'sunset', 'musicplant', 'toy', 'iceparadise', 'twinkle', 'hotcrater', 'skycanyon']; s.wave = 60; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    const stand = () => get('[s.enemy.rule.phase, s.aeroAt, s.aeroTag?.name ?? null]');
+    expect(await get('[s.enemy.name, s.enemy.type, s.enemy.rule.id, s.enemy.segments, s.parNow()]')).toEqual(['Aero Egg', 'fly', 'bombingRun', 5, 16]);
+    expect(await stand()).toEqual(['low', 'low', 'CLIMBS NEXT TURN']);
+    await setup(page, 'window.MOVES.aeroTail.accuracy = window.MOVES.aeroBombs.accuracy = window.MOVES.aeroRise.accuracy = 1000; s.enemy.segments = 0; s.enemy.hp = 99999;');
+    const hit = 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });';
+    const words = () => get<string[]>("s.log.rows.filter(r => r.turn === s.log.turn - 1).flatMap(r => [r.title, ...r.chips.map(c => c.t)])");
+    const hps = () => get<number[]>('s.party.map(f => f.hp)');
+    // beurt 1 de staart, beurt 2 stijgt hij op en doet hij geen schade
+    await turn(page, hit);
+    expect(await stand()).toEqual(['climb', 'low', 'CLIMBS THIS TURN']);
+    const full = await hps();
+    await turn(page, hit);
+    expect(await stand()).toEqual(['high', 'high', 'BOMBS THIS TURN!']);
+    expect(await hps()).toEqual(full);
+    // Sonic kan er niet bij: het menu zegt het, en een move die Boost kost is niet te kiezen
+    await setup(page, 's.player.boost = 6; s.openFight(); s.cursor = s.player.moves.indexOf("homingAttack"); s.refreshCursor(); s.confirm();');
+    expect(await get('[s.menu, s.ruleHint(window.MOVES.homingAttack)[0], s.ruleHint(window.MOVES.spinAttack)[0]]')).toEqual(['fight', 'OUT OF REACH', 'OUT OF REACH']);
+    await press(page, 'x');
+    // de gewone aanval mist, en dan vallen de bommen op iedereen, de bank ook
+    await turn(page, hit);
+    const after = await hps();
+    for (const i of [0, 1, 2]) expect(after[i]).toBeLessThan(full[i]);
+    expect(await words()).toContain('MISSED');
+    expect(await stand()).toEqual(['low', 'low', 'CLIMBS NEXT TURN']);
+    // de volgende keer staat Tails klaar: een klap en hij ligt beneden, zonder bommen, en hij begint weer te tellen
+    await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return s.switchTo(s.party[1]); });
+    await turn(page, hit);
+    await turn(page, hit);
+    expect(await stand()).toEqual(['high', 'high', 'BOMBS THIS TURN!']);
+    // (Mirror Ice: de aanval van net kan nu niet nog eens, dus daar staat niks bij)
+    expect(await get('[s.ruleHint(window.MOVES.copterDive)[0], s.ruleHint(window.MOVES.spinAttack) ?? null]')).toEqual(['KNOCKS DOWN', null]);
+    const before = await hps();
+    await turn(page, hit);
+    expect(await hps()).toEqual(before);
+    expect(await stand()).toEqual(['low', 'low', 'CLIMBS IN 2 TURNS']);
+    // het laatste schild: slaan en opstijgen in dezelfde beurt, en de beurt erna de bommen
+    await setup(page, "Object.defineProperty(s.enemy, 'maxHp', { get: () => 1000 }); s.enemy.segments = 5; s.enemy.shieldsBroken = 3; s.enemy.hp = 205; s.party.forEach(f => { f.hp = f.maxHp; });");
+    await turn(page, 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 60 });');
+    expect(await get('[s.enemy.shieldsBroken, s.enemy.enraged]')).toEqual([4, true]);
+    await setup(page, "s.enemy.hp = 190; s.enemy.rule.phase = 'climb'; s.party.forEach(f => { f.hp = f.maxHp; });");
+    const heel = await hps();
+    await turn(page, hit);
+    expect(await stand()).toEqual(['high', 'high', 'BOMBS THIS TURN!']);
+    expect((await hps())[1]).toBeLessThan(heel[1]);
+    // daarboven verslagen: hij stort neer, er vallen geen bommen meer, en het Fight-menu is weer vrij
+    await setup(page, 's.enemy.hp = 1; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000 });');
+    await waitForMenu(page, 'relic');
+    expect(await get('[s.party.map(f => f.skyFoe), !!s.aeroTag, !!s.bombing, s.party.every(f => f.hp === f.maxHp)]')).toEqual([[false, false, false], false, false, true]);
+    expect(errors).toEqual([]);
+  });
+
+  /** Wave 80 in Hot Crater: de Egg Bomber Tank, met schilden van 200 HP. Zijn bommen raken altijd, en de hitte doet even niks. */
+  async function meetTank(page: Page) {
+    await setup(page, "s.mainBossRoll = () => 0.5; s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.effectRoll = () => 0.99; s.party.forEach(f => { f.level = 80; f.hp = f.maxHp; f.boost = 6; }); s.zoneOrder = ['route99', 'leafforest', 'sunset', 'musicplant', 'toy', 'iceparadise', 'twinkle', 'hotcrater', 'skycanyon']; s.wave = 80; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.enemy.name, s.enemy.type, s.enemy.rule.id, s.enemy.segments, s.parNow()]; })).toEqual(['Egg Bomber Tank', 'power', 'returnFire', 5, 12]);
+    await setup(page, "for (const id of ['tankSmall', 'tankBig', 'tankHuge']) window.MOVES[id].accuracy = 1000; s.heatTick = async () => {}; Object.defineProperty(s.enemy, 'maxHp', { get: () => 1000 }); s.enemy.hp = 1000;");
+  }
+
+  test('wave 80 in Hot Crater, Return Fire: a harder hit loads a bigger bomb, and a huge one hits the bench too', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'knuckles']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await meetTank(page);
+    const bomb = () => get('[s.enemy.rule.phase, s.tankGun.shell ?? null, s.tankTag?.name ?? null, !!s.intentFx]');
+    await expect.poll(bomb).toEqual(['small', 'small', 'SMALL BOMB', false]);
+    const soft = 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });';
+    const rest = () => setup(page, 's.party.forEach(f => { f.hp = f.maxHp; f.stages.def = 0; }); s.enemy.stages.atk = 0; s.refreshPartyHeads();');
+    const hurt = () => get<number[]>('s.party.map(f => f.maxHp - f.hp)');
+    // zacht geraakt: weer een kleine bom, en alleen je fighter voelt hem
+    await turn(page, soft);
+    const small = await hurt();
+    expect(small[0]).toBeGreaterThan(0);
+    expect(small.slice(1)).toEqual([0, 0]);
+    await expect.poll(bomb).toEqual(['small', 'small', 'SMALL BOMB', false]);
+    // een half schild in deze beurt (alles telt samen): de volgende is groot, met het "!"
+    await setup(page, 's.enemy.rule.load = 60; s.enemy.rule.load += 60;');
+    await turn(page, soft);
+    await expect.poll(bomb).toEqual(['big', 'big', 'BIG BOMB!', true]);
+    // het Fight-menu zegt wat je ermee laadt, en een klap die precies een schild breekt is nooit reusachtig
+    expect(await get('s.ruleHint({ ...window.MOVES.spinAttack, power: 1 })[0]')).toBe('LOADS SMALL');
+    await rest();
+    // (80 power doet hier 62 tot 73: altijd meer dan de 50 tot de schildlijn, met 60 power was dat soms net te weinig)
+    await setup(page, 's.enemy.hp = 850; s.enemy.rule.load = 0;');
+    await turn(page, 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 80 });');
+    const big = await hurt();
+    expect(big[0]).toBeGreaterThan(small[0] * 1.8);
+    expect(big.slice(1)).toEqual([0, 0]);
+    expect(await get('[s.enemy.hp, s.enemy.shieldsBroken]')).toEqual([800, 1]);
+    // meer dan een heel schild: reusachtig, en die valt op iedereen
+    await rest();
+    await setup(page, 's.enemy.rule.load = 201;');
+    await turn(page, soft);
+    await expect.poll(bomb).toEqual(['huge', 'huge', 'HUGE BOMB!', true]);
+    await rest();
+    await turn(page, soft);
+    for (const n of await hurt()) expect(n).toBeGreaterThan(0);
+    expect(await get('[!!s.bombing, s.heroSlots.length]')).toEqual([false, 0]);
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 80 in Hot Crater, Return Fire: a stun makes the bomb backfire, the last shield loads bigger ones, and it is for whoever is in the field', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'knuckles']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await meetTank(page);
+    const bomb = () => get('[s.enemy.rule.phase, s.tankGun.shell ?? null, s.tankTag?.name ?? null, !!s.intentFx]');
+    const soft = 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });';
+    const rest = () => setup(page, 's.party.forEach(f => { f.hp = f.maxHp; f.stages.def = 0; }); s.enemy.stages.atk = 0; s.refreshPartyHeads();');
+    const hurt = () => get<number[]>('s.party.map(f => f.maxHp - f.hp)');
+    // verdoofd met een grote bom erin: die gaat in zijn eigen kanon af en kost hem een half schild, en jou niks
+    await setup(page, 's.enemy.rule.load = 150;');
+    await turn(page, soft);
+    await rest();
+    await setup(page, 's.enemy.hp = 780; s.enemy.stun = 1;');
+    await turn(page, 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 0 });');
+    expect(await hurt()).toEqual([0, 0, 0]);
+    expect(await get('s.enemy.hp')).toBe(680);
+    expect(await get("s.log.rows.filter(r => r.turn === s.log.turn - 1).flatMap(r => r.chips.map(c => c.t))")).toContain('BACKFIRE!');
+    await expect.poll(() => get('[s.tankGun.burst, s.enemy.rule.blown, s.enemy.rule.phase]')).toEqual([false, false, 'small']);
+    // het laatste schild: elke bom een maat groter, ook na een zachte klap
+    await setup(page, 's.enemy.shieldsBroken = 3; s.enemy.hp = 205;');
+    await turn(page, 's.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 60 });');
+    expect(await get('[s.enemy.shieldsBroken, s.enemy.enraged]')).toEqual([4, true]);
+    await rest();
+    await setup(page, 's.enemy.rule.load = 0;');
+    await turn(page, soft);
+    await expect.poll(bomb).toEqual(['big', 'big', 'BIG BOMB!', true]);
+    // wisselen: de bom is voor wie er dan staat
+    await rest();
+    await turn(page, "s.pickTeammate = () => Promise.resolve(1); s.menu = 'busy'; s.switchInBattle();");
+    const swapped = await hurt();
+    expect([swapped[0], swapped[1] > 0, swapped[2]]).toEqual([0, true, 0]);
+    // en gaat hij neer aan zijn eigen bom terwijl jij wisselt, dan heb je gewonnen
+    await setup(page, "s.enemy.hp = 40; s.enemy.stun = 1; s.pickTeammate = () => Promise.resolve(0); s.menu = 'busy'; s.switchInBattle();");
+    await waitForMenu(page, 'relic');
+    expect(await get('[!!s.tankTag, !!s.tankGun?.shell, s.party.every(f => f.hp === f.maxHp)]')).toEqual([false, false, true]);
+    expect(errors).toEqual([]);
+  });
+
+  /** Wave 80 in Sky Canyon: de Egg Saucer, met schilden van 200 HP. Hij pakt altijd de eerste van je bank, en de wind waait alleen als de test dat wil. */
+  async function meetSaucer(page: Page) {
+    await setup(page, "s.mainBossRoll = () => 0.5; s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.effectRoll = () => 0.99; s.preyRng = () => 0; s.party.forEach(f => { f.level = 80; f.hp = f.maxHp; f.boost = 6; }); s.zoneOrder = ['route99', 'leafforest', 'sunset', 'musicplant', 'toy', 'iceparadise', 'twinkle', 'skycanyon', 'hotcrater']; s.wave = 80; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.enemy.name, s.enemy.type, s.enemy.rule.id, s.enemy.segments, s.parNow()]; })).toEqual(['Egg Saucer', 'fly', 'bigHand', 7, 12]);
+    await setup(page, "for (const id of ['saucerBeam', 'saucerPunch']) window.MOVES[id].accuracy = 1000; Object.defineProperty(s.enemy, 'maxHp', { get: () => 1400 }); s.enemy.hp = 1400; s.relicState.wind = 0;");
+  }
+  /** Zijn hand: [stap, wie erin zit, en de tagjes: schilden, beurten, en wat hij deze beurt doet]. */
+  const hand = (page: Page) => page.evaluate(() => {
+    const s = (window as any).game.scene.getScene('Battle');
+    return [s.enemy.rule.phase, s.party.filter((f: any) => f.held).map((f: any) => f.def.id).join(), s.gripped.length, ...[0, 1, 2].map(i => s.gripTags[i]?.name ?? null)];
+  });
+  /** Een beurt zonder wind, met iedereen op volle HP. */
+  const saucerTurn = (page: Page, power: number, wind = 0) => turn(page, `s.relicState.wind = ${wind}; s.party.forEach(f => { if (!f.fainted) f.hp = f.maxHp; f.stages.def = 0; }); s.enemy.stages.def = 0; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: ${power} });`);
+
+  test('wave 80 in Sky Canyon, The Big Hand: 2 shields in 2 turns free your teammate, too late is a KO, and a gust opens the hand too', async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'knuckles']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await setup(page, "const was = s.gripTag.bind(s); s.__tags = []; s.gripTag = (i, word, ...more) => { if (word && s.__tags.at(-1) !== word) s.__tags.push(word); return was(i, word, ...more); };");
+    await meetSaucer(page);
+    await expect.poll(() => hand(page)).toEqual(['reach', '', 0, null, null, 'GRABS THIS TURN']);
+    // (die tag klopt meteen: er stond niet eerst even iets anders)
+    expect(await get('s.__tags')).toEqual(['GRABS THIS TURN']);
+    // hij grijpt na jouw move, en dat is zijn hele beurt: je fighter voelt niks
+    await saucerTurn(page, 1);
+    await expect.poll(() => hand(page)).toEqual(['hold', 'tails', 1, 'SHIELDS 0/2', '2 TURNS', null]);
+    expect(await get('[s.player.hp === s.player.maxHp, s.freeMates().map(f => f.def.id).join(), !!s.intentFx]')).toEqual([true, 'knuckles', false]);
+    // een schild: nog een te gaan, en dit is de laatste beurt
+    await setup(page, 's.enemy.hp = 1230;');
+    expect(await get('[1, 60].map(power => s.ruleHint({ ...window.MOVES.spinAttack, power })[0])')).toEqual(['NO SHIELD', 'SHIELDS 1/2']);
+    await saucerTurn(page, 60);
+    expect(await get('[s.enemy.hp, s.enemy.shieldsBroken]')).toEqual([1200, 1]);
+    await expect.poll(() => hand(page)).toEqual(['hold', 'tails', 1, 'SHIELDS 1/2', 'KO THIS TURN!', null]);
+    expect(await get('!!s.intentFx')).toBe(true);
+    // het tweede schild: de hand laat los, en de beurt erna wil hij weer iemand pakken
+    await setup(page, 's.enemy.hp = 1005;');
+    expect(await get('s.ruleHint({ ...window.MOVES.spinAttack, power: 60 })[0]')).toBe('IT LETS GO');
+    await saucerTurn(page, 60);
+    expect(await get('s.party.every(f => f.hp > 0)')).toBe(true);
+    await expect.poll(() => hand(page)).toEqual(['reach', '', 0, null, null, 'GRABS THIS TURN']);
+    // te laat: na twee beurten knijpt hij dicht
+    for (let i = 0; i < 3; i++) await saucerTurn(page, 1);
+    expect(await get("[s.party.map(f => f.hp > 0), s.log.rows.filter(r => r.turn === s.log.turn - 1).flatMap(r => [r.title, ...r.chips.map(c => c.t)]).filter(t => /Squeeze|KO!/.test(t))]")).toEqual([[true, false, true], ['Squeeze', 'KO!']]);
+    // de windstoot blaast de hand open, en wie erin zat valt op de plek van je fighter
+    await saucerTurn(page, 1);
+    await expect.poll(() => hand(page)).toEqual(['hold', 'knuckles', 1, 'SHIELDS 0/2', '2 TURNS', null]);
+    await saucerTurn(page, 1, 3);
+    expect(await get('[s.player.def.id, s.party.map(f => f.held), s.relicState.wind]')).toEqual(['knuckles', [false, false, false], 0]);
+    await expect.poll(() => hand(page)).toEqual(['reach', '', 0, null, null, 'GRABS THIS TURN']);
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 80 in Sky Canyon, The Big Hand: the last shield grabs your whole bench and then it explodes; survive that and you win', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'knuckles']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await meetSaucer(page);
+    await setup(page, 's.enemy.shieldsBroken = 5; s.enemy.hp = 205;');
+    await saucerTurn(page, 60);
+    expect(await get('[s.enemy.shieldsBroken, s.enemy.enraged, s.enemy.rule.armed]')).toEqual([6, true, true]);
+    await expect.poll(() => hand(page)).toEqual(['doom', 'tails,knuckles', 2, null, null, 'EXPLODES THIS TURN!']);
+    // niemand om mee te wisselen of een team move mee te doen: dat kost je geen beurt
+    await setup(page, "s.teamGauge = 12; s.__round = s.roundNo; s.switchInBattle();");
+    expect(await get('[s.freeMates().length, s.noMate(), s.player.def.id, s.menu, s.roundNo - s.__round]')).toEqual([0, 'The hand has Tails and Knuckles', 'sonic', 'command', 0]);
+    await setup(page, 's.teamGauge = 0;');
+    expect(await get('[s.ruleHint({ ...window.MOVES.spinAttack, power: 1 }) ?? null, s.ruleHint({ ...window.MOVES.spinAttack, power: 400 })[0]]')).toEqual([null, 'BEATS IT']);
+    // de knal kost de helft van je max HP; je staat nog, dus je wint, en iedereen is weer vrij
+    await setup(page, "s.__hurt = -1; const was = s.afterBlast.bind(s); s.afterBlast = (a, t) => { s.__hurt = t.maxHp - t.hp - Math.ceil(t.maxHp / 2); return was(a, t); }; s.relicState.wind = 0; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });");
+    await waitForMenu(page, 'relic');
+    expect(await get('[s.__hurt, s.enemy.hp, s.party.every(f => !f.held && f.hp === f.maxHp), s.gripped.length]')).toEqual([0, 0, true, 0]);
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 80 in Sky Canyon, The Big Hand: KO\'d by the blast is a lost run, and the hand drops the last one who can fight', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'knuckles']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await meetSaucer(page);
+    // je fighter gaat KO terwijl de enige die nog kan vechten in de vuist zit: de hand laat vallen
+    await setup(page, 's.party[2].hp = 0; s.refreshPartyHeads();');
+    await saucerTurn(page, 1);
+    expect(await hand(page)).toEqual(['hold', 'tails', 1, 'SHIELDS 0/2', '2 TURNS', null]);
+    await turn(page, "s.relicState.wind = 0; s.player.hp = 1; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });");
+    expect(await get('[s.player.def.id, s.party.map(f => f.hp > 0), s.party.some(f => f.held)]')).toEqual(['tails', [false, true, false], false]);
+    // bij het laatste schild neemt hij iedereen mee
+    await setup(page, "s.party.forEach(f => { f.hp = f.maxHp; }); s.refreshPartyHeads(); s.enemy.rule.phase = 'reach'; s.enemy.rule.prey = 2; s.enemy.shieldsBroken = 5; s.enemy.hp = 205; s.enemy.stages.def = 0;");
+    await turn(page, 's.relicState.wind = 0; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 90 });');
+    expect(await get('[s.enemy.rule.armed, s.party.filter(f => f.held).length]')).toEqual([true, 2]);
+    await setup(page, "s.relicState.wind = 0; s.player.hp = 5; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });");
+    await expect.poll(() => activeScenes(page), { timeout: 40_000 }).toContain('Summary');
+    expect(await get('[s.party.every(f => f.hp <= 0), s.enemy.rule.blown, s.defeatedBy]')).toEqual([true, true, 'Egg Saucer']);
+    expect(errors).toEqual([]);
+  });
+
+  /** De eindbaas, wave 90: met een team van level 80 meteen bij de twee vuisten van de Hyper Eggrobo. Sonic heeft dan nog 150 HP en Tails is KO. */
+  async function meetFists(page: Page) {
+    await setup(page, "s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.effectRoll = () => 0.99; s.party.forEach(f => { f.level = 80; f.hp = f.maxHp; f.boost = 6; }); s.wave = 90; s.resumeInBattle = true; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.enemy.name, s.enemy.rule.id, s.enemy.segments, s.parNow()]; })).toEqual(['Super Egg Robo Z', 'itLearns', 6, 16]);
+    await setup(page, "for (const id of ['fistSmash', 'fistJam', 'hyperMines']) window.MOVES[id].accuracy = 1000; s.party[1].hp = 0; s.player.hp = 150; s.enemy.hp = 0; s.menu = 'busy'; s.winWave();");
+    await waitForMenu(page, 'command');
+  }
+  /** Wie er voor je held staat, en per vuist waar hij is: 'front', 'behind', 'alone' of 'gone' (links de Smash Fist, rechts de Jammer Fist). */
+  const fists = (page: Page) => page.evaluate(() => {
+    const s = (window as any).game.scene.getScene('Battle');
+    return [s.frontFist()?.f.name ?? null, ...s.foeSlots.map((sl: any) => (sl.gone ? 'gone' : sl.f.rule.phase))];
+  });
+  /** Een beurt tegen de vuisten of Eggman, met iedereen die nog staat op volle HP. */
+  const hyperTurn = (page: Page, power: number) => turn(page, `s.party.forEach(f => { if (!f.fainted) f.hp = f.maxHp; }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: ${power} });`);
+
+  test('wave 90, the Hyper Eggrobo: a fist on each side, turning around is free, the last fist resets a raised stat, and then Eggman is open', async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'knuckles']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await meetFists(page);
+    // tussen de delen geneest er niemand, en wie KO was blijft liggen
+    expect(await get('[s.player.hp, s.party.map(f => f.hp > 0), s.foeSlots.map(sl => [sl.f.name, sl.f.type, sl.f.segments])]')).toEqual([150, [true, false, true], [['Smash Fist', 'power', 4], ['Jammer Fist', 'fly', 4]]]);
+    expect(await fists(page)).toEqual(['Jammer Fist', 'behind', 'front']);
+    // omdraaien kost geen beurt: met B, of met een klik op de vuist achter je
+    const round = await get<number>('s.roundNo'), box = (await page.locator('canvas').boundingBox())!;
+    await press(page, 'b');
+    expect(await fists(page)).toEqual(['Smash Fist', 'front', 'behind']);
+    await page.waitForTimeout(600);
+    await page.mouse.click(box.x + box.width * (365 / 480), box.y + box.height * (136 / 270));
+    await expect.poll(() => fists(page)).toEqual(['Jammer Fist', 'behind', 'front']);
+    expect(await get('[s.menu, s.roundNo]')).toEqual(['command', round]);
+    // allebei slaan ze elke beurt, eerst de vuist waar je naar kijkt
+    await setup(page, "s.__acts = []; const was = s.act.bind(s); s.act = (a, ...rest) => { if (!s.party.includes(a)) s.__acts.push(`${a.name} ${a.rule?.phase}`); return was(a, ...rest); };");
+    await hyperTurn(page, 1);
+    expect(await get('s.__acts')).toEqual(['Jammer Fist front', 'Smash Fist behind']);
+    // een vuist stuk: je kijkt vanzelf naar de andere, en die zet een verhoogde stat terug op 0
+    await setup(page, 's.__acts = []; s.enemy.shieldsBroken = 3; s.enemy.hp = 1; for (const k of Object.keys(s.player.stages)) s.player.stages[k] = 0; s.player.stages.atk = 2;');
+    await hyperTurn(page, 90);
+    expect(await get('[s.__acts, s.player.stages.atk]')).toEqual([['Smash Fist alone'], 0]);
+    expect(await fists(page)).toEqual(['Smash Fist', 'alone', 'gone']);
+    // allebei stuk: Eggman zelf, zonder schilden en met drie beurten op de klok
+    await setup(page, 's.enemy.shieldsBroken = 3; s.enemy.hp = 1;');
+    await hyperTurn(page, 90);
+    expect(await get('[s.enemy.name, s.enemy.type, s.enemy.rule.id, s.enemy.rule.left, s.stage.part, s.foeSlots.length]')).toEqual(['Dr. Eggman', 'speed', 'lastStand', 3, 'egg', 0]);
+    // en één harde klap is genoeg om de run te winnen
+    await setup(page, 's.enemy.hp = 1; s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, priority: 5 });');
+    await expect.poll(() => activeScenes(page), { timeout: 40_000 }).toContain('Ending');
+    expect(errors).toEqual([]);
+  });
+
+  test('wave 90, the Hyper Eggrobo: attacking and switching both cost one of the three last turns, and at zero the run is lost', async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'knuckles']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    await meetFists(page);
+    await setup(page, "s.menu = 'busy'; s.foeSlots.forEach(sl => { sl.f.hp = 0; }); s.foesDown().then(() => s.winWave());");
+    await waitForMenu(page, 'command');
+    expect(await get('[s.stage.part, s.enemy.rule.left, s.player.hp]')).toEqual(['egg', 3, 150]);
+    await hyperTurn(page, 1);
+    expect(await get('[s.enemy.rule.left, s.player.def.id]')).toEqual([2, 'sonic']);
+    await setup(page, 's.party.forEach(f => { if (!f.fainted) f.hp = f.maxHp; });');
+    await press(page, 'ArrowRight', 'z');       // Party
+    await waitForMenu(page, 'choice');
+    await press(page, 'z');                     // de enige die nog kan: Knuckles
+    await expect.poll(() => get('[s.menu, s.player.def.id, s.enemy.rule.left]'), { timeout: 30_000 }).toEqual(['command', 'knuckles', 1]);
+    await setup(page, 's.party.forEach(f => { if (!f.fainted) f.hp = f.maxHp; }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1 });');
+    await expect.poll(() => activeScenes(page), { timeout: 40_000 }).toContain('Summary');
+    expect(await page.evaluate(() => { const d = (window as any).game.scene.getScene('Summary').data_; return { victory: !!d.victory, wave: d.wave, defeatedBy: d.defeatedBy }; })).toEqual({ victory: false, wave: 90, defeatedBy: 'Hyper Eggrobo' });
     expect(errors).toEqual([]);
   });
 
@@ -1329,10 +2061,15 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').buffs.blessTurns)).toBe(4);
   });
 
-  /** "Will you switch characters?" before a wave: no. */
-  const noSwitch = async (page: Page) => {
+  /** "Will you switch characters?" before a wave: no. In a 2 vs 2 with a third teammate, `partner` is the key for who fights along. */
+  const noSwitch = async (page: Page, partner?: string) => {
     await waitForMenu(page, 'choice');
     await press(page, 'ArrowDown', 'z');
+    if (partner) {
+      await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('Battle').heroSlots.length), { timeout: 30_000 }).toBe(1);
+      await waitForMenu(page, 'choice');
+      await press(page, partner);
+    }
     await waitForMenu(page, 'command');
   };
   /** Wave 2 of a zone with this effect, with a foe that can't hurt anyone. */
@@ -1467,6 +2204,45 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Mimic Chip: your fighter gets every stat raise of a rival, and never goes round and round with Mirror Ice', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'knuckles']);
+    /** [jouw fighter, de vijand]: [ATK, DEF, SPD] */
+    const stages = () => page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [s.player, s.enemy].map((f: any) => [f.stages.atk, f.stages.def, f.stages.spd]); });
+    const wave = async (n: number, zone: string, rival: string) => {
+      await setup(page, `s.zoneOrder = s.zoneOrder.filter((z) => z !== '${zone}'); s.zoneOrder.splice(${Math.ceil(n / 10) - 1}, 0, '${zone}'); s.wave = ${n}; s.relics = ['mimicChip']; s.forceRival = true; s.pickRival = () => '${rival}'; s.party.forEach(f => { f.level = 60; f.hp = f.maxHp; f.stages = { atk: 0, def: 0, spd: 0, acc: 0 }; }); s.menu = 'busy'; s.startWave();`);
+      await noSwitch(page);
+      await setup(page, "s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.enemy.hp = s.enemy.maxHp;");
+    };
+    const idle = '{ ...window.MOVES.bodyCheck, accuracy: 0 }';
+    const both = (mine: string, his: string) => turn(page, `s.pickEnemyMove = () => (${his}); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1, selfStages: ${mine} });`);
+    // Amy komt binnen met ATK +1 (Warmed Up): die heb jij dan ook, en Rev Up kopieer je mee. Jouw eigen verhoging is alleen van jou
+    await wave(15, 'sunset', 'amy');
+    expect(await stages()).toEqual([[1, 0, 0], [1, 0, 0]]);
+    await both('{}', 'window.MOVES.revUp');
+    expect(await stages()).toEqual([[2, 0, 1], [2, 0, 1]]);
+    await both('{ def: 1 }', idle);
+    expect(await stages()).toEqual([[2, 1, 1], [2, 0, 1]]);
+    // Ice Paradise: het ijs spiegelt wat een move bij zijn gebruiker verandert. Elke verhoging gaat een keer naar de andere kant, en blijft daar
+    await wave(55, 'iceparadise', 'cream');
+    expect(await stages()).toEqual([[0, 0, 0], [0, 0, 0]]);
+    await both('{ spd: 1 }', idle);
+    expect(await stages()).toEqual([[0, 0, 1], [0, 0, 1]]);
+    await both('{}', 'window.MOVES.revUp');
+    expect(await stages()).toEqual([[1, 0, 2], [1, 0, 2]]);
+    await both('{ def: 1 }', 'window.MOVES.harden');
+    expect(await stages()).toEqual([[1, 3, 2], [1, 3, 2]]);
+    await both('{}', idle);
+    expect(await stages()).toEqual([[1, 3, 2], [1, 3, 2]]);
+    // een gebroken schild is geen move: dat spiegelt het ijs niet, dus dan doet de chip het
+    await setup(page, "s.rageRoll = () => 0; Object.defineProperty(s.enemy, 'maxHp', { get: () => 1000 }); s.enemy.shieldsBroken = 0; s.enemy.hp = 501;");
+    await turn(page, `s.pickEnemyMove = () => (${idle}); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 20 });`);
+    expect(await stages()).toEqual([[2, 3, 2], [2, 3, 2]]);
+    expect(errors).toEqual([]);
+  });
+
   test('Guardian Chao: watches over everyone who still stands for 5 turns, and does not revive', async ({ page }) => {
     await openGame(page);
     await startBattleWith(page, ['cream', 'sonic', 'tails']);
@@ -1505,6 +2281,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     await turn('spinAttack');
     expect(await zone()).toEqual([0, 'frostbite']);
     expect(await colds(page)).toEqual([5, 5, 5]);
+    // (altijd de bal met rings: na de Eggman Jackpot mag je niet wisselen, en dan komt die vraag er ook niet)
+    await setup(page, "s.forceBall = 'rings';");
     await inZone(page, 'toy');
     await turn('chaoArmy');
     expect(await zone()).toEqual([0, 'gacha']);
@@ -1557,8 +2335,13 @@ test.describe('Sonic Rogue smoke tests', () => {
     await waitForMenu(page, 'command');
   }
   async function turn(page: Page, js: string) {
-    await setup(page, js);
-    await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
+    // (meteen kijken of de beurt begon: op een drukke pc kan een korte beurt al voorbij zijn voor de eerste blik van buiten)
+    const begun = await page.evaluate(code => {
+      const s = (window as any).game.scene.getScene('Battle');
+      new Function('s', code)(s);
+      return s.menu !== 'command';
+    }, js);
+    if (!begun) await expect.poll(async () => (await battle(page)).menu).not.toBe('command');
     await waitForMenu(page, 'command');
   }
   const foeState = (page: Page) => page.evaluate(() => {
@@ -1668,6 +2451,66 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(after.foeHp).toBe(Math.ceil(after.foeMax / 2));
     expect(after.atk).toBe(-2);
     expect(errors).toEqual([]);
+  });
+
+  test("animations keep running while it is not your turn: Emerl's whole punch, and Super Sonic's hover", async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['shadow', 'tails', 'amy']);
+    const get = <T>(js: string) => page.evaluate(js => new Function('s', `return ${js}`)((window as any).game.scene.getScene('Battle')), js) as Promise<T>;
+    // (welke beeldjes voorbijkomen: vroeger brak elke klap van Emerl na het eerste beeldje af, omdat hij geen zit-animatie heeft)
+    await setup(page, "s.dodgeRoll = () => 1; s.wave = 5; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    await setup(page, "s.__seen = {}; for (const x of [s.foe, s.hero]) x.on('animationupdate', (a, f) => { (s.__seen[a.key] ??= new Set()).add(f.index); });");
+    await turn(page, "s.player.hp = 9999; s.enemy.boost = 6; s.pickEnemyMove = () => ({ ...window.MOVES.chaosControl, accuracy: 1000 }); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 0 });");
+    expect(await get("s.enemy.def.id + ' ' + [...(s.__seen.emerl_shadow_punch ?? [])].filter(i => i > 1).length")).toBe('emerl 5');
+    // een super-vorm: zijn idle liep niet door zolang er iets anders gebeurde
+    await setup(page, "s.menu = 'busy'; s.player.form = 'superShadow'; s.player.formTurns = 3; s.hero.play(s.player.anim('idle')); s.__seen = {};");
+    await expect.poll(() => get<number>('(s.__seen.shadowss_idle ?? new Set()).size'), { timeout: 5_000 }).toBeGreaterThan(3);
+    expect(errors).toEqual([]);
+  });
+
+  test('a rival that dodges Grab All does not freeze the game', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openGame(page);
+    await startBattleWith(page, ['silver', 'tails', 'amy']);
+    await setup(page, "s.forceRival = true; s.pickRival = () => 'knuckles'; s.wave = 15; s.menu = 'busy'; s.startWave();");
+    await noSwitch(page);
+    // (Grab All zet het doelwit zelf weer thuis, en dat brak de sprong van het ontwijken af: dan ging het spel nooit verder)
+    for (const id of ['grabAll', 'psychoSmash']) await turn(page, `s.player.hp = 9999; s.enemy.hp = 9999; s.enemy.evade = 1; s.dodgeRoll = () => 1; s.pickEnemyMove = () => ({ ...window.MOVES.spinAttack, accuracy: 0 }); s.runTurn({ ...window.MOVES.${id}, accuracy: 1000 });`);
+    expect(await page.evaluate(() => { const s = (window as any).game.scene.getScene('Battle'); return [Math.abs(s.foe.x - s.foeHome.x) < 1, Math.abs(s.foe.y - s.foeHome.y) < 1]; })).toEqual([true, true]);
+    expect(errors).toEqual([]);
+  });
+
+  test('keys: every press counts once, also on a slow frame, and holding a key does not open and close a window over and over', async ({ page }) => {
+    await openGame(page);
+    await startBattleWith(page, ['sonic', 'tails', 'amy']);
+    // drie keer drukken binnen een beeldje (het spel hapert even): dat zijn drie drukken, geen negen
+    const presses = await page.evaluate(() => {
+      const s = (window as any).game.scene.getScene('Battle'); let n = 0;
+      const count = () => { n++; };
+      s.input.keyboard.on('keydown', count);
+      for (const type of ['keydown', 'keyup', 'keydown', 'keyup', 'keydown', 'keyup']) {
+        const e = new KeyboardEvent(type, { key: 'q', bubbles: true }); Object.defineProperty(e, 'keyCode', { get: () => 81 }); document.body.dispatchEvent(e);
+      }
+      s.input.keyboard.off('keydown', count);
+      return n;
+    });
+    expect(presses).toBe(3);
+    const open = (p: string) => page.evaluate(p => !!(window as any).game.scene.getScene('Battle')[p].open, p);
+    for (const [k, p] of [['v', 'enemyPanel'], ['b', 'zonePanel']]) {
+      // (tien keer omlaag zonder los: de eerste is de druk, de rest herhaalt)
+      for (let i = 0; i < 10; i++) { await page.keyboard.down(k); await page.waitForTimeout(40); }
+      await page.keyboard.up(k);
+      expect(await open(p), k).toBe(true);
+      await press(page, k);
+      await expect.poll(() => open(p), { message: k }).toBe(false);
+    }
+    // een richting mag wel herhalen
+    await setup(page, 's.__steps = 0; const m = s.moveCursor.bind(s); s.moveCursor = (...a) => { s.__steps++; return m(...a); };');
+    for (let i = 0; i < 6; i++) { await page.keyboard.down('ArrowRight'); await page.waitForTimeout(60); }
+    await page.keyboard.up('ArrowRight');
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('Battle').__steps as number)).toBeGreaterThan(3);
   });
 
   test('rival talk: a short chat with portraits before the fight and after the win', async ({ page }) => {
@@ -1814,15 +2657,26 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await play('psychoSmash', 4)).toEqual({ hit: true, debris: 1, ...tidy });
     expect(await play('meteorSmash', 6)).toEqual({ hit: true, debris: 3, ...tidy });
     expect(await play('psychoSmash', 3, true)).toEqual({ hit: false, debris: 3, ...tidy });   // gemist: hij houdt zijn puin
-    // Psychokinesis: alleen zijn eerste rake aanval van de wave geeft een stat, en hij houdt hem als hij wisselt
+    // Psychokinesis: alleen zijn eerste rake aanval van de wave geeft een stat, en hij houdt hem als hij wisselt (een Fly-vijand geeft crit-kans)
     const raised = await page.evaluate(async () => {
       const s = (window as any).game.scene.getScene('Battle'), M = (window as any).MOVES, f = s.player, sum = () => f.stages.atk + f.stages.def + f.stages.spd, out: number[] = [];
-      f.stages = { atk: 0, def: 0, spd: 0, acc: 0 }; f.psychoDone = false; s.enemy.hp = 5000;
+      f.stages = { atk: 0, def: 0, spd: 0, acc: 0 }; f.critUp = 0; f.psychoDone = false; s.enemy.hp = 5000; s.enemy.typeOverride = 'power';
       for (const acc of [0, 100, 100]) { await s.doAttack(f, s.enemy, { ...M.spinAttack, accuracy: acc }); out.push(sum()); }
       await s.switchTo(s.party[1]); out.push(sum()); await s.switchTo(f);
+      f.psychoDone = false; s.enemy.hp = 5000; s.enemy.typeOverride = 'fly';
+      for (let i = 0; i < 2; i++) await s.doAttack(f, s.enemy, { ...M.spinAttack, accuracy: 100 });
+      out.push(sum(), Math.round(f.critUp * 100));
       return out;
     });
-    expect(raised).toEqual([0, 1, 1, 1]);
+    expect(raised).toEqual([0, 1, 1, 1, 1, 10]);
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('Battle').speedTagText)).toMatch(/^DEBRIS \d\/6$/);   // (de crit-kans staat niet op zijn tabje)
+    // de crit-kans heeft een eigen rij op de statkaart, alleen als hij er iets bij heeft
+    const card = (crit: number) => page.evaluate(crit => {
+      const s = (window as any).game.scene.getScene('Battle'); s.player.critUp = crit; s.toggleStats(false); s.toggleStats(true);
+      const t = s.statsLayer.list.filter((o: any) => o.type === 'Text').map((o: any) => o.text), i = t.indexOf('CRIT'); s.toggleStats(false);
+      return i < 0 ? '' : t[i + 1];
+    }, crit);
+    expect([await card(0.1), await card(0)]).toEqual(['+10%', '']);
     // wisselen: het puin gaat met hem mee van het veld, en komt weer terug
     const rocks = await page.evaluate(async () => {
       const s = (window as any).game.scene.getScene('Battle'), wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -2024,12 +2878,12 @@ test.describe('touch', () => {
     await tap(240, 135); await titlePhase(page, 'intro');
     await tap(240, 135); await titlePhase(page, 'press');
     await tap(240, 210, 900); await titlePhase(page, 'menu');
-    await tap(390, 190);
+    await tap(380, 207);                                // OPTIONS, de onderste
     await expect.poll(() => activeScenes(page)).toContain('Settings');
     await page.waitForTimeout(400);
     await button('BACK');
     await expect.poll(() => activeScenes(page)).not.toContain('Settings');
-    await tap(390, 82);
+    await tap(400, 63);                                 // GAME START, de bovenste
     await expect.poll(() => activeScenes(page)).toContain('CharSelect');
     await page.waitForTimeout(700);
     const picked = () => page.evaluate(() => (window as any).game.scene.getScene('CharSelect').picked.join());

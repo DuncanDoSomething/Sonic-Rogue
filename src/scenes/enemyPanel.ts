@@ -11,8 +11,9 @@ import { richText, RICH } from './richText';
 import { statusTag, STATUS_COL, type StatusCode } from './callouts';
 import { markHud } from './battleCamera';
 import {
-  MOVES, typeMultiplier, chargeMult, SHELL_FACTOR, BOMB_DAMAGE, type Fighter,
+  MOVES, typeMultiplier, chargeMult, onLastShield, SHELL_FACTOR, BOMB_DAMAGE, type Fighter,
 } from '../data/fighters';
+import { DICE, KNOCK, ruleNow, spdAhead } from '../data/bossRules';
 
 /** onderkant van het veld (daaronder begint het tekstvak) */
 const BOTTOM = 218;
@@ -27,7 +28,11 @@ export interface EnemyHost {
   mech(f: Fighter): Array<{ name: string; color: string; desc: string }>;
   rank(): { text: string; color: string } | undefined;
   popTop(spr: Phaser.GameObjects.Sprite): { x: number; y: number };
+  /** waar een punt van het veld op het scherm staat (de HUD-camera zoomt niet mee) */
+  toScreen(x: number, y: number): { x: number; y: number };
   foeBless(): number;
+  /** de Frostbite-teller van deze fighter (undefined = hij krijgt het niet koud) */
+  cold(f: Fighter): number | undefined;
 }
 type Entry = { name: string; col: string; desc: string };
 
@@ -98,18 +103,22 @@ export class EnemyPanel {
     const c = this.layer = markHud(this.s.add.container(0, 0).setDepth(44));
     // de HP-boxen van de vijanden maken plaats voor de kaarten (en komen bij het sluiten terug zoals ze waren)
     if (!this.hidden.length) for (const fo of this.host.foes()) if (fo.root) { this.hidden.push([fo.root, fo.root.visible]); fo.root.setVisible(false); }
-    // eerst met alle uitleg op de kaart; past dat niet, dan alleen de namen (uitleg bij hover/pijltjes)
-    const full = this.s.add.container(0, 0);
-    c.add(full);
-    if (this.host.foes().length === 1 && this.buildCards(full, false)) return;
-    full.destroy();
-    this.lines = [];
-    const short = this.s.add.container(0, 0);
-    c.add(short);
-    this.buildCards(short, true);
+    // eerst met alle uitleg op de kaart; past dat niet, dan alleen bij wat er deze beurt speelt, en anders alleen de namen
+    // (de uitleg van een naam komt ernaast, bij hover/pijltjes)
+    for (const mode of this.host.foes().length === 1 ? ['full', 'now', 'names'] as const : this.fists() ? ['now', 'names'] as const : ['names'] as const) {
+      const card = this.s.add.container(0, 0);
+      c.add(card);
+      if (this.buildCards(card, mode) || mode === 'names') { if (mode === 'full') return; if (this.fists()) this.bothRule(c, mode === 'now'); break; }
+      card.destroy();
+      this.hits = []; this.lines = [];
+    }
     this.cursor = this.t(c, 0, 0, '>', '#ffd23a').setVisible(false);
     this.s.tweens.add({ targets: this.cursor, alpha: 0.4, duration: 350, yoyo: true, repeat: -1 });
   }
+
+  /** De twee vuisten van de Hyper Eggrobo: op de kaarten staat wat elke vuist nu doet, en hun regel staat er één keer naast. */
+  private fists() { const foes = this.host.foes(); return foes.length > 1 && foes.every(fo => fo.f.rule?.id === 'twoFists'); }
+  private bothRule(c: Phaser.GameObjects.Container, fits: boolean) { const e = fits && this.info(this.host.foes()[0].f).traits[0]; if (e) c.add(this.note(e, 4)); }
 
   /** regel `i` kiezen: pijltje ervoor en de uitleg ernaast (-1 = niks) */
   private select(i: number) {
@@ -120,32 +129,41 @@ export class EnemyPanel {
     this.cursor?.setVisible(!!l);
     if (!l || !this.layer) return;
     this.cursor?.setPosition(l.x - 9, l.y);
+    this.layer.add(this.tip = this.note(l.e, l.y - 6));
+  }
+  /** Een blauw vak met uitleg, rechts naast de kaarten. */
+  private note(e: Entry, y: number) {
     const s = this.s, w = 212, x = 250;
     const tip = s.add.container(x, 0);
     const g = s.add.graphics();
     tip.add(g);
-    tip.add(text(s, 12, 7, l.e.name.toUpperCase(), l.e.col, 8, '#000000', 3));
-    const n = richText(s, 12, 19, l.e.desc, Math.floor((w - 24) / 8), 10, '#ffffff', tip);
+    tip.add(text(s, 12, 7, e.name.toUpperCase(), e.col, 8, '#000000', 3));
+    const n = richText(s, 12, 19, e.desc, Math.floor((w - 24) / 8), 10, '#ffffff', tip);
     const h = 19 + n * 10 + 6;
     bold(g, 0, 0, w, h, KIT.blue, KIT.blueDark, 8);
-    tip.y = Math.max(4, Math.min(BOTTOM - h, l.y - 6));
-    this.layer.add(tip);
-    this.tip = tip;
+    tip.y = Math.max(4, Math.min(BOTTOM - h, y));
+    return tip;
   }
 
   // ------------------------------------------------------------------ wat we weten
   private info(f: Fighter) {
     const now: Entry[] = [];
     const trait = f.def.trait;
-    if (trait === 'bomber') now.push({ name: f.fuse === 0 ? 'BOMB: NEXT TURN!' : `BOMB IN ${f.fuse}`, col: '#ff9a3a', desc: `Blows up for ${Math.round(BOMB_DAMAGE * 100)}% of your max HP. Beat it, switch or Guard!` });
+    // (de bom van Kiki, of die van de Egg Cube)
+    const fuse = trait === 'bomber' ? f.fuse : f.rule?.bomb;
+    if (fuse !== undefined) now.push({ name: fuse === 0 ? 'BOMB: NEXT TURN!' : `BOMB IN ${fuse}`, col: '#ff9a3a', desc: `Explodes for ${Math.round((trait === 'bomber' ? BOMB_DAMAGE : DICE.blast) * 100)}% of your fighter's max HP. Guard blocks it${trait === 'bomber' ? '' : ', and a stun on that turn stops it'}.` });
     if (trait === 'thief') now.push({ name: `THIEF: ${f.stolen} RINGS`, col: '#ffd23a', desc: `Flees in ${plural(f.thiefTurns, 'turn')}. Beat it first to get them back!` });
     if (trait === 'mirror') now.push(f.shining
-      ? { name: 'SHINING!', col: '#ffffff', desc: 'Hits on it bounce half back at you this turn.' }
-      : { name: 'MIRROR', col: '#c0c8e8', desc: 'Shines every other turn: then hits bounce back.' });
-    if (f.shell) now.push({ name: 'SHELL', col: '#8ad8ff', desc: `The next hit on it only does ${Math.round(SHELL_FACTOR * 100)}%.` });
-    if (f.charged) now.push({ name: 'CHARGED', col: '#ff9a3a', desc: `Its next attack does ${chargeMult(f)}x damage.` });
+      ? { name: 'SHINING!', col: '#ffffff', desc: 'Attackers take half of the damage they deal this turn.' }
+      : { name: 'MIRROR', col: '#c0c8e8', desc: 'Shines every other turn. While it shines, attackers take half of the damage they deal.' });
+    // Eggman's boss met een eigen regel: wat hij deze beurt doet
+    const hero = this.host.team()[0], rule = ruleNow(f, onLastShield(f), hero ? spdAhead(f, hero) : 0, hero && this.host.cold(hero));
+    if (rule) now.push({ ...rule, col: '#ff9a3a' });
+    if (f.def.part) now.push({ name: `Power up`, col: '#ff9a3a', desc: `Gains ATK +${KNOCK.atkUp} every turn.` });
+    if (f.shell) now.push({ name: 'SHELL', col: '#8ad8ff', desc: `The next hit on it deals ${Math.round(SHELL_FACTOR * 100)}% damage.` });
+    if (f.charged) now.push({ name: 'CHARGED', col: '#ff9a3a', desc: `Its next attack deals ${chargeMult(f)}x damage.` });
     const bless = this.host.foeBless();
-    if (bless > 0) now.push({ name: `BLESSED ${bless}`, col: '#ffb8e0', desc: 'Does more damage for a few turns.' });
+    if (bless > 0) now.push({ name: `BLESSED ${bless}`, col: '#ffb8e0', desc: 'Deals more damage for a few turns.' });
     if (f.shocked > 0) now.push({ name: 'THUNDER FIELD', col: '#a8f04a', desc: `Loses a random stat every turn and cannot raise any. ${plural(f.shocked, 'turn')} left.` });
     const status: [StatusCode, number] | undefined = f.stun > 0 ? ['STN', f.stun] : f.frozen > 0 ? ['FRZ', f.frozen] : f.poison > 0 ? ['PSN', f.poison] : f.shocked > 0 ? ['SHK', f.shocked] : undefined;
     const stages = (['atk', 'def', 'spd', 'acc'] as const).map(k => [k, f.stage(k)] as [string, number]).filter(([, v]) => v);
@@ -190,10 +208,10 @@ export class EnemyPanel {
     return y + 37;
   }
 
-  private entries(c: Phaser.GameObjects.Container, x: number, y: number, list: Entry[], cols: number, namesOnly: boolean) {
+  private entries(c: Phaser.GameObjects.Container, x: number, y: number, list: Entry[], cols: number) {
     for (const e of list) {
       this.t(c, x, y, e.name.toUpperCase(), e.col);
-      y += namesOnly ? 11 : 11 + richText(this.s, x + 6, y + 11, e.desc, cols - 1, 10, '#d8def8', c) * 10 + 2;
+      y += 11 + richText(this.s, x + 6, y + 11, e.desc, cols - 1, 10, '#d8def8', c) * 10 + 2;
     }
     return y;
   }
@@ -210,15 +228,17 @@ export class EnemyPanel {
       this.t(c, x + 13, y, v.h.name.toUpperCase(), '#ffffff');
       // (midden onder hun kopje)
       this.t(c, dx - 29.5, y, mult(v.deal), v.deal > 1 ? RICH.good : v.deal < 1 ? '#ff6a5a' : '#c0c8e8').setOrigin(0.5, 0);
-      this.t(c, tx - 29.5, y, mult(v.take), v.take > 1 ? '#ff6a5a' : v.take < 1 ? RICH.good : '#c0c8e8').setOrigin(0.5, 0);
+      // (Hammer Down: zijn klap is altijd een KO, welk type je ook hebt)
+      this.t(c, tx - 29.5, y, f.rule?.id === 'hammerDown' ? 'KO' : mult(v.take), f.rule?.id === 'hammerDown' || v.take > 1 ? '#ff6a5a' : v.take < 1 ? RICH.good : '#c0c8e8').setOrigin(0.5, 0);
       y += 11;
     }
     return y;
   }
-  /** plek boven een vijand, in beeld-coördinaten (de HUD-camera zoomt niet mee) */
+  /** plek boven een vijand, in beeld-coördinaten */
   private above(spr: Phaser.GameObjects.Sprite) {
-    const top = this.host.popTop(spr), cam = this.s.cameras.main;
-    return { x: (top.x - cam.worldView.x) * cam.zoom, y: Math.max(12, (top.y - cam.worldView.y) * cam.zoom) };
+    const top = this.host.popTop(spr), { x, y } = this.host.toScreen(top.x, top.y);
+    // (niet over de items en ringen rechtsboven: een grote boss komt daar tot aan)
+    return { x, y: Math.max(x > 280 ? 46 : 12, y) };
   }
   private marker(c: Phaser.GameObjects.Container, x: number, y: number, n: number, bob = false) {
     const m = this.s.add.container(x, y);
@@ -232,9 +252,9 @@ export class EnemyPanel {
   }
 
   // ------------------------------------------------------------------ de kaarten
-  /** Eén kaart per vijand, onder elkaar linksboven. `short`: traits alleen met naam. false = past niet. */
-  private buildCards(c: Phaser.GameObjects.Container, short: boolean) {
-    const foes = this.host.foes(), duo = foes.length > 1;
+  /** Eén kaart per vijand, onder elkaar linksboven. 'now' = traits alleen met naam, 'names' = alles alleen met naam. false = past niet. */
+  private buildCards(c: Phaser.GameObjects.Container, mode: 'full' | 'now' | 'names') {
+    const foes = this.host.foes(), duo = foes.length > 1, own = this.fists() ? 'now' : '';
     let y = 4;
     foes.forEach((fo, i) => {
       const x = 6, w = 238;
@@ -242,9 +262,10 @@ export class EnemyPanel {
       const inner = this.s.add.container(0, 0); c.add(inner);
       let ty = this.head(inner, fo.f, x + 12, y + 7, w - 22);
       const I = this.info(fo.f);
-      const list = [...I.now, ...I.traits];
-      if (short) {
-        for (const e of list) {
+      const told = mode === 'full' ? [...I.now, ...I.traits] : mode === 'now' ? I.now : [], names = mode === 'full' || mode === own ? [] : mode === 'now' ? I.traits : [...I.now, ...I.traits];
+      if (told.length) ty = this.entries(inner, x + 12, ty, told, 27);
+      if (names.length) {
+        for (const e of names) {
           this.t(inner, x + 12, ty, e.name.toUpperCase(), e.col);
           const idx = this.lines.length;
           this.lines.push({ e, x: x + 12, y: ty });
@@ -256,11 +277,12 @@ export class EnemyPanel {
           c.add(hit);
           ty += 11;
         }
-      } else if (list.length) ty = this.entries(inner, x + 12, ty, list, 27, false);
-      ty = this.vsBlock(inner, x + 12, ty + 2, w - 24, fo.f, duo ? 'VS DUO' : 'VS YOU', '#8a94e0');
+      }
+      ty = this.vsBlock(inner, x + 12, ty + 2, w - 24, fo.f, this.host.team().length > 1 ? 'VS DUO' : 'VS YOU', '#8a94e0');
       const h = ty - y + 4;
       bold(g, x, y, w, h, PLATE[0], PLATE[1], 8);
-      if (duo) {
+      // (bij de twee vuisten staat er al wie voor en wie achter je staat, daar zijn geen nummers nodig)
+      if (duo && !own) {
         this.marker(c, x + w - 6, y + 2, i + 1);
         const a = this.above(fo.spr);
         this.marker(c, a.x, a.y + 4, i + 1, true);

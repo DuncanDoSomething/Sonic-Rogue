@@ -20,7 +20,7 @@ export interface SavedFighter { id: string; level: number; exp: number; hp: numb
   /** statussen blijven aan je character hangen (ook tussen waves), tot een Cure Ring of de zone-boss */
   stun?: number; poison?: number; frozen?: number;
   /** zone-tellers: Frostbite (beurten tot hij bevriest), Music Plant (verzamelde noten, vorige noot, Encore klaar) */
-  cold?: number; notes?: string[]; lastNote?: string; encore?: boolean; /** Silver */ debris?: number; /** Inhibitor Rings */ boostMoved?: number; /** Chaos Focus */ focused?: boolean; /** Cheese Missile, Big Hug, Guardian Chao */ healCount?: number; shieldHp?: number; chaoGuard?: boolean; /** Move Upgrades */ swaps?: Record<string, string>; /** Training: ooit gekochte moves */ owned?: string[]; drives?: Partial<Record<DriveStat, number>>; polish?: Record<string, number>; fused?: string[]; /** Super Sonic: de vorm en hoeveel beurten nog */ form?: [FormId, number]; }
+  cold?: number; notes?: string[]; lastNote?: string; encore?: boolean; /** Silver */ debris?: number; critUp?: number; /** Inhibitor Rings */ boostMoved?: number; /** Chaos Focus */ focused?: boolean; /** Cheese Missile, Big Hug, Guardian Chao */ healCount?: number; shieldHp?: number; chaoGuard?: boolean; /** Move Upgrades */ swaps?: Record<string, string>; /** Training: ooit gekochte moves */ owned?: string[]; drives?: Partial<Record<DriveStat, number>>; polish?: Record<string, number>; fused?: string[]; /** Super Sonic: de vorm en hoeveel beurten nog */ form?: [FormId, number]; }
 
 export interface RunSave {
   v: number;
@@ -79,7 +79,7 @@ export function fighterToSave(f: Fighter): SavedFighter {
     dmg: f.runDmg || undefined, kos: f.runKos || undefined, downs: f.runDowns || undefined,
     stun: f.stun || undefined, poison: f.poison || undefined, frozen: f.frozen || undefined,
     cold: f.cold !== FROST_TURNS ? f.cold : undefined, notes: f.notes.length ? [...f.notes] : undefined, lastNote: f.lastNote, encore: f.encore || undefined,
-    debris: f.debris || undefined, boostMoved: f.boostMoved || undefined, swaps: Object.keys(f.swaps).length ? { ...f.swaps } : undefined, owned: f.owned.length ? [...f.owned] : undefined,
+    debris: f.debris || undefined, critUp: f.critUp || undefined, boostMoved: f.boostMoved || undefined, swaps: Object.keys(f.swaps).length ? { ...f.swaps } : undefined, owned: f.owned.length ? [...f.owned] : undefined,
     drives: Object.values(f.drives).some(n => n) ? { ...f.drives } : undefined, polish: Object.keys(f.polish).length ? { ...f.polish } : undefined, fused: f.fused.length ? [...f.fused] : undefined,
     form: f.form ? [f.form, f.formTurns] : undefined, focused: f.focused || undefined,
     healCount: f.healCount || undefined, shieldHp: f.shieldHp || undefined, chaoGuard: f.chaoGuard || undefined };
@@ -111,6 +111,7 @@ export function fighterFromSave(s: SavedFighter): Fighter {
   f.lastNote = s.lastNote && (NOTES as string[]).includes(s.lastNote) ? s.lastNote as Note : undefined;
   f.encore = !!s.encore;
   f.debris = s.debris ?? 0;
+  f.critUp = s.critUp ?? 0;
   f.boostMoved = s.boostMoved ?? 0;
   f.focused = !!s.focused;
   f.healCount = s.healCount ?? 0;
@@ -155,3 +156,20 @@ export function clearRun() {
 const OFFER_KEY = 'sonicrogue_tutorial_offered';
 export function tutorialOffered() { try { return localStorage.getItem(OFFER_KEY) === '1'; } catch { return true; } }
 export function markTutorialOffered() { try { localStorage.setItem(OFFER_KEY, '1'); } catch { /* geen opslag */ } }
+
+/**
+ * De NEW!-sticker op PATCH NOTES (Duncan, 28 dec 2026): die hangt er tot je de notes van deze update opent. Bij de volgende update
+ * (een nieuwe `id` in patchNotes.ts) hangt hij er weer, bij iedereen. In de testmodus onthoudt hij het tot je herlaadt.
+ */
+const NOTES_KEY = 'sonicrogue_notes_seen';
+let notesRead = '';
+export function patchNotesRead(id: string) {
+  if (notesRead === id) return true;
+  if (TEST_MODE) return false;
+  try { return localStorage.getItem(NOTES_KEY) === id; } catch { return false; }
+}
+export function markPatchNotesRead(id: string) {
+  notesRead = id;
+  if (TEST_MODE) return;
+  try { localStorage.setItem(NOTES_KEY, id); } catch { /* geen opslag */ }
+}

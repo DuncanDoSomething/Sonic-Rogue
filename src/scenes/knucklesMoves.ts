@@ -354,7 +354,7 @@ export async function megatonHook(c: HeroCtx) {
   await sleep(scene, 45);
   if (c.missed) { c.strike(); audio.sfx('whoosh', { volume: 0.9, rate: 0.6 }); light(); await sleep(scene, 380); return hopHome(c); }
   // alles staat stil: zwarte schaduwen op wit
-  const sheet = scene.add.rectangle(0, 0, W, H, 0xffffff, 1).setOrigin(0).setDepth(Math.min(s.depth, target.depth) - 1);
+  const sheet = scene.add.rectangle(-W, -H, W * 3, H * 3, 0xffffff, 1).setOrigin(0).setDepth(Math.min(s.depth, target.depth) - 1);
   s.anims.pause();
   s.setTintFill(0x100608);
   target.setTintFill(0x100608);
@@ -469,7 +469,7 @@ export async function treasureDig(c: HeroCtx) {
 // ---------------------------------------------------------------- Maximum Heat, Shared Heat, Instant Heat
 /** Opladen: hij brult, de grond scheurt en er slaan vlammen uit hem. De beurt erna duikt hij. */
 export async function heatCharge(scene: Phaser.Scene, s: Sprite, dust: (x: number, y: number, n: number) => void) {
-  const cam = scene.cameras.main, d = scene.add.rectangle(0, 0, W, H, 0x200602, 1).setOrigin(0).setAlpha(0).setDepth(s.depth - 4);
+  const cam = scene.cameras.main, d = scene.add.rectangle(-W, -H, W * 3, H * 3, 0x200602, 1).setOrigin(0).setAlpha(0).setDepth(s.depth - 4);
   scene.tweens.add({ targets: d, alpha: 0.6, duration: 260 });
   // 1. door de knieën, vuisten vooruit: de hitte komt uit de grond en zijn haar waait omhoog
   s.play('knx_chargein').chain('knx_charge');
@@ -569,12 +569,13 @@ export async function heatDive(c: HeroCtx) {
 export async function sharedDive(c: HeroCtx) {
   const n = c.p.stage('atk');
   await heatDive(c);
-  const { scene, s, dir } = c, icons = dir > 0 ? (c.teamIcons ?? []).filter(i => i.visible) : [];
+  const { scene, s, dir } = c, icons = dir > 0 ? c.teamIcons ?? [] : [];
   if (n <= 0) return;
   s.play('knx_firefist');
   audio.sfx('spindash', { volume: 0.5, rate: 1.2 });
   await sleep(scene, 170);
-  const to = icons.length ? { x: icons[0].x + 24, y: icons[0].y } : { x: 12, y: s.y - 40 };
+  // (naar het midden van de rij hoofdjes)
+  const to = icons.length ? { x: (icons[0].x + icons[icons.length - 1].x) / 2, y: icons[0].y - 8 } : { x: 12, y: s.y - 40 };
   const ball = { x: s.x, y: s.y - 60 }, from = { ...ball }, st = { t: 0 };
   const burn = scene.time.addEvent({ delay: 10, loop: true, callback: () => flame(scene, ball.x + rnd(-5, 5), ball.y + rnd(-5, 5), 1.5) });
   await tween(scene, { targets: st, t: 1, duration: 420, ease: 'Sine.easeInOut', onUpdate: () => { ball.x = Phaser.Math.Linear(from.x, to.x, st.t); ball.y = Phaser.Math.Linear(from.y, to.y, st.t) - Math.sin(st.t * Math.PI) * 46; } });

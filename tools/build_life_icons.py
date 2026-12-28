@@ -1,4 +1,4 @@
-"""De hoofdjes (head_*) in de ui-atlas: de life icons uit Sonic Battle, en Silver met zijn eigen hoofdje in dezelfde afwerking.
+"""De hoofdjes (head_*) in de ui-atlas: de life icons uit Sonic Battle, en Silver met zijn eigen hoofdje in dezelfde stijl (getekend in build_silver_icon.py).
 
 Gebruik: python tools/build_life_icons.py <sonic_battle_life_icons.png> src/assets
 Bron: Sonic Battle Life Icon sprites, ripped by Cyb ("GIVE CREDIT"). Het character select screen houdt zijn eigen hoofdjes (tab_icons.png).
@@ -7,6 +7,7 @@ Draai dit als laatste: andere scripts (build_ui, build_shadow, build_icons, buil
 import json, os, sys
 import numpy as np
 from PIL import Image
+from build_silver_icon import icoon as silver_icoon
 
 SHEET, OUT = sys.argv[1:3]
 a = np.array(Image.open(SHEET).convert('RGBA')); a[(a[:, :, :3] > 250).all(axis=2)] = 0
@@ -26,14 +27,7 @@ for r, row in enumerate(GRID):
     for c, name in enumerate(row):
         if not name: continue
         cell = a[YS[r]:YS[r + 1], XS[c]:XS[c + 1]]; ys, xs = np.nonzero(cell[:, :, 3]); icons[name] = cell[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-# Silver: zijn platte hoofdje uit tab_icons, zonder het witte randje en met dezelfde slagschaduw (1 px naar rechts en omlaag)
-t = np.array(Image.open(os.path.join(OUT, 'ui', 'tab_icons.png')).convert('RGBA'))[:, 96:112].copy()
-solid = t[:, :, 3] > 0; edge = np.pad(~solid, 1, constant_values=True)
-by = edge[:-2, 1:-1] | edge[2:, 1:-1] | edge[1:-1, :-2] | edge[1:-1, 2:]
-t[by & (t[:, :, :3] > 225).all(axis=2)] = 0
-ys, xs = np.nonzero(t[:, :, 3]); t = t[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-s = np.zeros((t.shape[0] + 1, t.shape[1] + 1, 4), np.uint8); m = t[:, :, 3] > 0
-s[1:, 1:][m] = (33, 33, 33, 255); s[:-1, :-1][m] = t[m]; icons['silver'] = s
+icons['silver'] = silver_icoon()   # Silver zat niet in Sonic Battle: zelf getekend, met dezelfde rand en slagschaduw
 up, uj = os.path.join(OUT, 'ui', 'ui.png'), os.path.join(OUT, 'ui', 'ui.json')
 ui, j = np.array(Image.open(up).convert('RGBA')), json.load(open(uj)); F = j['frames']
 new = [k for k in icons if f'head_{k}' not in F]
