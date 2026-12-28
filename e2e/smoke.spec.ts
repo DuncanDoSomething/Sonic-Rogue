@@ -2214,7 +2214,8 @@ test.describe('Sonic Rogue smoke tests', () => {
     const wave = async (n: number, zone: string, rival: string) => {
       await setup(page, `s.zoneOrder = s.zoneOrder.filter((z) => z !== '${zone}'); s.zoneOrder.splice(${Math.ceil(n / 10) - 1}, 0, '${zone}'); s.wave = ${n}; s.relics = ['mimicChip']; s.forceRival = true; s.pickRival = () => '${rival}'; s.party.forEach(f => { f.level = 60; f.hp = f.maxHp; f.stages = { atk: 0, def: 0, spd: 0, acc: 0 }; }); s.menu = 'busy'; s.startWave();`);
       await noSwitch(page);
-      await setup(page, "s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.enemy.hp = s.enemy.maxHp;");
+      // (geen counter-trait: een rival krijgt er een op geluk, en met Hardening komt er na drie klappen DEF bij)
+      await setup(page, "s.dodgeRoll = () => 1; s.luckRoll = () => 0.99; s.enemy.hp = s.enemy.maxHp; for (const f of [s.enemy, ...s.party]) f.counters = [];");
     };
     const idle = '{ ...window.MOVES.bodyCheck, accuracy: 0 }';
     const both = (mine: string, his: string) => turn(page, `s.pickEnemyMove = () => (${his}); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 1, selfStages: ${mine} });`);
@@ -2236,10 +2237,13 @@ test.describe('Sonic Rogue smoke tests', () => {
     expect(await stages()).toEqual([[1, 3, 2], [1, 3, 2]]);
     await both('{}', idle);
     expect(await stages()).toEqual([[1, 3, 2], [1, 3, 2]]);
-    // een gebroken schild is geen move: dat spiegelt het ijs niet, dus dan doet de chip het
+    // Hardening (elke derde klap DEF +1) en een gebroken schild zijn geen move: die spiegelt het ijs niet, dus dan doet de chip het
+    await setup(page, "s.enemy.counters = ['hardening']; s.enemy.hardHits = 2;");
+    await both('{}', idle);
+    expect(await stages()).toEqual([[1, 4, 2], [1, 4, 2]]);
     await setup(page, "s.rageRoll = () => 0; Object.defineProperty(s.enemy, 'maxHp', { get: () => 1000 }); s.enemy.shieldsBroken = 0; s.enemy.hp = 501;");
     await turn(page, `s.pickEnemyMove = () => (${idle}); s.runTurn({ ...window.MOVES.spinAttack, accuracy: 1000, power: 20 });`);
-    expect(await stages()).toEqual([[2, 3, 2], [2, 3, 2]]);
+    expect(await stages()).toEqual([[2, 4, 2], [2, 4, 2]]);
     expect(errors).toEqual([]);
   });
 
