@@ -4,6 +4,8 @@
 // Bij elke push naar de site: zet hier wat er in die push zit, in plaats van wat er stond, met een nieuwe `id` (dan hangt de
 // NEW!-sticker weer bij iedereen aan de knop) en de datum van die dag. Een "was" is altijd wat er nu op de site staat, dus niet
 // een getal van een versie ertussen. De eindbaas blijft een raadsel (Duncan, 28 dec 2026).
+// Een kleine push vlak na een grote krijgt er alleen een regel bij (zo kwam de wiki op 29 dec bij de Eggman update), anders zijn de notes
+// van de grote na een dag al weg. De datum staat ook onderaan elke pagina van de wiki.
 // ---------------------------------------------------------------------------
 
 /** Een getal dat veranderde: MAX HP -50% > -15%, of alleen het verschil (HP +33%). `good` = beter voor de speler (groen), anders oranje. */
@@ -15,10 +17,12 @@ export interface PatchCard { name: string; head?: string; relic?: string; text: 
 export interface PatchColumn { name: string; color: [number, number]; cards: PatchCard[] }
 export interface PatchList { name: string; color: [number, number]; lines: string[] }
 
-export const PATCH: { id: string; name: string; date: string; bosses: PatchBoss[]; changed: PatchColumn[]; fixed: PatchList[] } = {
-  id: 'eggman',
+/** `intro`: de update in een paar zinnen, bovenaan de patch notes op de wiki (in de game staat hij niet). */
+export const PATCH: { id: string; name: string; date: string; intro: string; bosses: PatchBoss[]; changed: PatchColumn[]; fixed: PatchList[] } = {
+  id: 'eggman-wiki',
   name: 'EGGMAN UPDATE',
-  date: '28 DEC 2026',
+  date: '29 DEC 2026',
+  intro: 'Every Eggman boss is new. Nine machines with their own rule, and a final boss like you have never seen.',
   bosses: [
     { zone: 'route99', wave: 10, name: 'EGG HAMMER 3', text: 'Charges for 2 turns, then slams your fighter for a KO. Dodge it, or stun the machine to reset the charge.' },
     { zone: 'leafforest', wave: 20, name: 'EGG HAMMER TANK II', text: 'A 2 vs 2 boss. The hammer gets stronger every turn. Knock it off, and the tank is open for 2 turns.' },
@@ -69,15 +73,15 @@ export const PATCH: { id: string; name: string; date: string; bosses: PatchBoss[
         'One key press now counts once.',
         'Super forms and Emerl keep moving.',
         'Relics also work for your partner in a 2 vs 2.',
-        'No more seam in Sky Canyon.',
         'Boss banners follow your battle speed.',
       ],
     },
     {
       name: 'EXTRAS', color: [0x2aa84a, 0x0a5a20],
       lines: [
+        'The game has its own wiki now, see the title screen.',
         '152 effect texts are now easier to read.',
-        'INFO explains the rule of every new boss.',
+        'Press V or tap ENEMY to read the rule of a boss.',
         'You get more turns for an S rank.',
         'The EXP bar is now orange.',
         'Silver has his own icon.',

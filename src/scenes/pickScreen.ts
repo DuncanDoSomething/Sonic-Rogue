@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import { HERO_COLORS, KIT, bold, boldBar, medallion, slant, text, titleBanner, centerIn } from './uiKit';
 import { richText, wrapChars, RICH } from './richText';
-import { costLabel, hitsLabel } from './characterInfo';
+import { costLabel, hitsLabel } from '../data/moveLabels';
 import { markHud } from './battleCamera';
 import { audio } from '../audio';
 import { onlyPicks } from '../controls';

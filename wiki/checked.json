@@ -1,0 +1,290 @@
+{
+ "heroes/sonic/": {
+  "type": "speed",
+  "passive": "Sonic Speed: SPD +1 after every KO. The faster he is than the enemy, the more damage he deals (up to +50%) and the more attacks he dodges (up to 35%).",
+  "move spinAttack": "Attack, PWR 40, +1 BOOST: A quick basic attack that builds Boost.",
+  "move homingAttack": "Homing Attack, PWR 40-80, 1 BOOST: Strikes first and raises SPD by 1. Stronger the faster Sonic is. 50% chance to hit again.",
+  "move spinDash": "Light Speed Combo, PWR 50-150, 2 BOOST: Hits harder the faster Sonic is than the enemy. Ignores the enemy's DEF boosts.",
+  "move lightSpeed": "Super Combo, PWR 150, ALL BOOST: Raises SPD by 3. The enemy's next 2 attacks on Sonic miss.",
+  "HP": "6 of 7 at level 25, 6 of 7 at level 45, 6 of 7 at level 66",
+  "ATK": "4 of 7 at level 25, 4 of 7 at level 45, 4 of 7 at level 66",
+  "DEF": "6 of 7 at level 25, 6 of 7 at level 45, 6 of 7 at level 66",
+  "SPD": "1 of 7 at level 25, 1 of 7 at level 45, 1 of 7 at level 66",
+  "relic chiliDog": "Chili Dog: When Sonic dodges, he counterattacks (80 power).",
+  "relic speedShoes": "Speed Shoes: Your first attack each wave goes first and gives +1 Boost.",
+  "relic airShoes": "Air Shoes: +5% crit chance for every SPD raise.",
+  "relic bounceBracelet": "Bounce Bracelet: Gain 1 Boost when dodging.",
+  "relic timeStone": "Time Stone: Once per fight, get an extra turn when below 30% HP.",
+  "set": "Your team has a +15% chance to dodge attacks. / 10% chance of an extra turn when faster than the enemy (3 times per zone)."
+ },
+ "heroes/tails/": {
+  "type": "fly",
+  "passive": "Sabotage: Every hit Tails lands lowers a random stat of the enemy by 1: ATK, DEF or SPD.",
+  "move spinAttack": "Attack, PWR 40, +1 BOOST: A quick basic attack that builds Boost.",
+  "move copterDive": "Copter Dive, PWR 50/100, 1 BOOST: Strikes first. 2x damage if the enemy has a lowered stat or a debuff.",
+  "move glovePunch": "Glove Punch, PWR 70, 3 BOOST: 50% chance to stun the enemy for 2 turns (once per fight), then Tails swaps out.",
+  "move thunderShoot": "Thunder Shoot, PWR 80/160, ALL BOOST: Enemy above half HP: lowers its DEF by 1. Below half HP: deals 2x damage.",
+  "HP": "1 of 7 at level 25, 1 of 7 at level 45, 1 of 7 at level 66",
+  "ATK": "6 of 7 at level 25, 6 of 7 at level 45, 6 of 7 at level 66",
+  "DEF": "2 of 7 at level 25, 2 of 7 at level 45, 2 of 7 at level 66",
+  "SPD": "4 of 7 at level 25, 4 of 7 at level 45, 4 of 7 at level 66",
+  "relic airNecklace": "Air Necklace: Your chances of crits, stat drops, stuns and extra attacks are x1.5.",
+  "relic rhythmBadge": "Rhythm Badge: Your attacks have a 30% chance to lower a random enemy stat.",
+  "relic gloveSpring": "Glove Spring: After Glove Punch, the next attack of the incoming teammate deals +30% damage.",
+  "relic thunderShield": "Thunder Shield: At the start of each turn, your stat drops move to the enemy.",
+  "relic crystalRing": "Crystal Ring: Ultimates cost 1 Boost less.",
+  "set": "A healed teammate deals +10% damage for 2 turns. / Each turn, a random stat of yours drops by 1. Each drop gives +2% damage for the rest of the run."
+ },
+ "heroes/knuckles/": {
+  "type": "power",
+  "passive": "Guardian: Every hit he lands or takes raises his ATK by 1 for this wave (up to +6). He counterattacks when hit. Once per zone, 50% chance to survive a KO with 1 HP.",
+  "move spinAttack": "Attack, PWR 40, +1 BOOST: A quick basic attack that builds Boost.",
+  "move guard": "Guard, STATUS, 2 BOOST: Goes first. Blocks the next hit and counterattacks. Can't be used twice in a row.",
+  "move drillPunch": "Knuckle Punch, PWR 20 x2-5, 3 BOOST: Strikes first with 2-5 burning punches.",
+  "move maximumHeat": "Maximum Heat, PWR 100+, ALL BOOST: Charges for a turn, then dives. +25 power per ATK raise. Resets his ATK.",
+  "HP": "2 of 7 at level 25, 2 of 7 at level 45, 2 of 7 at level 66",
+  "ATK": "5 of 7 at level 25, 5 of 7 at level 45, 5 of 7 at level 66",
+  "DEF": "1 of 7 at level 25, 1 of 7 at level 45, 1 of 7 at level 66",
+  "SPD": "7 of 7 at level 25, 7 of 7 at level 45, 7 of 7 at level 66",
+  "relic fightingGloves": "Fighting Gloves: Knuckles' Guard counter deals 2x damage. His next attack ignores DEF raises and half the enemy's DEF.",
+  "relic powerGloves": "Power Gloves: The first time you take damage each wave, heal 25% of it.",
+  "relic hammerGloves": "Hammer Gloves: Crits and multi-hit moves deal +10% damage but cost 2% HP.",
+  "relic flameRing": "Flame Ring: +20% damage, but lose 5% HP when an attack doesn't KO.",
+  "relic lifeBelt": "Life Belt: +1% damage each time your team's HP changes (max +50%). Resets each zone.",
+  "set": "15% chance to take 30% less damage from an attack. / Heal 5% of damage dealt."
+ },
+ "heroes/amy/": {
+  "type": "power",
+  "passive": "Lucky Swing: ATK +1: 39% crit chance. ATK +2: always crits. ATK +4: crits deal 2x damage. ATK +6: 30% chance to attack again. She keeps her ATK raises when she switches out.",
+  "move spinAttack": "Attack, PWR 40, +1 BOOST: A quick basic attack that builds Boost.",
+  "move hammerSmash": "Piko Hammer, PWR 60, 1 BOOST: A big hammer swing. Raises ATK by 1.",
+  "move hammerTwirl": "Hammer Twirl, PWR 80, 2 BOOST: Spins with her hammer and heals 25% HP.",
+  "move tornadoHammer": "Tornado Hammer, PWR 120, ALL BOOST: Always crits, 2x damage at ATK +2. Costs 50% of max HP.",
+  "HP": "3 of 7 at level 25, 3 of 7 at level 45, 3 of 7 at level 66",
+  "ATK": "1 of 7 at level 25, 1 of 7 at level 45, 1 of 7 at level 66",
+  "DEF": "3 of 7 at level 25, 3 of 7 at level 45, 3 of 7 at level 66",
+  "SPD": "6 of 7 at level 25, 6 of 7 at level 45, 6 of 7 at level 66",
+  "relic warriorFeather": "Warrior Feather: Crits heal 10% of max HP.",
+  "relic longHammer": "Long Hammer: At ATK +6, Amy has a 50% chance to attack again (was 30%).",
+  "relic hammerGloves": "Hammer Gloves: Crits and multi-hit moves deal +10% damage but cost 2% HP.",
+  "relic ancientLight": "Ancient Light: At the start of rival and boss fights, choose ATK +3 or DEF +3.",
+  "relic dashPanel": "Dash Panel: Rival and boss fights start with +1 Boost.",
+  "set": "15% chance to take 30% less damage from an attack. / Heal 5% of damage dealt."
+ },
+ "heroes/cream/": {
+  "type": "fly",
+  "passive": "Chao Care: When a wave starts, the whole team heals 5% HP if Cream is on the field, or 1-5% if she is on the bench.",
+  "move spinAttack": "Attack, PWR 40, +1 BOOST: A quick basic attack that builds Boost.",
+  "move cheeseAttack": "Chao Attack, PWR 45, 1 BOOST: Cheese slams into the enemy. Lowers its ATK by 1.",
+  "move chaoCheer": "Chao Cheer, HEAL 30%, 2 BOOST: Heals 30% HP and gives 1 Boost, to Cream or a teammate.",
+  "move chaoAttack": "Chao Blessing, HEAL 100%, ALL BOOST: Fully heals the team and revives 1 teammate. The team deals +50% damage for 5 turns.",
+  "HP": "3 of 7 at level 25, 3 of 7 at level 45, 3 of 7 at level 66",
+  "ATK": "7 of 7 at level 25, 7 of 7 at level 45, 7 of 7 at level 66",
+  "DEF": "4 of 7 at level 25, 4 of 7 at level 45, 4 of 7 at level 66",
+  "SPD": "5 of 7 at level 25, 5 of 7 at level 45, 5 of 7 at level 66",
+  "relic jetAnklet": "Jet Anklet: +20% healing for your team.",
+  "relic chocolaRibbon": "Chocola's Ribbon: When Chao Care heals the team, your fighter also gets +1 Boost.",
+  "relic healingRing": "Healing Ring: Healing your team damages the enemy for 2% of your rings.",
+  "relic lifeBelt": "Life Belt: +1% damage each time your team's HP changes (max +50%). Resets each zone.",
+  "relic crystalRing": "Crystal Ring: Ultimates cost 1 Boost less.",
+  "set": "A healed teammate deals +10% damage for 2 turns. / Each turn, a random stat of yours drops by 1. Each drop gives +2% damage for the rest of the run."
+ },
+ "heroes/secret-1/": {
+  "type": "speed",
+  "passive": "Ultimate Lifeform: Chaos Spear: in duo battles, his hits also deal 50% damage to the other enemy. Chaos Control: Frostbite, Winds and Wrong Notes don't affect him. Every KO gives him 1 Boost.",
+  "move spinAttack": "Attack, PWR 40, +2 BOOST: A quick basic attack that builds Boost.",
+  "move chaosBoost": "Chaos Boost, STATUS, +3-6 BOOST: Gains 3-6 Boost from the Chaos Emeralds.",
+  "move chaosControl": "Chaos Control, PWR 100, 4 BOOST: Stops time. Raises ATK and SPD by 1. Costs no Boost after a KO.",
+  "move superBarrage": "Super Barrage, PWR 100-200, ALL BOOST: Uses all Boost. Always crits. Super for 2 turns: 100% crit, but +50% damage taken.",
+  "HP": "5 of 7 at level 25, 5 of 7 at level 45, 5 of 7 at level 66",
+  "ATK": "3 of 7 at level 25, 3 of 7 at level 45, 3 of 7 at level 66",
+  "DEF": "4 of 7 at level 25, 4 of 7 at level 45, 4 of 7 at level 66",
+  "SPD": "3 of 7 at level 25, 3 of 7 at level 45, 3 of 7 at level 66",
+  "relic inhibitorRings": "Inhibitor Rings: Shadow keeps stat raises when he switches out. +2% damage per Boost gained or spent (max +50% per zone).",
+  "relic shield": "Shield: After using a move that costs 3+ Boost, the next hit you take deals 30% less damage.",
+  "relic airShoes": "Air Shoes: +5% crit chance for every SPD raise.",
+  "relic speedShoes": "Speed Shoes: Your first attack each wave goes first and gives +1 Boost.",
+  "relic timeStone": "Time Stone: Once per fight, get an extra turn when below 30% HP.",
+  "set": "Your team has a +15% chance to dodge attacks. / 10% chance of an extra turn when faster than the enemy (3 times per zone)."
+ },
+ "heroes/secret-2/": {
+  "type": "chaos",
+  "passive": "Psychokinesis: Every attack he lands lifts 1 piece of debris (max 6). If he gets hit, 1 piece breaks and the hit deals half damage. His first hit each wave gives him SPD +1 from a {a}Speed{/} enemy, ATK +1 from {x}Power{/}, or +10% crit chance from {o}Fly{/}. He keeps these when he switches out.",
+  "move spinAttack": "Attack, PWR 40, +1 BOOST: A quick basic attack that builds Boost.",
+  "move grabAll": "Grab All, PWR 60, 1 BOOST: A powerful combo. Lifts 3 pieces of debris.",
+  "move psychoSmash": "Psycho Smash, PWR 50-230, 2 BOOST: Kicks all his debris at the enemy: +30 power per piece.",
+  "move meteorSmash": "Meteor Smash, PWR 120-270, ALL BOOST: +25 power per piece of debris. The enemy skips its next turn (once per fight).",
+  "HP": "7 of 7 at level 25, 7 of 7 at level 45, 7 of 7 at level 66",
+  "ATK": "2 of 7 at level 25, 2 of 7 at level 45, 2 of 7 at level 66",
+  "DEF": "7 of 7 at level 25, 7 of 7 at level 45, 7 of 7 at level 66",
+  "SPD": "2 of 7 at level 25, 2 of 7 at level 45, 2 of 7 at level 66",
+  "relic cyanSigil": "Cyan Sigil: Silver deals +5% damage per piece of debris, and gains 1 piece at the start of each turn.",
+  "relic crystalRing": "Crystal Ring: Ultimates cost 1 Boost less.",
+  "relic ridersGoggles": "Riders Goggles: Your first attack each wave never misses and deals +15% damage.",
+  "relic flameRing": "Flame Ring: +20% damage, but lose 5% HP when an attack doesn't KO.",
+  "relic ancientLight": "Ancient Light: At the start of rival and boss fights, choose ATK +3 or DEF +3."
+ },
+ "bosses/egg-hammer-3/": {
+  "stats": "power, 4 shields, wave 10, par 10",
+  "Hammer Down": "Charges for 2 turns, taking 50% damage. Then it slams your fighter for a KO, taking 150% damage that turn. After the slam it heals 25% of its max HP. A stun resets the charge.",
+  "Hammer Down, last shield": "Charges for 1 turn, taking 50% damage. Then it slams your fighter for a KO, taking 150% damage that turn. After the slam it heals 25% of its max HP. A stun resets the charge."
+ },
+ "bosses/egg-hammer-tank-ii/": {
+  "stats": "speed + power, 5 + 2 shields, wave 20, par 11",
+  "Knock Off the Hammer": "The hammer hits both heroes. It starts at ATK +3 and gains +1 every turn. While it is up, the tank takes 80% less damage. Knock it off, and Eggman needs 2 turns to rebuild it.",
+  "Knock Off the Hammer, last shield": "The hammer hits both heroes. It starts at ATK +3 and gains +1 every turn. While it is up, the tank takes 80% less damage. Knock it off, and Eggman needs 1 turn to rebuild it."
+ },
+ "bosses/egg-ball-no-2/": {
+  "stats": "speed, 5 shields, wave 40, par 9",
+  "Momentum": "Gains SPD +1 every turn. Its roll deals +10% damage for every SPD raise over your fighter, or 50% less if you lower one of its stats that turn. It rolls after your move.",
+  "Momentum, last shield": "Gains SPD +1 every turn. Its roll deals +10% damage for every SPD raise over your fighter, or 50% less if you lower one of its stats that turn. It rolls before you, but after priority moves."
+ },
+ "bosses/egg-totem/": {
+  "stats": "fly, 5 shields, wave 40, par 12",
+  "Feedback": "Every Boost you spend lights one of its discs. At 3 lit discs it strikes back right away for 25% of your fighter's max HP, and the discs go dark. A stun or a Wrong Note turns them dark too.",
+  "Feedback, last shield": "Every Boost you spend lights one of its discs. At 2 lit discs it strikes back right away for 25% of your fighter's max HP, and the discs go dark. A stun or a Wrong Note turns them dark too."
+ },
+ "bosses/egg-cube/": {
+  "stats": "power, 5 shields, wave 40, par 14",
+  "Roll the Dice": "Rolls to a new side every turn. Shield: takes 50% damage. Eggman: takes 150% damage. Spikes: each hit costs you 25% of your max HP, but never KOs. If it loses a turn, it stays on its side.",
+  "Roll the Dice, last shield": "Rolls to a new side every turn. Shield: takes 50% damage. Eggman: takes 150% damage. Spikes: each hit costs you 25% of your max HP, but never KOs. Bomb: explodes in 2 turns for 35% of your max HP. If it loses a turn, it stays on its side."
+ },
+ "bosses/egg-chaser/": {
+  "stats": "speed, 5 shields, wave 60, par 12",
+  "Frost Wheels": "Every hit takes 1 off your Frostbite count, with a 15% chance to trap your fighter in ice for 2 turns. Every shield you break gives 1 back at the start of the next turn.",
+  "Frost Wheels, last shield": "Blizzard: your team's ACC drops by 1 every turn. Every hit takes 1 off your Frostbite count, with a 15% chance to trap your fighter in ice for 2 turns."
+ },
+ "bosses/aero-egg/": {
+  "stats": "fly, 5 shields, wave 60, par 16",
+  "Bombing Run": "Every third turn it climbs out of reach. The turn after, it bombs your whole team, the bench too. Only Fly moves, ultimates and team moves reach it up there. One hit knocks it down: no bombs.",
+  "Bombing Run, last shield": "Every other turn it attacks and climbs out of reach. The turn after, it bombs your whole team, the bench too. Only Fly moves, ultimates and team moves reach it up there. One hit knocks it down: no bombs."
+ },
+ "bosses/egg-bomber-tank/": {
+  "stats": "power, 5 shields, wave 80, par 12",
+  "Return Fire": "The harder you hit it in a turn, the bigger its next bomb. Half a shield: big, 300% damage. Over a shield: huge, hits your whole team, the bench too. If it loses a turn, the bomb explodes in its cannon.",
+  "Return Fire, last shield": "The harder you hit it in a turn, the bigger its next bomb. Always big now, 300% damage. Half a shield: huge, hits your whole team, the bench too. If it loses a turn, the bomb explodes in its cannon."
+ },
+ "bosses/egg-saucer/": {
+  "stats": "fly, 7 shields, wave 80, par 12",
+  "The Big Hand": "Grabs a teammate on your bench. Break 2 shields in the next 2 turns and it lets go. If not, they are KO'd. A gust of wind opens the hand too. Then it grabs again.",
+  "The Big Hand, last shield": "It holds your whole bench and explodes the turn after, for 50% of your fighter's max HP. Beat it first, or survive the blast, and you win."
+ },
+ "bosses/final-boss/": {
+  "stats": "power, 6 + 8 shields, wave 90, par 16",
+  "It Learns": "Every 2 shields a new phase starts. It then turns into the type that beats the hero who dealt the most damage in the last phase. Chaos heroes don't count.",
+  "Two Fists": "The fist behind you deals 50% more damage. Turning around is free. When one fist breaks, the other deals 30% more damage, and every hit resets one of your raised stats.",
+  "Last Stand": "Beat Dr. Eggman in 3 turns, or the robot explodes and you lose the run. He has no shields: one big hit can take all of his HP."
+ },
+ "zones/route-99/": {
+  "place": "Always your first zone",
+  "NO EFFECT": "This zone has no effect.",
+  "badnik beetle": "Buzz Beetle (fly). Hard Shell: The first hit deals half damage.",
+  "badnik catcopter": "Kitty Copter (fly).",
+  "badnik purplejet": "Raven Jet (speed)."
+ },
+ "zones/leaf-forest/": {
+  "place": "Always your second zone",
+  "NO EFFECT": "This zone has no effect.",
+  "badnik kiki": "Kiki (speed). Bomb Toss: Bomb: 35% HP after 3 turns.",
+  "badnik leon": "Leon (speed). Quick: Always goes first.",
+  "badnik tentou": "Tentou (fly).",
+  "badnik gamigami": "Gamigami (power). Hard Shell: The first hit deals half damage.",
+  "badnik rhinotank": "Rhinotank (power). Charge: Charges up, then hits 2x."
+ },
+ "zones/sunset-hill/": {
+  "place": "Your 3rd, 4th or 5th zone",
+  "NO EFFECT": "This zone has no effect.",
+  "badnik frog": "Ribbit Bot (speed).",
+  "badnik bee": "Buzz Cannon (fly).",
+  "badnik mogu": "Mogu (speed). Hardening: DEF +1 for every 3 hits."
+ },
+ "zones/music-plant/": {
+  "place": "Your 3rd, 4th or 5th zone",
+  "GROOVE": "At the start of every turn everyone in the field gets a random note. The enemy too! Each note has a different effect. The little box next to a name shows which notes someone has.",
+  "STACCATO": "Your attack splits into 2 hits of 60%: 120% damage in total. Both hits can crit.",
+  "SYNCOPE": "Turn order flips: the slower one goes first. Moves with priority still go before everything else.",
+  "BREATHER": "Heals 1/8 of max HP at the end of the turn.",
+  "WRONG NOTE": "Stunned: you lose this turn. You never get it twice in a row.",
+  "HARMONY": "Do you and the enemy get the same note? Then both cancel. Nothing happens, and it does not count for an Encore.",
+  "ENCORE": "Collect all 4 notes without switching and you get an extra turn. The enemy can do this too. Switching out resets your notes.",
+  "badnik bell": "Bell Bot (fly). Steady: Can't be stunned or frozen.",
+  "badnik rabbit": "Bun-Bun (speed).",
+  "badnik mole": "Hermit Mole (power). Hard Shell: The first hit deals half damage.",
+  "badnik mouse": "Robo Rat (speed).",
+  "badnik clam": "Clam Cannon (power). Hard Shell: The first hit deals half damage. Lock-On: Can't miss or be dodged.",
+  "badnik crane": "Crane Claw (fly).",
+  "badnik mantis": "Mantis (speed). Quick: Always goes first."
+ },
+ "zones/toy-kingdom/": {
+  "place": "Your 3rd, 4th or 5th zone",
+  "GACHAPOP": "At the start of every wave the gacha machine drops a ball, with something good or bad for that fight. Look through the balls on the left to see what can come out.",
+  "RINGS": "You get 3 bags of rings when you win this fight.",
+  "SONIC": "Your fighter starts with ATK, SPD and DEF +1.",
+  "EGGMAN 1": "Removes all stat changes of your fighter, good and bad.",
+  "EGGMAN 2": "Your whole team takes 10% damage, the bench too. It never KOs anyone. Never on the first wave of the zone.",
+  "JACKPOT": "A Chao brings you a prize: a common relic you don't have yet, or a large amount of rings.",
+  "EGG JACKPOT": "All stat changes flip, for both sides. And you can't switch for 3 turns. Never on the first wave of the zone.",
+  "badnik pig": "Piggy Bank (power). Piggy Bank: DEF +1 each turn (max +2). Ring bag.",
+  "badnik soldier": "Toy Trooper (speed).",
+  "badnik toycar": "Toy Racer (speed). Quick: Always goes first.",
+  "badnik pierrot": "Pierrot (power). Steady: Can't be stunned or frozen.",
+  "badnik slot": "Slot (fly). Ring Thief: Steals rings, flees after 3 turns."
+ },
+ "zones/twinkle-snow/": {
+  "place": "Your 6th or 7th zone",
+  "FROSTBITE": "Your fighter gets colder every turn. Enemies aren't affected by the cold.",
+  "IN THE FIELD": "Everyone starts at 5. It goes down by 1 every turn. At 0 your fighter freezes: KO.",
+  "ON THE BENCH": "Warms up by +2 every turn, up to 5.",
+  "DUO BATTLE": "Two fighters keep each other warm: they lose 1 only every 2 turns.",
+  "LAST ONE UP": "If your last fighter freezes, the run is over. The count continues between waves.",
+  "badnik penguin": "Top Hat Pengu (speed).",
+  "badnik snowman": "Snow Bot (power).",
+  "badnik mine": "Spike Mine (power). Spikes: Attackers take 1/8 damage back.",
+  "badnik treetank": "Pine Tank (power). Charge: Charges up, then hits 2x. Hardening: DEF +1 for every 3 hits."
+ },
+ "zones/ice-paradise/": {
+  "place": "Your 6th or 7th zone",
+  "MIRROR ICE": "The ice changes the rules, for both sides. You slip on your last move, and the ice mirrors stat changes to the other side.",
+  "SLIPPERY": "You can't use the same move twice in a row. With 0 Boost you may repeat your basic Attack.",
+  "MIRROR": "When a move changes its user's own stats, the other side gets the same change. This works for both raises and drops.",
+  "badnik hammerhead": "Hammerhead (speed). Quick: Always goes first.",
+  "badnik seal": "Slider Seal (speed).",
+  "badnik redwalker": "Dome Diver (fly). Hardening: DEF +1 for every 3 hits.",
+  "badnik kuraa": "Kuraa (fly). Lock-On: Can't miss or be dodged.",
+  "badnik senbon": "Senbon (power). Spikes: Attackers take 1/8 damage back.",
+  "badnik sharkjet": "Shark Jet (speed).",
+  "badnik octo": "Copter Octo (power). Charge: Charges up, then hits 2x.",
+  "badnik seaweed": "Kelp Jet (speed)."
+ },
+ "zones/hot-crater/": {
+  "place": "Your 8th or 9th zone",
+  "HEAT": "At the end of every turn, the heat burns your fighter for 1/16 of max HP.",
+  "WHO BURNS": "Only the fighter in the field. The bench and enemies aren't affected. In a duo battle both of your fighters burn.",
+  "WINNING": "The heat also burns on the turn you win, but your last fighter always keeps 1 HP.",
+  "badnik turtle": "Shell Tank (power). Hard Shell: The first hit deals half damage. Steady: Can't be stunned or frozen.",
+  "badnik fireball": "Fire Wisp (speed).",
+  "badnik domecannon": "Dome Turret (power). Lock-On: Can't miss or be dodged.",
+  "badnik hanabii": "Hanabii (power). Bomb Toss: Bomb: 35% HP after 3 turns.",
+  "badnik jelly": "Lava Jelly (fly)."
+ },
+ "zones/sky-canyon/": {
+  "place": "Your 8th or 9th zone",
+  "WINDS": "A strong gust blows your fighter out and a random teammate in. The clock below the wave title counts the turns since the last one.",
+  "TURN 3": "50% chance of a gust.",
+  "TURN 4": "A gust comes for sure. Then the clock starts again. The clock keeps running between waves.",
+  "YOUR STATS": "It counts as a switch: your stat changes are lost.",
+  "NO BENCH": "If no teammate is left, your fighter stays in.",
+  "badnik star": "Star Bot (fly). Spikes: Attackers take 1/8 damage back.",
+  "badnik greybat": "Stealth Bat (fly). Quick: Always goes first.",
+  "badnik spikeorb": "Spike Orb (power). Spikes: Attackers take 1/8 damage back.",
+  "badnik mirror": "Mirror (power). Mirror Shine: Every other turn: reflects half.",
+  "badnik shellwheel": "Roller Shell (power). Hard Shell: The first hit deals half damage. Steady: Can't be stunned or frozen.",
+  "badnik mosquito": "Mosqui (fly). Lock-On: Can't miss or be dodged."
+ },
+ "guide/": {
+  "ranks": "untouched S, hurt A, too slow B, KO C",
+  "ranks in a duo battle": "untouched SS, hurt S, 1 turn later A, too slow B, KO C",
+  "shields": "a hit of 1.5 shields breaks 1, of 2.5 1, of 3.5 2, and a team move of 2.5 2",
+  "Wild area": "Enemies get +15% HP and ATK, there are 2x duo battles, and the rival has +1 shield. Your zone rank pays 1.5x rings, you get better rewards, and the zone boss drops a relic."
+ }
+}

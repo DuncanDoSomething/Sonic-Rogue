@@ -5,7 +5,7 @@
 A turn-based roguelite in the style of PokéRogue, set in the world of the Sonic Advance games.
 Pick a team of three, fight your way through nine zones and see how far you get.
 
-**[Play it in your browser](https://duncandosomething.github.io/Sonic-Rogue/)**
+**[Play it in your browser](https://duncandosomething.github.io/Sonic-Rogue/)** | **[Read the wiki](https://duncandosomething.github.io/Sonic-Rogue/wiki/)**
 
 Non-commercial fan project. Not affiliated with SEGA or Sonic Team.
 
@@ -19,6 +19,7 @@ Non-commercial fan project. Not affiliated with SEGA or Sonic Team.
 | ![Practice fight with Tails](docs/tutorial.png) | ![How to Play, by topic](docs/how-to-play.png) |
 | ![Shadow's Chaos Control: time stops](docs/chaos-control.png) | ![Super Shadow's Chaos Blast](docs/super-shadow.png) |
 | ![Dr. Eggman at the Death Egg, with boss shields](docs/eggman.png) | ![Shadow as the wave 40 boss](docs/shadow-boss.png) |
+| ![The wiki](docs/wiki.png) | ![A hero on the wiki](docs/wiki-hero.png) |
 
 ## Gameplay
 
@@ -37,12 +38,13 @@ Non-commercial fan project. Not affiliated with SEGA or Sonic Team.
 - **The Sonic Factory.** Between zones you walk around the hub from Sonic Advance 3 as Sonic, with the same running, jumping, rolling and spin dash as the real game, and jump into a monitor to go to the next zone. A run starts there too: Tails waits on your path with a few gadgets, and you pick your start relic while the hub stays in view. Your team is fully healed when you get there, and M opens the pause menu. Design notes: [docs/design/hub.md](docs/design/hub.md).
 - **Bosses and Chaos Emeralds.** Every tenth wave is a boss. Beat it to collect a Chaos Emerald, and the whole team is fully healed (KOs too); after waves 20, 40, 60 and 80 also with at least 3 Boost. Boss shields stop a hit at the next shield, but a team move breaks straight through. A boss's DEF goes up to +2 at most, so it never turns into a wall. Eggman's machines get their own rule, one by one: the Egg Hammer 3 on wave 10 charges for two turns and then slams your fighter for a KO, unless you dodge it, block it or stun the machine first. The Egg Hammer Tank II on wave 20 is a 2 vs 2: knock off the hammer that covers the tank and hits both your heroes, before Eggman makes it too strong. The Egg Ball No.2 in Sunset Hill rolls faster every turn and hits harder the faster it is than you, so slow it down with debuffs or finish it in time. The Egg Totem in Music Plant lights a disc for every Boost you spend, and strikes back at the third. The Egg Cube in Toy Kingdom is a die that rolls to a new side every turn: a shield, spikes that hurt whoever hits them, or Eggman himself in an open cockpit, so wait for the right side. The Egg Chaser in Twinkle Snow makes your fighter colder with every hit and can trap them in a block of ice, so keep your team warm by switching and breaking its shields. At its last shield it is repaired and a blizzard makes your team miss more every turn. The Aero Egg in Ice Paradise climbs out of reach every third turn and then bombs your whole team, the bench too, so keep a Fly move, an ultimate or a team move ready to knock it out of the air. The Egg Bomber Tank in Hot Crater turns your own hits against you: the harder you hit it in a turn, the bigger the bomb it fires back, so hold back, finish it in one go, or stun it and let the bomb explode in its own cannon. The Egg Saucer in Sky Canyon grabs a teammate from your bench with its giant hand: break two shields in two turns, or wait for a gust of wind, and it lets go. At its last shield it takes your whole bench and blows itself up a turn later. The final boss on wave 90 comes in three parts, and nobody heals in between. Super Egg Robo Z learns from you: every phase it turns into the type that beats your best hero. Then the Hyper Eggrobo rises, with your fighter in the middle and a fist on each side: turn around for free, because the fist behind you hits 50% harder. With both fists down Eggman sits in the open cockpit right above you, and you have three turns to beat him before the robot explodes.
 - **Sonic-style battle HUD** based on the Tiny Chao Garden UI: a ring counter and your bag always on screen, coloured buttons for your relics, your buffs and a **battle log** that shows every move with its damage in percent, and every teammate's HP and Boost in the party menu.
-- **A rank for every wave** (S, A, B or C), shown live on a Sonic Rush-style meter: win within the par without getting hit for an S, or clear a duo battle without a single hit for an SS. Your ranks pay out rings in a Sonic Advance 2 "GOT THROUGH" tally when you reach the Sonic Factory, with 10% interest on your savings.
+- **A rank for every wave** (S, A, B or C), shown live on a Sonic Rush-style meter: win within a few turns without getting hit for an S, or clear a duo battle without a single hit for an SS. Your ranks pay out rings in a Sonic Advance 2 "GOT THROUGH" tally when you reach the Sonic Factory, with 10% interest on your savings.
 - **Rewards and a shop** after every wave. Rewards come in five rarities, a bit more generous than PokéRogue's: Cores and rings, permanent Chaos Drives, Training, Move and Golden Tickets, Relic Capsules, relic trades with Rouge, and the ultra rare Chaos Fusion and Chaos Echo. Healing mostly costs rings, your bag only holds two items, and income and prices follow one money curve, like PokéRogue. Design notes: [docs/design/rewards.md](docs/design/rewards.md).
 - **Exp. Share:** beat Emerl on wave 5 and your bench gets 50% of the EXP (lose to him and your run is over). The rare EXP Share Up reward adds 25%, twice at most. The character in the fight always levels fastest.
 - **KOs last.** A teammate who goes down stays down until you beat the zone boss. The shop only sells Revives after wave 30.
 - **Auto-save** after every wave. Use Save & Quit in the pause menu (also in the Sonic Factory), or just close the tab, and continue later: in the Sonic Factory if you quit there, otherwise straight back into the fight.
 - **Patch Notes** on the title screen show what is new since the last version on the site: every new boss, alive in its own zone, what changed (with the numbers), and what was fixed. A NEW! sticker hangs on the button until you have read them.
+- **A wiki for players**, on the same site as the game and behind the WIKI button on the title screen: heroes and their moves, relics, zones, bosses and a beginner guide, with a search over everything. The numbers come straight from the game, so they are right after every update, and Shadow, Silver and the final boss stay behind a spoiler warning (see [docs/design/wiki.md](docs/design/wiki.md)).
 - **Learn as you go.** How to Play (on the title screen, or **H** / **?** in game) is split into topics. From the title screen you can also start a short practice fight where Tails walks you through attacking, Boost, items, switching and rewards; your first GAME START offers it too. During your first runs Tails pops up with a tip the first time something new happens: your card and the rank meter, a hero low on HP, a passive, your first zone rank, duo battles, TEAM ULT, relic sets, a zone effect, a rival, a boss, a KO. Turn the tips off in Settings. After a lost run, PLAY AGAIN takes you straight back to team select.
 
 ### Controls
@@ -77,6 +79,7 @@ Non-commercial fan project. Not affiliated with SEGA or Sonic Team.
 - Layered idles like the Advance games (stand, get impatient, then sit or nap), run-ups, anticipation, knockback and landing dust on attacks, upgraded move animations (lock-on Homing Attack, Sonic's Light Speed Combo, fire-blast Knuckle Punch, spinning discs), ultimates and hit effects are built from sprite animations plus code-drawn effects (lightning, flames, shockwaves, masked cut-in bands), with a short hit-stop on every hit.
 - The intro recreates the Mode 7 ocean from Sonic Advance 2 by drawing the water line by line on a canvas, with perspective and distance blending.
 - Game data (characters, moves, zones, items) is kept apart from the scenes, so balance changes don't touch battle code.
+- The **wiki** is plain HTML and CSS, written by a small Vite plugin (`wiki/plugin.mjs`) from that same game data, at every build and live in the dev server. A unit test checks every link and picture, that no page gives away a spoiler, and it fails when the game changes something that our own tips are about, with the page we have to read again.
 
 ## Running locally
 
@@ -84,11 +87,13 @@ Requires Node.js 18 or newer.
 
 ```bash
 npm install
-npm run dev      # dev server with hot reload at http://localhost:5173
+npm run dev      # dev server with hot reload at http://localhost:5173, with the wiki at /wiki/
 npm test         # unit tests
 npm run e2e      # end-to-end tests (builds the game first; 4 browsers at a time, at a lower priority so the PC stays usable)
 npm run sim      # balance simulation (whole runs, every team)
-npm run build    # production build in dist/
+npm run build    # production build in dist/ (the wiki in dist/wiki/)
+npm run wiki:checked   # after a change in the game: the texts of the wiki are read again and still right
+npm run wiki:art       # new pictures for the wiki (needs Python with Pillow)
 ```
 
 Add `?test` to the URL (locally or on the live site) for test mode: every character is unlocked, nothing is saved, and in battle the number keys give you full Boost, +10 levels, a skip to the zone boss (your team gets the level it normally has there), the next zone and more (press **T** for the test menu: relics, levels, moves, statuses, waves, enemies and items).
@@ -102,6 +107,7 @@ src/
   assets/        sprite atlases, backgrounds and menu graphics
   audio.ts       music (streamed, with crossfades) and sound effects
 public/audio/    music, sound effects and voices
+wiki/            the wiki: its texts, pages, style and pictures
 tests/           unit tests (Vitest)
 e2e/             end-to-end tests (Playwright)
 tools/           Python asset pipeline and the balance simulation
@@ -139,6 +145,7 @@ This project uses community sprite rips from [The Spriters Resource](https://www
 - **Ranks, rank meter and zone results:** Flare (Sonic Rush misc items; Sonic Advance 2 HUD, rearranged by Stonie), tsukiru (Sonic Rush tension bars), Spitfya (Sonic Rush goal rings), riders940 (Sonic Rush rank letters, on the Sonic fandom wiki) (`tools/build_rankfx.py`)
 - **Sound effects:** Mr Lange ("Sonic Sounds Complete", Sonic Advance 1, 2 and 3 rips); the names of the numbered sounds come from the [SAT-R Sonic Advance 3 decompilation](https://github.com/SAT-R/sa3) (`tools/build_sa3_sfx.py`)
 
-Gameplay inspired by [PokéRogue](https://pokerogue.net).
+Gameplay inspired by [PokéRogue](https://pokerogue.net). The layout of the wiki is inspired by the Star Rail wiki of [Prydwen](https://www.prydwen.gg/star-rail/).
+Fonts: Press Start 2P by CodeMan38 and, on the wiki, Barlow by Jeremy Tribby (Google Fonts, SIL Open Font License).
 
 Design and development by Duncan, with Claude (Anthropic) as a coding assistant.

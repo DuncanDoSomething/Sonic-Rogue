@@ -3,6 +3,7 @@ import { markTutorialOffered } from '../data/save';
 import { audio } from '../audio';
 import { EMERALD_EXP_BONUS, EXP_SHARE, EXTRA_HEROES, FIGHTERS, HEROES, MAX_BOOST, MAX_PARTY, MAX_STAGE, type PassiveDef, START_BOOST, TYPE_STRONG, TYPE_WEAK, ULTIMATE_LEVEL } from '../data/fighters';
 import { TEAM_GAUGE_MAX } from '../data/duo';
+import { PAR } from '../data/ranks';
 import { EFFECTS, MAIN_BOSS_BOOST, ZONES, ZONE_HELP } from '../data/zones';
 import { WILD } from '../data/routes';
 import { BAG_SIZE, ITEMS, ITEMS_PER_FIGHT } from '../data/items';
@@ -276,21 +277,22 @@ export function categories(): Category[] {
         {
           title: 'RANKS & RINGS',
           lines: [
+            // (gewoon "turns", net als in het SCORE-venster: spelers wisten niet wat "par" betekent, 29 dec 2026)
             'Every won wave gets a rank:',
-            '',
-            '    S: within the par, no hits',
-            '    A: within the par',
-            '    B: you won',
+            `    S: within ${PAR.normal} turns, no hits`,
+            `    A: within ${PAR.normal} turns`,
+            '    B: in more turns',
             '    C: someone was KO',
             '    SS: a duo without any hit',
             '',
+            'Rivals and bosses: more turns.',
             'The meter on the left shows it',
             by('(click it or press P for more).', '(click it for more).', '(tap it for more).'),
             'Your ranks pay rings when you',
             'reach the Sonic Factory, plus',
             '10% interest (max 100).',
           ],
-          icons: (['S', 'A', 'B', 'C', 'SS'] as const).map((r, i) => ({ row: 2 + i, key: 'rankfx', frame: `rank_${r}`, scale: 0.4 })),
+          icons: (['S', 'A', 'B', 'C', 'SS'] as const).map((r, i) => ({ row: 1 + i, key: 'rankfx', frame: `rank_${r}`, scale: 0.4 })),
         },
         {
           title: 'REWARDS',

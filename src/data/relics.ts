@@ -127,7 +127,7 @@ export const RELIC_LIST: RelicDef[] = [
   R('eggAnchor', 'Egg Anchor', 'eggman', 'eggman', '+10% damage for every SPD stage you are below the enemy.', ['mon_badmoon'], { catch: 'Priority moves lower your SPD by 1.' }),
   // ---- starter relics (alleen bij de start, zoals Neow; tellen mee voor de sets)
   R('lightShield', 'Light Shield', 'speed', 'starter', 'Waves 1-10: dodge the first hit each wave. Then +10% rings from your zone rank.', ['ui', 'monitor_shield']),
-  R('timeAttack', 'Time Attack', 'speed', 'starter', 'Your par is 1 turn longer. Every 10 waves won within the par: SPD +1 (max 3).', ['mon_moon']),
+  R('timeAttack', 'Time Attack', 'speed', 'starter', 'You get 1 more turn for an S or A rank. Every 10 waves with an A or better: SPD +1 (max 3).', ['mon_moon']),
   R('ringEnergy', 'Ring Energy', 'speed', 'starter', '+1% damage per 25 rings you hold (max +50%).', ['ui', 'ring_0']),
   R('trainingWeights', 'Training Weights', 'speed', 'starter', 'Until wave 30: SPD -1 but +50% EXP. Then SPD +1.', ['ui', 'monitor_power']),
   R('bubbleShield', 'Bubble Shield', 'fly', 'starter', 'Waves 1-10: -40% damage taken. Then 50% chance per wave to halve the next hit.', ['ui', 'monitor_shield']),

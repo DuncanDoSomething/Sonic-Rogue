@@ -163,6 +163,8 @@ describe('relics', () => {
     for (const r of RELIC_LIST) {
       expect(r.name && r.desc && r.icon[0], r.id).toBeTruthy();
       if (r.type === 'eggman') expect(r.catch, r.id).toBeTruthy();
+      // (spelers wisten niet wat "par" betekent: wij schrijven "turns", 29 dec 2026)
+      expect(`${r.desc} ${r.catch ?? ''}`, r.id).not.toMatch(/\bpar\b/i);
     }
   });
   it('de tekst van de Eggman-relics noemt de getallen die de game gebruikt', () => {

@@ -148,7 +148,7 @@ Built: the start choice (since 19 Dec 2026 with Tails in the Sonic Factory, see 
 | Type | Relic | Effect |
 |---|---|---|
 | Speed | Light Shield | Waves 1-10: dodge the first attack each wave. After wave 10: +10% rings from your zone rank |
-| Speed | Time Attack | Your par is 1 turn longer (was: double rings for a win in 3 turns, 19 Dec 2026). Every 10 waves won within the par the whole team starts waves with SPD +1 (up to +3) |
+| Speed | Time Attack | You get 1 more turn for an S or A rank (was: double rings for a win in 3 turns, 19 Dec 2026). Every 10 waves with an A or better the whole team starts waves with SPD +1 (up to +3) |
 | Speed | Ring Energy | +1% damage per 25 rings you hold (up to +50%) |
 | Speed | Training Weights | Until wave 30, start each wave at SPD -1 (doesn't lower SPD that is already raised, so Sonic and Shadow can work around it), but gain 50% more EXP. From wave 31, start each wave at SPD +1 (unless higher) |
 | Fly | Bubble Shield | Waves 1-10: 40% less damage. After that: 50% chance every wave to halve the next hit |

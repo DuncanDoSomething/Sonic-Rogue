@@ -1064,7 +1064,7 @@ test.describe('Sonic Rogue smoke tests', () => {
     await press(page, 'z');
     await page.waitForTimeout(400);
     await press(page, 'z', 'z');                // skip intro, press start
-    expect(await stickers()).toBe('false,false,true,false,false');
+    expect(await stickers()).toBe('false,false,true,false,false,false');
     await press(page, 'ArrowDown', 'ArrowDown', 'z');
     await expect.poll(() => activeScenes(page)).toContain('PatchNotes');
     // elke nieuwe boss in zijn eigen zone (het echte level met de machine), en dan weer de eerste
@@ -1080,11 +1080,11 @@ test.describe('Sonic Rogue smoke tests', () => {
     await press(page, 'x');
     await expect.poll(() => activeScenes(page)).not.toContain('PatchNotes');
     expect(await activeScenes(page)).toContain('Title');
-    expect(await stickers()).toBe('false,false,false,false,false');
+    expect(await stickers()).toBe('false,false,false,false,false,false');
     // gelezen blijft gelezen, tot de volgende update
     await page.reload();
     await expect.poll(() => activeScenes(page)).toContain('Title');
-    expect(await stickers()).toBe('false,false,false,false,false');
+    expect(await stickers()).toBe('false,false,false,false,false,false');
     expect(errors).toEqual([]);
   });
 

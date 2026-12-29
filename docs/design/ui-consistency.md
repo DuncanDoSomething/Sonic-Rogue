@@ -23,6 +23,7 @@ Duncan: descriptions of moves, relics, traits, rewards and zones should read lik
 - **"damage" in full sentences,** "DMG" only on tags and toasts ("+15% DMG").
 - **Brackets only for limits and conditions:** "(max 4)", "(3 times per zone)", "(if your bag has space)".
 - Commas, no semicolons, and "enemy", never "foe".
+- **"turns", never "par"** (29 Dec 2026: a player asked what par means): "within 2 turns", "1 more turn for an S or A rank".
 - **It has to fit:** a move's short text is at most 3 lines of 38 characters in FIGHT, 4 lines of 28 in the training and 4 of 24 on a move card; a relic text 8 lines of 15 on its card; a reward 2 lines of 25. Check with the local scripts `tools/mock/_textcheck.ts` (all texts) and `tools/mock/_textwalk.mjs` (walks through the screens and reports text that overlaps or leaves the screen).
 
 ## Already consistent
@@ -48,7 +49,7 @@ These screens already use the colours and bold/glass boxes:
 | 6 | **Stats overlay** (C) and **enemy panel** (V) | bold boxes, but most values white (`ATK -`, `VS YOU 1.5x`) | stage values and multipliers in stat / number colours | medium |
 | 7 | **Run summary** (game over / win) | old `sonicPanel` blue cards | bold redesign: mock-ups A (run column + 3 wide hero cards with the goal-post portrait) and B (run strip + 3 standing cards with the sprite), both with relics and an MVP tag (`tools/mock/summaryMock.ts`) | medium |
 | 8 | **Rival talk / dialogue box** (`talk.ts`, cream) | plain speech text | fine for speech; only colour game terms (moves, items) if they show up | low |
-| 9 | **Credits**, **Title** | plain | fine as it is (the title menu got PATCH NOTES on 28 Dec) | none |
+| 9 | **Credits**, **Title** | plain | fine as it is (the title menu got PATCH NOTES on 28 Dec, and WIKI on its own at the bottom left on 29 Dec) | none |
 
 **Done (Dec 2026):** #1-5. The enemy label tip, bag tip and Items screen use `richText` with the textbox's `colorize` rules (stroke on the red plate).
 
@@ -120,7 +121,7 @@ Earlier: `showHudTip` now draws through `richTip` (it also shrinks to short text
 
 Duncan chose mock-up C, then the zone pictures (strip 1) and the NEW! sticker with PATCH NOTES right under HOW TO PLAY. The screen is `src/scenes/PatchNotesScene.ts`, its content `src/data/patchNotes.ts`.
 
-- **With every push to the site** the content is replaced by what is in that push, with a new `id` (so the NEW! sticker comes back for everybody) and the date of that day.
+- **With every push to the site** the content is replaced by what is in that push, with a new `id` (so the NEW! sticker comes back for everybody) and the date of that day. A small push right after a big one only adds a line (the wiki, 29 Dec 2026), or the notes of the big one are gone after a day.
   - Numbers compare with **what is on the site now**, not with a version in between. Measure them in both versions, a number from a balance table can be about something else (the first notes said boss Shadow has 7% less HP: on wave 20 it is 25% less, and from wave 40 on he has more).
   - `tests/patchNotes.test.ts` checks that every boss belongs to a zone and a boss wave, that every relic and face exists, and that every text fits. The numbers of the update of 28 Dec are checked against the code: change the balance, and the test tells you which card is wrong.
 - **Three tabs**, with the keys of OPTIONS (up to the tabs, left and right there): **NEW**, **CHANGED** and **FIXED**. Z shows the next boss, X closes.
@@ -129,6 +130,9 @@ Duncan chose mock-up C, then the zone pictures (strip 1) and the NEW! sticker wi
 - **CHANGED:** cards in three columns, each with a face or a relic icon and the number itself, green when it helps the player and orange when it makes the game harder. The bar at the bottom explains the chosen card in one line (54 characters).
 - **FIXED:** two lists, at most 52 characters a line.
 - **The title menu has five buttons** since then: 24 px high, one every 36 px, GAME START at the top. The button with the sticker gives its text less room and moves the ring in, so the two never touch.
+- **WIKI stands on its own, bottom left** (Duncan, 29 Dec 2026: a sixth button in the row made the right side too full). The same plate, 84 px wide, with a small arrow out of a box behind the word, because this button opens a new tab. The game stays where it is.
+  - Up and down walk past all six buttons, left goes straight to WIKI, and right goes back to where you were.
+  - It opens when you let go of the mouse or the screen, because a browser refuses a new tab while your finger is still down. If the browser blocks it anyway (it can with a controller), the wiki opens in the same tab.
 
 ## Options (18 Dec 2026)
 

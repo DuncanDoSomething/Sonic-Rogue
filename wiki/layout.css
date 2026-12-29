@@ -1,0 +1,505 @@
+/* De wiki: waar alles staat en hoe groot het is. Hoe het eruitziet (kleuren, lijnen, letters) staat in look.css.
+   Er staat één regel per ding, in de volgorde van de pagina's. Onderaan: smallere schermen en telefoons. */
+* { box-sizing: border-box; margin: 0; padding: 0 }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 90px; --side: 248px; --top: 68px }
+body { background: var(--bg); color: var(--text); font: 400 17px/1.55 var(--font); min-height: 100vh; overflow-x: hidden }
+img { display: block; max-width: 100%; height: auto; image-rendering: pixelated }
+a { color: inherit; text-decoration: none }
+button, input { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none }
+ul, ol { list-style: none }
+h1, h2, h3, h4 { line-height: 1.2; text-wrap: balance }
+p { text-wrap: pretty }
+em, i { font-style: normal }
+[hidden] { display: none !important }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px }
+
+/* kleuren van de helden en de types, uit de game */
+.h-sonic { --h: #3f7cff; --h2: #0a1a6a; --ht: #8fb6ff }
+.h-tails { --h: #f2a020; --h2: #8a4a00; --ht: #ffc050 }
+.h-knuckles { --h: #e8443a; --h2: #7a1020; --ht: #ff8a7c }
+.h-amy { --h: #e85a9a; --h2: #7a1a4a; --ht: #ff9ac8 }
+.h-cream { --h: #f0c070; --h2: #8a5a20; --ht: #ffe0a0 }
+.h-shadow { --h: #d0342c; --h2: #1a1a26; --ht: #c9c9dc }
+.h-silver { --h: #24b0a8; --h2: #0a3e50; --ht: #8af0e4 }
+.h-secret, .t-secret { --h: #8a90a4; --h2: #22242e; --ht: #c4c8d6 }
+.t-speed { --h: #3a8aff; --h2: #0a2a90; --ht: #6fb1ff }
+.t-fly { --h: #ffc030; --h2: #8a5000; --ht: #ffcf5c }
+.t-power { --h: #ff5a4a; --h2: #8a1020; --ht: #ff8a7c }
+.t-chaos { --h: #8a63f0; --h2: #1c0f52; --ht: #b9a0ff }
+.t-neutral { --h: #9aa4c4; --h2: #3a4060; --ht: #c6cde2 }
+.t-eggman { --h: #c23ab0; --h2: #3a0a34; --ht: #f08ae0 }
+.num { color: var(--num); font-weight: 600 }
+.stat { color: var(--stat); font-weight: 600 }
+.good { color: var(--good); font-weight: 600 }
+.bad { color: var(--bad); font-weight: 600 }
+.type { font-weight: 700 }
+.speed { color: #6fb1ff }
+.fly { color: #ffcf5c }
+.power { color: #ff8a7c }
+.chaos { color: #b9a0ff }
+
+/* spoilers: eerst dicht, en open als de bezoeker het wil zien (zie `secret` in html.ts) */
+html:not(.show-shadow) .open-shadow, html.show-shadow .shut-shadow,
+html:not(.show-silver) .open-silver, html.show-silver .shut-silver,
+html:not(.show-final) .open-final, html.show-final .shut-final { display: none !important }
+
+/* sprites: een stukje uit een blad, --k keer zo groot (de bladen en de animaties staan in spriteCss, html.ts) */
+.sprite { display: inline-block; flex: none; vertical-align: middle; image-rendering: pixelated; background-repeat: no-repeat; width: calc(var(--w)*var(--k)*1px); height: calc(var(--h)*var(--k)*1px); background-position: calc(var(--x)*var(--k)*-1px) calc(var(--y)*var(--k)*-1px); background-size: calc(var(--sheet)*var(--k)*1px) auto }
+@media (prefers-reduced-motion: reduce) {
+  .sprite { animation: none !important }
+}
+/* de zones: 1 pixel van het plaatje = --zoom pixels. En de kleuren van het platform waar een boss op staat. */
+.scene, .part2 { background-size: calc(480px*var(--zoom, 2)) auto; background-position: center bottom; background-repeat: repeat-x; image-rendering: pixelated }
+.z-route99 { background-image: url(img/zone-route99.png); --floor1: #c8d8ff; --floor2: #7d8fd8 }
+.z-leafforest { background-image: url(img/zone-leafforest.png); --floor1: #a8e070; --floor2: #5a9a3a }
+.z-sunset { background-image: url(img/zone-sunset.png); --floor1: #9ad04a; --floor2: #5f8a2a }
+.z-musicplant { background-image: url(img/zone-musicplant.png); --floor1: #ffe6f4; --floor2: #e070b0 }
+.z-toy { background-image: url(img/zone-toy.png); --floor1: #ffe070; --floor2: #e08a2a }
+.z-twinkle { background-image: url(img/zone-twinkle.png); --floor1: #f4f8ff; --floor2: #9ab8f0 }
+.z-iceparadise { background-image: url(img/zone-iceparadise.png); --floor1: #eaf6ff; --floor2: #7ab0e8 }
+.z-hotcrater { background-image: url(img/zone-hotcrater.png); --floor1: #c0b8b0; --floor2: #6a625a }
+.z-skycanyon { background-image: url(img/zone-skycanyon.png); --floor1: #f2dcae; --floor2: #b88a50 }
+.z-final { background-image: url(img/zone-final.png); --floor1: #dfe6ff; --floor2: #6a78c8 }
+
+/* de rand */
+.side { position: fixed; inset: 0 auto 0 0; width: var(--side); overflow-y: auto; z-index: 40; display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
+.column { margin-left: var(--side); min-height: 100vh; display: flex; flex-direction: column; position: relative }
+.top { position: sticky; top: 0; height: var(--top); z-index: 30; display: flex; align-items: center; gap: 16px; padding: 0 32px }
+.top .brand, .burger { display: none }
+main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 26px 32px 72px }
+footer { padding: 22px 32px 30px; text-align: center; font-size: 14px; line-height: 1.5; color: var(--dim) }
+footer p { max-width: 78ch; margin: 0 auto }
+footer p+p { margin-top: 6px }
+.side nav a, .side .nav-soon { display: flex; align-items: center; gap: 12px }
+.nav-icon { width: 32px; height: 30px; display: grid; place-items: center; flex: none }
+.side .nav-soon em { margin-left: auto }
+.hide-spoilers { margin: auto 16px 18px; padding: 10px 12px; min-height: 44px; font-size: 14px }
+.scrim { position: fixed; inset: 0; background: #000a; z-index: 35 }
+
+.skip { position: absolute; left: 12px; top: -80px; z-index: 60; padding: 12px 18px }
+.skip:focus { top: 12px }
+
+/* zoeken */
+.search { display: flex; align-items: center; gap: 10px; position: relative }
+.search svg { flex: none; opacity: .75 }
+.search input { background: none; border: 0; outline: 0; width: 100%; min-width: 0; height: 100%; font-size: 16px }
+.search input::placeholder { color: var(--dim); opacity: 1 }
+.search input::-webkit-search-cancel-button { filter: invert(1) grayscale(1) }
+.search-all { flex: 0 1 420px; margin-right: auto }
+.hits { position: absolute; top: calc(100% + 8px); left: 0; right: 0; min-width: 300px; max-height: min(70vh, 480px); overflow-y: auto; z-index: 50 }
+.hits a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px }
+.hits .nav-icon { width: 34px; height: 36px; overflow: hidden }
+.hits small { margin-left: auto; color: var(--dim); font-size: 13px; white-space: nowrap }
+.hits p { padding: 14px }
+
+/* koppen */
+.crumbs { display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; color: var(--dim); margin-bottom: 18px }
+.crumbs a:hover { color: var(--text); text-decoration: underline }
+.crumbs i { opacity: .5 }
+.page-head { display: flex; align-items: center; gap: 22px; margin-bottom: 10px }
+.page-head .pic { width: 112px; height: 112px; flex: none; display: grid; grid-template: 100%/100%; place-items: center; overflow: hidden; position: relative }
+.page-head .pic .scene { position: absolute; inset: 0 }
+.page-head p { max-width: 66ch; margin-top: 6px }
+.updated { font-size: 14px; color: var(--dim) }
+.sec { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin: 38px 0 18px }
+.sec em { color: var(--dim); letter-spacing: 0; text-transform: none }
+.sec em b { color: var(--text) }
+.sec em a { color: var(--link) }
+.sec em a:hover { text-decoration: underline }
+.sec .rule-icon { display: inline-flex; margin-right: 12px; vertical-align: middle }
+
+/* rijen met kaartjes */
+.grid { display: grid; gap: 14px }
+.five { grid-template-columns: repeat(5, minmax(0, 1fr)) }
+.heroes { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px }
+.three, .relics, .zones { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+.badniks { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) }
+.top-align { align-items: start }
+.empty { padding: 30px; text-align: center; color: var(--dim) }
+.tag { display: inline-block; font-weight: 700; line-height: 1; white-space: nowrap }
+
+/* held */
+.hero-card { position: relative; display: block; height: 238px; overflow: hidden }
+.hero-card .art { position: absolute; inset: auto 0 26px; display: flex; justify-content: center }
+.hero-card .type-icon { position: absolute; right: 8px; top: 8px; z-index: 2 }
+.hero-card b { position: absolute; inset: auto 0 0; text-align: center; z-index: 2 }
+.hero-card .tag { position: absolute; right: 0; top: 8px; z-index: 3 }
+/* boss */
+.boss-card { position: relative; display: flex; flex-direction: column; overflow: hidden }
+.boss-card .scene { display: flex; align-items: flex-end; justify-content: center; height: 206px; padding-bottom: 10px; overflow: hidden; position: relative }
+.boss-card .type-icon { position: absolute; left: 8px; top: 8px; z-index: 2 }
+.boss-card .tag { position: absolute; right: 0; top: 8px; z-index: 3 }
+.caption { display: block; flex: 1; padding: 9px 10px 11px; text-align: center }
+.caption b, .caption small { display: block; line-height: 1.3; text-wrap: balance }
+.unknown .scene { align-items: center; padding-bottom: 0 }
+.unknown .glow { position: absolute }
+.question { position: relative; z-index: 2; font-size: 30px; line-height: 1 }
+.unknown .scene .question { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; text-shadow: 0 0 18px #ff2a2a, 0 0 6px #000 }
+/* de Tank II: zijn hamer hangt aan de kettingballen, van zijn wielen af gerekend */
+.tank { position: relative; display: block; width: calc(73px*var(--k)); height: calc(80px*var(--k)); translate: calc(24px*var(--k)) 0 }
+.tank .mallet { position: absolute; right: calc(100% - 4px*var(--k)); bottom: calc(14px*var(--k)) }
+/* zone */
+.zone-card { position: relative; display: flex; flex-direction: column; overflow: hidden }
+.zone-card .scene { display: block; height: 148px; --zoom: 1.5 }
+.zone-card .caption { text-align: left; padding: 11px 14px 13px }
+.zone-card .caption small { display: flex; justify-content: space-between; gap: 10px; margin-top: 3px }
+.effect-name { color: var(--e); font-weight: 700 }
+.none { color: var(--dim); font-weight: 400 }
+/* relic */
+.relic-card { display: flex; gap: 14px; padding: 12px; align-items: flex-start }
+.relic-icon { width: 64px; height: 64px; flex: none; display: grid; place-items: center; overflow: hidden }
+.relic-card h3 { font-size: 18px }
+.relic-tags { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; margin: 2px 0 6px; font-weight: 600 }
+.relic-card .set { color: var(--ht) }
+.r-common { color: #b4bccd }
+.r-uncommon { color: #69dd8c }
+.r-rare { color: #ffcf4a }
+.r-starter { color: #7fd4ff }
+.r-eggman { color: #f08ae0 }
+.r-gizoid { color: #d9a8ff }
+.relic-card p { font-size: 16px; line-height: 1.45 }
+.catch { display: block; margin-top: 4px; color: var(--dim) }
+/* snelkoppeling */
+.shortcut { display: flex; gap: 16px; align-items: center; padding: 14px; overflow: hidden }
+.shortcut-pic { width: 116px; height: 96px; flex: none; display: flex; align-items: center; justify-content: center; gap: 0; overflow: hidden; background-size: 480px auto; background-position: center bottom; image-rendering: pixelated }
+.shortcut-pic.low { align-items: flex-end }
+.shortcut-pic.plain .sprite+.sprite { margin-left: -14px }
+.shortcut b { display: block; line-height: 1.25 }
+.shortcut small { display: block; line-height: 1.4; color: var(--dim); margin-top: 3px }
+
+/* filters */
+.filter { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px }
+.filter .search { flex: 1 1 200px; height: 46px; padding: 0 14px }
+.group { display: flex; flex-wrap: wrap }
+.group button { min-width: 46px; height: 46px; padding: 0 14px; display: grid; place-items: center; font-size: 15px }
+.group button:has(.sprite) { padding: 0 10px }
+
+/* chips en types */
+.chips { display: flex; flex-wrap: wrap; gap: 8px }
+.chip { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; padding: 4px 12px; min-height: 32px; line-height: 1.2 }
+.chip .sprite { margin-left: -6px }
+.types { display: grid; grid-template-columns: repeat(auto-fit, minmax(max((100% - 24px)/3, min(100%, (834px - 100%)*999)), 1fr)); gap: 12px }
+.types p { grid-column: 1/-1 }
+.matchup { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 16px 6px }
+.beats { text-align: center; line-height: 1.15; font-size: 14px; color: var(--dim) }
+.beats b { display: block; font-size: 20px; color: var(--num) }
+
+/* pagina van een held */
+.hero-head { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: 326px; overflow: hidden }
+.hero-text { padding: 28px 30px 24px; position: relative; z-index: 2 }
+.hero-text small, .zone-text small { display: block }
+.hero-text > small, .zone-text > small { letter-spacing: .12em }
+.slogan { font-size: 20px; margin: 4px 0 14px }
+.facts { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 14px }
+.facts > div { padding: 9px 16px 10px; min-width: 150px }
+.facts small { display: block; font-size: 14px; line-height: 1.3; color: var(--dim) }
+.facts b { font-size: 18px; line-height: 1.3 }
+.cut-in { position: absolute; right: 0; bottom: 0; display: flex; align-items: flex-end; z-index: 1 }
+.in-battle { position: absolute; right: 318px; bottom: 22px; z-index: 2; display: flex; align-items: flex-end }
+.in-battle::before { content: ""; position: absolute; left: 50%; bottom: -9px; width: 92px; height: 22px; translate: -50% 0; border-radius: 50%; background: var(--h); opacity: .55 }
+.in-battle .sprite { position: relative }
+.intro { margin-top: 18px; padding: 16px 20px; font-size: 18px }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 22px }
+.tabs button { min-height: 56px; padding: 8px 6px; font-weight: 700 }
+.tab { display: none; scroll-margin-top: 160px }
+.tab.active, html:not(.js) .tab { display: block }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px }
+.level { grid-column: 1/-1; display: flex; align-items: center; gap: 20px; padding: 14px 20px }
+.level span { white-space: nowrap; min-width: 92px; font-size: 18px }
+.level b { font-size: 24px; font-variant-numeric: tabular-nums }
+.level input { flex: 1; min-width: 0; appearance: none; height: 28px; background: none; cursor: pointer }
+.level input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--h) var(--fill, 30%), var(--rail) var(--fill, 30%)) }
+.level input::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--h) var(--fill, 30%), var(--rail) var(--fill, 30%)) }
+.level input::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -9px; border-radius: 50%; background: #fff; border: 4px solid var(--h) }
+.level input::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 4px solid var(--h) }
+.stat-box { padding: 12px 18px 16px }
+.stat-box small { font-size: 15px; font-weight: 600; color: var(--dim) }
+.stat-box b { display: block; font-size: 30px; line-height: 1.15; font-variant-numeric: tabular-nums }
+.bar { display: block; border-radius: 4px; background: var(--rail); overflow: hidden; margin-top: 8px }
+.bar i { display: block; height: 100%; background: var(--h) }
+.passive { display: flex; gap: 18px; align-items: center; padding: 16px 20px }
+.passive h3 { font-size: 20px; margin-bottom: 3px }
+.moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+.move { padding: 18px 20px 14px; display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0 }
+.move header { display: flex; gap: 16px; align-items: center }
+.move-pic { width: 104px; height: 96px; flex: none; display: grid; place-items: center; overflow: hidden }
+.passive .move-pic { width: 64px; height: 64px }
+.move-pic.small { width: 64px; height: 62px }
+.move header small { font-size: 14px; font-weight: 700; color: var(--ht) }
+.move h3 { font-size: 22px; margin: 0 0 8px }
+.move-chip { font-weight: 700; line-height: 1; white-space: nowrap }
+.move-text { margin: 14px 0 16px; font-size: 17px }
+.versions h4 { font-size: 15px; padding-top: 12px }
+.version { display: flex; gap: 14px; align-items: center; padding: 10px 0 }
+.version b { font-size: 17px }
+.version .role { display: inline-block; margin-left: 10px; font-size: 14px; font-weight: 600; color: var(--r) }
+.version p { font-size: 16px; line-height: 1.42 }
+.role-damage { --r: #ff9a8c }
+.role-utility { --r: #8df08d }
+.role-style { --r: #dcaeff }
+.steps, .ten { display: grid; gap: 12px; counter-reset: n }
+.steps li, .ten li { counter-increment: n; display: flex; gap: 16px; align-items: center; padding: 14px 18px }
+.steps li::before, .ten li::before { content: counter(n); flex: none; width: 38px; height: 38px; display: grid; place-items: center }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+.pair > div { padding: 18px 22px 20px }
+.pair h3 { font-size: 20px; margin-bottom: 10px }
+.pair li, .tips li { position: relative; padding-left: 28px }
+.pair ul, .tips { display: grid; gap: 9px }
+.pair p+p { margin-top: 8px }
+.pair li::before { position: absolute; left: 2px; font-weight: 700 }
+.plus li::before { content: "+"; color: var(--good) }
+.minus li::before { content: "-"; color: var(--bad) }
+.best-relics { display: grid; gap: 10px }
+.best-relic { display: grid; grid-template-columns: 34px 52px minmax(0, 1.1fr) minmax(0, 1.2fr); gap: 16px; align-items: center; padding: 10px 18px }
+.best-relic .place { text-align: center }
+.best-relic .relic-icon { width: 52px; height: 52px }
+.best-relic b { font-size: 18px; line-height: 1.25 }
+.best-relic small { display: block; font-size: 15px; line-height: 1.4; color: var(--dim) }
+.best-relic p { font-size: 16px; line-height: 1.45 }
+.set-tip { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 14px 18px }
+.team-card { display: flex; gap: 14px; padding: 14px 16px 16px; align-items: flex-start }
+.team-pic { width: 84px; height: 84px; flex: none; display: flex; align-items: flex-end; justify-content: center; overflow: hidden }
+.team-card small { font-size: 14px; color: var(--ht); font-weight: 600 }
+.team-card h3 { font-size: 19px; margin-bottom: 4px }
+.team-card p { font-size: 16px; line-height: 1.45 }
+
+/* relics: de sets */
+.set-card { padding: 16px 20px 18px }
+.set-card h3 { display: flex; align-items: center; gap: 12px; font-size: 20px; margin-bottom: 10px }
+.set-card p { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.45 }
+.set-card p+p { margin-top: 9px }
+.set-card p > b { flex: none; width: 28px; height: 28px; display: grid; place-items: center; font-size: 16px; line-height: 1 }
+
+/* zones */
+.sub { margin: 30px 0 12px }
+.route { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 14px }
+.route section { grid-column: span var(--span) }
+.route .zones { grid-template-columns: repeat(var(--n), minmax(0, 1fr)) }
+.zone-head, .boss-head { position: relative; overflow: hidden }
+.zone-head > .scene { display: block; height: 384px; --zoom: 3 }
+.zone-head .zone-text { position: absolute; left: 0; bottom: 0; right: 0; padding: 90px 30px 24px }
+.effects { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 14px }
+.effect { padding: 14px 18px 16px }
+.effect.first { grid-column: 1/-1; font-size: 18px }
+.effect h3 { display: flex; align-items: center; gap: 10px; font-size: 19px; color: var(--e); margin-bottom: 5px }
+.effect h3 em { margin-left: auto; font-size: 15px; color: var(--dim); font-weight: 600 }
+.effect p+p { margin-top: 6px }
+.ball { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff 0 16%, var(--e) 20% 62%, #0006 100%), var(--e); flex: none }
+.two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 0 28px }
+.one .boss-card .scene { --zoom: 2 }
+.tips li::before { content: ""; position: absolute; left: 4px; top: .55em; width: 9px; height: 9px; transform: rotate(45deg) }
+.badnik { display: flex; gap: 12px; padding: 12px; flex-direction: column; align-items: center; text-align: center }
+.badnik-pic { height: 112px; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden }
+.badnik h3 { font-size: 18px; margin-bottom: 6px }
+.badnik .chips { justify-content: center }
+.trait { font-size: 15px; line-height: 1.4; margin-top: 10px }
+.trait b { display: flex; justify-content: center; align-items: center; gap: 7px }
+.note { margin-top: 12px; font-size: 16px; color: var(--dim) }
+.coming { display: flex; gap: 16px; align-items: center; padding: 12px 16px }
+.coming > span { width: 80px; height: 92px; display: grid; place-items: center; flex: none; filter: grayscale(.75) brightness(.8) }
+.coming small { display: block; color: var(--dim); font-size: 15px }
+.coming b { font-size: 18px }
+
+/* pagina van een boss */
+.boss-head { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) }
+/* (de achtergrond is 384 px hoog, en groeit mee als de tekst ernaast hoger is: anders blijft er een lege strook over) */
+.boss-head > .scene { min-height: 356px; --zoom: 3; background-size: auto max(100%, 384px); position: relative; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 40px; overflow: hidden }
+.boss-head .machine, .boss-head .tank { position: relative; z-index: 2 }
+.boss-head .tank .mallet { z-index: 1 }
+.floor { position: absolute; bottom: 22px; left: 50%; translate: -50% 0; width: 300px; height: 44px; border-radius: 50%; z-index: 1; background: radial-gradient(closest-side, var(--floor1, #d8dcf0) 0 84%, transparent 85%), radial-gradient(closest-side, var(--floor2, #7d8fd8) 0 97%, transparent 98%) }
+.floor::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--floor2); translate: 0 7px; z-index: -1 }
+.floor::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--floor1); clip-path: ellipse(47% 42% at 50% 47%) }
+.boss-head .z-twinkle .floor, .boss-head .z-leafforest .floor { width: 380px }
+.boss-head .z-iceparadise .machine, .boss-head .z-skycanyon .machine { margin-bottom: 22px }
+.boss-head .facts { align-self: stretch; gap: 10px }
+.boss-head .facts > div { flex: 1 1 auto; min-width: 0; padding: 9px 12px 10px }
+.boss-head .zone-text { padding: 26px 28px 22px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start }
+.says { display: flex; align-items: flex-end; gap: 16px; margin-top: 20px }
+.says p { position: relative; padding: 12px 20px; font-size: 18px; margin-bottom: 10px }
+.rule { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 14px }
+.rule li { padding: 14px 18px 16px }
+.rule h3 { font-size: 19px; margin-bottom: 4px }
+.look { padding: 14px 18px }
+.last { padding: 14px 18px 16px; margin-top: 14px }
+.last h3 { display: flex; gap: 12px; align-items: center; font-size: 19px; margin-bottom: 6px }
+.part2 { display: flex; justify-content: center; align-items: flex-end; gap: 64px; padding: 48px 20px 40px; margin-bottom: 14px; --zoom: 3; overflow: hidden }
+
+/* gids */
+.guide { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 34px; align-items: start; margin-top: 22px }
+.toc { position: sticky; top: 92px; padding: 16px 18px; font-size: 16px }
+.toc b { display: block; margin-bottom: 6px }
+.toc a { display: block; padding: 7px 0; color: var(--dim) }
+.toc a:hover { color: var(--text) }
+.text > section > p { max-width: 72ch; font-size: 18px }
+.text > section > p+p { margin-top: 12px }
+.text section:first-child .sec { margin-top: 4px }
+.text .timeline, .text .boost, .text .types, .text .ranks, .text .sets, .text .shields { margin-top: 18px }
+.timeline { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1.2fr 1.2fr; gap: 12px }
+.timeline > div { overflow: hidden; padding-bottom: 10px; text-align: center }
+.timeline span { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; height: 76px; margin-bottom: 8px }
+.timeline .scene { --zoom: 1 }
+.timeline b, .timeline small { display: block; line-height: 1.3 }
+.timeline small { color: var(--dim); font-size: 15px }
+.boost { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
+.boost > div { padding: 14px 18px 18px }
+.boost small { display: block; font-size: 15px; color: var(--dim); margin-bottom: 8px }
+.boost span { display: flex; gap: 5px }
+.boost i { flex: 1; height: 16px; background: var(--rail); transform: skewX(-16deg) }
+.boost .full { background: #4fd0ff }
+.boost .gold .full { background: #ffc83a }
+.ranks { width: 100%; text-align: left }
+.ranks th { font-size: 15px; color: var(--dim); font-weight: 600; padding: 8px 18px }
+.ranks td { padding: 10px 18px }
+.ranks th:last-child, .ranks td:last-child { text-align: right }
+.rank { font-size: 22px; font-style: italic; font-weight: 800; display: inline-block; min-width: 42px }
+.rank-SS { color: #ff9aea }
+.rank-S { color: #ffd23a }
+.rank-A { color: #ff8a7c }
+.rank-B { color: #6fb1ff }
+.rank-C { color: #7be08f }
+.shields { padding: 18px 20px }
+.shields > span { display: flex; gap: 5px; margin-bottom: 8px }
+.shields i { flex: 1; height: 20px; background: #ff4a3a; transform: skewX(-16deg) }
+.shields .gone { background: var(--rail) }
+.shields .half { background: linear-gradient(90deg, #ff4a3a 24%, var(--rail) 24%) }
+.shields small { font-size: 15px; color: var(--dim) }
+.ten { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+
+/* patch notes */
+.patch-col { padding: 16px 18px 18px }
+.patch-col > h3 { font-size: 20px; margin-bottom: 10px }
+.patch-card { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0 }
+.patch-card .relic-icon { width: 52px; height: 52px }
+.patch-card b { font-size: 17px; line-height: 1.3 }
+.patch-card p { font-size: 16px; line-height: 1.4 }
+.patch-numbers { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px }
+.patch-number { display: inline-flex; align-items: baseline; gap: 7px }
+.patch-number small { color: var(--dim); font-size: 14px; font-weight: 600 }
+.patch-number s { color: var(--dim); font-weight: 400; font-size: 15px }
+.patch-number b { font-size: 17px }
+
+/* credits */
+.credits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px }
+.credits > div { padding: 11px 18px 12px }
+.credits dt { font-size: 18px; line-height: 1.3 }
+.credits dd { font-size: 16px; line-height: 1.45; color: var(--dim) }
+.credits .whole { grid-column: 1/-1 }
+
+/* een adres dat niet bestaat */
+.lost { max-width: 640px; margin: 40px auto 0; text-align: center }
+.lost .says { justify-content: center; margin-bottom: 26px; text-align: left }
+.lost h1 { margin-bottom: 10px }
+
+/* spoiler-waarschuwing */
+.warn { max-width: 600px; margin: 24px auto 0; padding: 34px 34px 30px; text-align: center }
+.warn-pic { position: relative; height: 236px; display: grid; place-items: center; margin-bottom: 22px; overflow: hidden }
+.warn-pic .sprite { position: absolute }
+.warn-pic b { position: relative; z-index: 2; color: #fff; text-shadow: 0 0 22px #ff2a2a, 0 2px 8px #000 }
+.warn h1 { margin-bottom: 12px }
+.warn p+p { margin-top: 8px }
+.buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 22px 0 16px }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; font-weight: 700; white-space: nowrap; text-align: center }
+.top .play { flex: none }
+.check { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; color: var(--dim); cursor: pointer; min-height: 32px; text-align: left }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none }
+
+/* home */
+.start { position: relative; overflow: hidden; display: grid }
+.sky { position: absolute; inset: 0; background: url(img/sky.png) left bottom/1024px auto no-repeat; image-rendering: pixelated }
+.title { position: relative; z-index: 1 }
+.menu { position: relative; z-index: 1 }
+
+/* tablet en smalle panelen */
+@media (max-width: 1180px) {
+  .heroes { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .five { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .three, .relics, .zones, .effects, .rule { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 1023px) {
+  .side { width: min(300px, 84vw); translate: -105% 0; visibility: hidden; transition: translate .18s, visibility .18s }
+  .menu-open .side { translate: 0 0; visibility: visible }
+  .menu-open body { overflow: hidden }
+  .column { margin-left: 0 }
+  .burger { display: grid; gap: 5px; place-content: center; width: 46px; height: 46px; flex: none; margin-left: -8px }
+  .burger i { display: block; width: 24px; height: 3px; background: currentColor }
+  .top .brand { display: block; flex: none }
+  .top .brand img { width: 119px }
+  .top { padding: 0 20px }
+  main { padding: 20px 20px 56px }
+  .search-all { margin-left: auto; margin-right: 0; flex: 0 1 300px }
+  .guide { grid-template-columns: minmax(0, 1fr) }
+  .toc { position: static; columns: 2 }
+  .toc b { column-span: all }
+}
+@media (max-width: 860px) {
+  .hero-head { grid-template-columns: minmax(0, 1fr) 300px }
+  .cut-in { right: -10px }
+  .in-battle { display: none }
+  .boss-head { grid-template-columns: minmax(0, 1fr) }
+  .boss-head > .scene { min-height: 320px }
+  .moves { grid-template-columns: minmax(0, 1fr) }
+  .two { grid-template-columns: minmax(0, 1fr) }
+  .one { max-width: 300px }
+  .five { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .timeline { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .timeline > div:nth-child(n+3) { grid-column: 1/-1 }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .best-relic { grid-template-columns: 26px 52px minmax(0, 1fr) }
+  .best-relic p { grid-column: 2/-1 }
+}
+@media (max-width: 600px) {
+  body { font-size: 16px }
+  .top { gap: 10px; padding: 0 14px }
+  main { padding: 16px 16px 48px }
+  footer { padding: 20px 18px 26px }
+  .top .brand { margin-right: auto }
+  .top .play { display: none }
+  .search-all { flex: 0 0 46px; margin: 0 }
+  .search-all input { position: absolute; inset: 0; opacity: 0; cursor: pointer }
+  .search-all:focus-within { position: absolute; left: 12px; right: 12px; z-index: 5 }
+  .search-all:focus-within input { position: static; opacity: 1 }
+  .heroes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+  .hero-card { height: 196px }
+  .hero-card .art .sprite { --k: 1.6 !important }
+  .five { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+  .boss-card .scene { height: 180px }
+  .boss-card .z-twinkle .machine { --k: 1 !important }
+  .boss-card .z-toy .machine { --k: 1.3 !important }
+  .boss-card .z-skycanyon .machine { --k: 1.2 !important }
+  .boss-card .z-leafforest .tank, .boss-card .z-leafforest .tank .sprite { --k: 1.2 !important }
+  .three, .relics, .zones, .effects, .rule, .pair, .ten, .boost, .credits { grid-template-columns: minmax(0, 1fr) }
+  .badniks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+  .route { display: block }
+  .route .zones { grid-template-columns: minmax(0, 1fr) }
+  .page-head { gap: 14px; align-items: flex-start }
+  .page-head .pic { width: 76px; height: 76px }
+  .page-head .pic .sprite { scale: .7 }
+  .sec { margin: 30px 0 14px }
+  .hero-head { display: block; min-height: 0 }
+  .cut-in { position: static; justify-content: flex-end; height: 220px; overflow: hidden; align-items: flex-start }
+  .hero-text { padding: 20px 18px 18px }
+  .facts > div { flex: 1 1 130px; min-width: 0; padding: 8px 12px 9px }
+  .tabs { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .tabs button { min-height: 48px }
+  .move { padding: 14px 14px 12px }
+  .move-pic { width: 84px; height: 84px }
+  .zone-head > .scene { height: 192px; --zoom: 1.5 }
+  .zone-head .zone-text { position: static; padding: 16px 18px 18px }
+  .one { max-width: none }
+  .boss-head .zone-text { padding: 20px 18px }
+  .boss-head .facts { align-self: stretch }
+  .boss-head .machine { max-width: 100% }
+  .floor { width: 260px !important }
+  .best-relic { padding: 12px 14px; gap: 10px 12px }
+  .level { padding: 12px 14px; gap: 12px }
+  .toc { font-size: 15px; column-gap: 16px }
+  .group button { min-width: 41px; padding: 0 9px; font-size: 14px }
+  .group button:has(.sprite) { padding: 0 6px }
+  .ranks td, .ranks th { padding: 9px 10px }
+  .warn { padding: 24px 18px 22px; margin-top: 8px }
+  .part2 { gap: 14px; padding: 50px 8px 40px }
+  .part2 .sprite { --k: 1.6 !important }
+  .says { gap: 10px }
+  .says p { padding: 10px 14px; font-size: 17px }
+}

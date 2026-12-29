@@ -90,6 +90,8 @@
 - [x] Balance round with every Eggman machine and the final boss in the game (27 Dec 2026): wave 10 easier, the bosses and rivals after it tougher, four Eggman relics and Rival's Challenge better, new pars. The sim player went from 35% to 14% wins, and runs now end spread over all zones ([docs/design/difficulty.md](docs/design/difficulty.md#the-balance-round-27-dec-2026))
 - [x] The Mimic Chip also copies the stat raises of rivals and bosses (27 Dec 2026), each raise once at most, so it can't go round and round with Mirror Ice
 - [x] Patch Notes on the title screen (28 Dec 2026), under HOW TO PLAY, with a NEW! sticker until you have read them: every new boss alive in its own zone (the final boss stays a ???), what changed with the numbers, and the fixes. Their content is replaced with every push ([docs/design/ui-consistency.md](docs/design/ui-consistency.md#patch-notes-28-dec-2026))
+- [x] A wiki for players (29 Dec 2026), on the same site as the game and behind the WIKI button on the title screen: heroes and moves, relics, zones, bosses, a beginner guide and the patch notes, in the style of the game and with the layout of Prydwen's Star Rail wiki. It is made from the game's own data at every build, with a spoiler warning before Shadow, Silver and the final boss ([docs/design/wiki.md](docs/design/wiki.md))
+- [ ] Wiki, next: pages for the rivals, the badniks and the zone bosses when they get their own rules
 - [ ] Balance, the next look: after Duncan's own runs, and again when the zone bosses (Chaos 0, Chaos Gamma, Gemerl), the rivals and the badniks get their own rules
 
 - [ ] More characters to walk around with in the Sonic Factory, and more to do there (Tails' Workshop and other ideas in [docs/design/shop.md](docs/design/shop.md))

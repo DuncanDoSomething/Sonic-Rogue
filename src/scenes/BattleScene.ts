@@ -53,7 +53,7 @@ import { Blizzard, blockHeight, IceBlock } from './frostFx';
 import { TEST_MODE } from '../data/testMode';
 import { stanceCards, mimicCutIn, bigBanner } from './relicFx';
 import { moveUpgradeScreen } from './moveUpgrade';
-import { costLabel as kitCost, powerLabel } from './characterInfo';
+import { costLabel as kitCost, powerLabel } from '../data/moveLabels';
 import { mateTile, moveTile, pickScreen, type PickItem, type PickOptions } from './pickScreen';
 import { applyUpgrade, rollUpgrades, type MoveUpgrade } from '../data/moveAlts';
 import { CALM_KINDS, CALM_TURNS, FROST_TURNS, FROST_WARM, BREATHER_HEAL, NOTES, NOTE_INFO, STACCATO_POWER, GACHA_RINGS, GACHA_HURT, GACHA_LOCK, BALL_INFO, JACKPOT_RING_MONITORS, rollBall, rollNote, windGust, WIND_SURE, type Ball, type Note } from '../data/zoneFx';
@@ -1167,7 +1167,7 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
       case 'masterShard': { const e = this.emeraldPower(); return e ? `${pct(SHARD_PER * e * 100)} DMG` : `${Math.round(SHARD_NONE * 100)}% DMG, +20% damage taken`; }
       case 'emeraldReplica': return `${pct(EGGMAN.replicaPer * this.emeraldPower() * 100)} DMG`;
       case 'animalCapsule': { const n = Number(this.relicState.capsule ?? 0); return `${pct(3 * Math.floor(n / 10))} DMG, ${n % 10}/10 to the next`; }
-      case 'timeAttack': { const n = Number(this.relicState.timeAttack ?? 0); return `SPD +${Math.min(3, Math.floor(n / 10))}, ${n % 10}/10 to the next`; }
+      case 'timeAttack': { const n = Number(this.relicState.timeAttack ?? 0); return n < 30 ? `SPD +${Math.floor(n / 10)}, ${n % 10}/10 to the next` : 'SPD +3'; }
       case 'inhibitorRings': { const sh = this.party.find(f => f.def.id === 'shadow'); return sh ? `${pct(inhibitorDmg(sh.boostMoved) * 100)} DMG` : undefined; }
     }
     return undefined;
@@ -9304,8 +9304,11 @@ export class BattleScene extends Phaser.Scene implements TutorialHost {
     if (quick) {
       this.relicState.timeAttack = (this.relicState.timeAttack ?? 0) + 1;
       const n = this.relicState.timeAttack;
-      this.relicFlash('timeAttack');
-      this.relicToast('timeAttack', n % 10 === 0 && n <= 30 ? `TEAM SPD +${n / 10}` : `PAR +1  ${n % 10}/10`, n % 10 === 0 && n <= 30 ? RICH.stat : RICH.num);
+      // (na de derde SPD valt er niks meer te tellen)
+      if (n <= 30) {
+        this.relicFlash('timeAttack');
+        this.relicToast('timeAttack', n % 10 ? `${n % 10}/10 TO SPD +${Math.ceil(n / 10)}` : `TEAM SPD +${n / 10}`, n % 10 ? RICH.num : RICH.stat);
+      }
     }
     // (rings komen uit je zone-rank: alleen noemen als je er nu een zakje vond)
     this.say(fled ? `It got away, so no EXP this time.` : gained > 0 ? `${this.player.name} got {e}${exp} EXP{/} and {r}${gained} rings{/}!` : `${this.player.name} got {e}${exp} EXP{/}!`, 0);

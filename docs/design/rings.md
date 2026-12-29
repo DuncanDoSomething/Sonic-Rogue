@@ -131,6 +131,7 @@ My first idea was a Sonic tally after every wave (RING / TIME / PERFECT BONUS). 
 - **No more rings after every wave.** Rings come from the zone payout (plus rewards like the Ring Monitor). So you must keep rings for heals during the zone and can't blow everything on moves.
 - **A KO gives a C.**
 - **Using an item does not cost the S**, for now.
+- **We write "turns" for players, never "par"** (Duncan, 29 Dec 2026: a player asked what par means). It comes from golf, and the SCORE window already said "Win within 2 turns". So How to Play, Time Attack and the wiki now say it the same way. In the code and in these docs par is still our own word for it.
 - **The par is shown as a rank meter like Sonic Rush's tension gauge** (his idea). It starts full and drains when you lose a rank, with the Rush flash.
 
 **How it works (my proposal):**

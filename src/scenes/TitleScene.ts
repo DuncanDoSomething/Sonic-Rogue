@@ -3,6 +3,7 @@ import { TEST_MODE } from '../data/testMode';
 import { Mode7 } from './Mode7';
 import { audio } from '../audio';
 import { clearRun, loadRun, markPatchNotesRead, markTutorialOffered, patchNotesRead, tutorialOffered } from '../data/save';
+import { WIKI_SITE } from '../data/links';
 import { PATCH } from '../data/patchNotes';
 import { FIGHTERS } from '../data/fighters';
 import { KIT, bold, medallion, slab, slant, text, centerIn } from './uiKit';
@@ -14,6 +15,12 @@ import { zoneForWave } from '../data/zones';
 const W = 480;
 /** menu rechts: het blauwe vlak, en de opties (eerste x/y, stap, maat) */
 const MENU = { panelX: 302, x: 335, y: 51, step: 36, w: 150, h: 24, peek: 108 };
+/**
+ * WIKI staat los, linksonder (Duncan, 29 dec 2026: in het rijtje werd het te vol). `icon` staat `gap` achter het woord: een pijltje uit een
+ * vakje, want deze knop opent een nieuw tabblad.
+ */
+const WIKI = { x: 16, y: 234, w: 84, gap: 7, icon: ['...#####', '......##', '##...#.#', '#...#..#', '#..#....', '#.....#.', '#.....#.', '#######.'] };
+const WIKI_URL = import.meta.env.MODE === 'single' ? WIKI_SITE : 'wiki/';
 /**
  * De NEW!-sticker op PATCH NOTES, zolang je die van deze update nog niet geopend hebt. `at` = waar hij op de knop zit, `room` = de ruimte
  * links ervan (daar staat de tekst in het midden); als de knop gekozen is schuift alles een stukje op voor de ring.
@@ -48,10 +55,15 @@ export class TitleScene extends Phaser.Scene {
   private press!: Phaser.GameObjects.Container;
   private pressBlink?: Phaser.Tweens.Tween;
   /** menu (Sonic Heroes): rechts een schuin blauw vlak met de opties als witte schuine vlakken onder elkaar */
-  private items: Array<{ c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; act: () => void; x: number; sticker?: Phaser.GameObjects.Container }> = [];
+  private items: Array<{
+    c: Phaser.GameObjects.Container; g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; act: () => void; x: number; y: number; w: number;
+    sticker?: Phaser.GameObjects.Container; icon?: Phaser.GameObjects.Graphics;
+  }> = [];
   private menuLayer?: Phaser.GameObjects.Container;
   private menuRing?: Phaser.GameObjects.Sprite;
   private cursor = 0;
+  /** de laatst gekozen optie in het menu rechts: daar kom je terug als je van de WIKI-knop naar rechts gaat */
+  private row = 0;
   private introTimers: Phaser.Time.TimerEvent[] = [];
   private introTweens: Phaser.Tweens.Tween[] = [];
   private bootLayer?: Phaser.GameObjects.Container;
@@ -72,6 +84,7 @@ export class TitleScene extends Phaser.Scene {
     this.horizonY = 46;
     this.items = [];
     this.cursor = 0;
+    this.row = 0;
     this.introTimers = [];
     this.introTweens = [];
     this.cameras.main.setBackgroundColor('#ffffff');
@@ -110,7 +123,8 @@ export class TitleScene extends Phaser.Scene {
 
   private soundHint?: Phaser.GameObjects.Text;
   update(_t: number, dt: number) {
-    this.soundHint?.setVisible(controls.look === 'pad' && controls.muted && this.phase !== 'boot');
+    // (in het menu staat de WIKI-knop op die plek: dan staat de regel erboven)
+    this.soundHint?.setVisible(controls.look === 'pad' && controls.muted && this.phase !== 'boot').setY(this.phase === 'menu' ? WIKI.y - 16 : H - 14);
     this.sea?.update(dt);
     this.updateSeaFx(dt);
     // één camera: zee, eiland/lucht, zon en meeuwen hangen allemaal aan dezelfde horizon
@@ -392,6 +406,7 @@ export class TitleScene extends Phaser.Scene {
       ['PATCH NOTES', () => this.openNotes()],
       ['CREDITS', () => this.openCredits()],
       ['OPTIONS', () => this.openSettings()],
+      ['WIKI', () => this.openWiki()],
     ];
     // alles in één container: finishIntro ruimt losse sprites op, deze blijven staan
     const layer = this.add.container(0, 0).setDepth(10).setVisible(false);
@@ -403,16 +418,23 @@ export class TitleScene extends Phaser.Scene {
     // (geen knoppen onderin: je klikt of tikt op een optie, of kiest met de pijltjes en Z/spatie; M opent nog steeds de options)
     layer.add(g);
     entries.forEach(([label, act], i) => {
-      const x = MENU.x - i * 9, y = MENU.y + i * MENU.step;
+      const wiki = label === 'WIKI', w = wiki ? WIKI.w : MENU.w;
+      const x = wiki ? WIKI.x : MENU.x - i * 9, y = wiki ? WIKI.y : MENU.y + i * MENU.step;
       const c = this.add.container(x, y);
       const sg = this.add.graphics();
-      const t = centerIn(text(this, 0, 0, label, KIT.textInk), 0, 0, MENU.w, MENU.h, 12);
-      const hit = this.add.zone(0, -4, MENU.w + 14, MENU.h + 8).setOrigin(0).setInteractive({ useHandCursor: true });
+      const t = centerIn(text(this, 0, 0, label, KIT.textInk), 0, 0, w, MENU.h, 12);
+      const hit = this.add.zone(0, -4, w + 14, MENU.h + 8).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => { if (this.phase === 'menu' && this.cursor !== i) { this.cursor = i; audio.sfx('cursormove'); this.refreshMenu(); } });
-      hit.on('pointerdown', () => { if (this.phase === 'menu') { this.cursor = i; act(); } });
+      if (wiki) {
+        // (een nieuw tabblad mag een browser pas openen als je loslaat, net als volledig scherm)
+        let down = false;
+        hit.on('pointerdown', () => { down = this.phase === 'menu'; if (down) { this.cursor = i; this.refreshMenu(); } });
+        hit.on('pointerout', () => { down = false; });
+        hit.on('pointerup', () => { if (down) act(); down = false; });
+      } else hit.on('pointerdown', () => { if (this.phase === 'menu') { this.cursor = i; act(); } });
       c.add([sg, t, hit]);
       layer.add(c);
-      this.items.push({ c, g: sg, t, act, x, sticker: label === 'PATCH NOTES' && !patchNotesRead(PATCH.id) ? this.newSticker(c) : undefined });
+      this.items.push({ c, g: sg, t, act, x, y, w, sticker: label === 'PATCH NOTES' && !patchNotesRead(PATCH.id) ? this.newSticker(c) : undefined, icon: wiki ? this.tabIcon(c) : undefined });
     });
     // cursor: de draaiende ring, net als in het pauzemenu
     this.menuRing = this.add.sprite(0, 0, 'ui', 'ring_0').setScale(0.8).play('ring_spin');
@@ -430,6 +452,14 @@ export class TitleScene extends Phaser.Scene {
     on.add(n);
     this.tweens.add({ targets: n, y: y - 2, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     return n;
+  }
+
+  /** Het pijltje uit een vakje: deze knop opent een nieuw tabblad. */
+  private tabIcon(on: Phaser.GameObjects.Container) {
+    const g = this.add.graphics().fillStyle(KIT.ink);
+    WIKI.icon.forEach((line, y) => [...line].forEach((p, x) => { if (p === '#') g.fillRect(x, y, 1, 1); }));
+    on.add(g);
+    return g;
   }
 
   private openMenu() {
@@ -456,12 +486,16 @@ export class TitleScene extends Phaser.Scene {
     this.items.forEach((it, i) => {
       const sel = i === this.cursor;
       it.g.clear();
-      slab(it.g, 0, 0, MENU.w, MENU.h, sel, 12);
+      slab(it.g, 0, 0, it.w, MENU.h, sel, 12);
       if (it.sticker) {
         const { at, room } = sel ? STICKER.on : STICKER.off;
         it.sticker.setX(at);
         centerIn(it.t, 0, 0, room, MENU.h, 12, sel ? 17 : 0);
-      } else centerIn(it.t, 0, 0, MENU.w, MENU.h, 12);
+      } else if (it.icon) {
+        // (het woord en het pijltje samen in het midden, op de gekozen knop rechts van de ring)
+        centerIn(it.t, 0, 0, it.w - WIKI.gap - 8, MENU.h, 12, sel ? 17 : 0);
+        it.icon.setPosition(it.t.x + it.t.width - 1 + WIKI.gap, 8);
+      } else centerIn(it.t, 0, 0, it.w, MENU.h, 12);
       const tx = it.x - (sel ? 12 : 0);
       (it.c.getData('xt') as Phaser.Tweens.Tween | undefined)?.stop();
       if (instant) it.c.x = tx;
@@ -469,7 +503,8 @@ export class TitleScene extends Phaser.Scene {
     });
     const it = this.items[this.cursor];
     if (!it || !this.menuRing) return;
-    const rx = it.x - 12 + (it.sticker ? 16 : 22), ry = MENU.y + this.cursor * MENU.step + MENU.h / 2;
+    if (!it.icon) this.row = this.cursor;
+    const rx = it.x - 12 + (it.sticker || it.icon ? 16 : 22), ry = it.y + MENU.h / 2;
     this.tweens.killTweensOf(this.menuRing);
     if (instant) this.menuRing.setPosition(rx, ry);
     else this.tweens.add({ targets: this.menuRing, x: rx, y: ry, duration: 90, ease: 'Cubic.easeOut' });
@@ -500,9 +535,13 @@ export class TitleScene extends Phaser.Scene {
       if (['z', 'enter', ' ', 'x', 'escape', 'm'].includes(k)) this.advance();
       return;
     }
-    // omhoog/omlaag (links/rechts werkt ook)
+    // omhoog/omlaag langs alles, links naar de losse WIKI-knop, en rechts weer terug naar waar je was
     if (['arrowup', 'w', 'arrowdown', 's', 'arrowleft', 'a', 'arrowright', 'd'].includes(k)) {
-      this.cursor = Phaser.Math.Wrap(this.cursor + (['arrowup', 'w', 'arrowleft', 'a'].includes(k) ? -1 : 1), 0, this.items.length);
+      const was = this.cursor, wiki = this.items.length - 1;
+      if (['arrowleft', 'a'].includes(k)) this.cursor = wiki;
+      else if (['arrowright', 'd'].includes(k)) this.cursor = this.row;
+      else this.cursor = Phaser.Math.Wrap(was + (['arrowup', 'w'].includes(k) ? -1 : 1), 0, this.items.length);
+      if (this.cursor === was) return;
       audio.sfx('cursormove');
       this.refreshMenu();
     } else if (['z', 'enter', ' '].includes(k)) this.items[this.cursor].act();
@@ -671,6 +710,16 @@ export class TitleScene extends Phaser.Scene {
     this.refreshMenu(true);
     this.scene.pause();
     this.scene.launch('PatchNotes', { from: this.scene.key });
+  }
+
+  private wikiAt = -Infinity;
+  /** De wiki, in een nieuw tabblad: het startscherm blijft gewoon staan. Houdt de browser dat tegen (met een controller kan dat), dan in dit tabblad. */
+  private openWiki() {
+    const now = performance.now();
+    if (now - this.wikiAt < 1000) return;   // (een toets die je vasthoudt opent er maar één)
+    this.wikiAt = now;
+    audio.sfx('confirm');
+    if (!window.open(WIKI_URL, '_blank')) location.assign(WIKI_URL);
   }
 
   /** How to Play, met bovenaan de tutorial (oefengevecht met Tails). */

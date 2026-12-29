@@ -82,7 +82,10 @@ for nm, (cx, cy) in {'sonic': (0, 0), 'tails': (2, 0), 'knuckles': (5, 0), 'crea
     save(portrait(cx, cy), f'cs_art_{nm}')
 
 # ---- character select (Advance 2): blauwe S-tegel en "SELECT A CHARACTER"-pil
-save(cut(CS2, (187, 343, 443, 599), keep_border=True, trim=False), 'cs_tile')
+# (de onderste rij van de tegel is op het vel een scheidslijn: die komt van 64 rijen hoger, want zo vaak herhaalt het patroon zich)
+tile = cut(CS2, (187, 343, 443, 599), keep_border=True, trim=False)
+tile.paste(tile.crop((0, 191, 256, 192)), (0, 255))
+save(tile, 'cs_tile')
 save(cut(CS2, (290, 30, 438, 52), remove=[(192, 192, 255)], keep_border=True), 'cs_select_pill')
 
 # ---- effecten voor de battle

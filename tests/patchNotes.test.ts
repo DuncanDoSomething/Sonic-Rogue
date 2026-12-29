@@ -70,7 +70,7 @@ describe('patch notes', () => {
  * De getallen van de Eggman update, nagerekend: wat er op de site stond toen de notes gemaakt werden (c1d1188, nagemeten in de live game) tegen de code van nu.
  * Verandert de balans nog voor de push, dan valt dit om en moeten de notes mee. Met de volgende update (een nieuwe id) doet het niks meer en mag het weg.
  */
-describe.runIf(PATCH.id === 'eggman')('patch notes van de Eggman update: de getallen kloppen met de code', () => {
+describe.runIf(PATCH.id.startsWith('eggman'))('patch notes van de Eggman update: de getallen kloppen met de code', () => {
   const LIVE = { introHp: 1.25, bossHp: 1.8, bossAtk: 1.3, shadowHp: 2 * 1.8, shadowAtk: 1, rivalHp: 1.2, hp50: { tails: 192, shadow: 147 }, tailsDef: 8 + 1.3 * 49 };
   const said = (name: string, label: string) => {
     const n = cards.find(c => c.name === name)!.numbers!.find(x => x.label === label)!;
